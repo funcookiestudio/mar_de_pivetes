@@ -830,12 +830,6 @@ body.touch .rb,
 
 /* Botão de ação da pesca */
 #fishing-hud { pointer-events: none; z-index: 40; }
-#fishing-btn-action {
-  position: fixed;
-  left: min(calc(50% + 95px), calc(100vw - 110px));
-  bottom: 26px;
-  z-index: 40;
-}
 .fishing-action-btn {
   width: 92px; height: 92px; --c: 16px;
   display: grid; place-items: center; align-content: center;

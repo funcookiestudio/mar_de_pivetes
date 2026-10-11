@@ -75,6 +75,8 @@ export const OceanUI: React.FC<OceanUIProps> = ({
 }) => {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
+  const [isFishing, setIsFishing] = useState(fishingSystem.equipped);
+
   useEffect(() => {
     initHudEventListeners();
     fishingSystem.init();
@@ -82,6 +84,12 @@ export const OceanUI: React.FC<OceanUIProps> = ({
     setupCannonMenu();
     bestiaryModal.init();
     updateRadialOrdersVisibility();
+
+    const interval = setInterval(() => {
+      if (isFishing !== fishingSystem.equipped) {
+        setIsFishing(fishingSystem.equipped);
+      }
+    }, 200);
 
     const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
     if (isTouch) {
@@ -94,8 +102,11 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      clearInterval(interval);
+    };
+  }, [isFishing]);
 
   return (
     <>
@@ -181,6 +192,15 @@ export const OceanUI: React.FC<OceanUIProps> = ({
           <span dangerouslySetInnerHTML={{ __html: icSvg('cannon', 32) }} />
           <kbd>C</kbd>
         </button>
+        <button
+          id="btn-fishing"
+          onClick={() => fishingSystem.toggleFishing()}
+          className={`pn ab ${isFishing ? 'active' : ''}`}
+          title={isFishing ? "Guardar Vara (F)" : "Equipar Vara (F)"}
+        >
+          <span className="text-xl leading-none select-none">{isFishing ? '🚫' : '🎣'}</span>
+          <kbd>F</kbd>
+        </button>
       </div>
 
       {/* HUD de Disparo dos Canhões */}
@@ -235,7 +255,10 @@ export const OceanUI: React.FC<OceanUIProps> = ({
           height: 'clamp(56px, 13vmin, 72px)',
           border: '3.5px solid #231009',
           boxShadow: '0 5px 0 #231009',
-          touchAction: 'none'
+          touchAction: 'none',
+          bottom: '20px',
+          left: isFishing ? 'auto' : '20px',
+          right: isFishing ? '20px' : 'auto'
         }}
       >
         <span className="text-2xl sm:text-3xl leading-none">🦘</span>
