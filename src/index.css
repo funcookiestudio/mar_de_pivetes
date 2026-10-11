@@ -1,0 +1,831 @@
+@import "tailwindcss";
+
+/* Estilos de Combate e HUD da Pesca */
+#fishing-hud {
+  display: none;
+}
+
+.fishing-lateral-btn {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.fishing-lateral-btn.visible {
+  display: flex !important;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.fishing-lateral-btn.active {
+  transform: scale(0.92);
+  filter: brightness(1.2);
+}
+
+@keyframes pulseFishingBtn {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 212, 0, 0.7);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 16px 4px rgba(255, 212, 0, 0.9);
+  }
+}
+
+.fishing-lateral-btn.pulse {
+  animation: pulseFishingBtn 0.7s infinite ease-in-out;
+}
+
+/* Menu Radial Pirata Low-Poly */
+#radial-orders-overlay {
+  display: none;
+  --ol: #231009;
+}
+
+body {
+  font-family: 'Lilita One', 'Arial Black', sans-serif;
+  color: var(--cr, #fff0c8);
+}
+
+:root {
+  --ol: #231009;
+  --cr: #fff0c8;
+  --c: 9px;
+  --wd: linear-gradient(#d9954f 0 34%, #b2703c 34% 67%, #8f5830 67%);
+}
+
+/* Painéis Chanfrados Low-Poly (Madeira e Ferro) */
+.pn {
+  position: relative;
+  font-family: 'Lilita One', 'Arial Black', sans-serif;
+  color: var(--cr);
+  filter: drop-shadow(0 4px 0 var(--ol));
+  text-shadow: 0 1px 0 var(--ol);
+}
+
+.pn.fixed { position: fixed; }
+.pn.absolute { position: absolute; }
+
+.pn:before,
+.pn:after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.pn:before {
+  inset: 0;
+  background: var(--ol);
+  clip-path: polygon(
+    var(--c) 0,
+    calc(100% - var(--c)) 0,
+    100% var(--c),
+    100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%,
+    var(--c) 100%,
+    0 calc(100% - var(--c)),
+    0 var(--c)
+  );
+}
+
+.pn:after {
+  inset: 3px;
+  background: var(--bg, var(--wd));
+  clip-path: polygon(
+    calc(var(--c) - 2px) 0,
+    calc(100% - var(--c) + 2px) 0,
+    100% calc(var(--c) - 2px),
+    100% calc(100% - var(--c) + 2px),
+    calc(100% - var(--c) + 2px) 100%,
+    calc(var(--c) - 2px) 100%,
+    0 calc(100% - var(--c) + 2px),
+    0 calc(var(--c) - 2px)
+  );
+}
+
+.iron {
+  --bg: linear-gradient(#c4cbd0 0 34%, #868e94 34% 67%, #535a60 67%);
+}
+
+.hot,
+.ab:hover {
+  --bg: linear-gradient(#ffcf6e 0 34%, #f0a24a 34% 67%, #d98f45 67%);
+}
+
+.y {
+  --bg: linear-gradient(#ffe066 0 34%, #ffc247 34% 67%, #e09a1c 67%);
+}
+
+.cy {
+  --bg: linear-gradient(#7fe3f0 0 34%, #45bfd6 34% 67%, #2a93ab 67%);
+}
+
+.tx,
+.pn b,
+.pn h1 {
+  -webkit-text-stroke: 3px var(--ol);
+  paint-order: stroke fill;
+}
+
+/* Telemetria Náutica Centralizada */
+#tel {
+  position: fixed;
+  left: 50%;
+  top: max(8px, env(safe-area-inset-top, 8px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 5px 12px;
+  --c: 10px;
+  z-index: 25;
+  cursor: pointer;
+  user-select: none;
+  max-width: calc(100vw - 120px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+#tel::-webkit-scrollbar {
+  display: none;
+}
+
+#tel:hover {
+  filter: brightness(1.08);
+}
+
+#tel:active {
+  transform: translateX(-50%) scale(0.97);
+}
+
+@media (max-width: 768px) {
+  #tel {
+    padding: 3px 6px;
+    --c: 8px;
+    max-width: calc(100vw - 110px);
+  }
+  .cell {
+    padding: 0 6px;
+  }
+  .cell b {
+    font-size: 16px;
+    -webkit-text-stroke: 2px var(--ol);
+  }
+  .cell small {
+    font-size: 9px;
+  }
+  .cell i {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  #tel {
+    padding: 2px 4px;
+    --c: 6px;
+    max-width: calc(100vw - 96px);
+  }
+  .cell {
+    padding: 0 4px;
+  }
+  .cell b {
+    font-size: 13px;
+    -webkit-text-stroke: 1.5px var(--ol);
+  }
+  .cell small {
+    font-size: 8px;
+  }
+  .cell i {
+    font-size: 9px;
+  }
+  .bd {
+    padding: 1px 4px !important;
+    font-size: 10px !important;
+    border-width: 2px !important;
+  }
+}
+
+.cell {
+  padding: 0 10px;
+  text-align: center;
+  border-right: 2px solid rgba(35, 16, 9, 0.45);
+  white-space: nowrap;
+}
+
+.cell:last-child {
+  border: 0;
+}
+
+.cell small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ol);
+  text-shadow: none;
+}
+
+.cell b {
+  font-size: 20px;
+  -webkit-text-stroke: 2.5px var(--ol);
+  paint-order: stroke fill;
+  font-weight: 400;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.cell i {
+  font-size: 11px;
+  font-style: normal;
+  margin-left: 2px;
+}
+
+.bd {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px 2px 4px;
+  border: 2.5px solid var(--ol);
+  background: #ffc247;
+  color: var(--ol);
+  text-shadow: none;
+  font-size: 13px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.bd.red {
+  background: #e0553a;
+  color: var(--cr);
+}
+
+/* Botões de Ação no Topo Esquerdo Empilhados (Ajustes, Ordens, Inventário, Canhões) */
+#acts {
+  position: fixed;
+  left: max(8px, env(safe-area-inset-left, 8px));
+  top: max(8px, env(safe-area-inset-top, 8px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 35;
+  pointer-events: auto;
+}
+
+.ab {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  --c: 12px;
+  transition: transform 0.1s ease;
+  user-select: none;
+}
+
+.ab:hover {
+  transform: translateY(-2px);
+}
+
+@media (max-width: 768px) {
+  #acts {
+    gap: 6px;
+    left: max(6px, env(safe-area-inset-left, 6px));
+    top: max(6px, env(safe-area-inset-top, 6px));
+  }
+  .ab {
+    width: 44px;
+    height: 44px;
+    --c: 10px;
+  }
+  .ab svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  #acts {
+    gap: 5px;
+    left: max(4px, env(safe-area-inset-left, 4px));
+    top: max(4px, env(safe-area-inset-top, 4px));
+  }
+  .ab {
+    width: 38px;
+    height: 38px;
+    --c: 8px;
+  }
+  .ab svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.ab kbd {
+  position: absolute;
+  right: -5px;
+  bottom: -7px;
+  font: 400 11px 'Lilita One', sans-serif;
+  padding: 1px 6px;
+  background: var(--ol);
+  color: #ffc247;
+  border-radius: 3px;
+}
+
+/* Em dispositivos móveis / touch: remove as letras dos botões mantendo apenas os ícones */
+.btn-icon-mobile {
+  display: none;
+}
+
+.btn-label-desktop {
+  display: inline-block;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .ab kbd {
+    display: none !important;
+  }
+  #fishing-btn-label {
+    display: none !important;
+  }
+  .btn-label-desktop {
+    display: none !important;
+  }
+  .btn-icon-mobile {
+    display: inline-block !important;
+  }
+}
+
+body.touch .ab kbd,
+body.touch #fishing-btn-label,
+body.touch .btn-label-desktop {
+  display: none !important;
+}
+
+body.touch .btn-icon-mobile {
+  display: inline-block !important;
+}
+
+/* Mira Central em Losango */
+#xh {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  background: var(--cr);
+  border: 2px solid var(--ol);
+  transform: rotate(45deg);
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* Prompt [E] e Medidor #gg */
+#pr {
+  position: fixed;
+  left: 50%;
+  top: 57%;
+  transform: translateX(-50%);
+  padding: 6px 22px;
+  font-size: 18px;
+  --c: 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 20;
+  display: none;
+}
+
+#pr.on {
+  display: block;
+}
+
+#gg {
+  position: fixed;
+  left: 50%;
+  top: 65%;
+  transform: translateX(-50%);
+  width: min(340px, 80vw);
+  padding: 8px 16px 10px;
+  --c: 10px;
+  pointer-events: none;
+  z-index: 20;
+  display: none;
+}
+
+#gg.on {
+  display: block;
+}
+
+.gr {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+}
+
+.gr span {
+  -webkit-text-stroke: 2.5px var(--ol);
+  paint-order: stroke fill;
+}
+
+.gr b {
+  font-size: 15px;
+  -webkit-text-stroke: 2.5px var(--ol);
+  paint-order: stroke fill;
+  font-weight: 400;
+}
+
+.bar {
+  height: 16px;
+  background: var(--ol);
+  border: 3px solid var(--ol);
+  position: relative;
+  margin-top: 6px;
+}
+
+.bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(#ffd86e 0 50%, #e0a02a 50%);
+}
+
+/* Toast de Notificação */
+#order-toast {
+  position: fixed;
+  left: 50%;
+  top: 84px;
+  transform: translate(-50%, -20px);
+  opacity: 0;
+  transition: 0.25s;
+  padding: 8px 26px;
+  font-size: 17px;
+  white-space: nowrap;
+  --c: 9px;
+  z-index: 99;
+  pointer-events: none;
+  color: var(--cr);
+  -webkit-text-stroke: 3px var(--ol);
+  paint-order: stroke fill;
+}
+
+#order-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* HUD de Pesca */
+#fishing-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(400px, 92vw);
+  z-index: 30;
+}
+
+/* Barras no centro inferior */
+#fishing-box-lateral, #fishing-box-tension {
+  width: 100%;
+}
+
+/* Botões de brigar com o peixe no centro inferior */
+#fishing-fight-controls {
+  display: flex;
+  justify-content: center;
+  gap: 40px; /* Leve afastamento */
+  margin-top: 10px;
+}
+
+.bx small b {
+  font-size: 14px;
+  -webkit-text-stroke: 2px var(--ol);
+  color: var(--cr);
+  font-weight: 400;
+}
+
+#fishing-pwb u {
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--cr);
+}
+
+#fishing-pwf {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  background: #ffc247;
+  border: 2px solid var(--ol);
+  transform: skewX(-12deg);
+}
+
+.act {
+  width: 100px;
+  height: 100px;
+  --c: 30px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  position: relative;
+  z-index: 10;
+}
+
+.act em {
+  display: block;
+  font-style: normal;
+  font-size: 13px;
+  -webkit-text-stroke: 2.5px var(--ol);
+  paint-order: stroke fill;
+  margin-top: -4px;
+  color: var(--cr);
+}
+
+.act .gl {
+  font-size: 34px;
+  line-height: 40px;
+  -webkit-text-stroke: 4px var(--ol);
+}
+
+.rb {
+  width: 58px;
+  height: 58px;
+  --c: 18px;
+  display: none;
+  place-items: center;
+  animation: pl 0.7s infinite alternate;
+  cursor: pointer;
+}
+
+@keyframes pl {
+  to {
+    transform: scale(1.08);
+  }
+}
+
+body.touch .rb,
+.touch-device .rb,
+.fishing-lateral-btn.visible {
+  display: grid;
+}
+
+/* Grupo de interação (#tc) */
+#tc {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right, 14px));
+  bottom: calc(max(24px, env(safe-area-inset-bottom, 24px)) + 76px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  z-index: 40;
+  pointer-events: none;
+  width: 150px;
+}
+#tc .pn { pointer-events: auto; touch-action: none; }
+#tc #gb { grid-column: 1 / 3; }
+#tc #gj { display: none !important; }
+
+#tc .pn {
+  height: 62px;
+  display: none;
+  place-items: center;
+  font-size: 17px;
+  --c: 14px;
+  cursor: pointer;
+  color: var(--ol);
+  text-shadow: none;
+}
+
+#tc .pn.on {
+  display: grid;
+}
+
+/* Modal do Bestiário */
+#bestiary-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 18, 24, 0.62);
+  display: none;
+  place-items: center;
+  z-index: 50;
+  backdrop-filter: blur(4px);
+}
+
+#bestiary-modal.on {
+  display: grid;
+}
+
+#bp {
+  width: min(94vw, 1000px);
+  max-height: 88vh;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  --c: 16px;
+  --bg: linear-gradient(#8f5830 0 34%, #7a4526 34% 67%, #653820 67%);
+}
+
+.hd {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hd h1 {
+  margin: 0;
+  font: 400 28px 'Pirata One', serif;
+  letter-spacing: 0.08em;
+  -webkit-text-stroke: 4px var(--ol);
+  color: var(--cr);
+}
+
+.hd small {
+  font-size: 13px;
+  color: #ffe3b0;
+}
+
+.hd div:nth-child(2) {
+  flex: 1;
+}
+
+#bestiary-list {
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 14px;
+  padding: 8px 6px 12px;
+  margin-top: 8px;
+}
+
+.cd {
+  padding: 10px 8px;
+  text-align: center;
+  font-size: 13px;
+  cursor: pointer;
+  --c: 8px;
+  --bg: var(--wd);
+}
+
+.cd.u {
+  --bg: linear-gradient(#6b6258 0 34%, #564e46 34% 67%, #443d36 67%);
+}
+
+.cd .gl {
+  display: block;
+  font-size: 34px;
+  line-height: 48px;
+  -webkit-text-stroke: 4px var(--ol);
+  color: var(--cr);
+}
+
+.cd svg {
+  display: block;
+  margin: 0 auto 2px;
+}
+
+.cd b {
+  display: block;
+  font-size: 16px;
+  -webkit-text-stroke: 2.5px var(--ol);
+  color: var(--cr);
+}
+
+.cd em {
+  display: block;
+  font: italic 400 11px Georgia, serif;
+  color: #ffeabf;
+}
+
+.cd .bg {
+  display: inline-block;
+  margin: 6px 0 3px;
+  padding: 1px 8px;
+  background: var(--ol);
+  color: #ffc247;
+  font-size: 11px;
+  border-radius: 3px;
+}
+
+.cd small {
+  display: block;
+  font-size: 11px;
+  color: #ffe3b0;
+}
+
+.radial-plank {
+  position: relative;
+  padding: 6px 30px;
+  border: 3px solid #231009;
+  border-radius: 4px;
+  background: linear-gradient(#d9954f 0 34%, #b2703c 34% 67%, #8f5830 67%);
+  box-shadow: 0 5px 0 #231009;
+}
+
+.radial-plank:before,
+.radial-plank:after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  background: #aab2b8;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+
+.radial-plank:before {
+  left: 8px;
+}
+
+.radial-plank:after {
+  right: 8px;
+}
+
+#radial-title {
+  font-family: 'Pirata One', serif, cursive;
+  font-size: clamp(20px, 4vmin, 32px);
+  letter-spacing: 0.1em;
+  color: #fff0c8;
+  -webkit-text-stroke: 5px #231009;
+  paint-order: stroke fill;
+  text-align: center;
+  line-height: 1.1;
+}
+
+#radial-hub-desc {
+  font-family: 'Lilita One', 'Arial Black', sans-serif;
+  font-size: clamp(12px, 2.1vmin, 16px);
+  color: #fff0c8;
+  -webkit-text-stroke: 3px #231009;
+  paint-order: stroke fill;
+  text-align: center;
+  max-width: min(88vw, 560px);
+  min-height: 1.2em;
+  line-height: 1.2;
+}
+
+#radial-wheel {
+  touch-action: none;
+  overflow: visible;
+}
+
+#radial-wheel .sl {
+  cursor: pointer;
+}
+
+/* Classes compatíveis com referências legadas */
+.gta-slice-path {
+  cursor: pointer;
+}
+
+.gta-subslice-path {
+  cursor: pointer;
+}
+
+.gta-center-hub-split,
+.gta-center-hub-button {
+  pointer-events: none;
+}
+
+#order-toast {
+  opacity: 0;
+  transform: translate(-50%, 16px);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#order-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+#btn-jump {
+  position: fixed !important;
+  left: auto !important;
+  top: auto !important;
+  right: max(14px, env(safe-area-inset-right, 14px)) !important;
+  bottom: max(24px, env(safe-area-inset-bottom, 24px)) !important;
+  z-index: 40;
+}
+
+#cannon-hud { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 16px)); transform: translateX(-50%); display: none; gap: 14px; z-index: 40; pointer-events: none; }
+#cannon-hud.on { display: flex; }
+.cn-btn { position: relative; width: 84px; height: 84px; display: grid; place-items: center; align-content: center; --c: 14px; cursor: pointer; pointer-events: auto; touch-action: none; user-select: none; color: var(--ol); text-shadow: none; }
+.cn-btn b { font-size: 22px; line-height: 1; }
+.cn-stage { font-size: 10px; min-height: 12px; }
+.cn-bar { display: block; width: 60px; height: 7px; border: 2px solid var(--ol); background: #2b1a0e; }
+.cn-bar u { display: block; height: 100%; width: 0; background: #ffc247; text-decoration: none; }
+.cn-btn.cd { filter: saturate(0.4) brightness(0.85); }
+
+

@@ -1,0 +1,164 @@
+/**
+ * wind.ts — Sistema de vento (núcleo puro, sem dependências do jogo).
+ *
+ * Convenções (iguais às do updShipPhysics):
+ *  - vx, vz = velocidade do AR no mundo (para onde o vento SOPRA).
+ *  - ang    = atan2(vx, vz). Mesma convenção do `wang` (sin -> X, cos -> Z).
+ *  - Com hd = 0 o navio anda para +Z; vento com ang = 0 sopra para +Z (vento de popa).
+ *
+ * O vento tem 3 camadas:
+ *  1. Global: direção/velocidade base + oscilações lentas (viradas e calmarias).
+ *  2. Espacial: campo de rajadas que viaja com o vento (manchas de vento no mar).
+ *  3. Acoplamento com o mar: altura das ondas segue a força do vento com inércia.
+ */
+
+export interface WindConfig {
+  /** Direção base para onde o vento sopra (rad). */
+  dir: number;
+  /** Velocidade base (mesma unidade usada em updShipPhysics, ~ 4..14). */
+  speed: number;
+  /** 0..1 — intensidade das rajadas (espaciais e temporais). */
+  gustiness: number;
+  /** 0..1 — quanto a direção oscila/vira ao longo do tempo. */
+  shiftiness: number;
+  /** Variação lenta automática de direção e força. */
+  auto: boolean;
+  /** Limites de segurança. */
+  minSpeed: number;
+  maxSpeed: number;
+}
+
+export interface WindSample {
+  vx: number;
+  vz: number;
+  speed: number;
+  ang: number;
+  /** -1..1: >0 rajada (vento mais forte), <0 calmaria local. */
+  gust: number;
+}
+
+export const WIND_CFG: WindConfig = {
+  dir: 0,
+  speed: 8,
+  gustiness: 0.5,
+  shiftiness: 0.4,
+  auto: false,
+  minSpeed: 0,
+  maxSpeed: 22
+};
+
+/** Estado global do vento (lido pelo jogo). */
+export const WIND = {
+  t: 0,
+  /** Direção/velocidade globais já com oscilações (sem rajada espacial). */
+  baseAng: 0,
+  baseSpeed: 8,
+  /** Amostra no ponto do navio (último updWind). */
+  ang: 0,
+  speed: 8,
+  vx: 0,
+  vz: 0,
+  gust: 0,
+  /** Escala Beaufort (0..12) do vento no navio. */
+  beaufort: 0,
+  /** Amplitude de onda sugerida (suavizada) -> use em SEAS.amp. */
+  seaAmp: 1
+};
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+/** Campo de rajadas: padrões que são carregados pelo vento (advecção). */
+function gustField(x: number, z: number): { g: number; g2: number } {
+  const ux = Math.sin(WIND.baseAng);
+  const uz = Math.cos(WIND.baseAng);
+  const drift = WIND.baseSpeed * 0.55;
+  const ax = x - ux * drift * WIND.t;
+  const az = z - uz * drift * WIND.t;
+  const s1 = Math.sin(ax * 0.021 + az * 0.017 + 1.3);
+  const s2 = Math.sin(ax * -0.013 + az * 0.024 + 4.1);
+  const s3 = Math.sin(ax * 0.047 - az * 0.039 + 2.2);
+  const g = clamp(0.6 * s1 * s2 * 1.6 + 0.4 * s3, -1, 1);
+  const g2 = Math.sin(ax * 0.03 - az * 0.02 + 5.7);
+  return { g, g2 };
+}
+
+/** Vento em qualquer ponto do mundo (use para velas, bandeiras, partículas, NPCs). */
+export function sampleWind(x: number, z: number, out?: WindSample): WindSample {
+  const { g, g2 } = gustField(x, z);
+  const gu = WIND_CFG.gustiness;
+  const speed = clamp(WIND.baseSpeed * (1 + g * gu * 0.55), WIND_CFG.minSpeed, WIND_CFG.maxSpeed * 1.3);
+  const ang = WIND.baseAng + g2 * gu * 0.3;
+  const r = out ?? ({} as WindSample);
+  r.speed = speed;
+  r.ang = ang;
+  r.vx = Math.sin(ang) * speed;
+  r.vz = Math.cos(ang) * speed;
+  r.gust = g;
+  return r;
+}
+
+const _s = {} as WindSample;
+
+/**
+ * Chame uma vez por frame ANTES de updShipPhysics.
+ * Retorna os valores prontos para passar à física: (vwx, vwz, wang).
+ */
+export function updWind(dt: number, shipX: number, shipZ: number) {
+  WIND.t += dt;
+  const t = WIND.t;
+
+  if (WIND_CFG.auto) {
+    WIND_CFG.dir = wrap(WIND_CFG.dir + dt * 0.03 * Math.sin(t * 0.02));
+  }
+
+  // 1. Camada global: viradas e calmarias lentas
+  const sh = WIND_CFG.shiftiness;
+  const gu = WIND_CFG.gustiness;
+  const shift = (Math.sin(t * 0.043) + 0.6 * Math.sin(t * 0.117 + 2) + 0.3 * Math.sin(t * 0.29 + 4)) / 1.9;
+  const puff = (Math.sin(t * 0.29) + 0.6 * Math.sin(t * 0.71 + 1)) / 1.6;
+  const swell = WIND_CFG.auto ? 1 + 0.35 * Math.sin(t * 0.02) : 1;
+  WIND.baseAng = WIND_CFG.dir + sh * 0.45 * shift;
+  WIND.baseSpeed = clamp(WIND_CFG.speed * swell * (1 + gu * 0.22 * puff), WIND_CFG.minSpeed, WIND_CFG.maxSpeed);
+
+  // 2. Camada espacial no navio
+  sampleWind(shipX, shipZ, _s);
+  WIND.ang = _s.ang;
+  WIND.speed = _s.speed;
+  WIND.vx = _s.vx;
+  WIND.vz = _s.vz;
+  WIND.gust = _s.gust;
+  WIND.beaufort = clamp(Math.round(Math.pow(_s.speed / 0.836, 2 / 3)), 0, 12);
+
+  // 3. Mar acompanha o vento com inércia (~8 s)
+  const seaTarget = clamp(0.35 + 0.075 * WIND.baseSpeed, 0.25, 2.0);
+  WIND.seaAmp += (seaTarget - WIND.seaAmp) * (1 - Math.exp(-dt / 8));
+
+  return { vwx: WIND.vx, vwz: WIND.vz, wang: WIND.ang };
+}
+
+/** Define o vento (ang = para onde sopra, rad; speed = força). */
+export function setWind(ang: number, speed: number) {
+  WIND_CFG.dir = wrap(ang);
+  WIND_CFG.speed = clamp(speed, WIND_CFG.minSpeed, WIND_CFG.maxSpeed);
+}
+
+/** Ângulo ideal da verga redonda (x.rg.t) para o vento atual — útil p/ auto-trim e IA. */
+export function idealYardAngle(hd: number, vwx = WIND.vx, vwz = WIND.vz, maxA = 1.2): number {
+  const ch = Math.cos(hd);
+  const sh = Math.sin(hd);
+  const wlx = vwx * ch - vwz * sh;
+  const wlz = vwx * sh + vwz * ch;
+  return clamp(Math.atan2(wlx, wlz), -maxA, maxA);
+}
+
+/** Ponto de vela: ângulo do vento relativo à proa (0 = de proa, 180 = de popa). */
+export function pointOfSail(hd: number, windAng = WIND.ang) {
+  const twa = Math.abs(wrap(windAng - hd + Math.PI)) * (180 / Math.PI);
+  const name =
+    twa < 45 ? 'Zona morta (contra o vento)' :
+    twa < 70 ? 'Bolina' :
+    twa < 110 ? 'Través' :
+    twa < 150 ? 'Largo' : 'Popa';
+  return { twa, name };
+}

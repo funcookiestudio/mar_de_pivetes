@@ -1,0 +1,150 @@
+import { SKY_GLSL } from './skyShader';
+import { WAVES_GLSL } from './wavesShader';
+import { FOAM_GLSL } from './chunks/foam';
+import { SHORELINE_GLSL } from './chunks/shoreline';
+import { SHIP_WAKE_GLSL } from './chunks/shipWake';
+import { TERRAIN_SAMPLE_GLSL } from './chunks/terrainSample';
+import { SHOALING_GLSL } from './chunks/shoaling';
+
+export const oceanVertexShader = /* glsl */ `
+${WAVES_GLSL}
+${TERRAIN_SAMPLE_GLSL}
+${SHOALING_GLSL}
+
+attribute vec2 aC;
+varying vec3 vW;
+varying float vF, vN, vR;
+uniform float uF, uT;
+uniform vec2 uMeshOffset;
+
+void main() {
+  vec2 worldPos = position.xz + uMeshOffset;
+  vec2 worldCentroid = aC + uMeshOffset;
+
+  vec3 d, dc, dl;
+  float J, Jc, Jl;
+  waves(worldPos, uT, d, J);
+  waves(worldCentroid, uT, dc, Jc);
+  waves(worldCentroid, uT - 1.4, dl, Jl);
+
+  float sV = shoalAt(worldPos);
+  float sC = shoalAt(worldCentroid);
+  d *= sV;   J  = mix(1.0, J,  sV);
+  dc *= sC;  Jc = mix(1.0, Jc, sC);
+  dl *= sC;  Jl = mix(1.0, Jl, sC);
+
+  vec3 p = vec3(worldPos.x + d.x, d.y, worldPos.y + d.z);
+
+  vW = p;
+
+  float hn = clamp(dc.y / (3.6 * uH + 0.001) * 0.5 + 0.5, 0.0, 1.0);
+  float r = hash(worldCentroid);
+  float f = smoothstep(0.72, 0.32, Jc) * smoothstep(0.3, 0.72, hn + (r - 0.5) * 0.35);
+  float tr = smoothstep(0.62, 0.28, Jl) * 0.6 * step(0.4, r);
+
+  vF = clamp(max(f, tr) * uF * 1.35, 0.0, 1.0);
+  vN = hn;
+  vR = r;
+
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}
+`;
+
+export const oceanFragmentShader = /* glsl */ `
+${SKY_GLSL}
+${SHIP_WAKE_GLSL}
+${SHORELINE_GLSL}
+${FOAM_GLSL}
+
+varying vec3 vW;
+varying float vF, vN, vR;
+uniform vec3 uDeep, uShal, uMoonC;
+uniform float uLit;
+
+void main() {
+  // Coordenadas locais do fragmento no sistema de referência do navio
+  vec3 loc = toShipLocal(vW);
+  float keelB, sheerS;
+  float hw = getHullHalfWidthAt(loc.z, loc.y, keelB, sheerS);
+
+  // Blindagem estanque cirúrgica: descarta a água dentro do volume fechado do casco
+  if (shouldDiscardInsideHull(loc, hw, keelB, sheerS)) {
+    discard;
+  }
+
+  // Normais facetadas flat low-poly calculadas a partir das derivadas de tela
+  vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
+  if (N.y < 0.0) N = -N;
+
+  vec3 V = normalize(cameraPosition - vW);
+  vec3 L = uSunD;
+  vec3 Lm = uMoonD;
+
+  float su = smoothstep(-0.03, 0.05, L.y);
+  float mu = smoothstep(-0.03, 0.05, Lm.y);
+  float ndl = max(dot(N, L), 0.0) * su;
+  float ndm = max(dot(N, Lm), 0.0) * mu;
+
+  // Fresnel para reflexão do céu
+  float fr = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  vec3 R = reflect(-V, N);
+  R.y = abs(R.y);
+
+  // Cor base da água (profunda vs crista de onda)
+  vec3 body = mix(uDeep, uShal, smoothstep(0.15, 0.95, vN));
+
+  // Modulação de cor em águas rasas costeiras via heightmap (turquesa de recife e esmeralda)
+  float waterDepth = computeWaterDepth(vW);
+  body = applyShallowWaterColor(body, waterDepth, uLit, su);
+
+  body = body * ((0.45 + 0.7 * ndl) * uLit + 0.05) + uMoonC * ndm * 0.22;
+
+  // Subsurface scattering sutil
+  float sss = pow(max(dot(normalize(L + N * 0.35), -V), 0.0), 3.0) * smoothstep(0.45, 1.0, vN) * su;
+  body += vec3(0.05, 0.55, 0.45) * sss * 0.7 * uLit;
+
+  // Sombras orgânicas de nuvens deslizando suavemente pela superfície do mar com o vento
+  vec2 cloudCoord = (vW.xz + vec2(uT * 5.2, uT * 2.8)) * 0.0032;
+  float cN1 = sin(cloudCoord.x * 2.2 + sin(cloudCoord.y * 1.8));
+  float cN2 = cos(cloudCoord.y * 2.4 + cos(cloudCoord.x * 1.5));
+  float cloudDensity = smoothstep(0.20, 0.80, cN1 * cN2 * 0.5 + 0.5);
+  float cloudShadow = mix(1.0, 0.68, cloudDensity * uLit * su);
+  body *= cloudShadow;
+
+  vec3 c = mix(body, sky(R), fr);
+
+  // Brilho especular do Sol e da Lua (com atenuação sutil sob sombra de nuvem)
+  float specOcclusion = mix(1.0, 0.45, cloudDensity * su);
+  float nh = max(dot(N, normalize(L + V)), 0.0);
+  float nm = max(dot(N, normalize(Lm + V)), 0.0);
+  c += uSunC * su * (pow(nh, 260.0) * 2.2 + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, 220.0) * 3.0;
+
+  // Variação de ruído por polígono
+  c *= 0.93 + 0.14 * vR;
+
+  // 1. Espuma de contato do casco na linha d'água (navio parado e navegando)
+  float contactFoam = computeHullContactFoam(loc, hw, keelB, sheerS, uT);
+  contactFoam *= 1.0 - 0.5 * clamp(uShipSpeed / 6.0, 0.0, 1.0);
+
+  // 2. Rastro de esteira contínuo e unificado da proa à popa (apenas em movimento)
+  float wakeFoam = computeShipWakeFoam(loc, hw, uShipSpeed, uT);
+
+  // 3. Espuma sutil e minimalista do jogador na água (parado e nadando)
+  float playerFoam = computePlayerWaterFoam(vW, uT);
+
+  // 4. Espuma de praia e arrebentação costeira em águas rasas
+  float shorelineFoam = computeShorelineFoam(vW, uT);
+
+  // Espuma total unificada (ondas naturais + contato de casco + esteira + nadador + arrebentação)
+  float totalFoam = vF + contactFoam + wakeFoam + playerFoam + shorelineFoam;
+
+  // Aplicação da coloração e iluminação do chunk unificado de espuma
+  c = applyUnifiedFoam(c, totalFoam, N, L, Lm, uSunC, uMoonC, uLit, su, mu, ndl, ndm);
+
+  // Neblina de distância em direção ao horizonte
+  float d = distance(cameraPosition, vW);
+  c = mix(c, uHor, 1.0 - exp(-d * d * 0.0000185));
+
+  gl_FragColor = vec4(c, 1.0);
+}
+`;

@@ -1,0 +1,937 @@
+import * as THREE from 'three';
+import { clamp, D2 } from '../core/math';
+import { HM, AN, LD } from '../core/state';
+
+const T = THREE;
+
+export interface InteractionPoint {
+  t: 'rot' | 'hoist' | 'anchor' | 'helm' | 'ladder' | 'lantern';
+  rg?: any;
+  k?: number;
+  sail?: any;
+  pos: THREE.Vector3;
+  label: string;
+  index?: number;
+  s?: number;
+}
+
+export interface LanternItem {
+  light: THREE.PointLight;
+  mat: THREE.MeshStandardMaterial;
+  on: boolean;
+  index: number;
+  pos: THREE.Vector3;
+}
+
+export interface SailObject {
+  name: string;
+  d: number;
+  t: number;
+  rg: any;
+  rop: any[];
+  hr: any;
+  sq: number;
+  ar: number;
+  ps: number;
+  pt: number;
+  fl: number;
+  tan?: number;
+  tanTarget?: number;
+  gl: { o: any; t: string; k: number }[];
+  upd: (tt: number, wd: number, fs: number, tan?: number) => void;
+}
+
+export interface RigObject {
+  name: string;
+  z: number;
+  piv: THREE.Group | null;
+  a: number;
+  t: number;
+  lim: number;
+  ri?: number;
+}
+
+export interface LadderObject {
+  side: number;
+  xRail: number;
+  topY: number;
+  botY: number;
+  nR: number;
+  zOffsets: number[];
+  ropeSegs: { zz: number; segs: any[] }[];
+  rungs: any[];
+  LZ: number;
+  swingX: number;
+  swingZ: number;
+  velX: number;
+  velZ: number;
+  waveX: number;
+  waveZ: number;
+  unroll: number;
+  getPt: (t: number, zz: number) => THREE.Vector3;
+  upd: (dt: number, tt: number, roll: number, pitch: number, svx: number, svz: number, wx: number, wz: number) => void;
+}
+
+// Navio pirata procedural estilizado low-poly
+export const SH = (() => {
+  const mats: THREE.Material[] = [];
+  const ship = new T.Group();
+  const inter: InteractionPoint[] = [];
+
+  const M = (c: string, o: any = {}) => {
+    const m = new T.MeshStandardMaterial(
+      Object.assign({ color: c, flatShading: true, roughness: 0.9, metalness: 0, side: T.DoubleSide }, o)
+    );
+    mats.push(m);
+    return m;
+  };
+
+  const wood = M('#6d4325');
+  const dark = M('#3a2413');
+  const gold = M('#dcab3b', { roughness: 0.6 });
+  const iron = M('#2b2e35', { roughness: 0.6 });
+  const rp = M('#cdb68a');
+  const sailM = M('#f0e4c6');
+  const blk = M('#17171b');
+  const wht = M('#f1ece0');
+  const vc = M('#ffffff', { vertexColors: true });
+  const winMat = M('#251b14', { roughness: 0.5 });
+  const glow = M('#ffd36a', { emissive: '#ffb43a', emissiveIntensity: 0.9 });
+
+  const add = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, p: THREE.Object3D = ship) => {
+    const o = new T.Mesh(g, m);
+    o.position.set(x, y, z);
+    o.castShadow = true;
+    o.receiveShadow = true;
+    p.add(o);
+    return o;
+  };
+
+  const box = (w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0, p: THREE.Object3D = ship) =>
+    add(new T.BoxGeometry(w, h, d), m, x, y, z, p);
+
+  const cyl = (a: number, b: number, h: number, s: number, m: THREE.Material, x = 0, y = 0, z = 0, p: THREE.Object3D = ship) =>
+    add(new T.CylinderGeometry(a, b, h, s), m, x, y, z, p);
+
+  const rope = (a: number[], b: number[], r = 0.03, m = rp, s = 5, sag = 0) => {
+    const A = new T.Vector3(...a as [number, number, number]);
+    const B2 = new T.Vector3(...b as [number, number, number]);
+    const c = A.clone().lerp(B2, 0.5);
+    c.y -= sag;
+    return add(
+      new T.TubeGeometry(
+        sag ? new T.QuadraticBezierCurve3(A, c, B2) : new T.LineCurve3(A, B2),
+        sag ? 10 : 1,
+        r,
+        s,
+        false
+      ),
+      m
+    );
+  };
+
+  const lp = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
+
+  const own = (o: any) => {
+    o.material = o.material.clone();
+    mats.push(o.material);
+    return o;
+  };
+  const G = (o: any, t: string) => ({ o, t, k: 0 });
+
+  /* Casco: estações ao longo do comprimento (popa -> proa) */
+  const N = 10, K = 6;
+  const W = [1.5, 1.9, 2.1, 2.2, 2.2, 2.1, 1.85, 1.4, 0.9, 0.4, 0];
+  const B = [-0.8, -1.1, -1.3, -1.35, -1.35, -1.3, -1.2, -1, -0.7, -0.3, 0.1];
+  const S = [2.5, 2.2, 1.9, 1.6, 1.1, 0.95, 0.95, 1.2, 1.5, 1.8, 2.1];
+
+  const Z = (i: number) => -6 + 1.2 * i;
+  const hx = (i: number, u: number) => W[i] * (0.2 + 0.8 * Math.pow(u, 0.6));
+  const hy = (i: number, u: number) => B[i] + (S[i] - B[i]) * u;
+  const L = (a: number[], z: number) => {
+    const f = (z + 6) / 1.2, i = Math.min(N - 1, Math.floor(f)), t = f - i;
+    return a[i] * (1 - t) + a[i + 1] * t;
+  };
+  const edge = (z: number, y: number) => {
+    const u = Math.max(0, Math.min(1, (y - L(B, z)) / (L(S, z) - L(B, z))));
+    return L(W, z) * (0.2 + 0.8 * Math.pow(u, 0.6));
+  };
+
+  const Bd = () => {
+    const p: number[] = [], c: number[] = [];
+    return {
+      q(a: number[], b: number[], d: number[], e: number[], col: string, l = 0) {
+        const k = new T.Color(col).offsetHSL(0, 0, l);
+        [a, b, d, a, d, e].forEach((v) => {
+          p.push(...v);
+          c.push(k.r, k.g, k.b);
+        });
+      },
+      mesh() {
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+        g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+        g.computeVertexNormals();
+        return add(g, vc);
+      }
+    };
+  };
+
+  const HullBuilder = Bd();
+  const bc = ['#7a4a28', '#8d5a33', '#7a4a28', '#8d5a33', '#a63530', '#3f2616'];
+  for (let i = 0; i < N; i++) {
+    for (let k = 0; k < K; k++) {
+      for (const s of [1, -1]) {
+        const a = k / K, b = (k + 1) / K;
+        HullBuilder.q(
+          [s * hx(i, a), hy(i, a), Z(i)],
+          [s * hx(i + 1, a), hy(i + 1, a), Z(i + 1)],
+          [s * hx(i + 1, b), hy(i + 1, b), Z(i + 1)],
+          [s * hx(i, b), hy(i, b), Z(i)],
+          bc[k],
+          ((i + k) % 3) * 0.012
+        );
+      }
+    }
+  }
+
+  for (let i = 0; i < N; i++) {
+    HullBuilder.q(
+      [-hx(i, 0), B[i], Z(i)],
+      [hx(i, 0), B[i], Z(i)],
+      [hx(i + 1, 0), B[i + 1], Z(i + 1)],
+      [-hx(i + 1, 0), B[i + 1], Z(i + 1)],
+      '#33200f'
+    );
+  }
+
+  for (let k = 0; k < K; k++) {
+    const a = k / K, b = (k + 1) / K;
+    HullBuilder.q(
+      [-hx(0, a), hy(0, a), -6],
+      [hx(0, a), hy(0, a), -6],
+      [hx(0, b), hy(0, b), -6],
+      [-hx(0, b), hy(0, b), -6],
+      k === 4 ? '#a63530' : '#654023',
+      (k % 2) * 0.02
+    );
+  }
+  HullBuilder.mesh();
+
+  for (const s of [1, -1]) {
+    for (let i = 0; i < N; i++) {
+      rope([s * hx(i, 1), S[i] + 0.03, Z(i)], [s * hx(i + 1, 1), S[i + 1] + 0.03, Z(i + 1)], 0.07, dark);
+    }
+  }
+  rope([-hx(0, 1), S[0] + 0.03, -6], [hx(0, 1), S[0] + 0.03, -6], 0.07, dark);
+
+  /* Conveses de tábuas: convés principal e castelo de popa */
+  const deck = (y: number, i0: number, i1: number) => {
+    const D = Bd(), n = 8;
+    const h = (j: number) => hx(j, Math.max(0, Math.min(1, (y - B[j]) / (S[j] - B[j])))) * 0.985;
+    for (let i = i0; i < i1; i++) {
+      for (let m = 0; m < n; m++) {
+        const f = -1 + (2 * m) / n, g = -1 + (2 * (m + 1)) / n, a = h(i), b = h(i + 1);
+        D.q(
+          [a * f, y, Z(i)],
+          [b * f, y, Z(i + 1)],
+          [b * g, y, Z(i + 1)],
+          [a * g, y, Z(i)],
+          m % 2 ? '#c99b60' : '#b98a52',
+          ((i + m) % 3) * 0.015
+        );
+      }
+    }
+    D.mesh();
+  };
+
+  deck(0.35, 0, N);
+  deck(1.2, 0, 3);
+  box(3.3, 0.85, 0.12, wood, 0, 0.775, Z(3));
+  for (const s of [1, -1]) {
+    for (let k = 0; k < 3; k++) {
+      box(0.9, 0.28 * (k + 1), 0.3, wood, s * 0.9, 0.35 + 0.14 * (k + 1), Z(3) + 0.9 - 0.3 * k);
+    }
+  }
+  box(1.2, 0.12, 1.2, dark, 0, 0.41, -0.9);
+  box(1.2, 0.04, 0.12, wood, 0, 0.49, -0.9);
+  box(0.12, 0.04, 1.2, wood, 0, 0.49, -0.9);
+
+  /* Popa: janelas, frisos, leme, lanternas e timão */
+  for (const x of [-0.95, 0, 0.95]) box(0.5, 0.5, 0.1, winMat, x, 1.6, -6.02);
+  box(2.6, 0.12, 0.14, gold, 0, 2.2, -6.04);
+  box(2.2, 0.12, 0.14, gold, 0, 1.1, -6.04);
+  box(0.14, 1.7, 0.55, dark, 0, -0.35, -6.3);
+
+  const lanterns: LanternItem[] = [];
+  const addLantern = (lx: number, ly: number, lz: number, s: number, nameSuffix: string) => {
+    const idx = lanterns.length;
+    box(0.16, 0.02, 0.16, iron, lx, ly - 0.17, lz, ship);
+    cyl(0.14, 0.08, 0.06, 6, gold, lx, ly - 0.14, lz, ship);
+    cyl(0.12, 0.12, 0.02, 6, iron, lx, ly - 0.10, lz, ship);
+
+    const lanternGlow = glow.clone() as THREE.MeshStandardMaterial;
+    mats.push(lanternGlow);
+    box(0.16, 0.24, 0.16, lanternGlow, lx, ly, lz, ship);
+
+    cyl(0.12, 0.12, 0.02, 6, iron, lx, ly + 0.12, lz, ship);
+    cyl(0, 0.14, 0.12, 6, gold, lx, ly + 0.18, lz, ship);
+    add(new T.SphereGeometry(0.04, 4, 4), gold, lx, ly + 0.25, lz, ship);
+
+    const l = new T.PointLight(0xffaa44, 0, 14); // Começa apagada por padrão
+    l.position.set(lx, ly, lz);
+    ship.add(l);
+
+    lanterns.push({
+      light: l,
+      mat: lanternGlow,
+      on: false,
+      index: idx,
+      pos: new T.Vector3(lx, ly, lz)
+    });
+
+    inter.push({
+      t: 'lantern',
+      index: idx,
+      pos: new T.Vector3(lx, ly, lz),
+      label: 'Lanterna ' + nameSuffix
+    });
+  };
+
+  for (const s of [1, -1]) {
+    const sideName = s > 0 ? 'Estibordo' : 'Bombordo';
+    addLantern(s * 1.42, 2.66, -5.9, s, 'Popa (' + sideName + ')');
+    addLantern(s * 1.82, 1.11, 1.2, s, 'Lateral (' + sideName + ')');
+  }
+
+  const wh = new T.Group();
+  const whm: any[] = [];
+  wh.position.set(0, 2.05, -4.12);
+  ship.add(wh);
+
+  box(0.32, 0.95, 0.22, dark, 0, 1.68, -3.85);
+  cyl(0.07, 0.07, 0.32, 8, iron, 0, 2.05, -3.98).rotation.x = Math.PI / 2;
+  whm.push(own(add(new T.TorusGeometry(0.5, 0.06, 4, 12), wood, 0, 0, 0, wh)));
+  const hub = own(cyl(0.12, 0.12, 0.2, 8, gold, 0, 0, 0, wh));
+  hub.rotation.x = Math.PI / 2;
+  whm.push(hub);
+  for (let k = 0; k < 4; k++) {
+    const sp = own(box(0.07, 1.4, 0.07, wood, 0, 0, 0, wh));
+    sp.rotation.z = (k * Math.PI) / 4;
+    whm.push(sp);
+  }
+
+  /* Mastros: dois segmentos afilados, anéis de ferro, calcês e ponteira */
+  const masts = [
+    [0.2, 10, 0.24, 0.35],
+    [-3.3, 6.4, 0.17, 1.2]
+  ];
+  masts.forEach(([z, h, r, y0]) => {
+    cyl(r * 0.78, r, h * 0.62, 10, wood, 0, y0 + h * 0.31, z);
+    cyl(r * 0.45, r * 0.78, h * 0.42, 8, wood, 0, y0 + h * 0.79, z);
+    for (const t of [0.1, 0.3, 0.5]) {
+      add(new T.TorusGeometry(r * (1 - 0.35 * t) + 0.02, 0.025, 4, 10), iron, 0, y0 + h * t, z).rotation.x = Math.PI / 2;
+    }
+    add(new T.TorusGeometry(r * 0.74, 0.035, 4, 10), gold, 0, y0 + h * 0.62, z).rotation.x = Math.PI / 2;
+    box(r * 3.4, 0.1, r * 3.4, dark, 0, y0 + h * 0.62, z);
+    add(new T.IcosahedronGeometry(r * 0.5, 0), gold, 0, y0 + h + 0.05, z);
+  });
+
+  /* Sistema de velas: içar (d), rotacionar, cordas dinâmicas */
+  const sails: SailObject[] = [];
+  const rigs: RigObject[] = [];
+  const NX = 18, NY = 12;
+  const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+  const gR = M('#d9b24a', { roughness: 0.7 });
+  const rR = M('#52321b', { roughness: 0.7 });
+
+  const grid = (nx: number, ny: number) => {
+    const g = new T.PlaneGeometry(1, 1, nx, ny);
+    const uv = g.attributes.uv;
+    const n = uv.count;
+    const c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const u = uv.getX(i);
+      const t = 1 - uv.getY(i);
+      let k = 0.94 + 0.06 * (Math.floor(u * 6) % 2) - 0.12 * t;
+      if (Math.abs(t - 0.33) < 0.03 || Math.abs(t - 0.66) < 0.03) k -= 0.07;
+      c.set([0.97 * k, 0.92 * k, 0.8 * k], i * 3);
+    }
+    g.setAttribute('color', new T.BufferAttribute(c, 3));
+    return g;
+  };
+
+  const dr = (r: number, m?: THREE.Material) => {
+    const o = add(new T.CylinderGeometry(r, r, 1, 4), m || rp);
+    o.frustumCulled = false;
+    return o;
+  };
+
+  const setR = (o: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) => {
+    const d = b.clone().sub(a);
+    const l = d.length() || 0.001;
+    o.position.copy(a).addScaledVector(d, 0.5);
+    o.scale.y = l;
+    o.quaternion.setFromUnitVectors(V(0, 1, 0), d.divideScalar(l));
+  };
+
+  const rc: Record<string, THREE.Vector3> = {};
+  const rail = (k: number, q: number) => {
+    const key = k + ':' + q.toFixed(2);
+    if (!rc[key]) {
+      const y = L(S, q) + 0.05;
+      const x = k * edge(q, y - 0.05);
+      box(0.2, 0.1, 0.14, iron, x, y, q);
+      rc[key] = V(x, y + 0.06, q);
+    }
+    return rc[key];
+  };
+
+  const rig = (name: string, z: number, lim: number, grp: number) => {
+    const piv = grp ? new T.Group() : null;
+    if (piv) {
+      piv.position.set(0, 0, z);
+      ship.add(piv);
+    }
+    const r: RigObject = { name, z, piv, a: 0, t: 0, lim: lim * D2 };
+    rigs.push(r);
+    return r;
+  };
+
+  const sq = (name: string, rg: RigObject, y: number, w: number, h: number, top: number, yb: number, ix: number) => {
+    if (!rg.ri) {
+      rg.ri = 1;
+      [1, -1].forEach((k) =>
+        inter.push({ t: 'rot', rg, k, pos: rail(k, rg.z - 2.2), label: 'Braço · mastro ' + rg.name })
+      );
+    }
+    const z = rg.z, P2 = rg.piv || ship;
+    const g = grid(NX, NY);
+    const p = g.attributes.position;
+    const uv = g.attributes.uv;
+    const n = p.count;
+    const m = add(g, M('#ffffff', { vertexColors: true, flatShading: false }), 0, 0, 0.3, P2);
+    const hl = w / 2 + 0.4;
+    m.frustumCulled = false;
+
+    [1, -1].forEach((k) => {
+      cyl(0.1, 0.05, hl, 8, wood, (k * hl) / 2, y, 0.3, P2).rotation.z = (k * Math.PI) / 2;
+      box(0.16, 0.16, 0.16, gold, k * hl, y, 0.3, P2);
+    });
+    box(0.22, 0.22, 0.4, dark, 0, y, 0.14, P2);
+
+    const bun = add(new T.CylinderGeometry(1, 1, 1, 10), sailM, 0, y, 0.46, P2);
+    bun.rotation.z = Math.PI / 2;
+
+    const mt = Math.min(top, y + 1.5);
+    const bk = V(0, Math.min(top - 0.05, y + 1.1), z);
+    const cx = [-0.45, 0, 0.45][ix];
+    box(0.14, 0.14, 0.14, iron, 0, bk.y, z + 0.26);
+
+    if (ix === 0) {
+      box(1.15, 0.06, 0.22, dark, 0, 1.25, z - 0.28);
+    }
+    box(0.05, 0.18, 0.05, iron, cx, 1.34, z - 0.30);
+    box(1.15, 0.06, 0.22, dark, 0, bk.y - 0.4, z - 0.28);
+    box(0.04, 0.04, 0.06, iron, cx, bk.y - 0.4, z - 0.26);
+    add(new T.TorusGeometry(0.04, 0.012, 4, 8), gold, cx, bk.y - 0.4, z - 0.30).rotation.x = Math.PI / 2;
+
+    const hs = own(dr(0.02, gR));
+    setR(hs, V(0, bk.y, z + 0.05), V(cx, bk.y - 0.4, z - 0.30));
+
+    const hsBot = own(dr(0.02, gR));
+    setR(hsBot, V(cx, bk.y - 0.4, z - 0.30), V(cx, 1.34, z - 0.30));
+
+    const LF = [dr(0.022), dr(0.022)];
+    const BR = ix === 0 ? [own(dr(0.026, rR)), own(dr(0.026, rR))] : [];
+    const CL = [own(dr(0.022, gR)), own(dr(0.022, gR))];
+    const SS = [dr(0.03), dr(0.03)];
+    const BU = own(dr(0.022, gR));
+    const HY = own(dr(0.02, gR));
+
+    const so: SailObject = {
+      name,
+      d: 0,
+      t: 0,
+      rg,
+      rop: BR,
+      hr: hs,
+      sq: 1,
+      ar: w * h * 0.9,
+      ps: 0,
+      pt: 0,
+      fl: 0.1,
+      gl: [
+        G(m, 's'),
+        G(hs, 'h'),
+        G(hsBot, 'h'),
+        G(BU, 'h'),
+        G(HY, 'h'),
+        ...CL.map((o) => G(o, 'h')),
+        ...BR.map((o) => G(o, 'r'))
+      ],
+      upd(tt: number, wd: number, fs: number, tan = 0) {
+        const d = this.d;
+        const a = rg.a;
+        const c = Math.cos(a);
+        const s2 = Math.sin(a);
+        const W2 = (x: number, yl: number, zl: number) => V(x * c + zl * s2, yl, -x * s2 + zl * c + z);
+        const hh = Math.max(0.001, h * d);
+
+        const isInflated = Math.abs(wd) > 0.35;
+        const billowBoost = isInflated ? 1.0 + (Math.abs(wd) - 0.35) * 0.9 : 0.4 + 0.6 * Math.abs(wd);
+        const bl = Math.sign(wd || 1) * (0.12 * w) * Math.pow(d, 0.72) * billowBoost;
+        const fa = (0.012 + 0.06 * fs) * Math.min(1, d * 1.5);
+        const ph = z * 1.7 + y;
+        const on = d > 0.015;
+
+        m.visible = on;
+        [BU, ...CL, ...SS].forEach((o) => (o.visible = on));
+
+        for (let i = 0; i < n; i++) {
+          const u = uv.getX(i);
+          const t = 1 - uv.getY(i);
+          const uShifted = clamp(u - tan * 0.07 * (1 - t * 0.4), 0, 1);
+          const belly = Math.sin(Math.PI * uShifted) * Math.sin(Math.PI * (0.04 + 0.88 * t)) * (0.35 + 0.85 * Math.pow(t, 0.65));
+          const widthPull = 1 - 0.04 * Math.pow(belly, 1.4);
+          const vx = (u - 0.5) * w * (0.8 + 0.2 * t) * widthPull;
+          const flutter = fa * t * Math.sin(u * 9 + t * 6 - tt * 3.4 + ph);
+          let vz = bl * belly + flutter;
+
+          const rCol = 0.22 * (1 - 0.3 * t);
+          const zRel = vz + 0.3;
+          if (Math.abs(vx) < rCol) {
+            const zLimit = Math.sqrt(Math.max(0, rCol * rCol - vx * vx));
+            if (zRel < zLimit) {
+              vz = zLimit - 0.3;
+            }
+          }
+          p.setXYZ(i, vx, y - t * hh, vz);
+        }
+        p.needsUpdate = true;
+        g.computeVertexNormals();
+
+        const rr = 0.09 + ((0.11 * (1 - d) * h) / 1.5);
+        bun.visible = d < 0.985;
+        bun.scale.set(rr, w * 0.88, rr);
+        bun.position.y = y - rr * 0.7;
+
+        const yc = W2(0, y, 0.3);
+        const ib = n - 1 - NX / 2;
+
+        [1, -1].forEach((k, j) => {
+          const i = k > 0 ? n - 1 : n - 1 - NX;
+          const cr = W2(p.getX(i), p.getY(i), p.getZ(i) + 0.3);
+          setR(LF[j], W2(k * (hl - 0.1), y, 0.3), V(0, mt, z));
+          if (BR[j]) setR(BR[j], W2(k * hl, y, 0.3), rail(k, z - 2.2));
+          setR(CL[j], cr, W2(k * (hl - 0.7), y, 0.3));
+          setR(SS[j], cr, rail(k, z - 0.6));
+        });
+
+        setR(BU, W2(p.getX(ib), p.getY(ib), p.getZ(ib) + 0.3), yc);
+        setR(HY, yc, bk);
+      }
+    };
+
+    sails.push(so);
+    inter.push({ t: 'hoist', sail: so, pos: V(cx, 1.34, z - 0.30), label: 'Talha · ' + name });
+  };
+
+  const tr = (name: string, rg: RigObject, tk: number[], hd: number[], cw: number[], ph: number, o: any) => {
+    if (!rg.ri) {
+      rg.ri = 1;
+      [1, -1].forEach((k) =>
+        inter.push({ t: 'rot', rg, k, pos: rail(k, o.az), label: 'Escota · ' + rg.name })
+      );
+    }
+    const g = grid(14, 14);
+    const p = g.attributes.position;
+    const uv = g.attributes.uv;
+    const n = p.count;
+    const m = add(g, M('#ffffff', { vertexColors: true, flatShading: false }));
+    m.frustumCulled = false;
+
+    const a = V(tk[0], tk[1], tk[2]);
+    const mastTop = o.mastTop ? V(o.mastTop[0], o.mastTop[1], o.mastTop[2]) : V(o.bk[0], o.bk[1], o.bk[2]);
+    const bk = V(o.bk[0], o.bk[1], o.bk[2]);
+
+    if (o.mastTop) {
+      const tStay = (a.z - bk.z) / (a.z - mastTop.z);
+      bk.copy(a).lerp(mastTop, tStay);
+    }
+
+    const hF = o.mastTop ? bk.clone() : V(hd[0], hd[1], hd[2]);
+    const cF = V(cw[0], cw[1], cw[2]);
+    const h2 = V(), c2 = V(), cb = V(), Lp = V(), Rp = V();
+
+    const SS = [1, -1].map(() => own(dr(0.026, rR)));
+    const HY = own(dr(0.028, rp));
+    const BM = o.boom ? dr(0.065, wood) : null;
+    const GR = [0.2, 0.45, 0.7, 0.9].map(() => own(add(new T.TorusGeometry(0.045, 0.012, 4, 8), iron)));
+    const bun = own(dr(0.06, sailM));
+
+    box(0.14, 0.14, 0.14, iron, bk.x, bk.y, bk.z);
+    box(0.18, 0.1, 0.12, iron, ...o.ck as [number, number, number]);
+    const hs = own(dr(0.02, gR));
+    setR(hs, bk, V(o.ck[0], o.ck[1], o.ck[2]));
+
+    const so: SailObject = {
+      name,
+      d: 0,
+      t: 0,
+      rg,
+      rop: SS,
+      hr: hs,
+      sq: 0,
+      ar: 0.5 * V().crossVectors(hF.clone().sub(a), cF.clone().sub(a)).length(),
+      ps: 0,
+      pt: 0,
+      fl: 0.1,
+      gl: [
+        G(m, 's'),
+        G(bun, 's'),
+        G(hs, 'h'),
+        G(HY, 'h'),
+        ...GR.map((obj) => G(obj, 'h')),
+        ...SS.map((obj) => G(obj, 'r'))
+      ],
+      upd(tt: number, wd: number, fs: number) {
+        const d = this.d;
+        const isInflated = Math.abs(wd) > 0.4;
+        const billowBoost = isInflated ? 1.0 + (Math.abs(wd) - 0.4) * 0.8 : 0.5 + 0.6 * Math.abs(wd);
+        const bl = Math.sign(wd || 1) * 0.675 * Math.pow(d, 0.7) * billowBoost;
+        const fa = (0.015 + 0.05 * fs) * Math.min(1, d * 1.5);
+        const cs = Math.cos(rg.a);
+        const sn = Math.sin(rg.a);
+        const on = d > 0.015;
+
+        const dx = cF.x - a.x, dz = cF.z - a.z;
+        cb.set(a.x + dx * cs - dz * sn, cF.y, a.z + dx * sn + dz * cs);
+
+        if (!o.boom) {
+          const yBowsprit = a.y - (a.z - cb.z) * 0.39 + 0.14;
+          cb.y = cF.y * d + yBowsprit * (1 - d);
+        }
+
+        h2.copy(a).lerp(hF, d);
+        c2.copy(cb);
+        m.visible = on;
+        SS.forEach((r) => (r.visible = true));
+        HY.visible = true;
+        setR(HY, a, mastTop);
+
+        const rr = 0.025 + 0.055 * (1 - d);
+        bun.visible = d < 0.985;
+        setR(bun, a, cb);
+        bun.scale.x = rr / 0.06;
+        bun.scale.z = rr / 0.06;
+
+        GR.forEach((ring, idx) => {
+          const tf = [0.2, 0.45, 0.7, 0.9][idx];
+          ring.visible = true;
+          ring.position.copy(a).lerp(h2, tf);
+          ring.rotation.x = Math.PI / 2;
+        });
+
+        for (let i = 0; i < n; i++) {
+          const u = uv.getX(i);
+          const t = uv.getY(i);
+          Lp.copy(a).lerp(h2, t);
+          Rp.copy(c2).lerp(h2, t);
+          Lp.lerp(Rp, u);
+          const belly = Math.sin(Math.PI * u) * Math.sin(Math.PI * (0.08 + 0.84 * t));
+          const flutter = fa * u * Math.sin(u * 8 + t * 5 - tt * 3.6 + ph);
+          p.setXYZ(i, Lp.x + bl * belly + flutter, Lp.y, Lp.z);
+        }
+        p.needsUpdate = true;
+        g.computeVertexNormals();
+
+        [1, -1].forEach((k, j) => setR(SS[j], c2, rail(k, o.az)));
+        if (BM) setR(BM, a, cb);
+      }
+    };
+
+    sails.push(so);
+    inter.push({ t: 'hoist', sail: so, pos: V(o.ck[0], o.ck[1], o.ck[2]), label: 'Talha · ' + name });
+  };
+
+  const rM = rig('Principal', 0.2, 60, 1);
+  const rZ = rig('Mezena', -3.3, 32, 0);
+  const rJ = rig('Bujarrona', 0, 25, 0);
+
+  tr('Bujarrona', rJ, [0, 3.1, 9], [0, 7.1, 3.9], [0, 3.2, 5.9], 0, {
+    bk: [0, 7.1, 3.9],
+    ck: [0, 1.48, 4.7],
+    az: 4.7,
+    mastTop: [0, 9.8, 0.2]
+  });
+
+  box(1.68, 0.07, 0.18, dark, 0, 1.48, 4.7);
+  box(0.08, 0.75, 0.08, wood, -0.72, 1.10, 4.7);
+  box(0.08, 0.75, 0.08, wood, 0.72, 1.10, 4.7);
+  box(0.05, 0.16, 0.05, iron, 0, 1.57, 4.7);
+  box(0.04, 0.04, 0.06, iron, 0, 1.48, 4.7);
+  add(new T.TorusGeometry(0.04, 0.012, 4, 8), gold, 0, 1.48, 4.7).rotation.x = Math.PI / 2;
+
+  sq('Grande', rM, 5.1, 6.2, 2.9, 10.3, 0.35, 0);
+  sq('Gávea', rM, 7.9, 4.8, 2.3, 10.3, 0.35, 1);
+  sq('Joanete', rM, 9.6, 3.2, 1.2, 10.3, 0.35, 2);
+
+  box(0.95, 0.06, 0.20, dark, 0, 2.02, -3.52);
+  box(0.08, 0.82, 0.08, wood, -0.38, 1.61, -3.52);
+  box(0.08, 0.82, 0.08, wood, 0.38, 1.61, -3.52);
+  for (const px of [-0.28, 0, 0.28]) box(0.04, 0.16, 0.04, iron, px, 2.11, -3.52);
+  box(0.04, 0.04, 0.06, iron, 0.42, 2.02, -3.50);
+  add(new T.TorusGeometry(0.04, 0.012, 4, 8), gold, 0.42, 2.02, -3.52).rotation.x = Math.PI / 2;
+
+  tr('Mezena', rZ, [0, 3.4, -3.45], [0, 7.2, -3.45], [0, 3.4, -5.2], 1.3, {
+    bk: [0, 7.6, -3.3],
+    ck: [0.42, 2.02, -3.52],
+    az: -5,
+    boom: 1
+  });
+
+  rope([0, 1.6, 5.2], [0, 3.1, 9.3], 0.13, wood, 6);
+  box(0.36, 0.32, 0.45, dark, 0, 1.48, 5.25);
+  add(new T.TorusGeometry(0.2, 0.04, 4, 10), iron, 0, 1.62, 5.25).rotation.x = Math.PI / 2;
+  add(new T.TorusGeometry(0.16, 0.035, 4, 10), iron, 0, 3.1, 9.2).rotation.x = Math.PI / 2;
+  add(new T.TorusGeometry(0.05, 0.015, 4, 8), gold, 0, 3.14, 9.2).rotation.x = Math.PI / 2;
+  rope([0, 3.1, 9.2], [0, 1.0, 5.8], 0.038, iron, 6, 0);
+
+  add(new T.IcosahedronGeometry(0.22, 0), gold, 0, 2.1, 6.02);
+  cyl(0.5, 0.38, 0.5, 8, wood, 0, 10.1, 0.2);
+  cyl(0.58, 0.58, 0.07, 8, dark, 0, 10.38, 0.2);
+
+  /* Cordame */
+  masts.forEach(([z, h, r, y0]) => {
+    if (z === 0.2) return;
+    for (const s of [1, -1]) {
+      const top = [0, y0 + h * 0.66, z];
+      const P = [-0.9, -0.4, 0.1].map((d) => {
+        const q = z + d, y = L(S, q);
+        return [s * edge(q, y), y, q];
+      });
+      P.forEach((p) => {
+        rope(top, p);
+        add(new T.TorusGeometry(0.1, 0.035, 4, 8), iron, p[0], p[1] + 0.05, p[2]).rotation.x = Math.PI / 2;
+      });
+      for (const t of [0.2, 0.32, 0.44, 0.56, 0.68, 0.8]) {
+        rope(lp(top, P[0], t), lp(top, P[2], t), 0.022);
+      }
+    }
+  });
+
+  /* Bandeira Jolly Roger */
+  const jolly = () => {
+    const g = new T.Group();
+    const pl = (w: number, h: number, m: THREE.Material, x: number, y: number, z: number, rz = 0) => {
+      const o = add(new T.PlaneGeometry(w, h), m, x, y, z, g);
+      o.rotation.z = rz;
+    };
+    pl(0.95, 0.1, wht, 0, 0, 0.004, Math.PI / 4);
+    pl(0.95, 0.1, wht, 0, 0, 0.004, -Math.PI / 4);
+    pl(0.22, 0.14, wht, 0, -0.17, 0.008);
+    add(new T.CircleGeometry(0.26, 7), wht, 0, 0.05, 0.008, g);
+    for (const x of [-0.1, 0.1]) add(new T.CircleGeometry(0.07, 5), blk, x, 0.08, 0.012, g);
+    return g;
+  };
+
+  cyl(0.03, 0.03, 1.4, 4, wood, 0, 11.05, 0.2);
+  const fl = new T.Group(), cl = new T.Group(), j1 = jolly(), j2 = jolly();
+  fl.position.set(0, 10.85, 0.2);
+  cl.rotation.y = Math.PI / 2;
+  cl.position.z = -0.95;
+  j2.rotation.y = Math.PI;
+  cl.add(new T.Mesh(new T.PlaneGeometry(1.9, 1.2), blk), j1, j2);
+  fl.add(cl);
+  ship.add(fl);
+
+  /* Escadas de cordas nas laterais (z=2.1) */
+  const cz = (z: number) => Math.max(-5.99, Math.min(5.99, z));
+  const LZ = 2.1, LD = { top: L(S, LZ) + 0.05, bot: -1.05, d: 0 };
+  const ladders: LadderObject[] = [];
+
+  for (const s of [1, -1]) {
+    const nR = 10, xRail = s * L(W, LZ);
+    box(0.16, 0.1, 0.7, iron, xRail, LD.top - 0.02, LZ);
+    const zOffsets = [LZ - 0.24, LZ + 0.24];
+    const ropeSegs = zOffsets.map((zz) => {
+      const segs: any[] = [];
+      for (let k = 0; k < nR; k++) segs.push(own(dr(0.032, rp)));
+      return { zz, segs };
+    });
+    const rungs: any[] = [];
+    for (let k = 0; k <= nR; k++) rungs.push(box(0.07, 0.07, 0.6, wood, 0, 0, 0));
+
+    const ladderObj: LadderObject = {
+      side: s,
+      xRail,
+      topY: LD.top,
+      botY: LD.bot,
+      nR,
+      zOffsets,
+      ropeSegs,
+      rungs,
+      LZ,
+      swingX: 0,
+      swingZ: 0,
+      velX: 0,
+      velZ: 0,
+      waveX: 0,
+      waveZ: 0,
+      unroll: LD.d || 0,
+      getPt(t: number, zz: number) {
+        const y = this.topY - t * (this.topY - this.botY);
+        const inf = t * t;
+        const x = this.xRail + this.side * 0.08 + inf * (this.swingX + this.waveX);
+        const z = zz + inf * (this.swingZ + this.waveZ);
+        return V(x, y, z);
+      },
+      upd(dt: number, tt: number, roll: number, pitch: number, svx: number, svz: number, wx: number, wz: number) {
+        const targetUnroll = Math.max(0, Math.min(1, LD.d));
+        this.unroll += (targetUnroll - this.unroll) * Math.min(1, dt * 5);
+
+        const targetX = this.side * (0.2 + Math.abs(roll) * 0.7) + wx * 0.12 - svx * 0.06;
+        const targetZ = wz * 0.12 - svz * 0.06;
+        this.velX += ((targetX - this.swingX) * 10 - this.velX * 2.5) * dt;
+        this.velZ += ((targetZ - this.swingZ) * 10 - this.velZ * 2.5) * dt;
+        this.swingX += this.velX * dt;
+        this.swingZ += this.velZ * dt;
+
+        this.waveX = Math.sin(tt * 3.5 + this.side * 2) * (0.05 + Math.abs(roll) * 0.1);
+        this.waveZ = Math.cos(tt * 2.8) * (0.05 + Math.abs(pitch) * 0.1);
+
+        const uVal = this.unroll;
+
+        this.ropeSegs.forEach(({ zz, segs }) => {
+          for (let k = 0; k < this.nR; k++) {
+            const t1 = k / this.nR;
+            const t2 = (k + 1) / this.nR;
+            if (t2 <= uVal) {
+              const p1 = this.getPt(t1, zz);
+              const p2 = this.getPt(t2, zz);
+              setR(segs[k], p1, p2);
+              segs[k].visible = true;
+            } else if (t1 < uVal) {
+              const p1 = this.getPt(t1, zz);
+              const p2 = this.getPt(uVal, zz);
+              setR(segs[k], p1, p2);
+              segs[k].visible = true;
+            } else {
+              segs[k].visible = false;
+            }
+          }
+        });
+
+        for (let k = 0; k <= this.nR; k++) {
+          const t = k / this.nR;
+          const rung = this.rungs[k];
+          if (t <= uVal) {
+            const p1 = this.getPt(t, this.zOffsets[0]);
+            const p2 = this.getPt(t, this.zOffsets[1]);
+            rung.position.copy(p1).add(p2).multiplyScalar(0.5);
+            rung.rotation.y = this.side * (this.swingX * 0.2);
+            rung.rotation.z = 0;
+            rung.rotation.x = 0;
+            rung.scale.set(1, 1, 1);
+          } else {
+            const rollIndex = k - uVal * this.nR;
+            const rollAngle = rollIndex * 0.85;
+            const rollRad = 0.06 + rollIndex * 0.01;
+            const rx = this.xRail + this.side * (0.04 + Math.cos(rollAngle) * rollRad * 0.5);
+            const ry = this.topY + 0.08 + Math.sin(rollAngle) * rollRad * 0.5;
+            const rz = LZ + (k % 2 === 0 ? 0.03 : -0.03);
+            rung.position.set(rx, ry, rz);
+            rung.rotation.y = 0;
+            rung.rotation.z = rollAngle;
+            rung.rotation.x = 0.1;
+            rung.scale.set(0.8, 0.8, 0.8);
+          }
+        }
+      }
+    };
+    ladders.push(ladderObj);
+  }
+
+  /* Caminhada: altura do chão, degraus, amurada e obstáculos */
+  const gy = (x: number, z: number) => {
+    if (z < -2.3) return 1.2;
+    const ax = Math.abs(x);
+    if (ax > 0.45 && ax < 1.35 && z < -1.35) return 0.35 + 0.28 * (Math.min(2, Math.floor((-1.35 - z) / 0.3)) + 1);
+    if (ax < 0.6 && Math.abs(z + 0.9) < 0.6) return 0.49;
+    return 0.35;
+  };
+  const ob = [
+    [0, 2.2, 0.34],
+    [0, 0.2, 0.36],
+    [0, -3.3, 0.29],
+    [0, -4.0, 0.55],
+    [-1.2, -5.7, 0.22],
+    [1.2, -5.7, 0.22],
+    [1.25, 2.1, 0.3],
+    [-1.25, 2.1, 0.3]
+  ];
+  const walk = {
+    g: gy,
+    ok: (x: number, z: number, px: number, pz: number) => {
+      if (z < -5.7 || z > 4.3) return 0;
+      const y = gy(x, z);
+      if (y - gy(px, pz) > 0.45 || Math.abs(x) > edge(z, y) - 0.22) return 0;
+      for (const o of ob) if (Math.hypot(x - o[0], z - o[1]) < o[2]) return 0;
+      return 1;
+    },
+    ob,
+    edge: (z: number, y: number) => edge(cz(z), y),
+    rY: (z: number) => L(S, cz(z)),
+    wr: (z: number) => L(W, cz(z))
+  };
+
+  const cap = new T.Group();
+  cap.position.set(0, 0.35, 2.2);
+  ship.add(cap);
+  cyl(0.3, 0.34, 0.7, 8, wood, 0, 0.35, 0, cap);
+  cyl(0.37, 0.37, 0.07, 8, gold, 0, 0.73, 0, cap);
+  box(1.3, 0.07, 0.07, dark, 0, 0.58, 0, cap);
+  box(0.07, 0.07, 1.3, dark, 0, 0.58, 0, cap);
+
+  const anc = new T.Group();
+  anc.position.set(0.88, 0.85, 3.9);
+  ship.add(anc);
+  add(new T.TorusGeometry(0.14, 0.04, 4, 8), iron, 0, 0.82, 0, anc);
+  box(0.14, 1.5, 0.14, iron, 0, 0, 0, anc);
+  box(0.1, 0.1, 0.9, iron, 0, 0.5, 0, anc);
+  for (const k of [1, -1]) {
+    const a = box(0.75, 0.12, 0.12, iron, k * 0.3, -0.62, 0, anc);
+    a.rotation.z = -k * 0.6;
+    box(0.2, 0.2, 0.14, iron, k * 0.62, -0.38, 0, anc);
+  }
+  const arope = cyl(0.04, 0.04, 1, 5, rp, 0.88, 1, 3.9);
+  arope.frustumCulled = false;
+
+  inter.push({ t: 'anchor', pos: V(0, 0.35, 2.2), label: 'Âncora (cabrestante)' });
+  inter.push({ t: 'helm', pos: V(0, 2.05, -4.12), label: 'Leme' });
+
+  ship.rotation.order = 'YXZ';
+
+  return {
+    ship,
+    fl,
+    mats,
+    sails,
+    rigs,
+    walk,
+    inter,
+    wh,
+    helm: HM,
+    anc,
+    arope,
+    cap,
+    lad: LD,
+    ladders,
+    whg: whm.map((o) => G(o, 'h')),
+    lanterns
+  };
+})();
+
+export const ship = SH.ship;
+export const fl = SH.fl;

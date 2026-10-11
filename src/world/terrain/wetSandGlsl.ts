@@ -1,0 +1,42 @@
+/**
+ * wetSandGlsl.ts — Funções GLSL para simulação de umidade na areia (maré/ondas).
+ */
+export const WET_SAND_GLSL = /* glsl */ `
+varying vec3 vWetP;
+uniform float uWetDry;
+uniform float uT;
+
+float wetHash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float wetNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(wetHash(i), wetHash(i + vec2(1.0, 0.0)), f.x),
+    mix(wetHash(i + vec2(0.0, 1.0)), wetHash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+
+float sandWetness(vec3 P) {
+  float y = P.y;
+  if (y > 4.0 || y < -0.6) return 0.0;
+  vec3 d; float J;
+  float shoal = 0.10 + 0.90 * smoothstep(0.0, 7.0, -y);
+  float dry = uWetDry * (0.7 + 0.6 * wetNoise(P.xz * 0.35));
+  float jit = wetHash(P.xz * 3.1);
+  float wet = 0.0;
+  for (int k = 0; k < 12; k++) {
+    float age = (float(k) + jit) * 1.2;
+    if (age > dry) break;
+    waves(P.xz, uT - age, d, J);
+    float cover = smoothstep(-0.04, 0.10, d.y * shoal - y);
+    wet = max(wet, cover * (1.0 - smoothstep(0.0, 1.0, age / dry)));
+  }
+  return wet;
+}
+`;

@@ -1,0 +1,65 @@
+import * as THREE from 'three';
+
+export interface WaveParameter {
+  angle: number;
+  length: number;
+  amplitude: number;
+  steepness: number;
+}
+
+export interface OceanUniforms {
+  uT: { value: number };
+  uH: { value: number };
+  uC: { value: number };
+  uF: { value: number };
+  uMeshOffset: { value: THREE.Vector2 };
+  uLit: { value: number };
+  uNight: { value: number };
+  uTop: { value: THREE.Color };
+  uHor: { value: THREE.Color };
+  uSunC: { value: THREE.Color };
+  uSunD: { value: THREE.Vector3 };
+  uMoonD: { value: THREE.Vector3 };
+  uMoonC: { value: THREE.Color };
+  uDeep: { value: THREE.Color };
+  uShal: { value: THREE.Color };
+  uWa: { value: THREE.Vector4[] };
+  uWb: { value: THREE.Vector2[] };
+  uShipPos: { value: THREE.Vector3 };
+  uShipHeading: { value: number };
+  uShipPitch: { value: number };
+  uShipRoll: { value: number };
+  uShipSpeed: { value: number };
+  uPlayerPos: { value: THREE.Vector3 };
+  uPlayerSpeed: { value: number };
+  uPlayerYaw: { value: number };
+  uPlayerInWater: { value: number };
+  uCamDir: { value: THREE.Vector3 };
+  uMoonScale: { value: number };
+  uMoonDiskC: { value: THREE.Color };
+  uMoonPhase: { value: number };
+  uGreenFlash: { value: number };
+  uTerrainHeightmap: { value: THREE.DataTexture | null };
+  uTerrainBounds: { value: THREE.Vector4 };
+  uTerrainHeightRange: { value: THREE.Vector2 };
+  uTerrainHeightmapReady: { value: number };
+  [key: string]: THREE.IUniform;
+}
+
+export interface OceanConfig {
+  waveHeight: number;
+  choppiness: number;
+  foam: number;
+  timeOfDay: number;
+  timeSpeed: number;
+  autoTime: boolean;
+  autoCamera: boolean;
+}
+
+export interface DayNightPalette {
+  uTop: THREE.Color[];
+  uHor: THREE.Color[];
+  uSunC: THREE.Color[];
+  uDeep: THREE.Color[];
+  uShal: THREE.Color[];
+}

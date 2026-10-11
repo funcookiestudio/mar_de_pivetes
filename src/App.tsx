@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState } from 'react';
+import { OceanScene, NavTelemetry, TerrainStats } from './ocean/OceanScene';
+import { OceanUI } from './components/OceanUI';
+import { CAM } from './core/state';
+import { initForceFullscreenOnTouch } from './core/fullscreen';
+
+export default function App() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const oceanSceneRef = useRef<OceanScene | null>(null);
+
+  const [timeStr, setTimeStr] = useState<string>('06:00');
+  const [hour, setHour] = useState<number>(6.0);
+  const [autoTime, setAutoTime] = useState<boolean>(true);
+  const [dayDuration, setDayDuration] = useState<number>(300);
+  const [waveHeight, setWaveHeight] = useState<number>(1.0);
+  const [choppiness, setChoppiness] = useState<number>(0.85);
+  const [foam, setFoam] = useState<number>(1.0);
+  const [autoCamera, setAutoCamera] = useState<boolean>(true);
+  const [isFpv, setIsFpv] = useState<boolean>(false);
+  const [navTelemetry, setNavTelemetry] = useState<NavTelemetry | undefined>(undefined);
+
+  // Estado das ferramentas de relevo e deformação
+  const [terrainTool, setTerrainTool] = useState<'none' | 'dig' | 'fill' | 'boom'>('none');
+  const [terrainRadius, setTerrainRadius] = useState<number>(0.5);
+  const [terrainStats, setTerrainStats] = useState<TerrainStats>({ chunks: 0, edits: 0 });
+
+  useEffect(() => {
+    const cleanupFullscreen = initForceFullscreenOnTouch();
+
+    const handleFpvKey = (e: KeyboardEvent) => {
+      if (e.code === 'KeyV') {
+        setIsFpv(!CAM.fpv);
+      }
+    };
+    window.addEventListener('keydown', handleFpvKey);
+    return () => {
+      cleanupFullscreen();
+      window.removeEventListener('keydown', handleFpvKey);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+
+    const scene = new OceanScene(containerRef.current, {
+      initialHour: 6.0,
+      waveHeight: 1.0,
+      choppiness: 0.85,
+      foam: 1.0,
+      dayDurationSec: 300,
+      autoCamera: true,
+      autoTime: true,
+      onTimeUpdate: (currentHour, formatted) => {
+        setTimeStr(formatted);
+        setHour(currentHour);
+      },
+      onNavUpdate: (telemetry) => {
+        setNavTelemetry(telemetry);
+      },
+      onTerrainUpdate: (stats) => {
+        setTerrainStats(stats);
+      }
+    });
+
+    oceanSceneRef.current = scene;
+
+    return () => {
+      scene.dispose();
+      oceanSceneRef.current = null;
+    };
+  }, []);
+
+  const handleHourChange = (newHour: number) => {
+    setHour(newHour);
+    oceanSceneRef.current?.setTimeOfDay(newHour);
+  };
+
+  const handleAutoTimeChange = (auto: boolean) => {
+    setAutoTime(auto);
+    oceanSceneRef.current?.setAutoTime(auto);
+  };
+
+  const handleDayDurationChange = (dur: number) => {
+    setDayDuration(dur);
+    oceanSceneRef.current?.setDayDuration(dur);
+  };
+
+  const handleWaveHeightChange = (height: number) => {
+    setWaveHeight(height);
+    oceanSceneRef.current?.setWaveHeight(height);
+  };
+
+  const handleChoppinessChange = (chop: number) => {
+    setChoppiness(chop);
+    oceanSceneRef.current?.setChoppiness(chop);
+  };
+
+  const handleFoamChange = (newFoam: number) => {
+    setFoam(newFoam);
+    oceanSceneRef.current?.setFoam(newFoam);
+  };
+
+  const handleAutoCameraChange = (auto: boolean) => {
+    setAutoCamera(auto);
+    oceanSceneRef.current?.setAutoCamera(auto);
+  };
+
+  const handleToggleFpv = () => {
+    oceanSceneRef.current?.toggleFpv();
+    setIsFpv(CAM.fpv);
+  };
+
+  const handleTerrainToolChange = (tool: 'none' | 'dig' | 'fill' | 'boom') => {
+    setTerrainTool(tool);
+    oceanSceneRef.current?.setTerrainTool(tool);
+    const newRadius = tool === 'boom' ? 1.5 : 0.5;
+    setTerrainRadius(newRadius);
+    oceanSceneRef.current?.setTerrainRadius(newRadius);
+  };
+
+  const handleTerrainRadiusChange = (radius: number) => {
+    setTerrainRadius(radius);
+    oceanSceneRef.current?.setTerrainRadius(radius);
+  };
+
+  const handleResetTerrainWorld = () => {
+    oceanSceneRef.current?.resetTerrainWorld();
+  };
+
+  const handleToggleAnchor = () => {
+    oceanSceneRef.current?.toggleAnchor();
+  };
+
+  const handleCenterHelm = () => {
+    oceanSceneRef.current?.centerHelm();
+  };
+
+  const handleSetAllSails = (target: number) => {
+    oceanSceneRef.current?.setAllSails(target);
+  };
+
+  const handleResetCamera = () => {
+    oceanSceneRef.current?.resetCameraBehindShip();
+  };
+
+  const handleZoomCamera = (factor: number) => {
+    oceanSceneRef.current?.zoomCamera(factor);
+  };
+
+  return (
+    <div className="relative w-screen h-screen overflow-hidden bg-[#050b1c] select-none">
+      <div ref={containerRef} className="absolute inset-0 w-full h-full" />
+      <OceanUI
+        timeStr={timeStr}
+        hour={hour}
+        autoTime={autoTime}
+        dayDuration={dayDuration}
+        waveHeight={waveHeight}
+        choppiness={choppiness}
+        foam={foam}
+        autoCamera={autoCamera}
+        isFpv={isFpv}
+        navTelemetry={navTelemetry}
+        terrainTool={terrainTool}
+        terrainRadius={terrainRadius}
+        terrainStats={terrainStats}
+        onHourChange={handleHourChange}
+        onAutoTimeChange={handleAutoTimeChange}
+        onDayDurationChange={handleDayDurationChange}
+        onWaveHeightChange={handleWaveHeightChange}
+        onChoppinessChange={handleChoppinessChange}
+        onFoamChange={handleFoamChange}
+        onAutoCameraChange={handleAutoCameraChange}
+        onToggleFpv={handleToggleFpv}
+        onTerrainToolChange={handleTerrainToolChange}
+        onTerrainRadiusChange={handleTerrainRadiusChange}
+        onResetTerrainWorld={handleResetTerrainWorld}
+        onToggleAnchor={handleToggleAnchor}
+        onCenterHelm={handleCenterHelm}
+        onSetAllSails={handleSetAllSails}
+        onResetCamera={handleResetCamera}
+        onZoomCamera={handleZoomCamera}
+      />
+    </div>
+  );
+}

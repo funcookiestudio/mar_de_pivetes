@@ -1,0 +1,204 @@
+import * as THREE from 'three';
+
+/**
+ * Estado dinâmico do mar e ondulações sincronizados com o shader
+ */
+export const SEAS = {
+  wt: 0,       // Tempo acumulado das ondas (sincronizado com uT)
+  amp: 1.0,    // Amplitude geral das ondas (uH)
+  chop: 0.85   // Choppiness (uC)
+};
+
+/**
+ * Estado dinâmico de navegação e cinemática do navio (Ship State)
+ */
+export const ST = {
+  px: 0,       // Posição no mundo X (metros)
+  pz: 0,       // Posição no mundo Z (metros)
+  v: 0,        // Velocidade à vante (nós / m/s)
+  sw: 0,       // Deriva lateral (leeway / sway)
+  hd: 0,       // Rumo / Heading (radianos)
+  r: 0,        // Taxa de guinada / Yaw rate (rad/s)
+  heel: 0,     // Adernamento / Banda lateral / Roll (radianos)
+  hr: 0,       // Taxa de variação de adernamento (rad/s)
+  pt: 0,       // Caturro / Arfagem / Pitch (radianos)
+  ptv: 0,
+  wr: 0,
+  wrv: 0,
+  y: 0,        // Altitude vertical real do casco (metros)
+  vy: 0,       // Velocidade vertical / Heave (m/s)
+  surge: 0,    // Velocidade de oscilação longitudinal das ondas (m/s)
+  sway: 0,     // Velocidade de oscilação transversal das ondas (m/s)
+  svx: 0,      // Velocidade absoluta no eixo X do mundo
+  svz: 0,      // Velocidade absoluta no eixo Z do mundo
+  fl: 0        // Contagem de velas batendo pano (luffing)
+};
+
+/**
+ * Estado dinâmico do vento (Wind)
+ */
+export const WI = {
+  s: 6.5,      // Velocidade do vento em m/s (ou nós base)
+  d: 0.4,      // Direção do vento no mundo (radianos)
+  vx: 0,       // Componente X do vento no mundo
+  vz: 0        // Componente Z do vento no mundo
+};
+
+// Inicializa componentes do vetor de vento
+WI.vx = WI.s * Math.sin(WI.d);
+WI.vz = WI.s * Math.cos(WI.d);
+
+/**
+ * Estado do leme e timão (Helm)
+ */
+export const HM = {
+  a: 0,        // Ângulo atual do leme (radianos / -1 a +1 normalizado)
+  t: 0         // Ângulo alvo requisitado pelo timoneiro (-1 a +1)
+};
+
+/**
+ * Estado da âncora (Anchor)
+ */
+export const AN = {
+  d: 0,        // Extensão lançada da âncora (0 = recolhida, 1 = fundo)
+  t: 0,        // Alvo (0 = recolher, 1 = lançar)
+  set: 0,      // Fundeada com firmeza (1 = cravada no fundo)
+  ax: 0,       // Posição X do ferro no leito marinho
+  az: 0,       // Posição Z do ferro no leito marinho
+  hold: 0,     // Tempo segurando botão de soltar
+  up: 0,       // Içando âncora
+  wnow: 0
+};
+
+/**
+ * Estado da escada (Ladder)
+ */
+export const LD = {
+  d: 0,        // Extensão lançada da escada (0 = recolhida, 1 = baixada)
+  t: 0         // Alvo (0 = recolher, 1 = baixar)
+};
+
+/**
+ * Estado do jogador (Player)
+ */
+export const PL = {
+  m: 'ship' as 'ship' | 'swim' | 'climb', // Modo: a bordo, nadando ou escalando
+  wx: 0,       // Posição absoluta X no mundo
+  wz: 0,       // Posição absoluta Z no mundo
+  y: 0.35,     // Altitude Y no mundo
+  vx: 0,       // Velocidade linear X
+  vz: 0,       // Velocidade linear Z
+  vy: 0,       // Velocidade vertical Y
+  speed: 0,    // Velocidade escalar instantânea
+  air: false,  // Está no ar (pulando ou caindo da amurada)
+  wet: false,  // Na água
+  s: 1,        // Lado da escada (-1 = bombordo, 1 = estibordo)
+  cy: 0,       // Altura atual na escada de cordas
+  ladder: null as any
+};
+
+/**
+ * Posição e orientação relativa da câmera em 1ª Pessoa (First Person)
+ */
+export const fp = {
+  x: 0,
+  y: 0.35,
+  z: 0.9,
+  yaw: Math.PI,
+  pit: 0
+};
+
+/**
+ * Estado do sistema de câmera
+ */
+export const CAM = {
+  fpv: false   // true = Primeira pessoa no navio/nado; false = Câmera livre orbital
+};
+
+/**
+ * Estado de interação (Interaction)
+ */
+export const INT = {
+  near: null as any,
+  grab: null as any,
+  limHit: false,
+  ePrev: false,
+  pX: 0,
+  pY: 0,
+  tHold: false,
+  tJump: false,
+  tFree: false,
+  tDec: false,
+  tInc: false
+};
+
+/**
+ * Referência de origem local de coordenadas
+ */
+export const REF = {
+  x: 0,
+  z: 0
+};
+
+/**
+ * Controle de input de teclado
+ */
+export const keys: Record<string, number> = {};
+
+/**
+ * Controle de analógico virtual / touch joystick (Movimento do Jogador ou Leme/Velas do Barco)
+ */
+export const joy = {
+  id: -1,
+  dx: 0,
+  dy: 0
+};
+
+/**
+ * Controle de analógico virtual da câmera (Olhar FPV ou Órbita 3ª pessoa)
+ */
+export const camJoy = {
+  id: -1,
+  dx: 0,
+  dy: 0
+};
+
+/**
+ * Configuração e estado dos analógicos virtuais
+ */
+export const VIRTUAL_ANALOGS = {
+  enabled: true,
+  sprint: false
+};
+
+export const lk = {
+  id: -1
+};
+
+export interface InventoryFishItem {
+  id: number;
+  speciesId: number;
+  name: string;
+  weight: number;
+  tier: number;
+  icon: string;
+}
+
+/**
+ * Estado geral do jogo
+ */
+export const GAME = {
+  state: 'PLAY',
+  canControl: true,
+  backpack: [] as InventoryFishItem[],
+  discoveredSpecies: [] as number[]
+};
+
+/**
+ * Paleta de cores para elementos interativos
+ */
+export const GC: Record<string, THREE.Color> = {
+  h: new THREE.Color('#ffd36a'), // Talhas e içamentos (dourado)
+  r: new THREE.Color('#ff6a55'), // Rotação de vergas e escotas (coral / avermelhado)
+  s: new THREE.Color('#f0e4c6')  // Velas (tecido)
+};
