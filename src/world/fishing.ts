@@ -934,6 +934,7 @@ export class FishingSystem {
     // MÁQUINA DE ESTADOS DE PESCA
     if (this.state === 'idle') {
       if (this.pressed && this.equipped) {
+        this.pressed = 0;
         this.state = 'charge';
         this.power = 0;
         this.pdir = 1;
@@ -980,6 +981,7 @@ export class FishingSystem {
       if (this.hang) this.hang.position.set(0, -0.65, 0);
 
       if (this.pressed) {
+        this.pressed = 0;
         this.startReel(null);
       } else if (this.timer <= 0) {
         this.fish = this.pickFish();
@@ -1014,6 +1016,7 @@ export class FishingSystem {
       }
 
       if (this.pressed) {
+        this.pressed = 0;
         this.triggerEscape('Você puxou antes da hora!');
       } else if (this.hold) {
         this.preHeld = true;
@@ -1036,6 +1039,7 @@ export class FishingSystem {
       if (this.hang) this.hang.position.set(0, -0.65, 0);
 
       if (this.pressed) {
+        this.pressed = 0;
         if (!this.preHeld) {
           this.startReel(this.fish);
         } else {
@@ -1069,6 +1073,7 @@ export class FishingSystem {
       if (this.hang) this.hang.position.set(microDist, -0.65, 0);
 
       if (this.pressed) {
+        this.pressed = 0;
         this.triggerEscape('Você puxou entre as mordidas!');
       } else if (this.hold) {
         this.preHeld = true;
@@ -1103,6 +1108,7 @@ export class FishingSystem {
       }
 
       if (this.pressed) {
+        this.pressed = 0;
         this.triggerEscape('Você puxou enquanto ele observava!');
       } else if (this.hold) {
         this.preHeld = true;

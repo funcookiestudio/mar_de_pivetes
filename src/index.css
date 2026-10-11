@@ -828,4 +828,17 @@ body.touch .rb,
 .cn-bar u { display: block; height: 100%; width: 0; background: #ffc247; text-decoration: none; }
 .cn-btn.cd { filter: saturate(0.4) brightness(0.85); }
 
+/* Botão de ação da pesca */
+#fishing-hud { pointer-events: none; z-index: 40; }
+.fishing-action-btn {
+  width: 92px; height: 92px; --c: 16px;
+  display: grid; place-items: center; align-content: center;
+  pointer-events: auto; touch-action: none; user-select: none; cursor: pointer;
+  color: var(--ol); text-shadow: none;
+  --bg: linear-gradient(#ffe066 0 34%, #ffc247 34% 67%, #e09a1c 67%);
+}
+.fishing-action-btn .fishing-btn-icon { font-size: 30px; line-height: 1; }
+#fishing-btn-action #fishing-btn-label { display: block !important; font-size: 12px; line-height: 1; letter-spacing: 0.5px; }
+.fishing-action-btn.active { transform: scale(0.93); filter: brightness(1.15) drop-shadow(0 4px 0 var(--ol)); }
+
 

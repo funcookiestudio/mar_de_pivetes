@@ -273,7 +273,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       />
 
       {/* HUD de Pesca Low-Poly */}
-      <div id="fishing-hud">
+      <div id="fishing-hud" style={{ display: 'none' }}>
         {/* Barra de Arrancada do Peixe */}
         <div id="fishing-box-lateral" className="pn iron bx" style={{ display: 'none' }}>
           <small>ARRANCADA DO PEIXE</small>
@@ -314,6 +314,18 @@ export const OceanUI: React.FC<OceanUIProps> = ({
             <span className="gl">▶</span>
           </button>
         </div>
+
+        {/* Botão de ação da pesca (lançar / fisgar / recolher / coletar) */}
+        <button
+          id="fishing-btn-action"
+          className="pn ab fishing-action-btn"
+          aria-label="Ação de pesca"
+          title="Lançar / Recolher (Espaço)"
+        >
+          <span id="fishing-btn-icon" className="fishing-btn-icon">🎣</span>
+          <span id="fishing-btn-label">LANÇAR</span>
+          <kbd>Espaço</kbd>
+        </button>
       </div>
 
       {/* Toast de Notificação de Ordens */}
