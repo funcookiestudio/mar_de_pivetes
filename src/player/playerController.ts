@@ -389,11 +389,6 @@ export function updInter(dt: number): void {
       const n = clamp(HM.t + v, -1, 1);
       INT.limHit = Math.abs(v) > 0.0005 && Math.abs(n - (HM.t + v)) > 1e-6;
       HM.t = n;
-      if (Math.abs(joy.dy) > 0.05) {
-        for (const s of SH.sails) {
-          s.t = clamp(s.t - joy.dy * dt * 0.8, 0, 1);
-        }
-      }
     } else {
       const btnVal = (INT.tDec ? -1 : 0) + (INT.tInc ? 1 : 0);
       const g = it.rg;

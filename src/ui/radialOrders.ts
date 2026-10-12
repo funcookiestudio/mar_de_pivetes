@@ -698,7 +698,12 @@ const MENUS: Record<string, any> = {
         action: () => {
           if (SH && SH.lanterns) {
             const anyOn = SH.lanterns.some((l: any) => l.on);
-            SH.lanterns.forEach((l: any) => l.on = !anyOn);
+            const targetOn = !anyOn;
+            SH.lanterns.forEach((l: any) => {
+              l.on = targetOn;
+              if (l.light) l.light.intensity = targetOn ? 1.6 : 0;
+              if (l.mat) l.mat.emissiveIntensity = targetOn ? 0.9 : 0.05;
+            });
             showOrderToast('Capitão ordenou: Modo Furtivo ' + (anyOn ? 'ATIVADO (luzes apagadas)' : 'DESATIVADO (luzes acesas)'));
           }
           closeRadialMenu();
@@ -912,7 +917,12 @@ const MENUS: Record<string, any> = {
         action: () => {
           if (SH && SH.lanterns) {
             const anyOn = SH.lanterns.some((l: any) => l.on);
-            SH.lanterns.forEach((l: any) => l.on = !anyOn);
+            const targetOn = !anyOn;
+            SH.lanterns.forEach((l: any) => {
+              l.on = targetOn;
+              if (l.light) l.light.intensity = targetOn ? 1.6 : 0;
+              if (l.mat) l.mat.emissiveIntensity = targetOn ? 0.9 : 0.05;
+            });
             showOrderToast('Capitão ordenou: Modo Furtivo ' + (anyOn ? 'ATIVADO (luzes apagadas)' : 'DESATIVADO (luzes acesas)'));
           }
           closeRadialMenu();

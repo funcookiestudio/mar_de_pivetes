@@ -493,7 +493,19 @@ export const SH = (() => {
   for (const s of [1, -1]) {
     const sideName = s > 0 ? 'Estibordo' : 'Bombordo';
     addLantern(s * 1.42, 3.75, -5.92, s, 'Popa (' + sideName + ')');
-    addLantern(s * 1.82, 0.85, 1.2, s, 'Lateral (' + sideName + ')');
+
+    // Lanternas laterais posicionadas na amurada entre os canhões (z = 0.3) e a escada de cordas (z = 2.1) -> lz = 1.2
+    const lz = 1.2;
+    const lDeckY = L(S, lz);
+    const lRailY = lDeckY + 0.38;
+    const lWidth = edge(lz, lRailY);
+    const lx = s * (lWidth + 0.16);
+    const ly = lRailY + 0.05;
+
+    // Suporte de ferro fixado na amurada lateral
+    box(0.12, 0.04, 0.08, iron, lx - s * 0.06, ly - 0.12, lz, ship);
+
+    addLantern(lx, ly, lz, s, 'Lateral (' + sideName + ')');
   }
   // Lanternas da cabine do capitão (entrada e interior aconchegante)
   addLantern(0.55, 1.70, -2.32, 1, 'Entrada da Cabine', true);
