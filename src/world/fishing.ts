@@ -728,10 +728,14 @@ export class FishingSystem {
     this.bob.visible = true;
 
     if (this.ui.hud) this.ui.hud.style.display = 'flex';
+    document.body.classList.add('fishing-equipped');
+    const gb = document.getElementById('gb');
+    if (gb) gb.classList.remove('on');
   }
 
   public unequip(): void {
     this.equipped = false;
+    document.body.classList.remove('fishing-equipped');
     Audio.reelStop(false);
     if (this.rod) this.rod.visible = false;
     this.detach();

@@ -142,64 +142,6 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         }}
       />
 
-      {/* Telemetria Náutica Low-Poly (Topo Central - Clicável para abrir Ajustes do Mar e Tempo) */}
-      <div
-        id="tel"
-        className="pn"
-        onClick={() => {
-          setSettingsInitialTab('environment');
-          setShowSettingsModal((prev) => !prev);
-        }}
-        title="Clique para abrir os ajustes de controles, tempo, vento e ondas (ou pressione F2)"
-      >
-        <div className="cell">
-          <small>HORA</small>
-          <b id="tel-time">{timeStr}</b>
-        </div>
-        <div className="cell">
-          <small>SPD</small>
-          <b id="tel-spd">
-            {navTelemetry ? navTelemetry.speedKnots.toFixed(1) : '0.0'}<i>kn</i>
-          </b>
-        </div>
-        <div className="cell">
-          <small>HDG</small>
-          <b id="tel-hdg">
-            {navTelemetry ? navTelemetry.headingDeg.toString().padStart(3, '0') : '000'}°
-          </b>
-        </div>
-        <div className="cell">
-          <small>VENTO</small>
-          <b id="tel-wnd">
-            {navTelemetry ? navTelemetry.windSpeed.toFixed(1) : '0.0'}<i>m/s</i>
-            {navTelemetry && (
-              <span className="text-[10px] font-normal opacity-80 ml-1 font-mono">
-                {navTelemetry.windDirDeg}°
-              </span>
-            )}
-          </b>
-        </div>
-        <div className="cell" title="Abertura das Velas (W para abrir / S para recolher)">
-          <small>VELAS</small>
-          <b id="tel-sails">
-            {navTelemetry !== undefined ? navTelemetry.sailsPercent ?? 0 : 0}<i>%</i>
-          </b>
-        </div>
-        {navTelemetry && navTelemetry.anchorDown && (
-          <div className="cell">
-            <span
-              id="tel-anc"
-              className={`bd ${navTelemetry.anchorSet ? '' : 'red'}`}
-            >
-              ⚓ {navTelemetry.anchorSet ? 'FUNDEADO' : 'ÂNCORA'}
-            </span>
-          </div>
-        )}
-        <div className="cell !border-r-0 pl-1.5 pr-0 text-[#ffd400] text-sm flex items-center justify-center">
-          <span className="opacity-90 hover:opacity-100 transition-opacity">⚙️</span>
-        </div>
-      </div>
-
       {/* Botões de Ação Empilhados no Canto Superior Esquerdo (Ajustes no topo, depois Ordens, Inventário, Canhões) */}
       <div id="acts" onPointerDown={(e) => e.stopPropagation()}>
         <button
@@ -238,15 +180,6 @@ export const OceanUI: React.FC<OceanUIProps> = ({
           <span dangerouslySetInnerHTML={{ __html: icSvg('cannon', 32) }} />
           <kbd>C</kbd>
         </button>
-        <button
-          id="btn-fishing"
-          onClick={() => fishingSystem.toggleFishing()}
-          className={`pn ab ${isFishing ? 'active' : ''}`}
-          title={isFishing ? "Guardar Vara (F)" : "Equipar Vara (F)"}
-        >
-          <span className="text-xl leading-none select-none">{isFishing ? '🚫' : '🎣'}</span>
-          <kbd>F</kbd>
-        </button>
       </div>
 
       {/* HUD de Disparo dos Canhões */}
@@ -276,47 +209,48 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       {/* Analógico Virtual Dinâmico (Totalmente limpo, surge apenas no toque) */}
       <VirtualAnalogs isFpv={isFpv} />
 
-      {/* Botão de Pular / Saltar (Fixo e Visível no lado esquerdo no centro, com espaçamento da borda) */}
-      <button
-        id="btn-jump"
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          INT.tJump = true;
-          keys.Space = 1;
-        }}
-        onPointerUp={(e) => {
-          e.stopPropagation();
-          INT.tJump = false;
-          keys.Space = 0;
-        }}
-        onPointerCancel={(e) => {
-          e.stopPropagation();
-          INT.tJump = false;
-          keys.Space = 0;
-        }}
-        className="pn fixed z-40 pointer-events-auto rounded-full flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 bg-[#ffc247] select-none shadow-2xl"
-        title="Pular / Subir (Espaço)"
-        style={{
-          width: 'clamp(56px, 13vmin, 72px)',
-          height: 'clamp(56px, 13vmin, 72px)',
-          border: '3.5px solid #231009',
-          boxShadow: '0 5px 0 #231009',
-          touchAction: 'none',
-          bottom: '20px',
-          left: isFishing ? 'auto' : '20px',
-          right: isFishing ? '20px' : 'auto'
-        }}
-      >
-        <span className="text-2xl sm:text-3xl leading-none">🦘</span>
-        <span className="btn-label-desktop text-[10px] font-black tracking-wide text-[#231009] mt-0.5">PULO</span>
-      </button>
+      {/* Botão de Pular / Saltar (Visível apenas em FPV) */}
+      {isFpv && (
+        <button
+          id="btn-jump"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            INT.tJump = true;
+            keys.Space = 1;
+          }}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            INT.tJump = false;
+            keys.Space = 0;
+          }}
+          onPointerCancel={(e) => {
+            e.stopPropagation();
+            INT.tJump = false;
+            keys.Space = 0;
+          }}
+          className="pn fixed z-40 pointer-events-auto rounded-full flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 bg-[#ffc247] select-none shadow-2xl"
+          title="Pular / Subir (Espaço)"
+          style={{
+            width: 'clamp(56px, 13vmin, 72px)',
+            height: 'clamp(56px, 13vmin, 72px)',
+            border: '3.5px solid #231009',
+            boxShadow: '0 5px 0 #231009',
+            touchAction: 'none'
+          }}
+        >
+          <span className="text-2xl sm:text-3xl leading-none">🦘</span>
+          <span className="btn-label-desktop text-[10px] font-black tracking-wide text-[#231009] mt-0.5">PULO</span>
+        </button>
+      )}
 
       {/* Controles de Toque (#gb, #gj, #gdec, #ginc) - Mantidos para retrocompatibilidade do script HUD */}
       <div id="tc">
+        <div id="tc-aux" className="flex gap-2">
+          <button id="gdec" className="pn">–</button>
+          <button id="ginc" className="pn">+</button>
+        </div>
         <button id="gb" className="pn">Pegar</button>
         <button id="gj" className="pn">Pular</button>
-        <button id="gdec" className="pn">–</button>
-        <button id="ginc" className="pn">+</button>
       </div>
 
       {/* Painel Completo de Ajustes & Controles (Mobile-Friendly com Abas) */}
@@ -427,7 +361,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       {/* Overlay do Menu Radial Pirata Low-Poly */}
       <div
         id="radial-orders-overlay"
-        className="fixed inset-0 z-40 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center select-none gap-3"
+        className="fixed inset-0 z-40 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center select-none gap-3 touch-none"
         style={{ display: 'none' }}
       >
         {/* Título do Menu */}

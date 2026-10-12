@@ -130,136 +130,34 @@ body {
   paint-order: stroke fill;
 }
 
-/* Telemetria Náutica Centralizada */
-#tel {
+/* Badge de Identificação no Topo Central (Card com o nome das coisas) */
+#pr {
   position: fixed;
   left: 50%;
-  top: max(8px, env(safe-area-inset-top, 8px));
+  top: max(12px, env(safe-area-inset-top, 12px));
   transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  padding: 5px 12px;
+  padding: 6px 22px;
+  font-size: 16px;
+  letter-spacing: 0.04em;
   --c: 10px;
-  z-index: 25;
-  cursor: pointer;
-  user-select: none;
-  max-width: calc(100vw - 120px);
-  overflow-x: auto;
-  scrollbar-width: none;
-  transition: transform 0.15s ease, filter 0.15s ease;
-}
-
-#tel::-webkit-scrollbar {
-  display: none;
-}
-
-#tel:hover {
-  filter: brightness(1.08);
-}
-
-#tel:active {
-  transform: translateX(-50%) scale(0.97);
-}
-
-@media (max-width: 768px) {
-  #tel {
-    padding: 3px 6px;
-    --c: 8px;
-    max-width: calc(100vw - 110px);
-  }
-  .cell {
-    padding: 0 6px;
-  }
-  .cell b {
-    font-size: 16px;
-    -webkit-text-stroke: 2px var(--ol);
-  }
-  .cell small {
-    font-size: 9px;
-  }
-  .cell i {
-    font-size: 10px;
-  }
-}
-
-@media (max-width: 480px) {
-  #tel {
-    padding: 2px 4px;
-    --c: 6px;
-    max-width: calc(100vw - 96px);
-  }
-  .cell {
-    padding: 0 4px;
-  }
-  .cell b {
-    font-size: 13px;
-    -webkit-text-stroke: 1.5px var(--ol);
-  }
-  .cell small {
-    font-size: 8px;
-  }
-  .cell i {
-    font-size: 9px;
-  }
-  .bd {
-    padding: 1px 4px !important;
-    font-size: 10px !important;
-    border-width: 2px !important;
-  }
-}
-
-.cell {
-  padding: 0 10px;
-  text-align: center;
-  border-right: 2px solid rgba(35, 16, 9, 0.45);
   white-space: nowrap;
+  pointer-events: none;
+  z-index: 35;
+  display: none;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(35, 16, 9, 0.45);
 }
 
-.cell:last-child {
-  border: 0;
-}
-
-.cell small {
+#pr.on {
   display: block;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: var(--ol);
-  text-shadow: none;
 }
 
-.cell b {
-  font-size: 20px;
-  -webkit-text-stroke: 2.5px var(--ol);
-  paint-order: stroke fill;
-  font-weight: 400;
-  display: inline-block;
-  vertical-align: middle;
-}
-
-.cell i {
-  font-size: 11px;
-  font-style: normal;
-  margin-left: 2px;
-}
-
-.bd {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 8px 2px 4px;
-  border: 2.5px solid var(--ol);
-  background: #ffc247;
-  color: var(--ol);
-  text-shadow: none;
-  font-size: 13px;
-  border-radius: 3px;
-  cursor: pointer;
-  font-weight: bold;
-}
-
-.bd.red {
-  background: #e0553a;
-  color: var(--cr);
+@media (max-width: 640px) {
+  #pr {
+    font-size: 14px;
+    padding: 5px 16px;
+    top: max(10px, env(safe-area-inset-top, 10px));
+  }
 }
 
 /* Botões de Ação no Topo Esquerdo Empilhados (Ajustes, Ordens, Inventário, Canhões) */
@@ -405,24 +303,7 @@ body.touch .btn-icon-mobile {
   z-index: 20;
 }
 
-/* Prompt [E] e Medidor #gg */
-#pr {
-  position: fixed;
-  left: 50%;
-  top: 57%;
-  transform: translateX(-50%);
-  padding: 6px 22px;
-  font-size: 18px;
-  --c: 8px;
-  white-space: nowrap;
-  pointer-events: none;
-  z-index: 20;
-  display: none;
-}
-
-#pr.on {
-  display: block;
-}
+/* Medidor #gg */
 
 #gg {
   position: fixed;
@@ -606,30 +487,57 @@ body.touch .rb,
   position: fixed;
   right: max(14px, env(safe-area-inset-right, 14px));
   bottom: calc(max(24px, env(safe-area-inset-bottom, 24px)) + 76px);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
   z-index: 40;
   pointer-events: none;
-  width: 150px;
 }
 #tc .pn { pointer-events: auto; touch-action: none; }
-#tc #gb { grid-column: 1 / 3; }
 #tc #gj { display: none !important; }
 
-#tc .pn {
+#tc #gb {
+  width: 62px;
   height: 62px;
   display: none;
   place-items: center;
-  font-size: 17px;
-  --c: 14px;
+  align-content: center;
+  font-size: 13px;
+  font-weight: bold;
+  --c: 12px;
+  cursor: pointer;
+  color: var(--ol);
+  text-shadow: none;
+  padding: 0;
+  text-align: center;
+  user-select: none;
+}
+
+#tc #gb.on {
+  display: grid;
+}
+
+#tc #gdec, #tc #ginc {
+  width: 44px;
+  height: 44px;
+  display: none;
+  place-items: center;
+  font-size: 18px;
+  --c: 10px;
   cursor: pointer;
   color: var(--ol);
   text-shadow: none;
 }
 
-#tc .pn.on {
+#tc #gdec.on, #tc #ginc.on {
   display: grid;
+}
+
+/* Quando a vara de pesca estiver equipada, o botão pegar não fica visível */
+body.fishing-equipped #gb,
+.fishing-equipped #gb {
+  display: none !important;
 }
 
 /* Modal do Bestiário */
@@ -850,17 +758,32 @@ body.touch .rb,
 .cn-bar u { display: block; height: 100%; width: 0; background: #ffc247; text-decoration: none; }
 .cn-btn.cd { filter: saturate(0.4) brightness(0.85); }
 
-/* Botão de ação da pesca */
+/* Botão de ação da pesca (mesma posição e dimensões do botão pegar) */
 #fishing-hud { pointer-events: none; z-index: 40; }
-.fishing-action-btn {
-  width: 92px; height: 92px; --c: 16px;
-  display: grid; place-items: center; align-content: center;
-  pointer-events: auto; touch-action: none; user-select: none; cursor: pointer;
-  color: var(--ol); text-shadow: none;
+.fishing-action-btn,
+#fishing-btn-action {
+  position: fixed !important;
+  right: max(14px, env(safe-area-inset-right, 14px)) !important;
+  bottom: calc(max(24px, env(safe-area-inset-bottom, 24px)) + 76px) !important;
+  left: auto !important;
+  top: auto !important;
+  width: 62px !important;
+  height: 62px !important;
+  --c: 12px;
+  display: grid !important;
+  place-items: center;
+  align-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+  color: var(--ol);
+  text-shadow: none;
   --bg: linear-gradient(#ffe066 0 34%, #ffc247 34% 67%, #e09a1c 67%);
+  z-index: 40;
 }
-.fishing-action-btn .fishing-btn-icon { font-size: 30px; line-height: 1; }
-#fishing-btn-action #fishing-btn-label { display: block !important; font-size: 12px; line-height: 1; letter-spacing: 0.5px; }
+.fishing-action-btn .fishing-btn-icon { font-size: 24px; line-height: 1; }
+#fishing-btn-action #fishing-btn-label { display: block !important; font-size: 10px; line-height: 1; letter-spacing: 0.5px; font-weight: bold; margin-top: 2px; }
 .fishing-action-btn.active { transform: scale(0.93); filter: brightness(1.15) drop-shadow(0 4px 0 var(--ol)); }
 
 

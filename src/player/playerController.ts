@@ -8,6 +8,7 @@ import { SH } from '../ship/ship';
 import { cam, cv } from '../core/renderer';
 import { spawnRipple, spawnSplash } from '../world/weather';
 import { Audio } from '../core/audio';
+import { fishingSystem } from '../world/fishing';
 
 const T = THREE;
 const _v = new T.Vector3();
@@ -133,7 +134,7 @@ export function hud(): void {
     gj.classList.toggle('on', on && !INT.grab);
   }
   if (pr) pr.classList.toggle('on', on && !!INT.near && !INT.grab);
-  gb.classList.toggle('on', on && !!INT.near);
+  gb.classList.toggle('on', on && !!INT.near && !fishingSystem.equipped);
   if (gq) gq.classList.toggle('on', on && !!INT.grab);
   if (gg) gg.classList.toggle('on', on && !!INT.grab);
 
@@ -203,7 +204,7 @@ export function hudMode(msg?: string, gbTxt?: string | null): void {
   pr.textContent = msg || '';
   pr.classList.toggle('on', !!msg);
   gb.textContent = gbTxt || 'Pegar';
-  gb.classList.toggle('on', !!gbTxt);
+  gb.classList.toggle('on', !!gbTxt && !fishingSystem.equipped);
   if (gq) gq.classList.remove('on');
   if (gg) gg.classList.remove('on');
   if (gj) {

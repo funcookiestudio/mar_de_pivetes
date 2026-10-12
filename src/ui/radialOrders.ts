@@ -18,6 +18,12 @@ let selectedCenterActive = false;
 let selectedCenterHalf: 'top' | 'bottom' | null = null;
 let toastTimeout: any = null;
 
+let currentPointerDeg = 0;
+let isPointerActive = false;
+let currentPointerRadius = 124;
+
+let activePointerId = -1;
+let justExecutedOnRelease = 0;
 const rjoy = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -429,18 +435,32 @@ function getFishingRodSubTabs() {
 }
 
 function showRightJoycon(x: number, y: number) {
+  rjoy.x0 = x;
+  rjoy.y0 = y;
   const base = document.getElementById('joy-right-base');
+  const knob = document.getElementById('joy-right-knob');
   if (base) {
     base.style.left = x + 'px';
     base.style.top = y + 'px';
     base.style.display = 'block';
   }
+  if (knob) {
+    knob.style.transform = 'translate(-50%, -50%)';
+  }
 }
 
-function updateRightJoyconKnob(dx: number, dy: number) {
+function updateRightJoyconKnob(x: number, y: number) {
   const knob = document.getElementById('joy-right-knob');
   if (knob) {
-    knob.style.transform = `translate(calc(-50% + ${dx * 25}px), calc(-50% + ${dy * 25}px))`;
+    const dx = x - rjoy.x0;
+    const dy = y - rjoy.y0;
+    const dist = Math.hypot(dx, dy);
+    const maxR = 36;
+    const clampedDist = Math.min(dist, maxR);
+    const ang = Math.atan2(dy, dx);
+    const kx = Math.cos(ang) * clampedDist;
+    const ky = Math.sin(ang) * clampedDist;
+    knob.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
   }
 }
 
@@ -449,6 +469,106 @@ function hideRightJoycon() {
   const knob = document.getElementById('joy-right-knob');
   if (base) base.style.display = 'none';
   if (knob) knob.style.transform = 'translate(-50%, -50%)';
+}
+
+function updateNeedleVisual(deg: number, radius: number, active: boolean) {
+  currentPointerDeg = deg;
+  currentPointerRadius = radius;
+  isPointerActive = active;
+
+  const needle = document.getElementById('radial-needle');
+  if (needle) {
+    needle.setAttribute('transform', `rotate(${deg.toFixed(1)})`);
+    needle.setAttribute('opacity', active ? '1' : '0.35');
+
+    const guide = document.getElementById('radial-needle-guide');
+    if (guide) {
+      guide.setAttribute('y2', (-radius).toFixed(1));
+      guide.setAttribute('opacity', active ? '0.85' : '0.2');
+    }
+    const tip = document.getElementById('radial-needle-tip');
+    if (tip) {
+      tip.setAttribute('transform', `translate(0, ${(-radius).toFixed(1)})`);
+    }
+  }
+}
+
+function createRadialNeedle(container: Element) {
+  const layer = el('g', { id: 'radial-needle-layer', 'pointer-events': 'none' }, container);
+
+  // Rosa dos ventos sutil de fundo (marcas a cada 22.5 graus para precisão náutica em 360°)
+  const compassRing = el('g', { opacity: 0.35 }, layer);
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8 - Math.PI / 2;
+    const isMajor = i % 4 === 0;
+    const isMid = i % 2 === 0;
+    const r1 = 57;
+    const r2 = isMajor ? 70 : isMid ? 65 : 61;
+    line([pt(r1, a), pt(r2, a)], isMajor ? K.g : isMid ? K.k : K.m, isMajor ? 1.8 : 1, compassRing);
+  }
+
+  // Agulha e Guia de Mira 360 Graus
+  const needle = el('g', {
+    id: 'radial-needle',
+    class: 'radial-needle-pivot',
+    transform: `rotate(${currentPointerDeg.toFixed(1)})`,
+    opacity: isPointerActive ? 1 : 0.35
+  }, layer);
+
+  // Linha guia de mira pontilhada estendida do centro até o raio
+  el('line', {
+    id: 'radial-needle-guide',
+    x1: 0,
+    y1: -28,
+    x2: 0,
+    y2: -currentPointerRadius,
+    stroke: K.g,
+    'stroke-width': 1.6,
+    'stroke-dasharray': '3,3',
+    opacity: isPointerActive ? 0.85 : 0.2
+  }, needle);
+
+  // Agulha Bússola Náutica Dourada (apontada para -Y)
+  // Lado claro (luz): triângulo esquerdo
+  poly([[0, -82], [-5.5, -28], [0, -18]], K.y, needle);
+  // Lado escuro (sombra): triângulo direito
+  poly([[0, -82], [5.5, -28], [0, -18]], K.G, needle);
+  // Borda metálica da agulha
+  poly([[0, -82], [-5.5, -28], [0, -18], [5.5, -28]], OL, needle);
+
+  // Contra-peso da agulha (para baixo: +Y)
+  poly([[0, 22], [-4, 10], [0, 6]], K.m, needle);
+  poly([[0, 22], [4, 10], [0, 6]], K.d, needle);
+  line([[0, 22], [-4, 10], [0, 6], [4, 10]], OL, 1.2, needle);
+
+  // Ponta diamante indicadora dourada (acompanha dinamicamente o raio do setor selecionado)
+  const tipGroup = el('g', {
+    id: 'radial-needle-tip',
+    transform: `translate(0, ${-currentPointerRadius})`
+  }, needle);
+
+  poly([
+    [0, -7],
+    [5.5, 0],
+    [0, 5],
+    [-5.5, 0]
+  ], K.g, tipGroup);
+  poly([
+    [0, -7],
+    [0, 5],
+    [-5.5, 0]
+  ], K.y, tipGroup);
+  line([
+    [0, -7],
+    [5.5, 0],
+    [0, 5],
+    [-5.5, 0],
+    [0, -7]
+  ], OL, 1.5, tipGroup);
+
+  // Rebite central de latão
+  poly([[-5, -5], [5, -5], [5, 5], [-5, 5]], K.g, needle);
+  hex(0, 0, 3.5, needle);
 }
 
 export function registerRadialHelpers(helpers: any) {
@@ -1155,6 +1275,7 @@ function renderRadialMenu() {
 
     sg.onclick = (e) => {
       e.stopPropagation();
+      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
       executeItem(it, -1);
     };
   });
@@ -1230,6 +1351,7 @@ function renderRadialMenu() {
 
       sg.onclick = (e) => {
         e.stopPropagation();
+        if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
         executeItem(it, j);
       };
     });
@@ -1299,6 +1421,7 @@ function renderRadialMenu() {
     const topHalf = half(1, 'top', 'MENU', 'gear');
     topHalf.onclick = (e) => {
       e.stopPropagation();
+      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
       activeMenu = 'submenus';
       selectedIndex = -1;
       selectedSubIndex = -1;
@@ -1310,6 +1433,7 @@ function renderRadialMenu() {
     const botHalf = half(0, 'bottom', 'FECHAR', 'x');
     botHalf.onclick = (e) => {
       e.stopPropagation();
+      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
       closeRadialMenu();
     };
   } else {
@@ -1335,6 +1459,7 @@ function renderRadialMenu() {
 
     h.onclick = (e) => {
       e.stopPropagation();
+      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
       if (menu.parent) {
         activeMenu = menu.parent;
         selectedIndex = -1;
@@ -1534,14 +1659,13 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
   if (!total) return;
 
   const dist = Math.hypot(dx, dy);
-  const isJoy = rjoy.id >= 0;
 
   const wheel = document.getElementById('radial-wheel');
-  const wheelWidth = wheel ? wheel.getBoundingClientRect().width : 320;
-  const svgDist = isJoy ? (dist * 200) : (dist / (wheelWidth / 400));
+  const wheelWidth = (wheel && wheel.getBoundingClientRect().width > 0) ? wheel.getBoundingClientRect().width : 320;
+  const svgDist = dist / (wheelWidth / 400);
 
-  const inCenter = isJoy ? (dist < 0.25) : (svgDist < 58);
-  const isTrueDeadZone = isJoy ? (dist < 0.05) : (svgDist < 12);
+  const inCenter = svgDist < 58;
+  const isTrueDeadZone = svgDist < 14;
 
   if (isTrueDeadZone) {
     if (selectedIndex !== -1 || selectedSubIndex !== -1 || selectedCenterActive !== false || selectedCenterHalf !== null) {
@@ -1583,7 +1707,7 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
 
   const targetAngle = Math.atan2(dy, dx);
   const step = (2 * Math.PI) / total;
-  const isOuter = isJoy ? (dist > 0.60) : (svgDist > 138);
+  const isOuter = svgDist > 138;
 
   const curItem = (selectedIndex >= 0 && items[selectedIndex]) ? items[selectedIndex] : null;
 
@@ -1764,6 +1888,7 @@ export function setupRadialMenu(helpers?: any) {
   if (hubTop) {
     hubTop.onclick = (e) => {
       e.stopPropagation();
+      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
       if (activeMenu === 'main') {
         activeMenu = 'submenus';
         selectedIndex = -1;
@@ -1779,6 +1904,7 @@ export function setupRadialMenu(helpers?: any) {
   if (hubBottom) {
     hubBottom.onclick = (e) => {
       e.stopPropagation();
+      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
       closeRadialMenu();
     };
   }
@@ -1787,6 +1913,7 @@ export function setupRadialMenu(helpers?: any) {
   if (hubCenter) {
     hubCenter.onclick = (e) => {
       e.stopPropagation();
+      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
       const menu = MENUS[activeMenu] || MENUS.main;
       if (menu.parent) {
         activeMenu = menu.parent;
@@ -1804,57 +1931,62 @@ export function setupRadialMenu(helpers?: any) {
 
   const overlay = document.getElementById('radial-orders-overlay');
   if (overlay) {
+    const handlePointerAction = (clientX: number, clientY: number) => {
+      const wheel = document.getElementById('radial-wheel');
+      if (wheel) {
+        const rect = wheel.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        updateRadialSelectionByDirection(clientX - centerX, clientY - centerY);
+      }
+    };
+
     overlay.onpointerdown = (e) => {
       if (!isOpen) return;
 
-      const target = e.target as Element | null;
-      if (target && (target.closest('.gta-center-hub-split') || target.closest('.gta-center-hub-button') || target.closest('.gta-slice-path') || target.closest('.gta-subslice-path') || target.closest('.gta-subslice-group') || target.closest('.sl'))) {
-        return;
-      }
-
-      rjoy.id = e.pointerId;
-      rjoy.x0 = e.clientX;
-      rjoy.y0 = e.clientY;
-      rjoy.dx = rjoy.dy = 0;
-      showRightJoycon(rjoy.x0, rjoy.y0);
+      activePointerId = e.pointerId;
       try { overlay.setPointerCapture(e.pointerId); } catch (_) {}
+
+      showRightJoycon(e.clientX, e.clientY);
+      handlePointerAction(e.clientX, e.clientY);
     };
 
     overlay.onpointermove = (e) => {
       if (!isOpen) return;
 
-      if (e.pointerId === rjoy.id) {
-        const maxDist = 40;
-        rjoy.dx = (e.clientX - rjoy.x0) / maxDist;
-        rjoy.dy = (e.clientY - rjoy.y0) / maxDist;
-        const dist = Math.hypot(rjoy.dx, rjoy.dy);
-        const clampedDx = dist > 1 ? rjoy.dx / dist : rjoy.dx;
-        const clampedDy = dist > 1 ? rjoy.dy / dist : rjoy.dy;
-
-        updateRightJoyconKnob(clampedDx, clampedDy);
-        updateRadialSelectionByDirection(rjoy.dx, rjoy.dy);
-      } else if (e.pointerType === 'mouse' && rjoy.id < 0) {
-        const wheel = document.getElementById('radial-wheel');
-        if (wheel) {
-          const rect = wheel.getBoundingClientRect();
-          const centerX = rect.left + rect.width / 2;
-          const centerY = rect.top + rect.height / 2;
-          updateRadialSelectionByDirection(e.clientX - centerX, e.clientY - centerY);
+      if (e.pointerId === activePointerId || (e.pointerType === 'mouse' && activePointerId < 0)) {
+        if (activePointerId >= 0) {
+          updateRightJoyconKnob(e.clientX, e.clientY);
         }
+        handlePointerAction(e.clientX, e.clientY);
       }
     };
 
-    overlay.onpointerup = overlay.onpointercancel = (e) => {
+    overlay.onpointerup = (e) => {
       if (!isOpen) return;
 
-      if (e.pointerId === rjoy.id) {
-        rjoy.id = -1;
+      if (e.pointerId === activePointerId) {
+        try { overlay.releasePointerCapture(e.pointerId); } catch (_) {}
+        activePointerId = -1;
         hideRightJoycon();
+        justExecutedOnRelease = Date.now();
         executeSelectedRadialAction();
       }
     };
 
+    overlay.onpointercancel = (e) => {
+      if (e.pointerId === activePointerId) {
+        try { overlay.releasePointerCapture(e.pointerId); } catch (_) {}
+        activePointerId = -1;
+        hideRightJoycon();
+      }
+    };
+
     overlay.onclick = (e) => {
+      if (Date.now() - justExecutedOnRelease < 400) {
+        e.stopPropagation();
+        return;
+      }
       if (e.target === overlay) {
         closeRadialMenu();
       }
