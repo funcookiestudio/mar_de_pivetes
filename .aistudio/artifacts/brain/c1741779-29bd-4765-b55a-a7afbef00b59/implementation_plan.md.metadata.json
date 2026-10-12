@@ -1,6 +1,6 @@
 {
-  "summary": "Implement a custom hook `useSmoothRotation` in `WindCompassHUD.tsx` to handle both wind and ship heading rotations without snapping at the 0/360 degree boundary, preventing rapid flipping when crossing North.",
-  "updatedAt": "2026-10-12T21:52:22.842043088Z",
+  "summary": "Plano para ajustar a sensibilidade de seleção dos itens externos no menu radial, tornando o movimento do centro para a borda mais fluido.",
+  "updatedAt": "2026-10-12T22:10:15.349511256Z",
   "requestFeedback": true,
   "userFacing": true
 }

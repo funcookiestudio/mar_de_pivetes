@@ -1772,7 +1772,7 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
 
   const targetAngle = Math.atan2(dy, dx);
   const step = (2 * Math.PI) / total;
-  const isOuter = svgDist > 138;
+  const isOuter = svgDist > 122;
 
   const curItem = (selectedIndex >= 0 && items[selectedIndex]) ? items[selectedIndex] : null;
 

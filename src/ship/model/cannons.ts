@@ -101,8 +101,8 @@ export function buildShipCannons(
         const rig = entry.rig;
         rig.ammo = CANNON_CTRL.ammo;
         rig.charge = CANNON_CTRL.charge;
-        if (rig.elev !== CANNON_CTRL.elevDeg) {
-          rig.aim(CANNON_CTRL.elevDeg, rig.az);
+        if (rig.elev !== CANNON_CTRL.elevDeg || rig.az !== CANNON_CTRL.azimuthDeg) {
+          rig.aim(CANNON_CTRL.elevDeg, CANNON_CTRL.azimuthDeg);
         }
       }
 

@@ -1,4 +1,4 @@
-import { CANNON_CTRL, ELEV_PRESETS, Battery } from '../../combat/cannon/cannonState';
+import { CANNON_CTRL, ELEV_PRESETS, AZIMUTH_PRESETS, Battery } from '../../combat/cannon/cannonState';
 import { AMMO } from '../../combat/cannon/ammo';
 import {
   registerRadialMenu,
@@ -90,6 +90,7 @@ const BATTERY_SUBTABS: { id: string; battery: Battery; label: string; fullLabel:
   { id: 'bat_starboard', battery: 'starboard', label: 'Estibordo', fullLabel: 'Estibordo (+X)', icon: 'side' }
 ];
 const ELEV_LABELS = ['Baixa (5°)', 'Média (12°)', 'Alta (25°)'];
+const AZIMUTH_LABELS = ['Esquerda (-45°)', 'Centro (0°)', 'Direita (+45°)'];
 
 export const CANNON_MENU_DEF = {
   title: 'ORDENS: CANHÕES',
@@ -207,6 +208,33 @@ export const CANNON_MENU_DEF = {
         const nextIdx = curIdx >= 0 ? (curIdx + 1) % ELEV_PRESETS.length : 0;
         CANNON_CTRL.elevDeg = ELEV_PRESETS[nextIdx];
         showOrderToast(`📐 Elevação do canhão: ${ELEV_PRESETS[nextIdx]}°!`);
+        closeRadialMenu();
+      }
+    },
+    {
+      id: 'azimute',
+      label: 'Azimute',
+      icon: 'cannon',
+      desc: 'Orientação lateral dos canhões',
+      subTabs: AZIMUTH_PRESETS.map((deg, i) => ({
+        id: `azimute_${i}`,
+        label: AZIMUTH_LABELS[i],
+        fullLabel: `Azimute ${AZIMUTH_LABELS[i]}`,
+        icon: 'cannon',
+        get isEquipped() {
+          return CANNON_CTRL.azimuthDeg === deg;
+        },
+        action: () => {
+          CANNON_CTRL.azimuthDeg = deg;
+          showOrderToast(`🧭 Azimute do canhão: ${deg}°!`);
+          closeRadialMenu();
+        }
+      })),
+      action: () => {
+        const curIdx = AZIMUTH_PRESETS.indexOf(CANNON_CTRL.azimuthDeg);
+        const nextIdx = curIdx >= 0 ? (curIdx + 1) % AZIMUTH_PRESETS.length : 0;
+        CANNON_CTRL.azimuthDeg = AZIMUTH_PRESETS[nextIdx];
+        showOrderToast(`🧭 Azimute do canhão: ${AZIMUTH_PRESETS[nextIdx]}°!`);
         closeRadialMenu();
       }
     }
