@@ -28,6 +28,7 @@ import { applyWetSand } from '../world/terrain/wetSand';
 import { onShipGrounding } from '../world/terrain/tools/shipImpact';
 import { buildShipCannons } from '../ship/model/cannons';
 import { setupCannonHud, updateCannonHud } from '../ui/cannonHud';
+import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
 
 export interface NavTelemetry {
   speedKnots: number;
@@ -82,7 +83,6 @@ export class OceanScene {
   private isDestroyed = false;
 
   private pixelRatio: number;
-  private maxPixelRatio: number;
   private frameAccumulator = 0;
   private frameCounter = 0;
   private cameraWorldPos = new THREE.Vector3();
@@ -118,13 +118,12 @@ export class OceanScene {
 
     // 1. Inicializar renderizador WebGL
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: GRAPHICS.antialias,
       powerPreference: 'high-performance'
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
-    this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    this.pixelRatio = this.maxPixelRatio;
+    this.pixelRatio = GRAPHICS.pixelRatio;
     this.renderer.setPixelRatio(this.pixelRatio);
 
     this.renderer.domElement.style.position = 'fixed';
@@ -205,6 +204,7 @@ export class OceanScene {
     this.scene.add(this.oceanMesh);
 
     this.cloudMesh = createClouds(14);
+    this.cloudMesh.visible = GRAPHICS.cloudsAndSky;
     this.scene.add(this.cloudMesh);
 
     // Inicializa o terreno procedural infinito com deformação
@@ -255,8 +255,15 @@ export class OceanScene {
 
     // Inicializa sistema de Lens Flare procedural na câmera
     this.lensFlare = new ProceduralLensFlare();
+    this.lensFlare.group.visible = GRAPHICS.lensFlare;
     this.camera.add(this.lensFlare.group);
     this.scene.add(this.camera);
+
+    subscribeGraphicsSettings((g) => {
+      this.renderer.setPixelRatio(g.pixelRatio);
+      if (this.cloudMesh) this.cloudMesh.visible = g.cloudsAndSky;
+      if (this.lensFlare) this.lensFlare.group.visible = g.lensFlare;
+    });
 
     setCanvas(this.renderer.domElement);
 
@@ -611,8 +618,8 @@ export class OceanScene {
           this.pixelRatio = Math.max(0.7, this.pixelRatio - 0.2);
           this.renderer.setPixelRatio(this.pixelRatio);
           this.handleResize();
-        } else if (avgFrameTime < 0.0125 && this.pixelRatio < this.maxPixelRatio) {
-          this.pixelRatio = Math.min(this.maxPixelRatio, this.pixelRatio + 0.1);
+        } else if (avgFrameTime < 0.0125 && this.pixelRatio < Math.min(window.devicePixelRatio || 1, 2)) {
+          this.pixelRatio = Math.min(Math.min(window.devicePixelRatio || 1, 2), this.pixelRatio + 0.1);
           this.renderer.setPixelRatio(this.pixelRatio);
           this.handleResize();
         }

@@ -6,11 +6,19 @@ import {
   resetControlSettings,
   subscribeControlSettings
 } from '../core/controlSettings';
+import {
+  GRAPHICS,
+  GraphicsSettings,
+  saveGraphicsSettings,
+  resetGraphicsSettings,
+  applyPreset,
+  subscribeGraphicsSettings
+} from '../core/graphicsSettings';
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  initialTab?: 'controls' | 'wind' | 'environment' | 'terrain';
+  initialTab?: 'controls' | 'graphics' | 'wind' | 'environment' | 'terrain';
   // Ajustes de ambiente/mar
   hour: number;
   autoTime: boolean;
@@ -119,8 +127,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   terrainStats,
   currentWindTelemetry
 }) => {
-  // Aba principal: 'controls' | 'wind' | 'environment' | 'terrain'
-  const [activeTab, setActiveTab] = useState<'controls' | 'wind' | 'environment' | 'terrain'>(
+  // Aba principal: 'controls' | 'graphics' | 'wind' | 'environment' | 'terrain'
+  const [activeTab, setActiveTab] = useState<'controls' | 'graphics' | 'wind' | 'environment' | 'terrain'>(
     initialTab || 'controls'
   );
 
@@ -146,6 +154,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }));
 
+  // Cópia local reativa dos ajustes gráficos
+  const [graphics, setGraphics] = useState<GraphicsSettings>(() => ({ ...GRAPHICS }));
+
   // Notificação de salvar / redefinir
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -164,6 +175,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       });
     });
   }, []);
+
+  useEffect(() => {
+    return subscribeGraphicsSettings((newGraphics) => {
+      setGraphics({ ...newGraphics });
+    });
+  }, []);
+
+  const updateGraphicsSetting = (field: keyof GraphicsSettings, val: any) => {
+    const updated: GraphicsSettings = {
+      ...graphics,
+      [field]: val,
+      preset: 'custom'
+    };
+    setGraphics(updated);
+    saveGraphicsSettings(updated);
+  };
 
   // Fechar com tecla Escape
   useEffect(() => {
@@ -271,6 +298,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <span>Controles</span>
           </button>
           <button
+            onClick={() => setActiveTab('graphics')}
+            className={`flex-1 py-2 px-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
+              activeTab === 'graphics'
+                ? 'bg-[#ffc247] text-[#231009] shadow-md'
+                : 'text-white/70 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <span className="text-sm">🖥️</span>
+            <span>Gráficos</span>
+          </button>
+          <button
             onClick={() => setActiveTab('wind')}
             className={`flex-1 py-2 px-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
               activeTab === 'wind'
@@ -307,6 +345,223 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Conteúdo com Rolagem Suave */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {/* ========================================================================= */}
+          {/* ABA: GRÁFICOS & QUALIDADE                                                 */}
+          {/* ========================================================================= */}
+          {activeTab === 'graphics' && (
+            <div className="space-y-4">
+              {/* Presets Rápidos */}
+              <div className="p-4 rounded-xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                  <span className="text-lg">⚡</span>
+                  <div>
+                    <h3 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+                      Presets de Qualidade Gráfica
+                    </h3>
+                    <p className="text-[10px] text-white/60">
+                      Escolha um perfil predefinido ou personalize abaixo
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(['low', 'medium', 'high', 'ultra'] as const).map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => applyPreset(p)}
+                      className={`py-2 px-3 rounded-lg text-xs font-bold transition-all uppercase flex flex-col items-center gap-1 cursor-pointer ${
+                        graphics.preset === p
+                          ? 'bg-[#ffc247] text-[#231009] shadow-md scale-105'
+                          : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
+                      }`}
+                    >
+                      <span>
+                        {p === 'low' ? '⚡ Baixo' : p === 'medium' ? '⚖️ Médio' : p === 'high' ? '💎 Alto' : '🚀 Ultra'}
+                      </span>
+                      <span className="text-[9px] opacity-75 font-normal">
+                        {p === 'low' ? 'Desempenho' : p === 'medium' ? 'Equilibrado' : p === 'high' ? 'Qualidade' : 'Máximo'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Distância de Renderização */}
+              <div className="p-4 rounded-xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                  <span className="text-lg">🔭</span>
+                  <div>
+                    <h3 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
+                      Distância de Renderização de Ilhas
+                    </h3>
+                    <p className="text-[10px] text-white/60">
+                      Raio máximo de aparição de ilhas e terreno no horizonte
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-white/80 font-medium">Distância</span>
+                    <span className="font-mono font-bold text-[#7fe3f0]">
+                      {graphics.renderDistance} metros
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="400"
+                    max="2000"
+                    step="50"
+                    value={graphics.renderDistance}
+                    onChange={(e) => updateGraphicsSetting('renderDistance', parseInt(e.target.value, 10))}
+                    className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
+                  />
+                  <div className="flex justify-between text-[9px] text-white/40">
+                    <span>400m (Leve)</span>
+                    <span>1000m (Padrão)</span>
+                    <span>2000m (Horizonte Extremo)</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Resolução de Renderização (Pixel Ratio) */}
+              <div className="p-4 rounded-xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                  <span className="text-lg">📐</span>
+                  <div>
+                    <h3 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+                      Resolução de Tela (Pixel Ratio)
+                    </h3>
+                    <p className="text-[10px] text-white/60">
+                      Ajuste a escala de resolução interna do WebGL para ganho de FPS
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[0.75, 1.0, 1.25, 1.5, 2.0].map((ratio) => (
+                    <button
+                      key={ratio}
+                      onClick={() => updateGraphicsSetting('pixelRatio', ratio)}
+                      className={`py-2 px-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        graphics.pixelRatio === ratio
+                          ? 'bg-[#ffc247] text-[#231009] shadow-md'
+                          : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
+                      }`}
+                    >
+                      {ratio}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Qualidade de Ondas e Mar */}
+              <div className="p-4 rounded-xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                  <span className="text-lg">🌊</span>
+                  <div>
+                    <h3 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
+                      Qualidade de Ondas & Espuma
+                    </h3>
+                    <p className="text-[10px] text-white/60">
+                      Nível de detalhes hidrodinâmicos e rastros de espuma
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { val: 1, label: 'Baixa', desc: 'Ondas simples' },
+                    { val: 2, label: 'Média', desc: 'Espuma padrão' },
+                    { val: 3, label: 'Alta', desc: 'Hidrodinâmica rica' }
+                  ].map((w) => (
+                    <button
+                      key={w.val}
+                      onClick={() => updateGraphicsSetting('waveQuality', w.val)}
+                      className={`py-2 px-2 rounded-lg text-xs font-bold transition-all flex flex-col items-center gap-0.5 cursor-pointer ${
+                        graphics.waveQuality === w.val
+                          ? 'bg-[#7fe3f0] text-[#092226] shadow-md scale-105'
+                          : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
+                      }`}
+                    >
+                      <span>{w.label}</span>
+                      <span className="text-[9px] opacity-75 font-normal">{w.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Toggles de Efeitos Visuais */}
+              <div className="p-4 rounded-xl bg-black/40 border border-white/10 flex flex-col gap-3 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                  <span className="text-lg">✨</span>
+                  <div>
+                    <h3 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+                      Efeitos Visuais & Pós-Processamento
+                    </h3>
+                    <p className="text-[10px] text-white/60">
+                      Ative ou desative recursos visuais avançados
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <label className="flex items-center justify-between text-xs cursor-pointer">
+                    <div>
+                      <div className="font-medium text-white/90">Antialiasing (FXAA/WebGL)</div>
+                      <div className="text-[10px] text-white/50">Suaviza bordas serrilhadas da geometria</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={graphics.antialias}
+                      onChange={(e) => updateGraphicsSetting('antialias', e.target.checked)}
+                      className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+                    <div>
+                      <div className="font-medium text-white/90">Nuvens Volumétricas & Céu Dinâmico</div>
+                      <div className="text-[10px] text-white/50">Céu procedural e nuvens no horizonte</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={graphics.cloudsAndSky}
+                      onChange={(e) => updateGraphicsSetting('cloudsAndSky', e.target.checked)}
+                      className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+                    <div>
+                      <div className="font-medium text-white/90">Efeito Lens Flare (Brilho Solar)</div>
+                      <div className="text-[10px] text-white/50">Reflexos ópticos ao olhar para o sol</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={graphics.lensFlare}
+                      onChange={(e) => updateGraphicsSetting('lensFlare', e.target.checked)}
+                      className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Botão de Restaurar Padrões */}
+              <div className="flex justify-end pt-2">
+                <button
+                  onClick={() => {
+                    resetGraphicsSettings();
+                    showToast('Configurações gráficas restauradas!');
+                  }}
+                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-white/80 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <span>🔄</span> Restaurar Padrões Gráficos
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* ========================================================================= */}
           {/* ABA: CONTROLES & JOYSTICKS (DESTAQUE DA SOLICITAÇÃO)                      */}
           {/* ========================================================================= */}
