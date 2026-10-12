@@ -10,7 +10,7 @@ export const CANNON_SLOTS = [
 ];
 export const CANNON_DEFAULT_LEVEL = 2;
 export const CANNON_DEBUG_AUTOFIRE = false;
-export const CANNON_SCALE = 0.5;
+export const CANNON_SCALE = 0.72;
 
 export interface ShipCannonEntry {
   rig: CannonRig;

@@ -503,7 +503,7 @@ export const SH = (() => {
     const lDeckY = L(S, lz);
     const lRailY = lDeckY + 0.38;
     const lWidth = edge(lz, lRailY);
-    const lx = s * (lWidth + 0.14);
+    const lx = s * lWidth;
     const ly = lRailY + 0.05;
 
     // Suporte de ferro robusto fixado na amurada lateral (penetrando e ancorado na malha)
@@ -513,7 +513,10 @@ export const SH = (() => {
     addLantern(lx, ly, lz, s, 'Lateral (' + sideName + ')');
   }
   // Lanternas da cabine do capitão (entrada e interior aconchegante)
-  addLantern(0.55, 1.70, -2.32, 1, 'Entrada da Cabine', false);
+  const lzCabin = -2.32;
+  const lyCabin = 1.70;
+  const hullWidthCabin = edge(lzCabin, lyCabin);
+  addLantern(hullWidthCabin * 0.95, lyCabin, lzCabin, 1, 'Entrada da Cabine', false);
   addLantern(0, 2.30, -3.90, 0, 'Interior da Cabine', false);
 
   /* === POSTO DO LEME (TIMÃO & BITÁCULA) ELEVADO NO TOMBADILHO === */

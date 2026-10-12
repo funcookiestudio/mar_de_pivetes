@@ -30,6 +30,27 @@ function getPointOfSailBadge(name?: string): { label: string; color: string } {
   return { label: name.slice(0, 7).toUpperCase(), color: '#7fe3f0' };
 }
 
+function useSmoothRotation(targetAngle: number): number {
+  const [rotation, setRotation] = React.useState(targetAngle);
+  const targetRef = React.useRef(targetAngle);
+  React.useEffect(() => { targetRef.current = targetAngle; }, [targetAngle]);
+  React.useEffect(() => {
+    let frameId: number;
+    const animate = () => {
+      setRotation(prev => {
+        let diff = targetRef.current - prev;
+        while (diff > 180) diff -= 360;
+        while (diff < -180) diff += 360;
+        return prev + diff * 0.1;
+      });
+      frameId = requestAnimationFrame(animate);
+    };
+    frameId = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frameId);
+  }, []);
+  return rotation;
+}
+
 export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   navTelemetry,
   windSpeed,
@@ -41,6 +62,9 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   const headingDeg = navTelemetry ? navTelemetry.headingDeg : 0;
   const sailBadge = getPointOfSailBadge(navTelemetry?.pointOfSail);
   const cardinal = getCardinalAbbr(dirDeg);
+  
+  const smoothDir = useSmoothRotation(dirDeg);
+  const smoothHeading = useSmoothRotation(headingDeg);
 
   return (
     <div
@@ -57,8 +81,8 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
       <div
         className="relative rounded-full shadow-2xl flex items-center justify-center transition-all group-hover:scale-105"
         style={{
-          width: 'clamp(58px, 14vmin, 76px)',
-          height: 'clamp(58px, 14vmin, 76px)',
+          width: 'clamp(87px, 21vmin, 114px)',
+          height: 'clamp(87px, 21vmin, 114px)',
           background: 'radial-gradient(circle at 40% 35%, #2a3a52 0%, #121c2b 60%, #080d15 100%)',
           border: '3px solid #ffc247',
           boxShadow: '0 4px 15px rgba(0,0,0,0.7), inset 0 0 10px rgba(0,0,0,0.9), 0 0 12px rgba(255,194,71,0.25)'
@@ -119,12 +143,12 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
         {/* Silhueta Central do Navio (Gira com a proa/heading do navio) */}
         <div
           className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-150 ease-out"
-          style={{ transform: `rotate(${headingDeg}deg)` }}
+          style={{ transform: `rotate(${smoothHeading}deg)` }}
           title={`Proa do Navio: ${Math.round(headingDeg)}°`}
         >
           <svg
             viewBox="0 0 40 40"
-            className="w-5 h-5 filter drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]"
+            className="w-[90%] h-[90%] filter drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]"
           >
             {/* Casco do barco visto de cima apontando para o topo */}
             <path
@@ -142,8 +166,8 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
 
         {/* Agulha / Vetor da Direção do Vento (Gira para onde o vento sopra) */}
         <div
-          className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-100 ease-out"
-          style={{ transform: `rotate(${dirDeg}deg)` }}
+          className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-300 ease-linear"
+          style={{ transform: `rotate(${smoothDir}deg)` }}
         >
           <svg
             viewBox="0 0 100 100"

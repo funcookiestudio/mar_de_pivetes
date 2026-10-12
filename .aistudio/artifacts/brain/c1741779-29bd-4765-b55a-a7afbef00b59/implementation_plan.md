@@ -1,23 +1,19 @@
-# Plano de Melhoria: Distribuição de Flora e Pedras
+# Plano de Correção: Rotação Rápida no Norte (Gimbal Lock/Wrapping)
 
-O objetivo é refinar o sistema atual de flora para garantir que plantas apenas cresçam em áreas de grama, e que pedras sejam distribuídas tanto em grama quanto em areia, evitando sobrecarga visual e garantindo uma distribuição natural.
+O problema ocorre porque os valores de ângulo (0-360°) do navio e do vento são interpretados diretamente pela transição CSS de rotação. Quando o valor salta de 359° para 0°, o navegador tenta girar o ícone por toda a circunferência (ou volta rapidamente para o início), criando o efeito visual de "balanço" ou giro rápido.
 
-## Etapas do Plano
+## Soluções Propostas
 
-1.  **Mapeamento de Biomas no `FloraManager`**
-    *   Adicionar lógica no `FloraManager` para detectar o tipo de terreno (grama, areia) com base na altitude (reutilizando a lógica de `archipelago.ts`).
-    *   Criar uma função helper `getBiomeType(h: number): 'grass' | 'sand' | 'rock' | 'other'`.
+1. **Unwrap de Ângulo (Continuous Rotation):**
+   - Em vez de usar o valor absoluto `[0, 360)`, usaremos um valor acumulado que não "reseta" ao passar pelo Norte.
+   - Implementaremos uma lógica que calcula a menor diferença angular (delta) entre o ângulo atual e o novo ângulo, permitindo que o valor passe de 360° para 361° ou de 0° para -1°.
 
-2.  **Ajuste de Distribuição e Densidade**
-    *   Refatorar `populateChunk` para:
-        *   Aplicar limites de densidade diferentes para plantas e pedras.
-        *   Restringir plantas estritamente a `grass`.
-        *   Permitir pedras em `grass` e `sand`.
-    *   Implementar um "jitter" (desvio aleatório) baseado em ruído para criar aglomerados naturais, em vez de distribuição puramente uniforme.
+2. **Hook de Suavização (`useSmoothRotation`):**
+   - Criar um hook reutilizável para ambos os ícones (barco e vento) que gerencia o estado da rotação, aplicando a interpolação suave (lerp) e a lógica de unwrap circular.
 
-3.  **Otimização de Performance (Evitar Sobrecarga)**
-    *   Implementar um limite máximo de objetos por chunk (`maxObjectsPerChunk`).
-    *   Ajustar a densidade de spawn baseada no tipo de planta/pedra.
+## Plano de Execução
 
----
-**Aguardando seu ok para proceder com a implementação.**
+1. Criar o hook `useSmoothRotation` dentro de `WindCompassHUD.tsx` ou em um arquivo utilitário.
+2. Aplicar esse hook ao `headingDeg` (barco) e `dirDeg` (vento).
+3. Substituir o uso direto dos valores de rotação nos estilos CSS pelos valores retornados pelo hook.
+4. Verificar se a transição CSS ainda é necessária ou se a interpolação via `requestAnimationFrame` já é suficiente para a fluidez desejada.

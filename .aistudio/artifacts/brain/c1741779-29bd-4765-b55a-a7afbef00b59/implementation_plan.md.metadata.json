@@ -1,6 +1,6 @@
 {
-  "summary": "Plano para melhorar a distribuição de flora e pedras, respeitando biomas e otimizando densidade.",
-  "updatedAt": "2026-10-12T20:57:09.460704225Z",
+  "summary": "Implement a custom hook `useSmoothRotation` in `WindCompassHUD.tsx` to handle both wind and ship heading rotations without snapping at the 0/360 degree boundary, preventing rapid flipping when crossing North.",
+  "updatedAt": "2026-10-12T21:52:22.842043088Z",
   "requestFeedback": true,
   "userFacing": true
 }
