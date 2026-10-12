@@ -159,7 +159,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
             setSettingsInitialTab('controls');
             setShowSettingsModal(true);
           }}
-          className="pn ab !bg-[#ffc247] hover:!bg-[#ffe066] !text-[#231009] !border-2 !border-[#231009] shadow-lg"
+          className="pn ab flex flex-col items-center justify-center !text-[#231009] !border-2 !border-[#231009] shadow-lg"
           title="Ajustes de Controles, Joysticks & Jogo (⚙️ / F2)"
         >
           <span className="text-xl leading-none select-none">⚙️</span>
@@ -167,7 +167,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         </button>
         <button
           id="btn-radial-orders"
-          className="pn ab"
+          className="pn ab flex flex-col items-center justify-center"
           title="Ordens do Capitão (Q)"
         >
           <span dangerouslySetInnerHTML={{ __html: icSvg('center', 32) }} />
@@ -175,7 +175,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         </button>
         <button
           id="btn-radial-inventory"
-          className="pn ab"
+          className="pn ab flex flex-col items-center justify-center"
           title="Inventário & Mochila (Tab)"
         >
           <span dangerouslySetInnerHTML={{ __html: icSvg('bag', 32) }} />
@@ -183,7 +183,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         </button>
         <button
           id="btn-radial-cannons"
-          className="pn ab"
+          className="pn ab flex flex-col items-center justify-center"
           title="Canhões (C)"
         >
           <span dangerouslySetInnerHTML={{ __html: icSvg('cannon', 32) }} />
