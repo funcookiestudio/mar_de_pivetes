@@ -489,9 +489,13 @@ export const SH = (() => {
     });
   };
 
-  // Lanternas de popa elevadas no novo tombadilho e laterais
+  // Lanternas de popa elevadas no novo tombadilho e laterais (com suportes estruturais sólidos na malha do casco)
   for (const s of [1, -1]) {
     const sideName = s > 0 ? 'Estibordo' : 'Bombordo';
+    
+    // Suporte de ferro robusto na popa conectando a lanterna (z = -5.92) ao painel traseiro (z = -6.04)
+    box(0.10, 0.28, 0.12, iron, s * 1.42, 3.68, -6.00, ship); // Flange de fixação na parede
+    box(0.06, 0.06, 0.18, iron, s * 1.42, 3.65, -5.92, ship); // Braço de suporte horizontal
     addLantern(s * 1.42, 3.75, -5.92, s, 'Popa (' + sideName + ')');
 
     // Lanternas laterais posicionadas na amurada entre os canhões (z = 0.3) e a escada de cordas (z = 2.1) -> lz = 1.2
@@ -499,11 +503,12 @@ export const SH = (() => {
     const lDeckY = L(S, lz);
     const lRailY = lDeckY + 0.38;
     const lWidth = edge(lz, lRailY);
-    const lx = s * (lWidth + 0.16);
+    const lx = s * (lWidth + 0.14);
     const ly = lRailY + 0.05;
 
-    // Suporte de ferro fixado na amurada lateral
-    box(0.12, 0.04, 0.08, iron, lx - s * 0.06, ly - 0.12, lz, ship);
+    // Suporte de ferro robusto fixado na amurada lateral (penetrando e ancorado na malha)
+    box(0.20, 0.06, 0.10, iron, lx - s * 0.07, ly - 0.12, lz, ship);
+    box(0.06, 0.14, 0.06, iron, lx - s * 0.14, ly - 0.05, lz, ship);
 
     addLantern(lx, ly, lz, s, 'Lateral (' + sideName + ')');
   }

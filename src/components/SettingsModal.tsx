@@ -141,7 +141,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     },
     fpv: {
       left: { ...CONTROLS.fpv.left },
-      right: { ...CONTROLS.fpv.right }
+      right: { ...CONTROLS.fpv.right },
+      fov: CONTROLS.fpv.fov ?? 75
     }
   }));
 
@@ -157,7 +158,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         },
         fpv: {
           left: { ...newSettings.fpv.left },
-          right: { ...newSettings.fpv.right }
+          right: { ...newSettings.fpv.right },
+          fov: newSettings.fpv.fov ?? 75
         }
       });
     });
@@ -568,6 +570,57 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </label>
                 </div>
               </div>
+
+              {/* Slider de FOV da Câmera FPV (Exclusivo para modo Primeira Pessoa) */}
+              {controlSubMode === 'fpv' && (
+                <div className="p-4 rounded-xl bg-black/40 border border-[#7fe3f0]/30 flex flex-col gap-3 shadow-sm">
+                  <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                    <span className="text-lg">👁️</span>
+                    <div>
+                      <h3 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
+                        Campo de Visão (FOV) em Primeira Pessoa
+                      </h3>
+                      <p className="text-[10px] text-white/60">
+                        Regule a abertura visual ao explorar o convés (50° a 110°)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-white/80 font-medium">FOV (Graus)</span>
+                      <span className="font-mono font-bold text-[#7fe3f0]">
+                        {Math.round(settings.fpv.fov ?? 75)}°
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="50"
+                      max="110"
+                      step="1"
+                      value={settings.fpv.fov ?? 75}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        const updated: AllControlSettings = {
+                          ...settings,
+                          fpv: {
+                            ...settings.fpv,
+                            fov: val
+                          }
+                        };
+                        setSettings(updated);
+                        saveControlSettings(updated);
+                      }}
+                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
+                    />
+                    <div className="flex justify-between text-[9px] text-white/40">
+                      <span>50° (Zoom / Fechado)</span>
+                      <span>75° (Padrão)</span>
+                      <span>110° (Panorâmico)</span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Botão de Restaurar Padrões */}
               <div className="flex justify-end pt-2">

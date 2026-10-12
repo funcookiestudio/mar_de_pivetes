@@ -9,6 +9,7 @@ export interface StickSettings {
 export interface ControlProfile {
   left: StickSettings;   // Joystick Esquerdo (Movimento / Leme)
   right: StickSettings;  // Joystick Direito (Câmera / Olhar / Órbita)
+  fov?: number;          // Campo de visão (FOV) em graus para FPV
 }
 
 export interface AllControlSettings {
@@ -43,7 +44,8 @@ export const DEFAULT_CONTROL_SETTINGS: AllControlSettings = {
       sensX: 1.0,
       sensY: 1.0,
       invertY: false
-    }
+    },
+    fov: 75
   }
 };
 
@@ -62,7 +64,8 @@ function loadStoredSettings(): AllControlSettings {
       },
       fpv: {
         left: { ...DEFAULT_CONTROL_SETTINGS.fpv.left, ...parsed?.fpv?.left },
-        right: { ...DEFAULT_CONTROL_SETTINGS.fpv.right, ...parsed?.fpv?.right }
+        right: { ...DEFAULT_CONTROL_SETTINGS.fpv.right, ...parsed?.fpv?.right },
+        fov: parsed?.fpv?.fov ?? DEFAULT_CONTROL_SETTINGS.fpv.fov
       }
     };
   } catch {
@@ -90,7 +93,8 @@ export function saveControlSettings(newSettings: AllControlSettings): void {
   };
   CONTROLS.fpv = {
     left: { ...newSettings.fpv.left },
-    right: { ...newSettings.fpv.right }
+    right: { ...newSettings.fpv.right },
+    fov: newSettings.fpv.fov ?? DEFAULT_CONTROL_SETTINGS.fpv.fov
   };
 
   try {

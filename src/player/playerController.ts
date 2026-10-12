@@ -9,9 +9,18 @@ import { cam, cv } from '../core/renderer';
 import { spawnRipple, spawnSplash } from '../world/weather';
 import { Audio } from '../core/audio';
 import { fishingSystem } from '../world/fishing';
+import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
 
 const T = THREE;
 const _v = new T.Vector3();
+
+// Subscribe to control changes for real-time FPV FOV update
+subscribeControlSettings((settings) => {
+  if (CAM.fpv) {
+    cam.fov = settings.fpv.fov ?? 75;
+    cam.updateProjectionMatrix();
+  }
+});
 
 // Anel de mira / seleção holográfico
 export const mk = new T.Mesh(
@@ -245,6 +254,7 @@ export function setFpv(on: boolean, camera: THREE.PerspectiveCamera = cam, domEl
     SH.ship.add(camera);
     camera.rotation.order = 'YXZ';
     camera.near = 0.08;
+    camera.fov = CONTROLS.fpv.fov ?? 75;
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
     if (!isTouch) {
       try {
@@ -261,6 +271,7 @@ export function setFpv(on: boolean, camera: THREE.PerspectiveCamera = cam, domEl
     if (camera.parent) camera.parent.remove(camera);
     camera.rotation.order = 'XYZ';
     camera.near = 0.5;
+    camera.fov = 55;
     if (document.pointerLockElement) document.exitPointerLock();
     for (const k in keys) keys[k] = 0;
     joy.id = -1;
