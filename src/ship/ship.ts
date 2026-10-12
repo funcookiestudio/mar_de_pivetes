@@ -97,6 +97,13 @@ export const SH = (() => {
   const vc = M('#ffffff', { vertexColors: true });
   const winMat = M('#251b14', { roughness: 0.5 });
   const glow = M('#ffd36a', { emissive: '#ffb43a', emissiveIntensity: 0.9 });
+  const redVelvet = M('#8b1e1e', { roughness: 0.7 });
+  const parchment = M('#dfc99c', { roughness: 0.85 });
+  const brass = M('#d4af37', { roughness: 0.35, metalness: 0.6 });
+  const warmWin = M('#f4b042', { roughness: 0.25, emissive: '#e69516', emissiveIntensity: 0.8 });
+  const darkPlank = M('#2c1a0e', { roughness: 0.85 });
+  const bookGreen = M('#224433', { roughness: 0.7 });
+  const bookBrown = M('#4a2c11', { roughness: 0.7 });
 
   const add = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, p: THREE.Object3D = ship) => {
     const o = new T.Mesh(g, m);
@@ -143,7 +150,10 @@ export const SH = (() => {
   const N = 10, K = 6;
   const W = [1.95, 2.47, 2.73, 2.86, 2.86, 2.73, 2.40, 1.82, 1.17, 0.52, 0];
   const B = [-1.04, -1.43, -1.69, -1.755, -1.755, -1.69, -1.56, -1.3, -0.91, -0.39, 0.13];
-  const S = [3.25, 2.86, 2.47, 2.08, 1.43, 1.235, 1.235, 1.56, 1.95, 2.34, 2.73];
+  // Altura das laterais (borda/amurada):
+  // Tombadilho elevado (i<=3) com convés a y=2.55 e amurada a ~3.30-3.45m;
+  // Convés principal (i>3) a y=0.35m.
+  const S = [3.45, 3.40, 3.35, 3.30, 1.106, 0.9695, 0.9695, 1.197, 1.47, 1.743, 2.016];
 
   const Z = (i: number) => -6 + 1.2 * i;
   const hx = (i: number, u: number) => W[i] * (0.2 + 0.8 * Math.pow(u, 0.6));
@@ -225,7 +235,7 @@ export const SH = (() => {
   }
   rope([-hx(0, 1), S[0] + 0.03, -6], [hx(0, 1), S[0] + 0.03, -6], 0.07, dark);
 
-  /* Conveses de tábuas: convés principal e castelo de popa */
+  /* Conveses de tábuas: convés principal e tombadilho elevado */
   const deck = (y: number, i0: number, i1: number) => {
     const D = Bd(), n = 8;
     const h = (j: number) => hx(j, Math.max(0, Math.min(1, (y - B[j]) / (S[j] - B[j])))) * 0.985;
@@ -245,32 +255,213 @@ export const SH = (() => {
     D.mesh();
   };
 
+  const QD_Y = 2.55; // Altura do convés superior (tombadilho) 15% mais alta, ampliando a cabine
+
+  // Convés principal (todo o comprimento) e tombadilho elevado na popa
   deck(0.35, 0, N);
-  deck(1.2, 0, 3);
-  box(3.3, 0.85, 0.12, wood, 0, 0.775, Z(3));
-  for (const s of [1, -1]) {
-    for (let k = 0; k < 3; k++) {
-      box(0.9, 0.28 * (k + 1), 0.3, wood, s * 0.9, 0.35 + 0.14 * (k + 1), Z(3) + 0.9 - 0.3 * k);
+  deck(QD_Y, 0, 3);
+
+  /* === CABINE DO CAPITÃO (Sob o tombadilho, de z = -2.4 a z = -6.0) === */
+  // 1. ANTEPARA FRONTAL (Fachada da cabine em z = -2.40, unida à malha lateral do barco)
+  // Sem porta e sem janelas frontais: apenas o vão de acesso livre e amplo
+  const wallCourses = 11;
+  const hp = (QD_Y - 0.35) / wallCourses; // ~0.20m por fiada de tábuas
+  for (let k = 0; k < wallCourses; k++) {
+    const py = 0.35 + (k + 0.5) * hp;
+    const hullAtY = edge(Z(3), py);
+    // Tábuas sólidas das laterais se unindo perfeitamente à malha do casco
+    for (const s of [1, -1]) {
+      const inX = 0.46;
+      const outX = hullAtY + 0.05; // Penetra 5cm na malha lateral eliminando qualquer vão
+      const plankW = outX - inX;
+      const plankMidX = s * (inX + outX) * 0.5;
+      box(plankW, hp * 1.01, 0.14, darkPlank, plankMidX, py, Z(3));
+    }
+    // Sobre o vão de passagem (acima de y = 2.18 até o teto em QD_Y):
+    if (py > 2.18) {
+      box(0.94, hp * 1.01, 0.14, darkPlank, 0, py, Z(3));
     }
   }
-  box(1.2, 0.12, 1.2, dark, 0, 0.41, -0.9);
-  box(1.2, 0.04, 0.12, wood, 0, 0.49, -0.9);
-  box(0.12, 0.04, 1.2, wood, 0, 0.49, -0.9);
 
-  /* Popa: janelas, frisos, leme, lanternas e timão */
-  for (const x of [-0.95, 0, 0.95]) box(0.5, 0.5, 0.1, winMat, x, 1.6, -6.02);
-  box(2.6, 0.12, 0.14, gold, 0, 2.2, -6.04);
-  box(2.2, 0.12, 0.14, gold, 0, 1.1, -6.04);
-  box(0.14, 1.7, 0.55, dark, 0, -0.35, -6.3);
+  // Portal de acesso aberto e desimpedido (sem porta e sem janelas)
+  // Ombreiras reforçadas de carvalho escuro ladeando o acesso
+  box(0.12, 1.84, 0.18, dark, -0.46, 1.27, Z(3) + 0.02);
+  box(0.12, 1.84, 0.18, dark, 0.46, 1.27, Z(3) + 0.02);
+  // Verga superior estrutural sobre o vão livre
+  box(1.04, 0.14, 0.20, dark, 0, 2.20, Z(3) + 0.02);
+  // Friso dourado ornamental da entrada
+  box(1.04, 0.04, 0.22, gold, 0, 2.28, Z(3) + 0.03);
+  // Placa ornamental esculpida sobre o portal
+  box(0.60, 0.08, 0.06, dark, 0, 2.37, Z(3) + 0.06);
+  box(0.54, 0.06, 0.07, gold, 0, 2.37, Z(3) + 0.07);
+
+  // 2. INTERIOR DA CABINE DO CAPITÃO (de z = -2.5 a z = -5.85, piso y = 0.35, teto y = 2.55)
+  // Vigas mestras expostas no teto da cabine (teto contínuo e intacto, sem mastros furando)
+  for (const bz of [-2.85, -3.7, -4.55, -5.4]) {
+    box(2.4, 0.12, 0.12, dark, 0, 2.49, bz);
+  }
+
+  // A. Mesa de Navegação e Cartografia do Capitão (Desk)
+  box(1.05, 0.05, 0.65, dark, -0.15, 0.72, -4.25); // Tampo
+  for (const dx of [-0.60, 0.30]) {
+    for (const dz of [-4.52, -3.98]) {
+      cyl(0.035, 0.025, 0.35, 6, wood, dx, 0.53, dz); // Pernas torneadas
+    }
+  }
+  // Carta náutica (mapa de pergaminho estendido na mesa)
+  box(0.58, 0.008, 0.40, parchment, -0.18, 0.75, -4.25);
+  // Compasso / sextante de latão sobre a carta náutica
+  cyl(0.015, 0.03, 0.04, 6, brass, -0.32, 0.77, -4.28);
+  box(0.08, 0.01, 0.01, brass, -0.30, 0.77, -4.28).rotation.y = 0.4;
+  // Tinteiro de estanho e pena de escrever
+  cyl(0.03, 0.035, 0.05, 6, iron, -0.42, 0.77, -4.12);
+  cyl(0.006, 0.004, 0.14, 4, wht, -0.40, 0.83, -4.10).rotation.z = -0.35;
+  // Rolos de mapas e pergaminhos enrolados
+  cyl(0.025, 0.025, 0.35, 8, parchment, 0.22, 0.76, -4.15).rotation.z = Math.PI / 2;
+  cyl(0.02, 0.02, 0.30, 8, parchment, 0.22, 0.78, -4.12).rotation.z = Math.PI / 2 + 0.1;
+  // Garrafa de rum envelhecido e cálice de ouro/estanho
+  cyl(0.035, 0.035, 0.14, 8, dark, 0.26, 0.82, -4.42);
+  cyl(0.015, 0.015, 0.05, 6, dark, 0.26, 0.90, -4.42);
+  cyl(0.025, 0.015, 0.06, 6, gold, 0.16, 0.77, -4.40);
+
+  // B. Cadeira de Espaldar Alto do Capitão (atrás da mesa)
+  box(0.44, 0.05, 0.42, dark, -0.15, 0.53, -4.72); // Assento
+  box(0.40, 0.04, 0.38, redVelvet, -0.15, 0.56, -4.72); // Almofada de veludo vermelho
+  box(0.42, 0.60, 0.05, dark, -0.15, 0.82, -4.92); // Encosto alto
+  box(0.34, 0.48, 0.03, redVelvet, -0.15, 0.82, -4.90); // Estofado do encosto
+  for (const dx of [-0.34, 0.04]) {
+    cyl(0.025, 0.02, 0.34, 6, dark, dx, 0.36, -4.54);
+    cyl(0.025, 0.02, 0.34, 6, dark, dx, 0.36, -4.90);
+  }
+
+  // C. Cama / Beliche do Capitão (a estibordo na parede da cabine)
+  box(0.68, 0.35, 1.40, dark, 1.05, 0.52, -4.55); // Estrutura de madeira
+  box(0.62, 0.12, 1.34, wht, 1.05, 0.64, -4.55); // Colchão
+  box(0.48, 0.10, 0.30, wht, 1.05, 0.72, -3.95); // Travesseiro
+  box(0.64, 0.12, 0.82, redVelvet, 1.05, 0.68, -4.75); // Cobertor de lã dobrado
+
+  // E. Estante de Livros Náuticos & Luneta de Latão
+  box(0.32, 0.90, 0.85, darkPlank, -1.18, 0.95, -3.45); // Corpo da estante
+  box(0.28, 0.04, 0.81, wood, -1.16, 0.65, -3.45); // Prateleira 1
+  box(0.28, 0.04, 0.81, wood, -1.16, 1.00, -3.45); // Prateleira 2
+  box(0.28, 0.04, 0.81, wood, -1.16, 1.35, -3.45); // Prateleira 3
+  // Livros e diários de bordo organizados nas prateleiras
+  for (let bi = 0; bi < 5; bi++) {
+    box(0.20, 0.24, 0.06, bi % 2 ? redVelvet : dark, -1.15, 0.80, -3.72 + bi * 0.08);
+  }
+  for (let bi = 0; bi < 4; bi++) {
+    box(0.20, 0.22, 0.06, bi % 2 ? bookGreen : bookBrown, -1.15, 1.14, -3.65 + bi * 0.08);
+  }
+  // Luneta de latão (spyglass) na prateleira do topo
+  cyl(0.02, 0.03, 0.32, 8, brass, -1.14, 1.40, -3.45).rotation.x = Math.PI / 2;
+
+  // F. Cabideiro de parede com chapéu tricornio (o mastro de mezena fica no convés superior, NÃO vara a cabine)
+  box(0.06, 0.25, 0.04, dark, 0.48, 1.55, -2.46);
+  box(0.08, 0.03, 0.08, brass, 0.48, 1.62, -2.48);
+  const hat = add(new T.CylinderGeometry(0.12, 0.18, 0.08, 6), blk, 0.48, 1.64, -2.52);
+  hat.rotation.z = 0.25;
+
+  // G. Janelas interiores da galeria de popa (vista para o mar e esteira)
+  for (const wx of [-0.85, 0, 0.85]) {
+    box(0.48, 0.64, 0.04, winMat, wx, 1.65, -5.86);
+    box(0.52, 0.05, 0.08, wood, wx, 1.31, -5.85); // Peitoril de observação
+    box(0.52, 0.04, 0.06, dark, wx, 1.65, -5.85); // Cruzeta
+    box(0.04, 0.68, 0.06, dark, wx, 1.65, -5.85);
+  }
+
+  /* === ESCADAS DE ACESSO AO TOMBADILHO (Unidas à malha lateral do barco) === */
+  // As escadas sobem de z = -1.35 (y = 0.35) até z = -2.40 (y = 2.55) unidas à borda do casco
+  const stairSteps = 8;
+  const sZ0 = -1.35, sZ1 = -2.40;
+  const sY0 = 0.35, sY1 = QD_Y;
+  const dZ = (sZ1 - sZ0) / stairSteps;
+  const dY = (sY1 - sY0) / stairSteps;
+  const wStep = 1.20; // Largura ampliada para 120 cm (1.20m), proporcionando excelente espaço para o player
+
+  for (const s of [1, -1]) {
+    // Degraus e espelhos unidos diretamente à malha lateral da amurada
+    for (let k = 0; k < stairSteps; k++) {
+      const stepZ = sZ0 + (k + 0.5) * dZ;
+      const stepY = sY0 + (k + 1) * dY;
+      const hullAtStep = edge(stepZ, stepY);
+      const outerX = hullAtStep + 0.05; // Penetra 5cm na malha lateral eliminando qualquer vão
+      const innerX = hullAtStep - wStep;
+      const stepW = outerX - innerX;
+      const stepMidX = s * (innerX + outerX) * 0.5;
+
+      // Piso do degrau (tread)
+      box(stepW, 0.048, Math.abs(dZ) + 0.025, wood, stepMidX, stepY, stepZ);
+      // Espelho frontal do degrau (riser)
+      box(stepW, dY + 0.02, 0.04, dark, stepMidX, stepY - dY * 0.5, stepZ - dZ * 0.5);
+      // Viga de união rente ao casco
+      box(0.08, 0.16, Math.abs(dZ) + 0.03, dark, s * (hullAtStep - 0.01), stepY + 0.04, stepZ);
+    }
+
+    // Viga inclinada (stringer) e corrimão no lado interno da escada
+    const midHullAtStairs = edge((sZ0 + sZ1) * 0.5, (sY0 + sY1) * 0.5);
+    const inRailX = s * (midHullAtStairs - wStep);
+    const lenStr = Math.hypot(sZ1 - sZ0, sY1 - sY0);
+    const str = box(0.06, 0.14, lenStr, dark, inRailX, (sY0 + sY1) * 0.5, (sZ0 + sZ1) * 0.5);
+    str.rotation.x = Math.atan2(sY1 - sY0, -(sZ1 - sZ0));
+
+    const postHeight = 0.72;
+    for (const postT of [0.08, 0.5, 0.92]) {
+      const pZ = sZ0 + postT * (sZ1 - sZ0);
+      const pY = sY0 + postT * (sY1 - sY0) + postHeight * 0.5;
+      cyl(0.025, 0.03, postHeight, 6, dark, inRailX, pY, pZ);
+      add(new T.SphereGeometry(0.04, 4, 4), gold, inRailX, pY + postHeight * 0.5 + 0.02, pZ);
+    }
+    const handrail = box(0.06, 0.06, lenStr + 0.08, wood, inRailX, (sY0 + sY1) * 0.5 + postHeight, (sZ0 + sZ1) * 0.5);
+    handrail.rotation.x = Math.atan2(sY1 - sY0, -(sZ1 - sZ0));
+  }
+
+  /* === BALAUSTRADA DO TOMBADILHO (Borda frontal superior em z = -2.40) === */
+  // Balaustrada central entre as duas escadas laterais
+  const stairLandingX = edge(Z(3), QD_Y) - wStep;
+  const balW = (stairLandingX - 0.08) * 2;
+  box(balW, 0.06, 0.10, dark, 0, QD_Y + 0.72, Z(3)); // Corrimão superior
+  box(balW, 0.04, 0.08, dark, 0, QD_Y + 0.06, Z(3)); // Rodapé da balaustrada
+  for (let bx = -balW * 0.46; bx <= balW * 0.46; bx += 0.20) {
+    cyl(0.025, 0.025, 0.62, 6, wood, bx, QD_Y + 0.38, Z(3)); // Balaústres
+  }
+  // Postes de canto junto à passagem de cada escada
+  for (const s of [1, -1]) {
+    const postX = s * (stairLandingX - 0.06);
+    box(0.12, 0.72, 0.12, dark, postX, QD_Y + 0.38, Z(3));
+    add(new T.SphereGeometry(0.06, 4, 4), gold, postX, QD_Y + 0.78, Z(3));
+  }
+
+  /* === CONVÉS PRINCIPAL (Decorações removidas para convés limpo) === */
+  // Escotilha de carga principal com enxadrezado de madeira (z = -0.9)
+  box(1.24, 0.14, 1.24, dark, 0, 0.42, -0.9); // Moldura alta da carlinga
+  box(1.10, 0.04, 1.10, wood, 0, 0.48, -0.9);
+  // Grelha vazada de ventilação do porão
+  for (let gi = -0.42; gi <= 0.45; gi += 0.14) {
+    box(0.035, 0.03, 0.98, dark, gi, 0.51, -0.9);
+    box(0.98, 0.03, 0.035, dark, 0, 0.51, -0.9 + gi);
+  }
+
+  /* === POPA EXTERNA: Janelas da galeria, frisos dourados e amurada superior === */
+  for (const x of [-0.95, 0, 0.95]) {
+    box(0.50, 0.58, 0.10, winMat, x, 1.65, -6.02);
+    box(0.54, 0.05, 0.12, dark, x, 1.65, -6.03); // Cruzeta
+    box(0.05, 0.62, 0.12, dark, x, 1.65, -6.03);
+    box(0.56, 0.04, 0.14, gold, x, 1.34, -6.04); // Peitoril dourado
+  }
+  box(2.8, 0.12, 0.14, gold, 0, 2.55, -6.04); // Friso da linha do convés superior
+  box(2.6, 0.14, 0.16, dark, 0, 3.45, -6.04); // Corrimão de popa superior (taffrail)
+  box(2.2, 0.12, 0.14, gold, 0, 1.15, -6.04);
+  box(0.14, 2.5, 0.55, dark, 0, 0.05, -6.3); // Leme subaquático
 
   const lanterns: LanternItem[] = [];
-  const addLantern = (lx: number, ly: number, lz: number, s: number, nameSuffix: string) => {
+  const addLantern = (lx: number, ly: number, lz: number, s: number, nameSuffix: string, initialOn = false) => {
     const idx = lanterns.length;
     box(0.16, 0.02, 0.16, iron, lx, ly - 0.17, lz, ship);
     cyl(0.14, 0.08, 0.06, 6, gold, lx, ly - 0.14, lz, ship);
     cyl(0.12, 0.12, 0.02, 6, iron, lx, ly - 0.10, lz, ship);
 
     const lanternGlow = glow.clone() as THREE.MeshStandardMaterial;
+    lanternGlow.emissiveIntensity = initialOn ? 0.9 : 0.05;
     mats.push(lanternGlow);
     box(0.16, 0.24, 0.16, lanternGlow, lx, ly, lz, ship);
 
@@ -278,14 +469,14 @@ export const SH = (() => {
     cyl(0, 0.14, 0.12, 6, gold, lx, ly + 0.18, lz, ship);
     add(new T.SphereGeometry(0.04, 4, 4), gold, lx, ly + 0.25, lz, ship);
 
-    const l = new T.PointLight(0xffaa44, 0, 14); // Começa apagada por padrão
+    const l = new T.PointLight(0xffaa44, initialOn ? 1.6 : 0, 14);
     l.position.set(lx, ly, lz);
     ship.add(l);
 
     lanterns.push({
       light: l,
       mat: lanternGlow,
-      on: false,
+      on: initialOn,
       index: idx,
       pos: new T.Vector3(lx, ly, lz)
     });
@@ -298,19 +489,27 @@ export const SH = (() => {
     });
   };
 
+  // Lanternas de popa elevadas no novo tombadilho e laterais
   for (const s of [1, -1]) {
     const sideName = s > 0 ? 'Estibordo' : 'Bombordo';
-    addLantern(s * 1.42, 2.66, -5.9, s, 'Popa (' + sideName + ')');
-    addLantern(s * 1.82, 1.11, 1.2, s, 'Lateral (' + sideName + ')');
+    addLantern(s * 1.42, 3.75, -5.92, s, 'Popa (' + sideName + ')');
+    addLantern(s * 1.82, 0.85, 1.2, s, 'Lateral (' + sideName + ')');
   }
+  // Lanternas da cabine do capitão (entrada e interior aconchegante)
+  addLantern(0.55, 1.70, -2.32, 1, 'Entrada da Cabine', true);
+  addLantern(0, 2.30, -3.90, 0, 'Interior da Cabine', true);
 
+  /* === POSTO DO LEME (TIMÃO & BITÁCULA) ELEVADO NO TOMBADILHO === */
   const wh = new T.Group();
   const whm: any[] = [];
-  wh.position.set(0, 2.05, -4.12);
+  wh.position.set(0, 3.40, -4.12); // Centro do timão elevado a y = 3.40m
   ship.add(wh);
 
-  box(0.32, 0.95, 0.22, dark, 0, 1.68, -3.85);
-  cyl(0.07, 0.07, 0.32, 8, iron, 0, 2.05, -3.98).rotation.x = Math.PI / 2;
+  // Pedestal do timão (apoiado no convés a y = QD_Y = 2.55)
+  box(0.36, 0.95, 0.26, dark, 0, 3.00, -3.85);
+  box(0.42, 0.08, 0.32, wood, 0, 2.59, -3.85); // Base do pedestal
+  box(0.40, 0.06, 0.30, gold, 0, 3.47, -3.85); // Guarnição superior
+  cyl(0.07, 0.07, 0.32, 8, iron, 0, 3.40, -3.98).rotation.x = Math.PI / 2; // Eixo
   whm.push(own(add(new T.TorusGeometry(0.5, 0.06, 4, 12), wood, 0, 0, 0, wh)));
   const hub = own(cyl(0.12, 0.12, 0.2, 8, gold, 0, 0, 0, wh));
   hub.rotation.x = Math.PI / 2;
@@ -321,10 +520,23 @@ export const SH = (() => {
     whm.push(sp);
   }
 
+  // Bitácula náutica com bússola em frente ao timão
+  cyl(0.15, 0.17, 0.58, 8, dark, 0, 2.84, -3.55); // Pedestal cilíndrico
+  cyl(0.14, 0.14, 0.12, 8, brass, 0, 3.18, -3.55); // Cúpula de latão
+  add(new T.SphereGeometry(0.12, 8, 8, 0, Math.PI * 2, 0, Math.PI / 2), brass, 0, 3.24, -3.55);
+  // Esferas compensadoras de Kelvin em latão
+  add(new T.SphereGeometry(0.05, 6, 6), brass, -0.19, 3.18, -3.55);
+  add(new T.SphereGeometry(0.05, 6, 6), brass, 0.19, 3.18, -3.55);
+
+  // Carlinga reforçada de apoio do mastro de mezena montada SOBRE o tombadilho (não fura o teto da cabine)
+  box(0.60, 0.16, 0.60, dark, 0, QD_Y + 0.08, -3.3);
+  box(0.52, 0.06, 0.52, wood, 0, QD_Y + 0.16, -3.3);
+  add(new T.TorusGeometry(0.22, 0.04, 4, 10), iron, 0, QD_Y + 0.18, -3.3).rotation.x = Math.PI / 2;
+
   /* Mastros: dois segmentos afilados, anéis de ferro, calcês e ponteira */
   const masts = [
     [0.2, 10, 0.24, 0.35],
-    [-3.3, 6.4, 0.17, 1.2]
+    [-3.3, 6.4, 0.17, QD_Y + 0.18]
   ];
   masts.forEach(([z, h, r, y0]) => {
     cyl(r * 0.78, r, h * 0.62, 10, wood, 0, y0 + h * 0.31, z);
@@ -677,16 +889,16 @@ export const SH = (() => {
   sq('Gávea', rM, 7.9, 4.8, 2.3, 10.3, 0.35, 1);
   sq('Joanete', rM, 9.6, 3.2, 1.2, 10.3, 0.35, 2);
 
-  box(0.95, 0.06, 0.20, dark, 0, 2.02, -3.52);
-  box(0.08, 0.82, 0.08, wood, -0.38, 1.61, -3.52);
-  box(0.08, 0.82, 0.08, wood, 0.38, 1.61, -3.52);
-  for (const px of [-0.28, 0, 0.28]) box(0.04, 0.16, 0.04, iron, px, 2.11, -3.52);
-  box(0.04, 0.04, 0.06, iron, 0.42, 2.02, -3.50);
-  add(new T.TorusGeometry(0.04, 0.012, 4, 8), gold, 0.42, 2.02, -3.52).rotation.x = Math.PI / 2;
+  box(0.95, 0.06, 0.20, dark, 0, 3.37, -3.52);
+  box(0.08, 0.82, 0.08, wood, -0.38, 2.96, -3.52);
+  box(0.08, 0.82, 0.08, wood, 0.38, 2.96, -3.52);
+  for (const px of [-0.28, 0, 0.28]) box(0.04, 0.16, 0.04, iron, px, 3.46, -3.52);
+  box(0.04, 0.04, 0.06, iron, 0.42, 3.37, -3.50);
+  add(new T.TorusGeometry(0.04, 0.012, 4, 8), gold, 0.42, 3.37, -3.52).rotation.x = Math.PI / 2;
 
-  tr('Mezena', rZ, [0, 3.4, -3.45], [0, 7.2, -3.45], [0, 3.4, -5.2], 1.3, {
-    bk: [0, 7.6, -3.3],
-    ck: [0.42, 2.02, -3.52],
+  tr('Mezena', rZ, [0, 4.75, -3.45], [0, 8.55, -3.45], [0, 4.75, -5.2], 1.3, {
+    bk: [0, 8.95, -3.3],
+    ck: [0.42, 3.37, -3.52],
     az: -5,
     boom: 1
   });
@@ -854,30 +1066,76 @@ export const SH = (() => {
   }
 
   /* Caminhada: altura do chão, degraus, amurada e obstáculos */
-  const gy = (x: number, z: number) => {
-    if (z < -2.3) return 1.2;
+  const gy = (x: number, z: number, curY = 0.35) => {
     const ax = Math.abs(x);
-    if (ax > 0.45 && ax < 1.35 && z < -1.35) return 0.35 + 0.28 * (Math.min(2, Math.floor((-1.35 - z) / 0.3)) + 1);
-    if (ax < 0.6 && Math.abs(z + 0.9) < 0.6) return 0.49;
+    // Escotilha de carga no convés principal
+    if (ax < 0.65 && Math.abs(z + 0.9) < 0.65) return 0.49;
+
+    // Escadas de acesso laterais ao tombadilho (unidas à malha lateral do casco, entre z = -1.35 e z = -2.42)
+    if (z <= -1.35 && z >= -2.42) {
+      const hullAtZ = edge(z, curY);
+      if (ax >= hullAtZ - 1.32 && ax <= hullAtZ + 0.08) {
+        const t = (-1.35 - z) / (2.40 - 1.35);
+        return 0.35 + t * (QD_Y - 0.35);
+      }
+    }
+
+    // Região do tombadilho e da cabine do capitão (z < -2.40)
+    if (z < -2.40) {
+      // Se o jogador está no tombadilho superior (curY > 1.25):
+      if (curY > 1.25) {
+        return QD_Y;
+      }
+      // Caso contrário, está no piso da cabine do capitão:
+      return 0.35;
+    }
+
     return 0.35;
   };
+
   const ob = [
-    [0, 2.2, 0.34],
-    [0, 0.2, 0.36],
-    [0, -3.3, 0.29],
-    [0, -4.0, 0.55],
-    [-1.2, -5.7, 0.22],
-    [1.2, -5.7, 0.22],
-    [1.25, 2.1, 0.3],
-    [-1.25, 2.1, 0.3]
+    // Obstáculos no convés principal (y = 0.35)
+    [0, 2.2, 0.34, 0.35],       // Cabrestante da âncora
+    [0, 0.2, 0.36, 0.35],       // Mastro principal
+    [1.25, 2.1, 0.3, 0.35],     // Lado estibordo escada cordas
+    [-1.25, 2.1, 0.3, 0.35],    // Lado bombordo escada cordas
+    // Obstáculos no tombadilho superior (y = 2.55)
+    [0, -4.12, 0.42, QD_Y],     // Timão e pedestal do leme
+    [0, -3.55, 0.26, QD_Y],     // Bitácula
+    [0, -3.3, 0.28, QD_Y],      // Mastro de mezena montado no tombadilho
+    // Obstáculos no interior da cabine do capitão (y = 0.35)
+    [-0.15, -4.3, 0.46, 0.35],  // Mesa de navegação do capitão
+    [1.05, -4.55, 0.42, 0.35],  // Cama do capitão
+    [-1.15, -3.45, 0.32, 0.35]  // Estante de livros
+    // O mastro de mezena não vara o teto da cabine, deixando o salão desimpedido
   ];
+
   const walk = {
     g: gy,
-    ok: (x: number, z: number, px: number, pz: number) => {
+    ok: (x: number, z: number, px: number, pz: number, curY = 0.35) => {
       if (z < -5.7 || z > 4.3) return 0;
-      const y = gy(x, z);
-      if (y - gy(px, pz) > 0.45 || Math.abs(x) > edge(z, y) - 0.22) return 0;
-      for (const o of ob) if (Math.hypot(x - o[0], z - o[1]) < o[2]) return 0;
+      const y = gy(x, z, curY);
+      const prevY = gy(px, pz, curY);
+
+      const stairInnerEdge = edge(-2.38, curY) - 1.30;
+
+      // Bloquear passagem através da balaustrada frontal do tombadilho para o vazio:
+      // No tombadilho (curY > 1.25), só pode passar pelas laterais onde ficam as escadas (|x| >= stairInnerEdge):
+      if (curY > 1.25 && ((pz < -2.38 && z >= -2.38) || (pz >= -2.38 && z < -2.38))) {
+        if (Math.abs(x) < stairInnerEdge) return 0;
+      }
+
+      // No piso inferior (curY <= 1.25), a parede da cabine fica em z = -2.38.
+      // Apenas o vão central livre (|x| < 0.48) permite entrar e sair da cabine:
+      if (curY <= 1.25 && ((pz > -2.38 && z <= -2.38) || (pz <= -2.38 && z > -2.38))) {
+        if (Math.abs(x) >= 0.48 && Math.abs(x) < stairInnerEdge) return 0;
+      }
+
+      if (y - prevY > 0.45 || Math.abs(x) > edge(z, y) - 0.22) return 0;
+      for (const o of ob) {
+        if (o.length > 3 && Math.abs(y - o[3]) > 0.6) continue;
+        if (Math.hypot(x - o[0], z - o[1]) < o[2]) return 0;
+      }
       return 1;
     },
     ob,
@@ -909,7 +1167,7 @@ export const SH = (() => {
   arope.frustumCulled = false;
 
   inter.push({ t: 'anchor', pos: V(0, 0.35, 2.2), label: 'Âncora (cabrestante)' });
-  inter.push({ t: 'helm', pos: V(0, 2.05, -4.12), label: 'Leme' });
+  inter.push({ t: 'helm', pos: V(0, 3.40, -4.12), label: 'Leme (Timão)' });
 
   ship.rotation.order = 'YXZ';
 

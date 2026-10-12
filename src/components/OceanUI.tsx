@@ -8,6 +8,7 @@ import { bestiaryModal } from '../ui/BestiaryModal';
 import { icSvg } from '../ui/svgIcons';
 import { VirtualAnalogs } from './VirtualAnalogs';
 import { SettingsModal } from './SettingsModal';
+import { WindCompassHUD } from './WindCompassHUD';
 import { keys, INT } from '../core/state';
 
 interface OceanUIProps {
@@ -19,6 +20,10 @@ interface OceanUIProps {
   choppiness: number;
   foam: number;
   autoCamera: boolean;
+  windSpeed: number;
+  windDirDeg: number;
+  windAuto: boolean;
+  windGustiness?: number;
   isFpv: boolean;
   navTelemetry?: NavTelemetry;
   terrainTool: 'none' | 'dig' | 'fill' | 'boom';
@@ -31,6 +36,10 @@ interface OceanUIProps {
   onChoppinessChange: (choppiness: number) => void;
   onFoamChange: (foam: number) => void;
   onAutoCameraChange: (auto: boolean) => void;
+  onWindSpeedChange: (speed: number) => void;
+  onWindDirChange: (deg: number) => void;
+  onWindAutoChange: (auto: boolean) => void;
+  onWindGustinessChange?: (gust: number) => void;
   onToggleFpv: () => void;
   onTerrainToolChange: (tool: 'none' | 'dig' | 'fill' | 'boom') => void;
   onTerrainRadiusChange: (radius: number) => void;
@@ -51,6 +60,10 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   choppiness,
   foam,
   autoCamera,
+  windSpeed,
+  windDirDeg,
+  windAuto,
+  windGustiness,
   isFpv,
   navTelemetry,
   terrainTool,
@@ -63,6 +76,10 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   onChoppinessChange,
   onFoamChange,
   onAutoCameraChange,
+  onWindSpeedChange,
+  onWindDirChange,
+  onWindAutoChange,
+  onWindGustinessChange,
   onToggleFpv,
   onTerrainToolChange,
   onTerrainRadiusChange,
@@ -74,6 +91,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   onZoomCamera
 }) => {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'controls' | 'wind' | 'environment' | 'terrain'>('controls');
 
   const [isFishing, setIsFishing] = useState(fishingSystem.equipped);
 
@@ -113,11 +131,25 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       {/* Elemento oculto para retrocompatibilidade com playerController */}
       <span id="hint" style={{ display: 'none' }} />
 
+      {/* Bússola Náutica do Vento (Canto Superior Direito) */}
+      <WindCompassHUD
+        navTelemetry={navTelemetry}
+        windSpeed={windSpeed}
+        windDirDeg={windDirDeg}
+        onClick={() => {
+          setSettingsInitialTab('wind');
+          setShowSettingsModal(true);
+        }}
+      />
+
       {/* Telemetria Náutica Low-Poly (Topo Central - Clicável para abrir Ajustes do Mar e Tempo) */}
       <div
         id="tel"
         className="pn"
-        onClick={() => setShowSettingsModal((prev) => !prev)}
+        onClick={() => {
+          setSettingsInitialTab('environment');
+          setShowSettingsModal((prev) => !prev);
+        }}
         title="Clique para abrir os ajustes de controles, tempo, vento e ondas (ou pressione F2)"
       >
         <div className="cell">
@@ -140,6 +172,17 @@ export const OceanUI: React.FC<OceanUIProps> = ({
           <small>VENTO</small>
           <b id="tel-wnd">
             {navTelemetry ? navTelemetry.windSpeed.toFixed(1) : '0.0'}<i>m/s</i>
+            {navTelemetry && (
+              <span className="text-[10px] font-normal opacity-80 ml-1 font-mono">
+                {navTelemetry.windDirDeg}°
+              </span>
+            )}
+          </b>
+        </div>
+        <div className="cell" title="Abertura das Velas (W para abrir / S para recolher)">
+          <small>VELAS</small>
+          <b id="tel-sails">
+            {navTelemetry !== undefined ? navTelemetry.sailsPercent ?? 0 : 0}<i>%</i>
           </b>
         </div>
         {navTelemetry && navTelemetry.anchorDown && (
@@ -161,7 +204,10 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       <div id="acts" onPointerDown={(e) => e.stopPropagation()}>
         <button
           id="btn-open-settings"
-          onClick={() => setShowSettingsModal(true)}
+          onClick={() => {
+            setSettingsInitialTab('controls');
+            setShowSettingsModal(true);
+          }}
           className="pn ab !bg-[#ffc247] hover:!bg-[#ffe066] !text-[#231009] !border-2 !border-[#231009] shadow-lg"
           title="Ajustes de Controles, Joysticks & Jogo (⚙️ / F2)"
         >
@@ -277,6 +323,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       <SettingsModal
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
+        initialTab={settingsInitialTab}
         hour={hour}
         autoTime={autoTime}
         dayDuration={dayDuration}
@@ -284,6 +331,10 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         choppiness={choppiness}
         foam={foam}
         autoCamera={autoCamera}
+        windSpeed={windSpeed}
+        windDirDeg={windDirDeg}
+        windAuto={windAuto}
+        windGustiness={windGustiness}
         onHourChange={onHourChange}
         onAutoTimeChange={onAutoTimeChange}
         onDayDurationChange={onDayDurationChange}
@@ -291,8 +342,22 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         onChoppinessChange={onChoppinessChange}
         onFoamChange={onFoamChange}
         onAutoCameraChange={onAutoCameraChange}
+        onWindSpeedChange={onWindSpeedChange}
+        onWindDirChange={onWindDirChange}
+        onWindAutoChange={onWindAutoChange}
+        onWindGustinessChange={onWindGustinessChange}
         onResetTerrainWorld={onResetTerrainWorld}
         terrainStats={terrainStats}
+        currentWindTelemetry={
+          navTelemetry
+            ? {
+                speed: navTelemetry.windSpeed,
+                dirDeg: navTelemetry.windDirDeg,
+                beaufort: navTelemetry.beaufort,
+                pointOfSail: navTelemetry.pointOfSail
+              }
+            : undefined
+        }
       />
 
       {/* HUD de Pesca Low-Poly */}

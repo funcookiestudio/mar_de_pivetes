@@ -274,6 +274,28 @@ body {
   pointer-events: auto;
 }
 
+/* Bússola Náutica do Vento no Canto Superior Direito */
+#wind-compass-hud {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  z-index: 35;
+}
+
+@media (max-width: 640px) {
+  #wind-compass-hud {
+    transform: scale(0.88);
+    transform-origin: top right;
+  }
+}
+
+@media (max-width: 420px) {
+  #wind-compass-hud {
+    transform: scale(0.78);
+    transform-origin: top right;
+  }
+}
+
 .ab {
   width: 52px;
   height: 52px;

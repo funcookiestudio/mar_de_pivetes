@@ -756,18 +756,22 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
   if (PL.air) {
     const ok = (x: number, z: number) => {
       if (z < -5.7 || z > 4.3) return false;
-      const y = W.g(x, z);
+      const y = W.g(x, z, fp.y);
       if (y - fp.y > 0.3) return false;
-      for (const o of W.ob) if (Math.hypot(x - o[0], z - o[1]) < o[2]) return false;
+      for (const o of W.ob) {
+        if (o.length > 3 && Math.abs(y - o[3]) > 0.6) continue;
+        if (Math.hypot(x - o[0], z - o[1]) < o[2]) return false;
+      }
       return !(Math.abs(x) > W.edge(z, y) - 0.22 && fp.y <= W.rY(z) + 0.1);
     };
     if (ok(nx, fp.z)) fp.x = nx;
     if (ok(fp.x, nz)) fp.z = nz;
   } else {
-    if (W.ok(nx, fp.z, fp.x, fp.z)) fp.x = nx;
-    if (W.ok(fp.x, nz, fp.x, fp.z)) fp.z = nz;
+    if (W.ok(nx, fp.z, fp.x, fp.z, fp.y)) fp.x = nx;
+    if (W.ok(fp.x, nz, fp.x, fp.z, fp.y)) fp.z = nz;
     if (!INT.grab && (keys.Space || INT.tJump)) {
-      PL.vy = 4.8;
+      const inCabin = fp.z < -2.40 && fp.y < 1.25;
+      PL.vy = inCabin ? 2.6 : 4.8;
       PL.air = true;
     }
   }
@@ -775,7 +779,12 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
   if (PL.air) {
     PL.vy -= 11 * dt;
     fp.y += PL.vy * dt;
-    const g = W.g(fp.x, fp.z);
+    // Teto da cabine do capitão: limita altura do salto no interior (teto a y = 2.55)
+    if (fp.z < -2.40 && fp.y < 1.25 && fp.y > 0.88) {
+      fp.y = 0.88;
+      PL.vy = Math.min(0, PL.vy);
+    }
+    const g = W.g(fp.x, fp.z, fp.y);
     const out = Math.abs(fp.x) - W.wr(fp.z);
     if (out > 0.08 || (fp.y <= g && out > 0)) {
       const ch = Math.cos(ST.hd), sh = Math.sin(ST.hd);
@@ -788,7 +797,7 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
       PL.air = false;
     }
   } else {
-    fp.y += (W.g(fp.x, fp.z) - fp.y) * Math.min(1, dt * 10);
+    fp.y += (W.g(fp.x, fp.z, fp.y) - fp.y) * Math.min(1, dt * 10);
   }
 
   if (PL.air) {

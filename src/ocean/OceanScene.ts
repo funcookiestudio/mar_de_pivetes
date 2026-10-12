@@ -16,7 +16,7 @@ import { updFPV, updGlow, setFpv } from '../player/playerController';
 import { fishManager } from '../world/fish';
 import { updateWeatherFx } from '../world/weather';
 import { fishingSystem } from '../world/fishing';
-import { updWind, WIND, pointOfSail } from '../world/wind';
+import { updWind, WIND, WIND_CFG, setWind, pointOfSail } from '../world/wind';
 import { updWindFx } from '../world/windFx';
 import { playerEquipment } from '../ship/playerEquipment';
 import { applyRimLightingToHierarchy } from './RimLighting';
@@ -39,6 +39,7 @@ export interface NavTelemetry {
   anchorDown: boolean;
   anchorSet: boolean;
   playerMode: 'ship' | 'swim' | 'climb';
+  sailsPercent?: number;
 }
 
 export interface TerrainStats {
@@ -54,6 +55,8 @@ export interface OceanSceneOptions {
   dayDurationSec?: number;
   autoCamera?: boolean;
   autoTime?: boolean;
+  initialWindSpeed?: number;
+  initialWindDirDeg?: number;
   onTimeUpdate?: (hour: number, formattedTime: string) => void;
   onNavUpdate?: (telemetry: NavTelemetry) => void;
   onTerrainUpdate?: (stats: TerrainStats) => void;
@@ -104,6 +107,14 @@ export class OceanScene {
     this.onNavUpdate = options.onNavUpdate;
     this.onTerrainUpdate = options.onTerrainUpdate;
     archipelagoTerrain.toolMode = 'none';
+
+    if (options.initialWindSpeed !== undefined) {
+      WIND_CFG.speed = Math.max(WIND_CFG.minSpeed, Math.min(WIND_CFG.maxSpeed, options.initialWindSpeed));
+    }
+    if (options.initialWindDirDeg !== undefined) {
+      const rad = (options.initialWindDirDeg * Math.PI) / 180;
+      WIND_CFG.dir = Math.atan2(Math.sin(rad), Math.cos(rad));
+    }
 
     // 1. Inicializar renderizador WebGL
     this.renderer = new THREE.WebGLRenderer({
@@ -432,11 +443,12 @@ export class OceanScene {
       const kA = 3.5, cA = 1.8;
       const targetPitch = -Math.atan2(phys.hb - phys.hs, 10.4);
       ST.ptv += (kA * (targetPitch - ST.pt) - cA * ST.ptv) * sdt;
-      ST.pt += ST.ptv * sdt;
+      ST.pt = THREE.MathUtils.clamp(ST.pt + ST.ptv * sdt, -0.20, 0.20);
       const targetWaveRoll = Math.atan2(phys.hp - phys.ht, 4.4);
       ST.wrv += (kA * (targetWaveRoll - ST.wr) - cA * ST.wrv) * sdt;
-      ST.wr += ST.wrv * sdt;
-      const targetRoll = ST.heel + ST.wr;
+      ST.wr = THREE.MathUtils.clamp(ST.wr + ST.wrv * sdt, -0.15, 0.15);
+      // Inclinação combinada (vento + ondas) limitada para nunca deitar no mar
+      const targetRoll = THREE.MathUtils.clamp(ST.heel + ST.wr, -0.25, 0.25);
 
       SH.ship.position.set(ST.px, ST.y, ST.pz);
       SH.ship.rotation.set(ST.pt, ST.hd, -targetRoll, 'YXZ');
@@ -494,6 +506,11 @@ export class OceanScene {
 
       if (this.onNavUpdate) {
         const sail = pointOfSail(ST.hd, WIND.ang);
+        let totalHoist = 0;
+        for (const s of SH.sails) totalHoist += s.d;
+        const avgHoist = SH.sails.length > 0 ? totalHoist / SH.sails.length : 0;
+        const sailsPercent = Math.round(avgHoist * 100);
+
         this.onNavUpdate({
           speedKnots: Math.max(0, ST.v),
           headingDeg: Math.round(((ST.hd * 180) / Math.PI + 360) % 360),
@@ -503,7 +520,8 @@ export class OceanScene {
           pointOfSail: sail.name,
           anchorDown: AN.d > 0.05 || AN.t > 0.5,
           anchorSet: !!AN.set,
-          playerMode: PL.m
+          playerMode: PL.m,
+          sailsPercent
         });
       }
 
@@ -642,6 +660,33 @@ export class OceanScene {
 
   public setMoonPhase(phase: number): void {
     this.dayNightCycle.setMoonPhase(phase);
+  }
+
+  // Métodos de Controle do Vento (Força, Direção, Rajadas e Variação)
+  public setWindSpeed(speed: number): void {
+    WIND_CFG.speed = Math.max(WIND_CFG.minSpeed, Math.min(WIND_CFG.maxSpeed, speed));
+  }
+
+  public setWindDirection(dirDeg: number): void {
+    const rad = (dirDeg * Math.PI) / 180;
+    WIND_CFG.dir = Math.atan2(Math.sin(rad), Math.cos(rad));
+  }
+
+  public setWindAuto(enabled: boolean): void {
+    WIND_CFG.auto = enabled;
+  }
+
+  public setWindGustiness(gustiness: number): void {
+    WIND_CFG.gustiness = Math.max(0, Math.min(1, gustiness));
+  }
+
+  public getWindConfig(): { speed: number; dirDeg: number; auto: boolean; gustiness: number } {
+    return {
+      speed: WIND_CFG.speed,
+      dirDeg: Math.round(((WIND_CFG.dir * 180) / Math.PI + 360) % 360),
+      auto: WIND_CFG.auto,
+      gustiness: WIND_CFG.gustiness
+    };
   }
 
   // Métodos de Controle do Navio e Câmera

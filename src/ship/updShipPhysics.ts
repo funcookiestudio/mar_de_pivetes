@@ -12,7 +12,7 @@ const SP: Record<string, [number, number, number]> = {
   'Gávea': [7.9, 6.75, 0.5],
   Joanete: [9.6, 9.0, 0.5],
   Bujarrona: [7.5, 4.6, 4.5],
-  Mezena: [7.2, 5.3, -4.2]
+  Mezena: [8.55, 6.65, -4.2]
 };
 
 const SDm: Record<string, [number, number, number]> = {
@@ -257,10 +257,10 @@ export function updShipPhysics(
       x.tanTarget = 0;
     }
 
-    // Força para frente (fz) e lateral (fx)
+    // Força para frente (fz) e lateral (fx) calibradas para escala náutica realista
     const dynPressure = W * W;
-    fz = dynPressure * thrustEfficiency * 0.75;
-    fx = dynPressure * lateralFactor * 0.45;
+    fz = dynPressure * thrustEfficiency * 0.42;
+    fx = dynPressure * lateralFactor * 0.20;
 
     x.pt = clamp(pressure, -1, 1);
     const windAlignmentFactor = x.sq ? ux * nx + uz * nz : 0;
@@ -281,38 +281,42 @@ export function updShipPhysics(
   }
   ST.fl = lf;
 
-  const spl = Math.abs(ST.heel) > 0.35 ? Math.max(0.03, 1 - (Math.abs(ST.heel) - 0.35) * 4) : 1;
+  const spl = Math.abs(ST.heel) > 0.15 ? Math.max(0.1, 1 - (Math.abs(ST.heel) - 0.15) * 3) : 1;
   const eff = Math.cos(clamp(ST.heel * 1.6, -1.2, 1.2)) * spl;
-  // Propulsão arcade estilo Sea of Thieves (mais ágil e veloz)
-  const kF = 0.024;
+
+  // Propulsão calibrada de galeão pirata (6-12 nós em cruzeiro, máx ~13.5 nós com vento favorável)
+  const kF = 0.010;
   const ar0 = Math.abs(ST.v);
   const Vw2 = ST.v * ST.v + ST.sw * ST.sw;
   const al = Math.atan2(Math.abs(ST.sw), ar0 + 0.3);
-  const CLk = 2.4 * Math.sin(al) * (al < 0.35 ? 1 : Math.max(0.3, 1 - (al - 0.35) * 1.8));
-  const Fk = 0.012 * Vw2 * CLk;
+  const CLk = 2.8 * Math.sin(al) * (al < 0.35 ? 1 : Math.max(0.3, 1 - (al - 0.35) * 1.8));
+  const Fk = 0.016 * Vw2 * CLk;
 
-  // Resistência hidrodinâmica mais suave para permitir velocidades de 18 a 25 nós
-  const waveDrag = 0.005 * Math.pow(Math.max(0, ar0 - 18.0), 2);
-  const hullDrag = (0.0016 * ar0 + 0.00035 * (1 + 0.3 * sw) * ar0 * ar0 + waveDrag + 0.003 * Math.abs(HM.a) * ar0 * ar0) * Math.sign(ST.v);
-  const waveResist = ((hb - hs) / 10) * 0.12 + 0.002 * SEAS.amp * SEAS.amp * 0.4 * (1 - (sh * Math.sin(wang) + ch * Math.cos(wang))) * ar0 * Math.sign(ST.v);
-
-  // Média de abertura de todas as velas
+  // Média de abertura de todas as velas (0 = arriadas, 1 = todo pano)
   let avgHoist = 0;
   for (const s of SH.sails) avgHoist += s.d;
   avgHoist = SH.sails.length > 0 ? avgHoist / SH.sails.length : 0;
 
-  // Impulso base arcade para garantir navegação jogável mesmo contra o vento (estilo Sea of Thieves)
-  const baseArcadeThrust = avgHoist > 0.05 ? 0.38 * avgHoist : 0;
+  // Frenagem passiva da água quando o velame está recolhido (permite parar o navio ao arriar as velas)
+  const furledBrake = (1 - avgHoist) * 0.07 * ar0;
+
+  // Resistência hidrodinâmica do casco com barreira de ondas proporcional
+  const waveDrag = 0.010 * Math.pow(Math.max(0, ar0 - 8.5), 2);
+  const hullDrag = (0.012 * ar0 + 0.0022 * (1 + 0.3 * sw) * ar0 * ar0 + waveDrag + furledBrake + 0.005 * Math.abs(HM.a) * ar0 * ar0) * Math.sign(ST.v);
+  const waveResist = ((hb - hs) / 10) * 0.12 + 0.002 * SEAS.amp * SEAS.amp * 0.4 * (1 - (sh * Math.sin(wang) + ch * Math.cos(wang))) * ar0 * Math.sign(ST.v);
+
+  // Impulso suave apenas quando as velas estão abertas (sem impulso forçado fantasma)
+  const baseArcadeThrust = avgHoist > 0.05 ? 0.05 * avgHoist : 0;
   const forwardThrust = (AT > 0.1 ? (kF * Fz * eff) / AT : 0) + baseArcadeThrust;
-  const acc = forwardThrust - hullDrag - Fk * Math.sin(al) * Math.sign(ST.v) - waveResist + ST.surge * 0.70;
+  const acc = forwardThrust - hullDrag - Fk * Math.sin(al) * Math.sign(ST.v) - waveResist + ST.surge * 0.50;
 
   let newV = ST.v + (acc + ST.sw * ST.r) * dt;
   if (forwardThrust > 0 && newV < 0 && AN.d < 0.5) {
-    newV = Math.max(0, newV + dt * 1.5);
+    newV = Math.max(0, newV + dt * 1.2);
   }
-  // Limite de velocidade expandido para 25 nós
-  ST.v = clamp(newV, -2.5, 25.0);
-  ST.sw += (((kF * Fx * eff) / AT - (ST.sw > 0 ? 1 : -1) * Fk * Math.cos(al) - 0.15 * ST.sw - 0.18 * ST.sw * Math.abs(ST.sw) - ST.v * ST.r) + ST.sway * 0.50) * dt;
+  // Limite realista de velocidade (máximo 13.5 nós)
+  ST.v = clamp(newV, -2.0, 13.5);
+  ST.sw += (((kF * Fx * eff) / AT - (ST.sw > 0 ? 1 : -1) * Fk * Math.cos(al) - 0.25 * ST.sw - 0.22 * ST.sw * Math.abs(ST.sw) - ST.v * ST.r) + ST.sway * 0.35) * dt;
 
   // Arrasto e retenção da âncora + "Anchor Turn" estilo Sea of Thieves
   if (AN.d > 0.85) {
@@ -407,14 +411,16 @@ export function updShipPhysics(
     }
   }
 
-  // Banda e momento restaurador
-  const Hm = (Mh / AT) * 0.00015 * spl - 0.16 * ST.v * ST.r;
+  // Banda (Adernamento / Heel) e momento restaurador calibrados
+  // Impede que o barco deite na água: inclinação suave, proporcional e elegante (~10° a 12° máx)
+  const Hm = (Mh / AT) * 0.000038 * spl - 0.04 * ST.v * ST.r;
   const ph = ST.heel;
-  const R = Math.abs(ph) <= 0.58
-    ? Math.sin(ph) * (1 - Math.pow(ph / 1.1, 2))
-    : Math.sign(ph) * 0.396 * Math.max(0.25, 1 - (Math.abs(ph) - 0.58) * 1.1);
-  ST.hr += ((-Hm - R) - (0.55 + (16 * Math.abs(Hm)) / Math.max(2, Math.hypot(ax, az))) * ST.hr) / 2.2 * dt;
-  ST.heel = clamp(ph + ST.hr * dt, -1.2, 1.2);
+  // Rigidez restauradora de lastro/quilha: puxa o barco de volta para a vertical com firmeza
+  const R = 2.4 * Math.sin(ph);
+  // Amortecimento viscoso aprimorado para evitar oscilações bruscas
+  ST.hr += ((-Hm - R) - (2.4 + (8 * Math.abs(Hm)) / Math.max(2, Math.hypot(ax, az))) * ST.hr) * 1.5 * dt;
+  // Trava de segurança: inclinação máxima entre -0.22 e +0.22 rad (~12.6°), nunca deitando lateralmente
+  ST.heel = clamp(ph + ST.hr * dt, -0.22, 0.22);
 
   return { hb, hs, hp, ht, hw0: hw(0, 0), shipY: ST.y, ax, az, waveSurge: ST.surge, waveSway: ST.sway, ground: gr.contact ? gr : null };
 }

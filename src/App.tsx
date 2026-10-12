@@ -16,6 +16,10 @@ export default function App() {
   const [choppiness, setChoppiness] = useState<number>(0.85);
   const [foam, setFoam] = useState<number>(1.0);
   const [autoCamera, setAutoCamera] = useState<boolean>(true);
+  const [windSpeed, setWindSpeed] = useState<number>(8.0);
+  const [windDirDeg, setWindDirDeg] = useState<number>(0);
+  const [windAuto, setWindAuto] = useState<boolean>(false);
+  const [windGustiness, setWindGustiness] = useState<number>(0.5);
   const [isFpv, setIsFpv] = useState<boolean>(false);
   const [navTelemetry, setNavTelemetry] = useState<NavTelemetry | undefined>(undefined);
 
@@ -105,6 +109,26 @@ export default function App() {
     oceanSceneRef.current?.setAutoCamera(auto);
   };
 
+  const handleWindSpeedChange = (speed: number) => {
+    setWindSpeed(speed);
+    oceanSceneRef.current?.setWindSpeed(speed);
+  };
+
+  const handleWindDirChange = (deg: number) => {
+    setWindDirDeg(deg);
+    oceanSceneRef.current?.setWindDirection(deg);
+  };
+
+  const handleWindAutoChange = (auto: boolean) => {
+    setWindAuto(auto);
+    oceanSceneRef.current?.setWindAuto(auto);
+  };
+
+  const handleWindGustinessChange = (gust: number) => {
+    setWindGustiness(gust);
+    oceanSceneRef.current?.setWindGustiness(gust);
+  };
+
   const handleToggleFpv = () => {
     oceanSceneRef.current?.toggleFpv();
     setIsFpv(CAM.fpv);
@@ -159,6 +183,10 @@ export default function App() {
         choppiness={choppiness}
         foam={foam}
         autoCamera={autoCamera}
+        windSpeed={windSpeed}
+        windDirDeg={windDirDeg}
+        windAuto={windAuto}
+        windGustiness={windGustiness}
         isFpv={isFpv}
         navTelemetry={navTelemetry}
         terrainTool={terrainTool}
@@ -171,6 +199,10 @@ export default function App() {
         onChoppinessChange={handleChoppinessChange}
         onFoamChange={handleFoamChange}
         onAutoCameraChange={handleAutoCameraChange}
+        onWindSpeedChange={handleWindSpeedChange}
+        onWindDirChange={handleWindDirChange}
+        onWindAutoChange={handleWindAutoChange}
+        onWindGustinessChange={handleWindGustinessChange}
         onToggleFpv={handleToggleFpv}
         onTerrainToolChange={handleTerrainToolChange}
         onTerrainRadiusChange={handleTerrainRadiusChange}

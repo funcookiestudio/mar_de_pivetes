@@ -1,0 +1,235 @@
+import React from 'react';
+import { NavTelemetry } from '../ocean/OceanScene';
+
+interface WindCompassHUDProps {
+  navTelemetry?: NavTelemetry;
+  windSpeed: number;
+  windDirDeg: number;
+  onClick?: () => void;
+}
+
+function getCardinalAbbr(deg: number): string {
+  const norm = ((Math.round(deg) % 360) + 360) % 360;
+  if (norm >= 337.5 || norm < 22.5) return 'N';
+  if (norm >= 22.5 && norm < 67.5) return 'NE';
+  if (norm >= 67.5 && norm < 112.5) return 'L';
+  if (norm >= 112.5 && norm < 157.5) return 'SE';
+  if (norm >= 157.5 && norm < 202.5) return 'S';
+  if (norm >= 202.5 && norm < 247.5) return 'SO';
+  if (norm >= 247.5 && norm < 292.5) return 'O';
+  return 'NO';
+}
+
+function getPointOfSailBadge(name?: string): { label: string; color: string } {
+  if (!name) return { label: 'POPA', color: '#38ef7d' };
+  if (name.includes('Zona morta')) return { label: 'Z.MORTA', color: '#ff4d4d' };
+  if (name.includes('Bolina')) return { label: 'BOLINA', color: '#f59e0b' };
+  if (name.includes('Través')) return { label: 'TRAVÉS', color: '#38ef7d' };
+  if (name.includes('Largo')) return { label: 'LARGO', color: '#38ef7d' };
+  if (name.includes('Popa')) return { label: 'POPA', color: '#38ef7d' };
+  return { label: name.slice(0, 7).toUpperCase(), color: '#7fe3f0' };
+}
+
+export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
+  navTelemetry,
+  windSpeed,
+  windDirDeg,
+  onClick
+}) => {
+  const speed = navTelemetry ? navTelemetry.windSpeed : windSpeed;
+  const dirDeg = navTelemetry ? navTelemetry.windDirDeg : windDirDeg;
+  const headingDeg = navTelemetry ? navTelemetry.headingDeg : 0;
+  const sailBadge = getPointOfSailBadge(navTelemetry?.pointOfSail);
+  const cardinal = getCardinalAbbr(dirDeg);
+
+  return (
+    <div
+      id="wind-compass-hud"
+      onClick={onClick}
+      title={`Bússola do Vento: Rumo ${Math.round(dirDeg)}° (${cardinal}), Força ${speed.toFixed(1)} m/s • Clique para ajustar o vento`}
+      className="fixed z-30 flex flex-col items-center cursor-pointer select-none group transition-transform active:scale-95"
+      style={{
+        top: 'max(8px, env(safe-area-inset-top, 8px))',
+        right: 'max(8px, env(safe-area-inset-right, 8px))'
+      }}
+    >
+      {/* Mostrador Redondo da Bússola */}
+      <div
+        className="relative rounded-full shadow-2xl flex items-center justify-center transition-all group-hover:scale-105"
+        style={{
+          width: 'clamp(58px, 14vmin, 76px)',
+          height: 'clamp(58px, 14vmin, 76px)',
+          background: 'radial-gradient(circle at 40% 35%, #2a3a52 0%, #121c2b 60%, #080d15 100%)',
+          border: '3px solid #ffc247',
+          boxShadow: '0 4px 15px rgba(0,0,0,0.7), inset 0 0 10px rgba(0,0,0,0.9), 0 0 12px rgba(255,194,71,0.25)'
+        }}
+      >
+        {/* Anel Externo de Graduação Náutica */}
+        <svg
+          viewBox="0 0 100 100"
+          className="absolute inset-0 w-full h-full pointer-events-none"
+        >
+          {/* Círculo do Mostrador */}
+          <circle
+            cx="50"
+            cy="50"
+            r="44"
+            fill="none"
+            stroke="rgba(255, 194, 71, 0.25)"
+            strokeWidth="1"
+          />
+          <circle
+            cx="50"
+            cy="50"
+            r="41"
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.1)"
+            strokeWidth="0.5"
+            strokeDasharray="2, 2"
+          />
+
+          {/* Marcas Cardinais de 45 em 45 graus */}
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => {
+            const rad = (angle * Math.PI) / 180;
+            const x1 = 50 + 44 * Math.sin(rad);
+            const y1 = 50 - 44 * Math.cos(rad);
+            const len = angle % 90 === 0 ? 5 : 3;
+            const x2 = 50 + (44 - len) * Math.sin(rad);
+            const y2 = 50 - (44 - len) * Math.cos(rad);
+            return (
+              <line
+                key={angle}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke={angle === 0 ? '#ffd400' : 'rgba(255, 255, 255, 0.4)'}
+                strokeWidth={angle % 90 === 0 ? '1.8' : '1'}
+              />
+            );
+          })}
+
+          {/* Letras dos Pontos Cardinais */}
+          <text x="50" y="16" fill="#ffd400" fontSize="8.5" fontWeight="900" textAnchor="middle" fontFamily="sans-serif">N</text>
+          <text x="86" y="53" fill="rgba(255,255,255,0.7)" fontSize="7" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">L</text>
+          <text x="50" y="89" fill="rgba(255,255,255,0.7)" fontSize="7" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">S</text>
+          <text x="14" y="53" fill="rgba(255,255,255,0.7)" fontSize="7" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">O</text>
+        </svg>
+
+        {/* Silhueta Central do Navio (Gira com a proa/heading do navio) */}
+        <div
+          className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-150 ease-out"
+          style={{ transform: `rotate(${headingDeg}deg)` }}
+          title={`Proa do Navio: ${Math.round(headingDeg)}°`}
+        >
+          <svg
+            viewBox="0 0 40 40"
+            className="w-5 h-5 filter drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]"
+          >
+            {/* Casco do barco visto de cima apontando para o topo */}
+            <path
+              d="M20,6 C23,12 25,22 23,32 C21,34 19,34 17,32 C15,22 17,12 20,6 Z"
+              fill="#ffc247"
+              stroke="#231009"
+              strokeWidth="1.2"
+            />
+            {/* Mastro / Vergas */}
+            <line x1="15" y1="18" x2="25" y2="18" stroke="#231009" strokeWidth="1.5" />
+            <line x1="16" y1="25" x2="24" y2="25" stroke="#231009" strokeWidth="1.2" />
+            <circle cx="20" cy="18" r="1.5" fill="#231009" />
+          </svg>
+        </div>
+
+        {/* Agulha / Vetor da Direção do Vento (Gira para onde o vento sopra) */}
+        <div
+          className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-100 ease-out"
+          style={{ transform: `rotate(${dirDeg}deg)` }}
+        >
+          <svg
+            viewBox="0 0 100 100"
+            className="w-full h-full filter drop-shadow-[0_0_5px_rgba(127,227,240,0.9)]"
+          >
+            {/* Seta do Vento (Ponta apontando na direção de sopro) */}
+            {/* Ponta Laranja/Ciano Luminescente */}
+            <polygon
+              points="50,14 44,28 50,24 56,28"
+              fill="#7fe3f0"
+              stroke="#231009"
+              strokeWidth="1"
+            />
+            {/* Linha de Fluxo / Haste da Agulha */}
+            <line
+              x1="50"
+              y1="24"
+              x2="50"
+              y2="58"
+              stroke="#7fe3f0"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+            {/* Cauda com Penas de Biruta / Vento */}
+            <path
+              d="M47,56 L50,52 L53,56 M46,62 L50,58 L54,62 M48,68 L50,65 L52,68"
+              fill="none"
+              stroke="#45bfd6"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            {/* Ponto Central de Pivô */}
+            <circle cx="50" cy="50" r="3" fill="#ffd400" stroke="#231009" strokeWidth="1" />
+          </svg>
+        </div>
+
+        {/* Efeito Brilho de Vidro da Bússola */}
+        <div
+          className="absolute inset-0 rounded-full pointer-events-none"
+          style={{
+            background: 'linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.03) 45%, transparent 60%)'
+          }}
+        />
+      </div>
+
+      {/* Plaqueta Inferior de Telemetria do Vento */}
+      <div
+        className="mt-1 px-1.5 py-0.5 rounded-md flex flex-col items-center justify-center shadow-lg transition-colors group-hover:border-[#ffd400]"
+        style={{
+          background: 'linear-gradient(180deg, #26160c 0%, #150b06 100%)',
+          border: '1.5px solid #ffc247',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.8)'
+        }}
+      >
+        <div className="flex items-center gap-1 leading-none">
+          <span className="text-[9px] font-black font-mono text-[#ffd400]">
+            {speed.toFixed(1)}<span className="text-[7px] text-white/70 font-normal">m/s</span>
+          </span>
+          <span className="text-[8px] font-bold text-[#7fe3f0] font-mono">
+            {Math.round(dirDeg)}°
+          </span>
+        </div>
+        <div className="flex items-center gap-1 mt-0.5 leading-none">
+          <span
+            className="text-[7.5px] font-black uppercase tracking-wider px-1 py-0.2 rounded"
+            style={{
+              backgroundColor: `${sailBadge.color}22`,
+              color: sailBadge.color
+            }}
+          >
+            {sailBadge.label}
+          </span>
+          {navTelemetry?.sailsPercent !== undefined && (
+            <span
+              className="text-[7.5px] font-mono font-bold px-1 py-0.2 rounded"
+              style={{
+                backgroundColor: navTelemetry.sailsPercent > 0 ? '#ffd40022' : 'rgba(255,255,255,0.08)',
+                color: navTelemetry.sailsPercent > 0 ? '#ffd400' : 'rgba(255,255,255,0.45)'
+              }}
+              title={`Abertura das Velas: ${navTelemetry.sailsPercent}%`}
+            >
+              ⛵{navTelemetry.sailsPercent}%
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
