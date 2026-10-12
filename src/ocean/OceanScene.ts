@@ -219,7 +219,7 @@ export class OceanScene {
     this.farTerrain.materials.forEach((m, i) => applyWetSand(m, this.uniforms, 'far' + i));
     this.scene.add(this.farTerrain.group);
     this.scene.add(playerEquipment.thrownBombsGroup);
-    playerEquipment.equipTool('none');
+    playerEquipment.equipTool('shovel');
 
     // Assegura que o navio inicie em águas navegáveis
     if (archipelagoTerrain.getHeight(ST.px, ST.pz) > -2.0) {

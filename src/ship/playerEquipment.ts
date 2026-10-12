@@ -46,7 +46,7 @@ class PlayerEquipmentManager {
 
   // Transformações base
   private shovelBasePos = new THREE.Vector3(0.24, -0.24, -0.34);
-  private shovelBaseRot = new THREE.Euler(1.30, -0.16, -0.28);
+  private shovelBaseRot = new THREE.Euler(1.30, -0.16 + Math.PI * 2, -0.28);
   private bombBasePos = new THREE.Vector3(0.22, -0.22, -0.40);
   private bombBaseRot = new THREE.Euler(0.2, -0.3, 0.15);
 

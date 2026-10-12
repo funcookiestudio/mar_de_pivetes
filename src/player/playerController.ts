@@ -9,6 +9,7 @@ import { cam, cv } from '../core/renderer';
 import { spawnRipple, spawnSplash } from '../world/weather';
 import { Audio } from '../core/audio';
 import { fishingSystem } from '../world/fishing';
+import { playerEquipment } from '../ship/playerEquipment';
 import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
 
 const T = THREE;
@@ -249,6 +250,7 @@ export function setFpv(on: boolean, camera: THREE.PerspectiveCamera = cam, domEl
   }
 
   if (on) {
+    playerEquipment.equipTool('shovel');
     INT.grab = null;
     INT.near = null;
     SH.ship.add(camera);
