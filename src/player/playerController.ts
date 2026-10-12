@@ -250,7 +250,6 @@ export function setFpv(on: boolean, camera: THREE.PerspectiveCamera = cam, domEl
   }
 
   if (on) {
-    playerEquipment.equipTool('shovel');
     INT.grab = null;
     INT.near = null;
     SH.ship.add(camera);
