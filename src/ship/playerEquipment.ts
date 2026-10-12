@@ -25,7 +25,7 @@ class PlayerEquipmentManager {
   private zoomFov = 15;
 
   // Ferramentas de Relevo e Escavação
-  public currentTool: 'none' | 'shovel' | 'bomb' = 'shovel';
+  public currentTool: 'none' | 'shovel' | 'bomb' = 'none';
   public shovelMode: 'dig' | 'fill' = 'dig';
 
   // Grupos 3D na câmera FPV

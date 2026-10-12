@@ -513,8 +513,8 @@ export const SH = (() => {
     addLantern(lx, ly, lz, s, 'Lateral (' + sideName + ')');
   }
   // Lanternas da cabine do capitão (entrada e interior aconchegante)
-  addLantern(0.55, 1.70, -2.32, 1, 'Entrada da Cabine', true);
-  addLantern(0, 2.30, -3.90, 0, 'Interior da Cabine', true);
+  addLantern(0.55, 1.70, -2.32, 1, 'Entrada da Cabine', false);
+  addLantern(0, 2.30, -3.90, 0, 'Interior da Cabine', false);
 
   /* === POSTO DO LEME (TIMÃO & BITÁCULA) ELEVADO NO TOMBADILHO === */
   const wh = new T.Group();
