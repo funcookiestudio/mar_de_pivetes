@@ -41,6 +41,7 @@ export interface NavTelemetry {
   anchorSet: boolean;
   playerMode: 'ship' | 'swim' | 'climb';
   sailsPercent?: number;
+  isFpv?: boolean;
 }
 
 export interface TerrainStats {
@@ -61,6 +62,7 @@ export interface OceanSceneOptions {
   onTimeUpdate?: (hour: number, formattedTime: string) => void;
   onNavUpdate?: (telemetry: NavTelemetry) => void;
   onTerrainUpdate?: (stats: TerrainStats) => void;
+  onFpvChange?: (isFpv: boolean) => void;
 }
 
 export class OceanScene {
@@ -98,6 +100,7 @@ export class OceanScene {
   public onTimeUpdate?: (hour: number, formattedTime: string) => void;
   public onNavUpdate?: (telemetry: NavTelemetry) => void;
   public onTerrainUpdate?: (stats: TerrainStats) => void;
+  public onFpvChange?: (isFpv: boolean) => void;
 
   private onResizeBound: () => void;
 
@@ -106,6 +109,7 @@ export class OceanScene {
     this.onTimeUpdate = options.onTimeUpdate;
     this.onNavUpdate = options.onNavUpdate;
     this.onTerrainUpdate = options.onTerrainUpdate;
+    this.onFpvChange = options.onFpvChange;
     archipelagoTerrain.toolMode = 'none';
 
     if (options.initialWindSpeed !== undefined) {
@@ -140,7 +144,8 @@ export class OceanScene {
     this.scene = new THREE.Scene();
     this.scene.add(sc);
     this.camera = cam;
-    const fog = new THREE.FogExp2(0xffffff, 0.0043);
+    const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
+    const fog = new THREE.FogExp2(0xffffff, getFogDensity(GRAPHICS.renderDistance));
     this.scene.fog = fog;
 
     // 3. Inicializar Textura de Altura do Terreno e Uniforms
@@ -261,6 +266,10 @@ export class OceanScene {
 
     subscribeGraphicsSettings((g) => {
       this.renderer.setPixelRatio(g.pixelRatio);
+      if (this.scene.fog) {
+        const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
+        (this.scene.fog as THREE.FogExp2).density = getFogDensity(g.renderDistance);
+      }
       if (this.cloudMesh) this.cloudMesh.visible = g.cloudsAndSky;
       if (this.lensFlare) this.lensFlare.group.visible = g.lensFlare;
     });
@@ -385,6 +394,9 @@ export class OceanScene {
 
   public toggleFpv(): void {
     setFpv(!CAM.fpv, this.camera, this.renderer.domElement);
+    if (this.onFpvChange) {
+      this.onFpvChange(CAM.fpv);
+    }
   }
 
   public handleResize(): void {
@@ -528,7 +540,8 @@ export class OceanScene {
           anchorDown: AN.d > 0.05 || AN.t > 0.5,
           anchorSet: !!AN.set,
           playerMode: PL.m,
-          sailsPercent
+          sailsPercent,
+          isFpv: CAM.fpv
         });
       }
 

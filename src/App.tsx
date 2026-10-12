@@ -30,16 +30,8 @@ export default function App() {
 
   useEffect(() => {
     const cleanupFullscreen = initForceFullscreenOnTouch();
-
-    const handleFpvKey = (e: KeyboardEvent) => {
-      if (e.code === 'KeyV') {
-        setIsFpv(!CAM.fpv);
-      }
-    };
-    window.addEventListener('keydown', handleFpvKey);
     return () => {
       cleanupFullscreen();
-      window.removeEventListener('keydown', handleFpvKey);
     };
   }, []);
 
@@ -60,6 +52,12 @@ export default function App() {
       },
       onNavUpdate: (telemetry) => {
         setNavTelemetry(telemetry);
+        if (telemetry.isFpv !== undefined) {
+          setIsFpv(telemetry.isFpv);
+        }
+      },
+      onFpvChange: (fpv) => {
+        setIsFpv(fpv);
       },
       onTerrainUpdate: (stats) => {
         setTerrainStats(stats);

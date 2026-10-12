@@ -954,6 +954,59 @@ const MENUS: Record<string, any> = {
           }
         },
         {
+          id: 'tools',
+          get label() {
+            if (off) return 'Ferramentas (Desativada)';
+            if (!playerEquipment) return 'Ferramentas';
+            if (playerEquipment.currentTool === 'shovel') {
+              return playerEquipment.shovelMode === 'dig' ? 'Pá: Cavar' : 'Pá: Aterrar';
+            } else if (playerEquipment.currentTool === 'bomb') {
+              return 'Bomba Naval';
+            }
+            return 'Ferramentas';
+          },
+          icon: 'gear',
+          get disabled() {
+            return off;
+          },
+          get desc() {
+            if (off) return 'Desativada na Câmera Livre (entre em FPV para usar ferramentas)';
+            if (!playerEquipment) return 'Ferramentas de relevo e escavação';
+            const cur = playerEquipment.currentTool === 'shovel' 
+              ? (playerEquipment.shovelMode === 'dig' ? 'Pá (Cavar)' : 'Pá (Aterrar)') 
+              : playerEquipment.currentTool === 'bomb' ? 'Bomba Naval' : 'Nenhuma';
+            return `Equipada: ${cur}. Clique para alternar ou escolha uma ferramenta ao redor.`;
+          },
+          subType: 'tool_select',
+          get subTabs() {
+            if (off) return [];
+            return getToolsSubTabs();
+          },
+          action: () => {
+            if (off) {
+              showOrderToast('🛠️ Ferramentas desativadas na Câmera Livre (mude para FPV com V)');
+              closeRadialMenu();
+              return;
+            }
+            if (playerEquipment) {
+              if (playerEquipment.currentTool === 'none') {
+                playerEquipment.equipTool('shovel', 'dig');
+                showOrderToast('Pá equipada no modo Cavar!');
+              } else if (playerEquipment.currentTool === 'shovel' && playerEquipment.shovelMode === 'dig') {
+                playerEquipment.equipTool('shovel', 'fill');
+                showOrderToast('Pá equipada no modo Aterrar!');
+              } else if (playerEquipment.currentTool === 'shovel') {
+                playerEquipment.equipTool('bomb');
+                showOrderToast('Bomba naval armada para arremesso!');
+              } else {
+                playerEquipment.equipTool('none');
+                showOrderToast('Ferramentas guardadas!');
+              }
+            }
+            closeRadialMenu();
+          }
+        },
+        {
           id: 'fishing_rod',
           get label() {
             if (off) return 'Vara (Desativada)';
@@ -1513,7 +1566,7 @@ function renderRadialMenu() {
       if (activeMenu === 'backpack_slots') {
         hubDesc.textContent = 'Mochila: Selecione um peixe para descartar ou ver detalhes.';
       } else if (activeMenu === 'inventory') {
-        hubDesc.textContent = 'Inventário: Acesse a mochila, vara de pesca, lanterna ou luneta.';
+        hubDesc.textContent = 'Inventário: Acesse a mochila, ferramentas, vara de pesca, lanterna ou luneta.';
       } else if (activeMenu === 'submenus') {
         hubDesc.textContent = 'Categorias: Escolha uma categoria para abrir ordens avançadas.';
       } else {
@@ -1531,6 +1584,8 @@ function executeItem(item: any, subIndex = -1) {
       showOrderToast('💡 Lanterna desativada na Câmera Livre (mude para FPV com V)');
     } else if (item.id === 'spyglass') {
       showOrderToast('🔭 Luneta desativada na Câmera Livre (mude para FPV com V)');
+    } else if (item.id === 'tools') {
+      showOrderToast('🛠️ Ferramentas desativadas na Câmera Livre (mude para FPV com V)');
     } else if (item.id === 'bestiary') {
       showOrderToast('📖 Bestiário desativado por hora!');
     } else {
