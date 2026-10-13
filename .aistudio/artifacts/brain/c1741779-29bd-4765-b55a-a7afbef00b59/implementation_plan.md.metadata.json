@@ -1,6 +1,6 @@
 {
-  "summary": "Plano para ajustar a sensibilidade de seleção dos itens externos no menu radial, tornando o movimento do centro para a borda mais fluido.",
-  "updatedAt": "2026-10-12T22:10:15.349511256Z",
+  "summary": "Plano para investigar e corrigir o sistema de escavação que não responde aos cliques do usuário. O plano inclui adicionar logs de depuração e verificar a lógica de detecção de colisão e alcance.",
+  "updatedAt": "2026-10-13T00:08:06.844954659Z",
   "requestFeedback": true,
   "userFacing": true
 }

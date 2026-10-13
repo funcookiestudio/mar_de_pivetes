@@ -323,7 +323,11 @@ class PlayerEquipmentManager {
    * Dispara o golpe de escavação com a pá (alcance estrito de 2 metros)
    */
   public triggerShovelAction(camera: THREE.PerspectiveCamera, rect?: DOMRect, pointerX?: number, pointerY?: number): boolean {
-    if (this.currentTool !== 'shovel' || this.shovelSwingTimer > 0) return false;
+    console.log('triggerShovelAction called', { currentTool: this.currentTool, shovelSwingTimer: this.shovelSwingTimer });
+    if (this.currentTool !== 'shovel' || this.shovelSwingTimer > 0) {
+      console.log('triggerShovelAction aborted', { currentTool: this.currentTool, shovelSwingTimer: this.shovelSwingTimer });
+      return false;
+    }
     this.shovelSwingTimer = this.shovelSwingDuration;
 
     // Se estiver em modo de ponteiro livre ou FPV central

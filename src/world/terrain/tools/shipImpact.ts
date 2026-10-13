@@ -1,4 +1,5 @@
-import { archipelagoTerrain, baseH, CELL, MIN_HEIGHT, MAX_HEIGHT } from '../../archipelago';
+import { archipelagoTerrain, CELL, MIN_HEIGHT, MAX_HEIGHT } from '../../archipelago';
+import { baseH } from '../heightField';
 import type { GroundingResult } from '../../../ship/physics/grounding';
 import { Audio } from '../../../core/audio';
 

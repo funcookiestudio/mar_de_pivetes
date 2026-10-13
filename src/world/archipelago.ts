@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math';
 import { Audio } from '../core/audio';
-import { FloraManager } from './flora/FloraManager';
 
 const T = THREE;
 
@@ -125,7 +124,6 @@ export class ArchipelagoTerrainManager {
   private shockwaveTime = 0;
   private shockwaveRadius = 1;
   public cameraShake = 0;
-  private floraManager: FloraManager;
 
   // Ferramentas ativas de deformação
   public toolMode: 'none' | 'dig' | 'fill' | 'boom' = 'none';
@@ -157,7 +155,6 @@ export class ArchipelagoTerrainManager {
 
     this.group.add(this.particleGroup);
     this.group.add(this.shockwaveMesh);
-    this.floraManager = new FloraManager(this.group);
   }
 
   public getMaterial(): THREE.Material {
@@ -291,7 +288,6 @@ export class ArchipelagoTerrainManager {
     this.group.add(ch.mesh);
     this.chunks.set(`${cx},${cz}`, ch);
     this.fillChunk(ch);
-    this.floraManager.populateChunk(cx, cz, CW);
     return ch;
   }
 
@@ -489,6 +485,7 @@ export class ArchipelagoTerrainManager {
     );
     this.raycaster.setFromCamera(this.ndc, camera);
     const hit = this.raycastTerrain(this.raycaster);
+    console.log('actPointer hit:', !!hit);
     if (!hit) return false;
 
     // Validação de proximidade: máximo 2 metros do player para cavar/aterrar
@@ -518,6 +515,7 @@ export class ArchipelagoTerrainManager {
     this.raycaster.far = maxDistance;
     const hit = this.raycastTerrain(this.raycaster);
     this.raycaster.far = Infinity;
+    console.log('actCenter hit:', !!hit);
     if (!hit) return false;
 
     // Validação de proximidade: máximo 2 metros do player para cavar/aterrar
@@ -632,8 +630,6 @@ export class ArchipelagoTerrainManager {
       c.geo.dispose();
     }
     this.chunks.clear();
-
-    this.floraManager.clear();
 
     for (const p of this.particles) {
       this.particleGroup.remove(p.mesh);
