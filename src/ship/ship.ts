@@ -469,7 +469,7 @@ export const SH = (() => {
     cyl(0, 0.14, 0.12, 6, gold, lx, ly + 0.18, lz, ship);
     add(new T.SphereGeometry(0.04, 4, 4), gold, lx, ly + 0.25, lz, ship);
 
-    const l = new T.PointLight(0xffaa44, initialOn ? 1.6 : 0, 14);
+    const l = new T.PointLight(0xffaa44, initialOn ? 3.0 : 0, 24);
     l.position.set(lx, ly, lz);
     ship.add(l);
 

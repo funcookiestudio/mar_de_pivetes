@@ -28,6 +28,8 @@ import { applyWetSand } from '../world/terrain/wetSand';
 import { onShipGrounding } from '../world/terrain/tools/shipImpact';
 import { buildShipCannons } from '../ship/model/cannons';
 import { setupCannonHud, updateCannonHud } from '../ui/cannonHud';
+import { adjustAim, isAimActive } from '../combat/cannon/cannonAim';
+import { AimGuide } from '../combat/cannon/aimGuide';
 import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
 
 export interface NavTelemetry {
@@ -87,6 +89,7 @@ export class OceanScene {
   private pixelRatio: number;
   private frameAccumulator = 0;
   private frameCounter = 0;
+  private telemetryTimer = 0;
   private cameraWorldPos = new THREE.Vector3();
   private cameraWorldDir = new THREE.Vector3();
   private wakeTimer = 0;
@@ -95,6 +98,7 @@ export class OceanScene {
   private occluderObjects: THREE.Object3D[] = [];
   private currentExposure = 1.0;
   private shipCannons?: ReturnType<typeof buildShipCannons>;
+  private aimGuide?: AimGuide;
   private shipVel = new THREE.Vector3();
 
   public onTimeUpdate?: (hour: number, formattedTime: string) => void;
@@ -243,7 +247,8 @@ export class OceanScene {
     // Adiciona o navio pirata à cena
     ST.y = H(ST.px, ST.pz) + 0.15;
     this.scene.add(SH.ship);
-    this.shipCannons = buildShipCannons(SH.ship, this.scene, SH.walk.ob);
+    this.shipCannons = buildShipCannons(SH.ship, this.scene, SH.walk.ob, SH.inter);
+    this.aimGuide = new AimGuide(this.scene);
     setupCannonHud(() => this.shipCannons, () => this.shipVel);
 
     // Inicia com as velas abertas (60%) prontas para navegar estilo arcade
@@ -264,7 +269,9 @@ export class OceanScene {
     this.scene.add(this.camera);
 
     subscribeGraphicsSettings((g) => {
-      this.renderer.setPixelRatio(g.pixelRatio);
+      this.pixelRatio = g.pixelRatio;
+      this.renderer.setPixelRatio(this.pixelRatio);
+      this.handleResize();
       if (this.scene.fog) {
         const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
         (this.scene.fog as THREE.FogExp2).density = getFogDensity(g.renderDistance);
@@ -324,6 +331,8 @@ export class OceanScene {
         } else if (INT.grab && INT.grab.t === 'anchor') {
           // Alterna âncora no cabrestante em 1ª pessoa
           this.toggleAnchor();
+        } else if (INT.grab && INT.grab.t === 'cannon') {
+          this.shipCannons?.fireSide(INT.grab.side, this.shipVel);
         }
       }
     };
@@ -427,7 +436,12 @@ export class OceanScene {
       WI.vz = vwz;
 
       // Controle direto de navegação arcade em 3ª pessoa
-      if (!CAM.fpv) {
+      if (!CAM.fpv && isAimActive()) {
+        const az = Math.max(-1, Math.min(1, (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.dx));
+        const el = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.dy));
+        adjustAim(dt, az, el);
+        HM.t += (0 - HM.t) * Math.min(1, dt * 3.8);
+      } else if (!CAM.fpv) {
         // Leme: D/A ou Setas ou Analógico Esquerdo joy.dx (Direita = Estibordo +, Esquerda = Bombordo -)
         const keySteer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
         if (keySteer !== 0) {
@@ -473,6 +487,7 @@ export class OceanScene {
 
       this.shipVel.set(ST.svx, 0, ST.svz);
       this.shipCannons?.update(dt, this.shipVel);
+      if (this.shipCannons) this.aimGuide?.update(dt, this.shipCannons.entries, this.shipVel);
       updateCannonHud();
 
       // Atualiza uniforms do navio no shader do oceano
@@ -518,30 +533,36 @@ export class OceanScene {
 
       // Atualiza ciclo de luz solar/lunar centrado na posição mundial do jogador
       this.dayNightCycle.update(dt, this.cameraWorldPos);
-      if (this.onTimeUpdate) {
-        this.onTimeUpdate(this.dayNightCycle.hour, this.dayNightCycle.getFormattedTime());
-      }
 
-      if (this.onNavUpdate) {
-        const sail = pointOfSail(ST.hd, WIND.ang);
-        let totalHoist = 0;
-        for (const s of SH.sails) totalHoist += s.d;
-        const avgHoist = SH.sails.length > 0 ? totalHoist / SH.sails.length : 0;
-        const sailsPercent = Math.round(avgHoist * 100);
+      // Atualiza telemetria de navegação e relógio em taxa estável (~10 Hz)
+      this.telemetryTimer += dt;
+      if (this.telemetryTimer >= 0.1) {
+        this.telemetryTimer = 0;
+        if (this.onTimeUpdate) {
+          this.onTimeUpdate(this.dayNightCycle.hour, this.dayNightCycle.getFormattedTime());
+        }
 
-        this.onNavUpdate({
-          speedKnots: Math.max(0, ST.v),
-          headingDeg: Math.round(((ST.hd * 180) / Math.PI + 360) % 360),
-          windSpeed: WI.s,
-          windDirDeg: Math.round(((WI.d * 180) / Math.PI + 360) % 360),
-          beaufort: WIND.beaufort,
-          pointOfSail: sail.name,
-          anchorDown: AN.d > 0.05 || AN.t > 0.5,
-          anchorSet: !!AN.set,
-          playerMode: PL.m,
-          sailsPercent,
-          isFpv: CAM.fpv
-        });
+        if (this.onNavUpdate) {
+          const sail = pointOfSail(ST.hd, WIND.ang);
+          let totalHoist = 0;
+          for (const s of SH.sails) totalHoist += s.d;
+          const avgHoist = SH.sails.length > 0 ? totalHoist / SH.sails.length : 0;
+          const sailsPercent = Math.round(avgHoist * 100);
+
+          this.onNavUpdate({
+            speedKnots: Math.max(0, ST.v),
+            headingDeg: Math.round(((ST.hd * 180) / Math.PI + 360) % 360),
+            windSpeed: WI.s,
+            windDirDeg: Math.round(((WI.d * 180) / Math.PI + 360) % 360),
+            beaufort: WIND.beaufort,
+            pointOfSail: sail.name,
+            anchorDown: AN.d > 0.05 || AN.t > 0.5,
+            anchorSet: !!AN.set,
+            playerMode: PL.m,
+            sailsPercent,
+            isFpv: CAM.fpv
+          });
+        }
       }
 
       updGlow(dt, performance.now());
@@ -617,26 +638,9 @@ export class OceanScene {
       // Renderiza frame
       this.renderer.render(this.scene, this.camera);
 
-      // Atualiza telemetria de terreno
-      if (this.frameCounter % 20 === 0 && this.onTerrainUpdate) {
+      // Atualiza telemetria de terreno (a cada 30 quadros)
+      if (++this.frameCounter % 30 === 0 && this.onTerrainUpdate) {
         this.onTerrainUpdate(this.getTerrainStats());
-      }
-
-      // Ajuste dinâmico de resolução para manter 60 FPS
-      this.frameAccumulator += dt;
-      if (++this.frameCounter === 40) {
-        const avgFrameTime = this.frameAccumulator / 40;
-        if (avgFrameTime > 0.021 && this.pixelRatio > 0.7) {
-          this.pixelRatio = Math.max(0.7, this.pixelRatio - 0.2);
-          this.renderer.setPixelRatio(this.pixelRatio);
-          this.handleResize();
-        } else if (avgFrameTime < 0.0125 && this.pixelRatio < Math.min(window.devicePixelRatio || 1, 2)) {
-          this.pixelRatio = Math.min(Math.min(window.devicePixelRatio || 1, 2), this.pixelRatio + 0.1);
-          this.renderer.setPixelRatio(this.pixelRatio);
-          this.handleResize();
-        }
-        this.frameAccumulator = 0;
-        this.frameCounter = 0;
       }
 
       this.animationFrameId = requestAnimationFrame(loop);
@@ -795,6 +799,7 @@ export class OceanScene {
     this.renderer.dispose();
 
     this.shipCannons?.dispose();
+    this.aimGuide?.dispose();
 
     // Limpa entidades marinhas
     fishManager.clearAll();

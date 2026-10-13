@@ -1,6 +1,6 @@
 {
-  "summary": "Plano para investigar e corrigir o sistema de escavação que não responde aos cliques do usuário. O plano inclui adicionar logs de depuração e verificar a lógica de detecção de colisão e alcance.",
-  "updatedAt": "2026-10-13T00:08:06.844954659Z",
+  "summary": "Plano detalhado de diagnóstico e correção da oscilação de tela (flicker) no jogo náutico low-poly, eliminando o redimensionamento dinâmico cíclico de WebGL, estabilizando a resolução gráfica e otimizando o fluxo de eventos de tela cheia e telemetria React.",
+  "updatedAt": "2026-10-13T09:40:53.376663117Z",
   "requestFeedback": true,
   "userFacing": true
 }

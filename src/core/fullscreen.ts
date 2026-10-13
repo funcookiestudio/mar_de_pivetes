@@ -12,8 +12,15 @@ export function isFullscreen(): boolean {
   );
 }
 
+let lastFullscreenAttempt = 0;
+let hasAttemptedOrDeclined = false;
+
 export function forceFullscreen(): Promise<void> | void {
-  if (isFullscreen()) return;
+  if (isFullscreen() || hasAttemptedOrDeclined) return;
+
+  const now = Date.now();
+  if (now - lastFullscreenAttempt < 5000) return; // Cooldown de 5 segundos
+  lastFullscreenAttempt = now;
 
   const docEl = document.documentElement as any;
   const requestFn =
@@ -28,38 +35,37 @@ export function forceFullscreen(): Promise<void> | void {
       const res = requestFn.call(docEl);
       if (res && typeof res.catch === 'function') {
         res.catch(() => {
-          // Fallback or silently catch if blocked by browser policy/sandboxed iframe
+          // Bloqueado por política de iframe ou rejeitado pelo usuário; evita insistir para não piscar a tela
+          hasAttemptedOrDeclined = true;
         });
       }
       return res;
     } catch {
-      // Ignore synchronous errors
+      hasAttemptedOrDeclined = true;
     }
   }
 }
 
 /**
- * Attaches capturing touch listeners on window and document
- * to enforce fullscreen on any touch event anywhere on the screen.
+ * Registra ouvinte seguro no primeiro toque móvel para tela cheia sem disparos repetitivos.
  */
 export function initForceFullscreenOnTouch(): () => void {
-  const handleInteraction = (e: Event) => {
-    forceFullscreen();
+  // Apenas em dispositivos de toque
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  if (!isTouchDevice) {
+    return () => {};
+  }
+
+  const handleInteraction = () => {
+    if (!isFullscreen() && !hasAttemptedOrDeclined) {
+      forceFullscreen();
+    }
   };
 
-  const opts: AddEventListenerOptions = { capture: true, passive: true };
-
-  const events = ['touchstart', 'touchend', 'pointerdown', 'click'];
-  
-  events.forEach(eventName => {
-    window.addEventListener(eventName, handleInteraction, opts);
-    document.addEventListener(eventName, handleInteraction, opts);
-  });
+  const opts: AddEventListenerOptions = { capture: false, passive: true };
+  window.addEventListener('touchend', handleInteraction, opts);
 
   return () => {
-    events.forEach(eventName => {
-      window.removeEventListener(eventName, handleInteraction, opts);
-      document.removeEventListener(eventName, handleInteraction, opts);
-    });
+    window.removeEventListener('touchend', handleInteraction, opts);
   };
 }

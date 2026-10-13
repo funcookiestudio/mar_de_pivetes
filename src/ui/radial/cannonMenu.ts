@@ -85,9 +85,9 @@ Object.assign(SVG_IC, CANNON_ICONS);
 const AMMO_ICONS = ['ball', 'chain', 'grape'];
 const CHARGE_LABELS = ['Fraca', 'Normal', 'Forte'];
 const BATTERY_SUBTABS: { id: string; battery: Battery; label: string; fullLabel: string; icon: string }[] = [
-  { id: 'bat_port', battery: 'port', label: 'Bombordo', fullLabel: 'Bombordo (-X)', icon: 'side' },
+  { id: 'bat_port', battery: 'port', label: 'Bombordo', fullLabel: 'Bombordo (BB)', icon: 'side' },
   { id: 'bat_both', battery: 'both', label: 'Ambos', fullLabel: 'Ambos os Bordos', icon: 'side' },
-  { id: 'bat_starboard', battery: 'starboard', label: 'Estibordo', fullLabel: 'Estibordo (+X)', icon: 'side' }
+  { id: 'bat_starboard', battery: 'starboard', label: 'Estibordo', fullLabel: 'Estibordo (EB)', icon: 'side' }
 ];
 const ELEV_LABELS = ['Baixa (5°)', 'Média (12°)', 'Alta (25°)'];
 const AZIMUTH_LABELS = ['Esquerda (-45°)', 'Centro (0°)', 'Direita (+45°)'];

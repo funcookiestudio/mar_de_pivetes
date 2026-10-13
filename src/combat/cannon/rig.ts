@@ -72,7 +72,7 @@ export class CannonRig {
   public launchW(sv?: THREE.Vector3 | number) {
     const l = launch(this.c, this.charge, this.ammo, this.elev, this.az, 0);
     this.root.updateWorldMatrix(true, true);
-    const p = this.root.localToWorld(l.p.clone()), d = l.d.clone().transformDirection(this.root.matrixWorld), vn = l.vn * this.k;
+    const p = this.root.localToWorld(l.p.clone()), d = l.d.clone().transformDirection(this.root.matrixWorld), vn = l.vn;
     const shipV = typeof sv === 'number' ? new THREE.Vector3(0, 0, sv) : (sv || new THREE.Vector3());
     return { p, d, vn, v: d.clone().multiplyScalar(vn).add(shipV) };
   }

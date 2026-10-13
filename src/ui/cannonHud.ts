@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CANNON_CTRL } from '../combat/cannon/cannonState';
-import { GAME } from '../core/state';
+import { GAME, CAM, INT } from '../core/state';
 
 export interface ShipCannonsController {
   fireSide(side: 1 | -1, shipVel: THREE.Vector3): boolean;
@@ -23,7 +23,7 @@ export function setupCannonHud(
     btnPort.onpointerdown = (e) => {
       e.stopPropagation();
       if (!GAME.canControl) return;
-      getCannonsRef?.()?.fireSide(-1, getShipVelRef ? getShipVelRef() : new THREE.Vector3());
+      getCannonsRef?.()?.fireSide(1, getShipVelRef ? getShipVelRef() : new THREE.Vector3());
     };
   }
 
@@ -32,7 +32,16 @@ export function setupCannonHud(
     btnStar.onpointerdown = (e) => {
       e.stopPropagation();
       if (!GAME.canControl) return;
-      getCannonsRef?.()?.fireSide(1, getShipVelRef ? getShipVelRef() : new THREE.Vector3());
+      getCannonsRef?.()?.fireSide(-1, getShipVelRef ? getShipVelRef() : new THREE.Vector3());
+    };
+  }
+
+  const btnAim = document.getElementById('cannon-aim-toggle');
+  if (btnAim) {
+    btnAim.onpointerdown = (e) => {
+      e.stopPropagation();
+      if (!GAME.canControl) return;
+      CANNON_CTRL.aimMode = !CANNON_CTRL.aimMode;
     };
   }
 
@@ -43,20 +52,21 @@ export function setupCannonHud(
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return;
       }
-      if (!GAME.canControl || GAME.state !== 'PLAY' || !CANNON_CTRL.active) return;
+      if (!GAME.canControl || GAME.state !== 'PLAY') return;
 
-      if (e.code === 'KeyZ') {
-        if (CANNON_CTRL.battery !== 'starboard') {
+      if (e.code === 'KeyM') {
+        if (!CAM.fpv && CANNON_CTRL.active) {
           e.preventDefault();
           e.stopPropagation();
-          getCannonsRef?.()?.fireSide(-1, getShipVelRef ? getShipVelRef() : new THREE.Vector3());
+          CANNON_CTRL.aimMode = !CANNON_CTRL.aimMode;
         }
-      } else if (e.code === 'KeyX') {
-        if (CANNON_CTRL.battery !== 'port') {
-          e.preventDefault();
-          e.stopPropagation();
-          getCannonsRef?.()?.fireSide(1, getShipVelRef ? getShipVelRef() : new THREE.Vector3());
-        }
+      } else if (e.code === 'KeyZ' || e.code === 'KeyX') {
+        const side: 1 | -1 = e.code === 'KeyZ' ? 1 : -1;
+        const held = INT.grab && INT.grab.t === 'cannon' ? INT.grab.side : null;
+        const allowed = CAM.fpv ? held === side : CANNON_CTRL.active && (side === 1 ? CANNON_CTRL.battery !== 'starboard' : CANNON_CTRL.battery !== 'port');
+        if (!allowed) return;
+        e.preventDefault(); e.stopPropagation();
+        getCannonsRef?.()?.fireSide(side, getShipVelRef ? getShipVelRef() : new THREE.Vector3());
       }
     });
   }
@@ -66,7 +76,23 @@ export function updateCannonHud(): void {
   const hud = document.getElementById('cannon-hud');
   if (!hud) return;
 
-  const shouldShow = CANNON_CTRL.active && GAME.state === 'PLAY' && GAME.canControl;
+  if (!CANNON_CTRL.active) CANNON_CTRL.aimMode = false;
+
+  const heldSide: 1 | -1 | null = INT.grab && INT.grab.t === 'cannon' ? (INT.grab.side as 1 | -1) : null;
+  const playing = GAME.state === 'PLAY' && GAME.canControl;
+  let shouldShow: boolean, showPort: boolean, showStar: boolean, showAim: boolean;
+  if (CAM.fpv) {
+    // FPV: só aparece o botão de fogo do canhão que está nas suas mãos
+    shouldShow = playing && heldSide !== null;
+    showPort = heldSide === 1; showStar = heldSide === -1; showAim = false;
+  } else {
+    // Câmera livre: botões do(s) bordo(s) escolhido(s) no radial
+    shouldShow = playing && CANNON_CTRL.active;
+    showPort = CANNON_CTRL.battery !== 'starboard';
+    showStar = CANNON_CTRL.battery !== 'port';
+    showAim = true;
+  }
+
   if (!shouldShow) {
     hud.classList.remove('on');
     return;
@@ -74,16 +100,26 @@ export function updateCannonHud(): void {
 
   hud.classList.add('on');
 
+  const anglesEl = document.getElementById('cannon-angles');
+  if (anglesEl) {
+    anglesEl.textContent = 'ELEV ' + Math.round(CANNON_CTRL.elevDeg) + '° · AZIM ' + (CANNON_CTRL.azDeg > 0 ? '+' : '') + Math.round(CANNON_CTRL.azDeg) + '°';
+  }
+
+  const btnAim = document.getElementById('cannon-aim-toggle');
+  if (btnAim) {
+    btnAim.style.display = showAim ? '' : 'none';
+    btnAim.classList.toggle('on', CANNON_CTRL.aimMode);
+  }
+
   const cannons = getCannonsRef?.();
 
-  // Botão BB (Bombordo, lado -1)
+  // Botão BB (Bombordo, lado esquerdo da tela / navio, lado 1)
   const btnPort = document.getElementById('cannon-fire-port');
   if (btnPort) {
-    const showPort = CANNON_CTRL.battery !== 'starboard';
     btnPort.style.display = showPort ? '' : 'none';
 
     if (showPort) {
-      const st = cannons?.reload(-1);
+      const st = cannons?.reload(1);
       if (st) {
         const bar = btnPort.querySelector('.cn-bar u') as HTMLElement | null;
         if (bar) {
@@ -98,14 +134,13 @@ export function updateCannonHud(): void {
     }
   }
 
-  // Botão EB (Estibordo, lado 1)
+  // Botão EB (Estibordo, lado direito da tela / navio, lado -1)
   const btnStar = document.getElementById('cannon-fire-star');
   if (btnStar) {
-    const showStar = CANNON_CTRL.battery !== 'port';
     btnStar.style.display = showStar ? '' : 'none';
 
     if (showStar) {
-      const st = cannons?.reload(1);
+      const st = cannons?.reload(-1);
       if (st) {
         const bar = btnStar.querySelector('.cn-bar u') as HTMLElement | null;
         if (bar) {

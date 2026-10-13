@@ -47,17 +47,17 @@ export default function App() {
       autoCamera: true,
       autoTime: true,
       onTimeUpdate: (currentHour, formatted) => {
-        setTimeStr(formatted);
+        setTimeStr((prev) => (prev !== formatted ? formatted : prev));
         setHour(currentHour);
       },
       onNavUpdate: (telemetry) => {
         setNavTelemetry(telemetry);
         if (telemetry.isFpv !== undefined) {
-          setIsFpv(telemetry.isFpv);
+          setIsFpv((prev) => (prev !== telemetry.isFpv ? telemetry.isFpv! : prev));
         }
       },
       onFpvChange: (fpv) => {
-        setIsFpv(fpv);
+        setIsFpv((prev) => (prev !== fpv ? fpv : prev));
       },
       onTerrainUpdate: (stats) => {
         setTerrainStats(stats);

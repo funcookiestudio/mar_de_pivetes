@@ -11,6 +11,8 @@ import { Audio } from '../core/audio';
 import { fishingSystem } from '../world/fishing';
 import { playerEquipment } from '../ship/playerEquipment';
 import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
+import { CANNON_CTRL, ELEV_MAX } from '../combat/cannon/cannonState';
+import { adjustAim } from '../combat/cannon/cannonAim';
 
 const T = THREE;
 const _v = new T.Vector3();
@@ -146,7 +148,7 @@ export function hud(): void {
   if (pr) pr.classList.toggle('on', on && !!INT.near && !INT.grab);
   gb.classList.toggle('on', on && !!INT.near && !fishingSystem.equipped);
   if (gq) gq.classList.toggle('on', on && !!INT.grab);
-  if (gg) gg.classList.toggle('on', on && !!INT.grab);
+  if (gg) gg.classList.toggle('on', on && !!INT.grab && INT.grab.t !== 'cannon');
 
   const showDecInc = on && (PL.m === 'climb' || (INT.grab && (INT.grab.t === 'hoist' || INT.grab.t === 'rot' || INT.grab.t === 'anchor')));
   if (gdec && ginc) {
@@ -176,7 +178,7 @@ export function hud(): void {
   if (on && INT.grab && gl && gf && gv && gg) {
     const it = INT.grab;
     gl.textContent = it.label;
-    gg.classList.toggle('r', it.t !== 'hoist' && it.t !== 'anchor');
+    gg.classList.toggle('r', it.t !== 'hoist' && it.t !== 'anchor' && it.t !== 'cannon');
     gg.classList.toggle('lim', INT.limHit);
 
     if (it.t === 'hoist') {
@@ -199,6 +201,10 @@ export function hud(): void {
       gf.style.left = (t < 0 ? 50 + 50 * t : 50) + '%';
       gf.style.width = Math.abs(t) * 50 + '%';
       gv.textContent = Math.round(Math.abs(t) * 100) + '% ' + (t > 0.02 ? 'Estibordo' : t < -0.02 ? 'Bombordo' : 'Reto');
+    } else if (it.t === 'cannon') {
+      gf.style.left = '0';
+      gf.style.width = (CANNON_CTRL.elevDeg / ELEV_MAX) * 100 + '%';
+      gv.textContent = 'Elev ' + Math.round(CANNON_CTRL.elevDeg) + '° · Azim ' + Math.round(CANNON_CTRL.azDeg) + '°';
     } else {
       const t = it.rg.t / it.rg.lim;
       gf.style.left = (t < 0 ? 50 + 50 * t : 50) + '%';
@@ -366,7 +372,7 @@ export function updInter(dt: number): void {
     const it = INT.grab;
     const K = (a: string, b: string) => (keys[a] ? 1 : 0) - (keys[b] ? 1 : 0);
     const f = Math.min(1, dt * 6);
-    if (!qD() && it.t !== 'helm' && it.t !== 'anchor') {
+    if (!qD() && it.t !== 'helm' && it.t !== 'anchor' && it.t !== 'cannon') {
       const ap = aimPt(it);
       const dx = ap.x - fp.x, dz = ap.z - fp.z;
       fp.yaw += wrapA(Math.atan2(-dx, -dz) - fp.yaw) * f;
@@ -401,6 +407,10 @@ export function updInter(dt: number): void {
       const n = clamp(HM.t + v, -1, 1);
       INT.limHit = Math.abs(v) > 0.0005 && Math.abs(n - (HM.t + v)) > 1e-6;
       HM.t = n;
+    } else if (it.t === 'cannon') {
+      const azIn = clamp(K('KeyD', 'KeyA') + K('ArrowRight', 'ArrowLeft') + joy.dx, -1, 1);
+      const elIn = clamp(K('KeyW', 'KeyS') + K('ArrowUp', 'ArrowDown') - joy.dy, -1, 1);
+      INT.limHit = adjustAim(dt, azIn, elIn);
     } else {
       const btnVal = (INT.tDec ? -1 : 0) + (INT.tInc ? 1 : 0);
       const g = it.rg;

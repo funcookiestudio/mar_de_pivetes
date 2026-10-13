@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CannonRig } from '../../combat/cannon/rig';
 import { createGameBallisticsEnv } from '../../combat/cannonEnv';
-import { CANNON_CTRL } from '../../combat/cannon/cannonState';
+import { CANNON_CTRL, SLEW_AZ, SLEW_ELEV } from '../../combat/cannon/cannonState';
+import { rigAzimuth } from '../../combat/cannon/cannonAim';
 import { SH } from '../ship';
 
 export const CANNON_SLOTS = [
@@ -30,9 +31,11 @@ export function getGunwaleSlotPos(side: number, z: number): { x: number; y: numb
 export function buildShipCannons(
   mount: THREE.Object3D,
   world: THREE.Scene,
-  walkObstacles: number[][]
+  walkObstacles: number[][],
+  interactions: any[] = []
 ): {
   rigs: CannonRig[];
+  entries: ShipCannonEntry[];
   fireSide(side: 1 | -1, shipVel: THREE.Vector3): boolean;
   reload(side: 1 | -1): { progress: number; stage: string; ready: boolean };
   update(dt: number, shipVel: THREE.Vector3): void;
@@ -40,6 +43,7 @@ export function buildShipCannons(
 } {
   const env = createGameBallisticsEnv();
   const addedObstacles: number[][] = [];
+  const addedInteractions: any[] = [];
 
   const cannonEntries: ShipCannonEntry[] = CANNON_SLOTS.map((slot) => {
     const rig = new CannonRig({
@@ -58,6 +62,15 @@ export function buildShipCannons(
     rig.root.rotation.y = slot.side > 0 ? 0 : Math.PI;
     rig.root.scale.setScalar(CANNON_SCALE);
 
+    const it = {
+      t: 'cannon',
+      side: slot.side,
+      pos: new THREE.Vector3(slot.side * (Math.abs(pos.x) - 0.35), pos.y - 0.1, slot.z),
+      label: slot.side > 0 ? 'Canhão · Bombordo' : 'Canhão · Estibordo'
+    };
+    interactions.push(it);
+    addedInteractions.push(it);
+
     // Obstáculo sutil próximo à borda para evitar atravessar o pedestal
     const o = [slot.side * (Math.abs(pos.x) - 0.22), slot.z, 0.32];
     walkObstacles.push(o);
@@ -73,6 +86,7 @@ export function buildShipCannons(
 
   return {
     rigs,
+    entries: cannonEntries,
     fireSide(side: 1 | -1, shipVel: THREE.Vector3): boolean {
       let firedAny = false;
       for (const entry of cannonEntries) {
@@ -97,13 +111,14 @@ export function buildShipCannons(
       };
     },
     update(dt: number, shipVel: THREE.Vector3): void {
+      const approach = (cur: number, target: number, maxStep: number) => Math.abs(target - cur) <= maxStep ? target : cur + Math.sign(target - cur) * maxStep;
       for (const entry of cannonEntries) {
         const rig = entry.rig;
         rig.ammo = CANNON_CTRL.ammo;
         rig.charge = CANNON_CTRL.charge;
-        if (rig.elev !== CANNON_CTRL.elevDeg || rig.az !== CANNON_CTRL.azimuthDeg) {
-          rig.aim(CANNON_CTRL.elevDeg, CANNON_CTRL.azimuthDeg);
-        }
+        const e = approach(rig.elev, CANNON_CTRL.elevDeg, SLEW_ELEV * dt);
+        const a = approach(rig.az, rigAzimuth(entry.side, CANNON_CTRL.azDeg), SLEW_AZ * dt);
+        if (e !== rig.elev || a !== rig.az) rig.aim(e, a);
       }
 
       env.sync();
@@ -138,6 +153,12 @@ export function buildShipCannons(
         const idx = walkObstacles.indexOf(o);
         if (idx !== -1) {
           walkObstacles.splice(idx, 1);
+        }
+      }
+      for (const it of addedInteractions) {
+        const idx = interactions.indexOf(it);
+        if (idx !== -1) {
+          interactions.splice(idx, 1);
         }
       }
     }

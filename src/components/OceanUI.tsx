@@ -193,8 +193,12 @@ export const OceanUI: React.FC<OceanUIProps> = ({
 
       {/* HUD de Disparo dos Canhões */}
       <div id="cannon-hud">
-        <button id="cannon-fire-port" className="pn cn-btn"><b>BB</b><span className="cn-stage"></span><i className="cn-bar"><u></u></i></button>
-        <button id="cannon-fire-star" className="pn cn-btn"><b>EB</b><span className="cn-stage"></span><i className="cn-bar"><u></u></i></button>
+        <div id="cannon-angles">ELEV 12° · AZIM 0°</div>
+        <div id="cannon-row">
+          <button id="cannon-fire-port" className="pn cn-btn"><b>BB</b><span className="cn-stage"></span><i className="cn-bar"><u></u></i></button>
+          <button id="cannon-aim-toggle" className="pn cn-aim"><b>MIRA</b><span className="cn-aim-sub">LEME</span></button>
+          <button id="cannon-fire-star" className="pn cn-btn"><b>EB</b><span className="cn-stage"></span><i className="cn-bar"><u></u></i></button>
+        </div>
       </div>
 
       {/* Mira Central em Losango (Modo Primeira Pessoa) */}

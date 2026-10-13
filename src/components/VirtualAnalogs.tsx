@@ -1,12 +1,17 @@
-import React, { useRef, useCallback } from 'react';
+import React, { useRef, useCallback, useState, useEffect } from 'react';
 import { joy, camJoy, fp, INT, CAM, VIRTUAL_ANALOGS } from '../core/state';
 import { CONTROLS } from '../core/controlSettings';
+import { isAimActive } from '../combat/cannon/cannonAim';
 
 interface DynamicJoystickProps {
   isFpv?: boolean;
 }
 
 export const VirtualAnalogs: React.FC<DynamicJoystickProps> = ({ isFpv = false }) => {
+  const [aimLabels, setAimLabels] = useState(false);
+  useEffect(() => { const id = window.setInterval(() => setAimLabels(isAimActive()), 150); return () => window.clearInterval(id); }, []);
+  const isShipMode = !isFpv;
+
   // Referências para o analógico esquerdo (Movimento / Leme)
   const leftBaseRef = useRef<HTMLDivElement | null>(null);
   const leftKnobRef = useRef<HTMLDivElement | null>(null);
@@ -300,16 +305,16 @@ export const VirtualAnalogs: React.FC<DynamicJoystickProps> = ({ isFpv = false }
           <div className="absolute h-[1.5px] w-full bg-white/15 pointer-events-none" />
 
           <span className="absolute top-1 text-[8.5px] font-black text-[#ffd400]/80 pointer-events-none">
-            {isFpv ? 'W' : '▲'}
+            {aimLabels ? 'ELEV ▲' : isShipMode ? 'IÇAR ▲' : 'W'}
           </span>
           <span className="absolute bottom-1 text-[8.5px] font-black text-[#ffd400]/80 pointer-events-none">
-            {isFpv ? 'S' : '▼'}
+            {aimLabels ? 'ELEV ▼' : isShipMode ? 'RECOLHER ▼' : 'S'}
           </span>
           <span className="absolute left-1.5 text-[8.5px] font-black text-[#ffd400]/80 pointer-events-none">
-            {isFpv ? 'A' : '◄'}
+            {aimLabels ? '◄ POPA' : isShipMode ? '◄ BB' : 'A'}
           </span>
           <span className="absolute right-1.5 text-[8.5px] font-black text-[#ffd400]/80 pointer-events-none">
-            {isFpv ? 'D' : '►'}
+            {aimLabels ? 'PROA ►' : isShipMode ? 'EB ►' : 'D'}
           </span>
 
           <div
@@ -328,7 +333,7 @@ export const VirtualAnalogs: React.FC<DynamicJoystickProps> = ({ isFpv = false }
             }}
           >
             <span className="text-xl drop-shadow select-none">
-              {isFpv ? '👞' : '☸️'}
+              {aimLabels ? '🎯' : isShipMode ? '☸️' : '👞'}
             </span>
           </div>
         </div>

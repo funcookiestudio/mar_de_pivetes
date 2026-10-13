@@ -500,8 +500,8 @@ class PlayerEquipmentManager {
   private updateLantern(): void {
     if (!this.lanternLight) return;
     if (this.lanternOn) {
-      this.lanternLight.intensity = this.lanternMode === 'hand' ? 2.5 : 1.2;
-      this.lanternLight.distance = this.lanternMode === 'hand' ? 24 : 12;
+      this.lanternLight.intensity = this.lanternMode === 'hand' ? 4.5 : 2.5;
+      this.lanternLight.distance = this.lanternMode === 'hand' ? 40 : 20;
       this.lanternLight.position.set(
         this.lanternMode === 'hand' ? -0.3 : 0.2,
         this.lanternMode === 'hand' ? -0.15 : -0.6,

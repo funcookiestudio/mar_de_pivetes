@@ -1335,12 +1335,6 @@ function renderRadialMenu() {
         renderRadialMenu();
       }
     };
-
-    sg.onclick = (e) => {
-      e.stopPropagation();
-      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
-      executeItem(it, -1);
-    };
   });
 
   // Divisores de ferro com rebites
@@ -1410,12 +1404,6 @@ function renderRadialMenu() {
           selectedSubIndex = j;
           renderRadialMenu();
         }
-      };
-
-      sg.onclick = (e) => {
-        e.stopPropagation();
-        if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
-        executeItem(it, j);
       };
     });
   }
@@ -1723,8 +1711,13 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
   const total = items.length;
   if (!total) return;
 
-  const dist = Math.hypot(dx, dy);
+  // Normaliza entradas discretas de teclado (ex: setas / WASD com magnitude 1)
+  if (Math.hypot(dx, dy) > 0 && Math.hypot(dx, dy) <= 1.5) {
+    dx *= 80;
+    dy *= 80;
+  }
 
+  const dist = Math.hypot(dx, dy);
   const wheel = document.getElementById('radial-wheel');
   const wheelWidth = (wheel && wheel.getBoundingClientRect().width > 0) ? wheel.getBoundingClientRect().width : 320;
   const svgDist = dist / (wheelWidth / 400);
@@ -1738,6 +1731,7 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
       selectedSubIndex = -1;
       selectedCenterActive = false;
       selectedCenterHalf = null;
+      updateNeedleVisual(0, 50, false);
       renderRadialMenu();
     }
     return;
@@ -1751,6 +1745,7 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
         selectedSubIndex = -1;
         selectedCenterActive = false;
         selectedCenterHalf = targetHalf;
+        updateNeedleVisual(targetHalf === 'top' ? 0 : 180, 48, true);
         renderRadialMenu();
       }
     } else {
@@ -1759,6 +1754,7 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
         selectedSubIndex = -1;
         selectedCenterActive = true;
         selectedCenterHalf = null;
+        updateNeedleVisual(0, 48, true);
         renderRadialMenu();
       }
     }
@@ -1770,90 +1766,57 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
     selectedCenterHalf = null;
   }
 
-  const targetAngle = Math.atan2(dy, dx);
   const step = (2 * Math.PI) / total;
-  const isOuter = svgDist > 122;
+  const isOuter = svgDist > 100;
 
-  const curItem = (selectedIndex >= 0 && items[selectedIndex]) ? items[selectedIndex] : null;
-
-  // 1. Caso especial: Anel circular completo (ex: seleção das 10 varas)
-  if (isOuter && curItem && !curItem.disabled && curItem.subRingMode === 'fullCircle' && curItem.subTabs && curItem.subTabs.length) {
-    const subCount = curItem.subTabs.length;
-    const subStep = (2 * Math.PI) / subCount;
-    const baseStartAngle = -Math.PI / 2 - (subStep / 2);
-    let rel = targetAngle - baseStartAngle;
-    while (rel < 0) rel += 2 * Math.PI;
-    while (rel >= 2 * Math.PI) rel -= 2 * Math.PI;
-    let bestSubIndex = Math.floor(rel / subStep);
-    if (bestSubIndex < 0) bestSubIndex = 0;
-    if (bestSubIndex >= subCount) bestSubIndex = subCount - 1;
-
-    if (selectedSubIndex !== bestSubIndex) {
-      selectedSubIndex = bestSubIndex;
-      renderRadialMenu();
-    }
-    return;
-  }
-
-  // 2. Caso das sub-abas setoriais (ex: Proa / Mastro / Popa de velas e vergas)
-  if (isOuter && curItem && !curItem.disabled && curItem.subTabs && curItem.subTabs.length) {
-    const centerAngle = (selectedIndex * step) - (Math.PI / 2);
-    const arcTolerance = 0.22;
-    const diffToCenter = Math.abs(wrapAngle(targetAngle - centerAngle));
-    if (diffToCenter <= (step / 2 + arcTolerance)) {
-      const a1 = centerAngle - (step / 2);
-      let rel = wrapAngle(targetAngle - a1);
-      if (rel < 0) rel += 2 * Math.PI;
-      const subStep = step / curItem.subTabs.length;
-      let bestSubIndex = Math.floor(rel / subStep);
-      if (bestSubIndex < 0) bestSubIndex = 0;
-      if (bestSubIndex >= curItem.subTabs.length) bestSubIndex = curItem.subTabs.length - 1;
-
-      if (selectedSubIndex !== bestSubIndex) {
-        selectedSubIndex = bestSubIndex;
-        renderRadialMenu();
-      }
-      return;
-    }
-  }
-
+  // Seleção horizontal dos itens principais:
+  // dx domina a direção (esquerda < 0, direita > 0), sem exigir que o jogador gire ao redor do menu
   let bestIndex = 0;
-  let minDiff = Infinity;
+  let bestScore = -Infinity;
 
   items.forEach((_: any, i: number) => {
     const itemAngle = (i * step) - (Math.PI / 2);
-    const diff = Math.abs(wrapAngle(targetAngle - itemAngle));
-    if (diff < minDiff) {
-      minDiff = diff;
+    const itemX = Math.cos(itemAngle);
+    const itemY = Math.sin(itemAngle);
+    // Peso X forte (1.0 vs 0.42) garante que mover para a esquerda seleciona a esquerda,
+    // e mover para a direita seleciona a direita diretamente
+    const score = (itemX * dx) + (itemY * dy * 0.42);
+    if (score > bestScore) {
+      bestScore = score;
       bestIndex = i;
     }
   });
 
-  let bestSubIndex = -1;
   const activeItem = items[bestIndex];
+  let bestSubIndex = -1;
+
+  // Seleção horizontal direta das abas / sub-abas (subTabs)
+  // Mapeia o eixo X diretamente: esquerda -> abas da esquerda; direita -> abas da direita
   if (activeItem && !activeItem.disabled && activeItem.subTabs && activeItem.subTabs.length) {
-    if (isOuter) {
-      if (activeItem.subRingMode === 'fullCircle') {
-        const subCount = activeItem.subTabs.length;
-        const subStep = (2 * Math.PI) / subCount;
-        const baseStartAngle = -Math.PI / 2 - (subStep / 2);
-        let rel = targetAngle - baseStartAngle;
-        while (rel < 0) rel += 2 * Math.PI;
-        while (rel >= 2 * Math.PI) rel -= 2 * Math.PI;
-        bestSubIndex = Math.floor(rel / subStep);
-        if (bestSubIndex < 0) bestSubIndex = 0;
-        if (bestSubIndex >= subCount) bestSubIndex = subCount - 1;
-      } else {
-        const centerAngle = (bestIndex * step) - (Math.PI / 2);
-        const a1 = centerAngle - (step / 2);
-        let rel = wrapAngle(targetAngle - a1);
-        if (rel < 0) rel += 2 * Math.PI;
-        const subStep = step / activeItem.subTabs.length;
-        bestSubIndex = Math.floor(rel / subStep);
-        if (bestSubIndex < 0) bestSubIndex = 0;
-        if (bestSubIndex >= activeItem.subTabs.length) bestSubIndex = activeItem.subTabs.length - 1;
-      }
+    const numSubs = activeItem.subTabs.length;
+    if (isOuter || selectedIndex === bestIndex) {
+      const subRange = activeItem.subRingMode === 'fullCircle' ? 140 : 95;
+      const normX = Math.max(0, Math.min(0.9999, (dx + subRange) / (2 * subRange)));
+      bestSubIndex = Math.floor(normX * numSubs);
+      if (bestSubIndex < 0) bestSubIndex = 0;
+      if (bestSubIndex >= numSubs) bestSubIndex = numSubs - 1;
     }
+  }
+
+  // Atualiza agulha da bússola apontando com precisão náutica para o setor ou aba selecionada
+  if (activeItem && bestSubIndex >= 0 && activeItem.subTabs && activeItem.subTabs.length) {
+    const isFullCircle = activeItem.subRingMode === 'fullCircle';
+    const c = bestIndex * step - Math.PI / 2;
+    const w = isFullCircle ? (Math.PI * 2) : Math.min(0.27 * activeItem.subTabs.length, step * 1.6);
+    const sw = w / activeItem.subTabs.length;
+    const sa = isFullCircle ? (-Math.PI / 2 - sw / 2) : (c - w / 2);
+    const subAngle = sa + (bestSubIndex + 0.5) * sw;
+    const needleDeg = (subAngle + Math.PI / 2) * (180 / Math.PI);
+    updateNeedleVisual(needleDeg, 167, true);
+  } else {
+    const itemAngle = (bestIndex * step) - (Math.PI / 2);
+    const needleDeg = (itemAngle + Math.PI / 2) * (180 / Math.PI);
+    updateNeedleVisual(needleDeg, 124, true);
   }
 
   if (bestIndex !== selectedIndex || bestSubIndex !== selectedSubIndex) {
@@ -1862,6 +1825,7 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
     renderRadialMenu();
   }
 }
+
 
 export function executeSelectedRadialAction(): boolean {
   if (!isOpen) return false;
