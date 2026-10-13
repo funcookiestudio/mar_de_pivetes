@@ -12,6 +12,7 @@ let activeMenu = 'main';
 let isOpen = false;
 let selectedIndex = -1;
 let selectedSubIndex = -1;
+let isSubRingActive = false;
 let discardConfirmIdx = -1;
 let keySelectionStartTime = 0;
 let selectedCenterActive = false;
@@ -32,6 +33,77 @@ const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const NS = 'http://www.w3.org/2000/svg';
 const OL = '#231009';
 const TAU = Math.PI * 2;
+
+const R_DEAD = 10;
+const R_SUB_IN = 26;
+const R_SUB_OUT = 20;
+
+export const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+export function getSubTabs(it: any): any[] | null {
+  if (!it || it.disabled) return null;
+  const subs = typeof it.subTabs === 'function' ? it.subTabs : it.subTabs;
+  return subs && subs.length ? subs : null;
+}
+
+export function hasSubs(it: any): boolean {
+  const subs = getSubTabs(it);
+  return !!(subs && subs.length > 0);
+}
+
+export function getSubTabAngles(itemIndex: number, totalItems: number, item: any): number[] {
+  const subs = getSubTabs(item);
+  if (!subs || !subs.length || totalItems <= 0) return [];
+  const numSubs = subs.length;
+  const isFullCircle = item.subRingMode === 'fullCircle';
+  const step = TAU / totalItems;
+  const fanSpan = isFullCircle ? TAU : Math.min(0.27 * numSubs, step * 1.6);
+  const sw = fanSpan / numSubs;
+
+  if (isFullCircle) {
+    return subs.map((_: any, j: number) => (j * sw) % TAU);
+  } else {
+    const centerAng = itemIndex * step;
+    return subs.map((_: any, j: number) => {
+      const a = centerAng + ((j + 0.5) / numSubs - 0.5) * fanSpan;
+      return (a % TAU + TAU) % TAU;
+    });
+  }
+}
+
+export function resolveStickSelection(
+  jdx: number,
+  jdy: number,
+  items: any[],
+  prev: { index: number; sub: number; ring: boolean }
+): { index: number; sub: number; ring: boolean } {
+  const dist = Math.hypot(jdx, jdy);
+  if (dist < R_DEAD || !items.length) {
+    return { index: -1, sub: -1, ring: false };
+  }
+
+  const ang = (Math.atan2(jdy, jdx) + Math.PI / 2 + TAU) % TAU;
+  const ring = prev.ring ? dist >= R_SUB_OUT : dist >= R_SUB_IN;
+
+  // No anel externo o item principal fica travado
+  const locked = ring && prev.index >= 0 && hasSubs(items[prev.index]);
+  const index = locked
+    ? prev.index
+    : Math.round(ang / (TAU / items.length)) % items.length;
+
+  let sub = -1;
+  if (ring && hasSubs(items[index])) {
+    let best = Infinity;
+    getSubTabAngles(index, items.length, items[index]).forEach((c, j) => {
+      const d = Math.abs(angDiff(ang, c));
+      if (d < best) {
+        best = d;
+        sub = j;
+      }
+    });
+  }
+  return { index, sub, ring };
+}
 
 const K: Record<string, string> = {
   c: '#fff0c8', q: '#e2c88f', g: '#ffc247', G: '#e09a1c',
@@ -437,6 +509,8 @@ function getFishingRodSubTabs() {
 function showRightJoycon(x: number, y: number) {
   rjoy.x0 = x;
   rjoy.y0 = y;
+  rjoy.dx = 0;
+  rjoy.dy = 0;
   const base = document.getElementById('joy-right-base');
   const knob = document.getElementById('joy-right-knob');
   if (base) {
@@ -450,14 +524,14 @@ function showRightJoycon(x: number, y: number) {
 }
 
 function updateRightJoyconKnob(x: number, y: number) {
+  rjoy.dx = x - rjoy.x0;
+  rjoy.dy = y - rjoy.y0;
   const knob = document.getElementById('joy-right-knob');
   if (knob) {
-    const dx = x - rjoy.x0;
-    const dy = y - rjoy.y0;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.hypot(rjoy.dx, rjoy.dy);
     const maxR = 36;
     const clampedDist = Math.min(dist, maxR);
-    const ang = Math.atan2(dy, dx);
+    const ang = Math.atan2(rjoy.dy, rjoy.dx);
     const kx = Math.cos(ang) * clampedDist;
     const ky = Math.sin(ang) * clampedDist;
     knob.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
@@ -465,6 +539,8 @@ function updateRightJoyconKnob(x: number, y: number) {
 }
 
 function hideRightJoycon() {
+  rjoy.dx = 0;
+  rjoy.dy = 0;
   const base = document.getElementById('joy-right-base');
   const knob = document.getElementById('joy-right-knob');
   if (base) base.style.display = 'none';
@@ -1169,6 +1245,9 @@ const MENUS: Record<string, any> = {
                 GAME.backpack.splice(i, 1);
                 showOrderToast(`${fish.name} descartado.`);
                 discardConfirmIdx = -1;
+                selectedIndex = -1;
+                selectedSubIndex = -1;
+                isSubRingActive = false;
                 renderRadialMenu();
               } else {
                 discardConfirmIdx = i;
@@ -1185,6 +1264,9 @@ const MENUS: Record<string, any> = {
             desc: 'Espaço livre',
             action: () => {
               discardConfirmIdx = -1;
+              selectedIndex = -1;
+              selectedSubIndex = -1;
+              isSubRingActive = false;
               showOrderToast('Este slot está vazio.');
             }
           });
@@ -1211,10 +1293,13 @@ export function openRadialMenu(menuKey = 'main') {
   activeMenu = menuKey;
   selectedIndex = -1;
   selectedSubIndex = -1;
+  isSubRingActive = false;
   discardConfirmIdx = -1;
   selectedCenterActive = false;
   selectedCenterHalf = null;
   rjoy.id = -1;
+  rjoy.dx = 0;
+  rjoy.dy = 0;
   hideRightJoycon();
   if (document.pointerLockElement) {
     try { document.exitPointerLock(); } catch (_) {}
@@ -1230,10 +1315,13 @@ export function closeRadialMenu() {
   isOpen = false;
   selectedIndex = -1;
   selectedSubIndex = -1;
+  isSubRingActive = false;
   discardConfirmIdx = -1;
   selectedCenterActive = false;
   selectedCenterHalf = null;
   rjoy.id = -1;
+  rjoy.dx = 0;
+  rjoy.dy = 0;
   hideRightJoycon();
   const overlay = document.getElementById('radial-orders-overlay');
   if (overlay) {
@@ -1366,7 +1454,7 @@ function renderRadialMenu() {
 
   // Sub-anel de sub-abas (se houver item ativo não desativado com subTabs)
   const it = (selectedIndex >= 0 && selectedIndex < items.length) ? items[selectedIndex] : null;
-  const SB = (it && !it.disabled && it.subTabs && it.subTabs.length) ? it.subTabs : null;
+  const SB = getSubTabs(it);
 
   if (SB) {
     const isFullCircle = it.subRingMode === 'fullCircle';
@@ -1476,6 +1564,7 @@ function renderRadialMenu() {
       activeMenu = 'submenus';
       selectedIndex = -1;
       selectedSubIndex = -1;
+      isSubRingActive = false;
       selectedCenterHalf = null;
       selectedCenterActive = false;
       renderRadialMenu();
@@ -1502,6 +1591,7 @@ function renderRadialMenu() {
       if (!selectedCenterActive || selectedIndex !== -1 || selectedSubIndex !== -1) {
         selectedIndex = -1;
         selectedSubIndex = -1;
+        isSubRingActive = false;
         selectedCenterActive = true;
         selectedCenterHalf = null;
         renderRadialMenu();
@@ -1515,6 +1605,7 @@ function renderRadialMenu() {
         activeMenu = menu.parent;
         selectedIndex = -1;
         selectedSubIndex = -1;
+        isSubRingActive = false;
         selectedCenterActive = false;
         selectedCenterHalf = null;
         discardConfirmIdx = -1;
@@ -1589,6 +1680,7 @@ function executeItem(item: any, subIndex = -1) {
     activeMenu = item.target;
     selectedIndex = -1;
     selectedSubIndex = -1;
+    isSubRingActive = false;
     renderRadialMenu();
     return;
   }
@@ -1766,56 +1858,42 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
     selectedCenterHalf = null;
   }
 
-  const step = (2 * Math.PI) / total;
+  const step = TAU / total;
   const isOuter = svgDist > 100;
 
-  // Seleção horizontal dos itens principais:
-  // dx domina a direção (esquerda < 0, direita > 0), sem exigir que o jogador gire ao redor do menu
-  let bestIndex = 0;
-  let bestScore = -Infinity;
-
-  items.forEach((_: any, i: number) => {
-    const itemAngle = (i * step) - (Math.PI / 2);
-    const itemX = Math.cos(itemAngle);
-    const itemY = Math.sin(itemAngle);
-    // Peso X forte (1.0 vs 0.42) garante que mover para a esquerda seleciona a esquerda,
-    // e mover para a direita seleciona a direita diretamente
-    const score = (itemX * dx) + (itemY * dy * 0.42);
-    if (score > bestScore) {
-      bestScore = score;
-      bestIndex = i;
-    }
-  });
+  // Cálculo angular exato para seleção de fatia e sub-aba
+  const ang = (Math.atan2(dy, dx) + Math.PI / 2 + TAU) % TAU;
+  const locked = isOuter && selectedIndex >= 0 && hasSubs(items[selectedIndex]);
+  const bestIndex = locked
+    ? selectedIndex
+    : Math.round(ang / step) % total;
 
   const activeItem = items[bestIndex];
   let bestSubIndex = -1;
 
-  // Seleção horizontal direta das abas / sub-abas (subTabs)
-  // Mapeia o eixo X diretamente: esquerda -> abas da esquerda; direita -> abas da direita
-  if (activeItem && !activeItem.disabled && activeItem.subTabs && activeItem.subTabs.length) {
-    const numSubs = activeItem.subTabs.length;
-    if (isOuter || selectedIndex === bestIndex) {
-      const subRange = activeItem.subRingMode === 'fullCircle' ? 140 : 95;
-      const normX = Math.max(0, Math.min(0.9999, (dx + subRange) / (2 * subRange)));
-      bestSubIndex = Math.floor(normX * numSubs);
-      if (bestSubIndex < 0) bestSubIndex = 0;
-      if (bestSubIndex >= numSubs) bestSubIndex = numSubs - 1;
-    }
+  if (isOuter && hasSubs(activeItem)) {
+    let bestDist = Infinity;
+    const subAngles = getSubTabAngles(bestIndex, total, activeItem);
+    subAngles.forEach((c, j) => {
+      const d = Math.abs(angDiff(ang, c));
+      if (d < bestDist) {
+        bestDist = d;
+        bestSubIndex = j;
+      }
+    });
   }
 
+  isSubRingActive = isOuter;
+
   // Atualiza agulha da bússola apontando com precisão náutica para o setor ou aba selecionada
-  if (activeItem && bestSubIndex >= 0 && activeItem.subTabs && activeItem.subTabs.length) {
-    const isFullCircle = activeItem.subRingMode === 'fullCircle';
-    const c = bestIndex * step - Math.PI / 2;
-    const w = isFullCircle ? (Math.PI * 2) : Math.min(0.27 * activeItem.subTabs.length, step * 1.6);
-    const sw = w / activeItem.subTabs.length;
-    const sa = isFullCircle ? (-Math.PI / 2 - sw / 2) : (c - w / 2);
-    const subAngle = sa + (bestSubIndex + 0.5) * sw;
-    const needleDeg = (subAngle + Math.PI / 2) * (180 / Math.PI);
+  if (activeItem && bestSubIndex >= 0 && hasSubs(activeItem)) {
+    const subAngles = getSubTabAngles(bestIndex, total, activeItem);
+    const subAng = subAngles[bestSubIndex] ?? (bestIndex * step);
+    const needleDeg = (subAng * 180) / Math.PI;
     updateNeedleVisual(needleDeg, 167, true);
   } else {
-    const itemAngle = (bestIndex * step) - (Math.PI / 2);
-    const needleDeg = (itemAngle + Math.PI / 2) * (180 / Math.PI);
+    const itemAng = bestIndex * step;
+    const needleDeg = (itemAng * 180) / Math.PI;
     updateNeedleVisual(needleDeg, 124, true);
   }
 
@@ -1835,6 +1913,7 @@ export function executeSelectedRadialAction(): boolean {
       activeMenu = 'submenus';
       selectedIndex = -1;
       selectedSubIndex = -1;
+      isSubRingActive = false;
       selectedCenterHalf = null;
       selectedCenterActive = false;
       renderRadialMenu();
@@ -1851,6 +1930,7 @@ export function executeSelectedRadialAction(): boolean {
         activeMenu = menu.parent;
         selectedIndex = -1;
         selectedSubIndex = -1;
+        isSubRingActive = false;
         selectedCenterActive = false;
         selectedCenterHalf = null;
         discardConfirmIdx = -1;
@@ -1876,6 +1956,7 @@ export function executeSelectedRadialAction(): boolean {
       activeMenu = menu.parent;
       selectedIndex = -1;
       selectedSubIndex = -1;
+      isSubRingActive = false;
       renderRadialMenu();
       return true;
     } else {
@@ -1922,6 +2003,7 @@ export function setupRadialMenu(helpers?: any) {
         activeMenu = 'submenus';
         selectedIndex = -1;
         selectedSubIndex = -1;
+        isSubRingActive = false;
         selectedCenterActive = false;
         selectedCenterHalf = null;
         renderRadialMenu();
@@ -1948,6 +2030,7 @@ export function setupRadialMenu(helpers?: any) {
         activeMenu = menu.parent;
         selectedIndex = -1;
         selectedSubIndex = -1;
+        isSubRingActive = false;
         discardConfirmIdx = -1;
         selectedCenterActive = false;
         selectedCenterHalf = null;
@@ -1970,6 +2053,45 @@ export function setupRadialMenu(helpers?: any) {
       }
     };
 
+    const applyStickTouchSelection = () => {
+      const menu = MENUS[activeMenu] || MENUS.main;
+      const items = typeof menu.items === 'function' ? menu.items() : menu.items;
+      if (!items || !items.length) return;
+
+      const res = resolveStickSelection(rjoy.dx, rjoy.dy, items, {
+        index: selectedIndex,
+        sub: selectedSubIndex,
+        ring: isSubRingActive
+      });
+
+      isSubRingActive = res.ring;
+      selectedCenterActive = false;
+      selectedCenterHalf = null;
+
+      if (res.index >= 0) {
+        const activeItem = items[res.index];
+        const step = TAU / items.length;
+        if (res.sub >= 0 && hasSubs(activeItem)) {
+          const subAngles = getSubTabAngles(res.index, items.length, activeItem);
+          const subAng = subAngles[res.sub] ?? (res.index * step);
+          const needleDeg = (subAng * 180) / Math.PI;
+          updateNeedleVisual(needleDeg, 167, true);
+        } else {
+          const itemAng = res.index * step;
+          const needleDeg = (itemAng * 180) / Math.PI;
+          updateNeedleVisual(needleDeg, 124, true);
+        }
+      } else {
+        updateNeedleVisual(0, 50, false);
+      }
+
+      if (res.index !== selectedIndex || res.sub !== selectedSubIndex) {
+        selectedIndex = res.index;
+        selectedSubIndex = res.sub;
+        renderRadialMenu();
+      }
+    };
+
     overlay.onpointerdown = (e) => {
       if (!isOpen) return;
 
@@ -1977,17 +2099,35 @@ export function setupRadialMenu(helpers?: any) {
       try { overlay.setPointerCapture(e.pointerId); } catch (_) {}
 
       showRightJoycon(e.clientX, e.clientY);
-      handlePointerAction(e.clientX, e.clientY);
+
+      if (e.pointerType === 'touch') {
+        selectedIndex = -1;
+        selectedSubIndex = -1;
+        isSubRingActive = false;
+        selectedCenterActive = false;
+        selectedCenterHalf = null;
+        updateNeedleVisual(0, 50, false);
+        renderRadialMenu();
+      } else {
+        handlePointerAction(e.clientX, e.clientY);
+      }
     };
 
     overlay.onpointermove = (e) => {
       if (!isOpen) return;
 
       if (e.pointerId === activePointerId || (e.pointerType === 'mouse' && activePointerId < 0)) {
-        if (activePointerId >= 0) {
-          updateRightJoyconKnob(e.clientX, e.clientY);
+        if (e.pointerType === 'touch') {
+          if (activePointerId >= 0) {
+            updateRightJoyconKnob(e.clientX, e.clientY);
+            applyStickTouchSelection();
+          }
+        } else {
+          if (activePointerId >= 0) {
+            updateRightJoyconKnob(e.clientX, e.clientY);
+          }
+          handlePointerAction(e.clientX, e.clientY);
         }
-        handlePointerAction(e.clientX, e.clientY);
       }
     };
 
@@ -2008,6 +2148,10 @@ export function setupRadialMenu(helpers?: any) {
         try { overlay.releasePointerCapture(e.pointerId); } catch (_) {}
         activePointerId = -1;
         hideRightJoycon();
+        selectedIndex = -1;
+        selectedSubIndex = -1;
+        isSubRingActive = false;
+        renderRadialMenu();
       }
     };
 
