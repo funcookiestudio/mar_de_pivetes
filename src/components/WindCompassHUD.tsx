@@ -30,26 +30,31 @@ function getPointOfSailBadge(name?: string): { label: string; color: string } {
   return { label: name.slice(0, 7).toUpperCase(), color: '#7fe3f0' };
 }
 
-function useSmoothRotation(targetAngle: number): number {
-  const [rotation, setRotation] = React.useState(targetAngle);
+function useSmoothRotation(targetAngle: number): React.RefObject<HTMLDivElement | null> {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const currentRef = React.useRef(targetAngle);
   const targetRef = React.useRef(targetAngle);
   React.useEffect(() => { targetRef.current = targetAngle; }, [targetAngle]);
   React.useEffect(() => {
     let frameId: number;
     const animate = () => {
-      setRotation(prev => {
-        let diff = targetRef.current - prev;
-        while (diff > 180) diff -= 360;
-        while (diff < -180) diff += 360;
-        return prev + diff * 0.1;
-      });
+      let diff = targetRef.current - currentRef.current;
+      while (diff > 180) diff -= 360;
+      while (diff < -180) diff += 360;
+      if (Math.abs(diff) > 0.01) {
+        currentRef.current += diff * 0.1;
+        if (ref.current) {
+          ref.current.style.transform = `rotate(${currentRef.current}deg)`;
+        }
+      }
       frameId = requestAnimationFrame(animate);
     };
     frameId = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frameId);
   }, []);
-  return rotation;
+  return ref;
 }
+
 
 export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   navTelemetry,
@@ -142,8 +147,8 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
 
         {/* Silhueta Central do Navio (Gira com a proa/heading do navio) */}
         <div
-          className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-150 ease-out"
-          style={{ transform: `rotate(${smoothHeading}deg)` }}
+          ref={smoothHeading}
+          className="absolute inset-0 flex items-center justify-center pointer-events-none"
           title={`Proa do Navio: ${Math.round(headingDeg)}°`}
         >
           <svg
@@ -166,8 +171,8 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
 
         {/* Agulha / Vetor da Direção do Vento (Gira para onde o vento sopra) */}
         <div
-          className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-300 ease-linear"
-          style={{ transform: `rotate(${smoothDir}deg)` }}
+          ref={smoothDir}
+          className="absolute inset-0 flex items-center justify-center pointer-events-none"
         >
           <svg
             viewBox="0 0 100 100"

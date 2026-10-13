@@ -1967,210 +1967,214 @@ export function executeSelectedRadialAction(): boolean {
   return false;
 }
 
-export function setupRadialMenu(helpers?: any) {
+let activeRadialDispose: (() => void) | null = null;
+
+export function setupRadialMenu(helpers?: any): () => void {
+  if (activeRadialDispose) {
+    activeRadialDispose();
+    activeRadialDispose = null;
+  }
+
   registerRadialHelpers(helpers);
 
   const triggerBtn = document.getElementById('btn-radial-orders');
-  if (triggerBtn) {
-    triggerBtn.onclick = (e) => {
-      e.stopPropagation();
-      if (isOpen && activeMenu === 'main') {
-        closeRadialMenu();
-      } else {
-        openRadialMenu('main');
-      }
-    };
-  }
+  const triggerHandler = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (isOpen && activeMenu === 'main') {
+      closeRadialMenu();
+    } else {
+      openRadialMenu('main');
+    }
+  };
+  if (triggerBtn) triggerBtn.addEventListener('click', triggerHandler);
 
   const invBtn = document.getElementById('btn-radial-inventory');
-  if (invBtn) {
-    invBtn.onclick = (e) => {
-      e.stopPropagation();
-      if (isOpen && activeMenu === 'inventory') {
-        closeRadialMenu();
-      } else {
-        openRadialMenu('inventory');
-      }
-    };
-  }
+  const invHandler = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (isOpen && activeMenu === 'inventory') {
+      closeRadialMenu();
+    } else {
+      openRadialMenu('inventory');
+    }
+  };
+  if (invBtn) invBtn.addEventListener('click', invHandler);
 
   const hubTop = document.getElementById('radial-hub-top');
-  if (hubTop) {
-    hubTop.onclick = (e) => {
-      e.stopPropagation();
-      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
-      if (activeMenu === 'main') {
-        activeMenu = 'submenus';
-        selectedIndex = -1;
-        selectedSubIndex = -1;
-        isSubRingActive = false;
-        selectedCenterActive = false;
-        selectedCenterHalf = null;
-        renderRadialMenu();
-      }
-    };
-  }
-
-  const hubBottom = document.getElementById('radial-hub-bottom');
-  if (hubBottom) {
-    hubBottom.onclick = (e) => {
-      e.stopPropagation();
-      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
-      closeRadialMenu();
-    };
-  }
-
-  const hubCenter = document.getElementById('radial-hub-center');
-  if (hubCenter) {
-    hubCenter.onclick = (e) => {
-      e.stopPropagation();
-      if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
-      const menu = MENUS[activeMenu] || MENUS.main;
-      if (menu.parent) {
-        activeMenu = menu.parent;
-        selectedIndex = -1;
-        selectedSubIndex = -1;
-        isSubRingActive = false;
-        discardConfirmIdx = -1;
-        selectedCenterActive = false;
-        selectedCenterHalf = null;
-        renderRadialMenu();
-      } else {
-        closeRadialMenu();
-      }
-    };
-  }
-
-  const overlay = document.getElementById('radial-orders-overlay');
-  if (overlay) {
-    const handlePointerAction = (clientX: number, clientY: number) => {
-      const wheel = document.getElementById('radial-wheel');
-      if (wheel) {
-        const rect = wheel.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        updateRadialSelectionByDirection(clientX - centerX, clientY - centerY);
-      }
-    };
-
-    const applyStickTouchSelection = () => {
-      const menu = MENUS[activeMenu] || MENUS.main;
-      const items = typeof menu.items === 'function' ? menu.items() : menu.items;
-      if (!items || !items.length) return;
-
-      const res = resolveStickSelection(rjoy.dx, rjoy.dy, items, {
-        index: selectedIndex,
-        sub: selectedSubIndex,
-        ring: isSubRingActive
-      });
-
-      isSubRingActive = res.ring;
+  const hubTopHandler = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
+    if (activeMenu === 'main') {
+      activeMenu = 'submenus';
+      selectedIndex = -1;
+      selectedSubIndex = -1;
+      isSubRingActive = false;
       selectedCenterActive = false;
       selectedCenterHalf = null;
+      renderRadialMenu();
+    }
+  };
+  if (hubTop) hubTop.addEventListener('click', hubTopHandler);
 
-      if (res.index >= 0) {
-        const activeItem = items[res.index];
-        const step = TAU / items.length;
-        if (res.sub >= 0 && hasSubs(activeItem)) {
-          const subAngles = getSubTabAngles(res.index, items.length, activeItem);
-          const subAng = subAngles[res.sub] ?? (res.index * step);
-          const needleDeg = (subAng * 180) / Math.PI;
-          updateNeedleVisual(needleDeg, 167, true);
-        } else {
-          const itemAng = res.index * step;
-          const needleDeg = (itemAng * 180) / Math.PI;
-          updateNeedleVisual(needleDeg, 124, true);
+  const hubBottom = document.getElementById('radial-hub-bottom');
+  const hubBottomHandler = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
+    closeRadialMenu();
+  };
+  if (hubBottom) hubBottom.addEventListener('click', hubBottomHandler);
+
+  const hubCenter = document.getElementById('radial-hub-center');
+  const hubCenterHandler = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (Date.now() - justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
+    const menu = MENUS[activeMenu] || MENUS.main;
+    if (menu.parent) {
+      activeMenu = menu.parent;
+      selectedIndex = -1;
+      selectedSubIndex = -1;
+      isSubRingActive = false;
+      discardConfirmIdx = -1;
+      selectedCenterActive = false;
+      selectedCenterHalf = null;
+      renderRadialMenu();
+    } else {
+      closeRadialMenu();
+    }
+  };
+  if (hubCenter) hubCenter.addEventListener('click', hubCenterHandler);
+
+  const overlay = document.getElementById('radial-orders-overlay');
+  const handlePointerAction = (clientX: number, clientY: number) => {
+    const wheel = document.getElementById('radial-wheel');
+    if (wheel) {
+      const rect = wheel.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      updateRadialSelectionByDirection(clientX - centerX, clientY - centerY);
+    }
+  };
+
+  const applyStickTouchSelection = () => {
+    const menu = MENUS[activeMenu] || MENUS.main;
+    const items = typeof menu.items === 'function' ? menu.items() : menu.items;
+    if (!items || !items.length) return;
+
+    const res = resolveStickSelection(rjoy.dx, rjoy.dy, items, {
+      index: selectedIndex,
+      sub: selectedSubIndex,
+      ring: isSubRingActive
+    });
+
+    isSubRingActive = res.ring;
+    selectedCenterActive = false;
+    selectedCenterHalf = null;
+
+    if (res.index >= 0) {
+      const activeItem = items[res.index];
+      const step = TAU / items.length;
+      if (res.sub >= 0 && hasSubs(activeItem)) {
+        const subAngles = getSubTabAngles(res.index, items.length, activeItem);
+        const subAng = subAngles[res.sub] ?? (res.index * step);
+        const needleDeg = (subAng * 180) / Math.PI;
+        updateNeedleVisual(needleDeg, 167, true);
+      } else {
+        const itemAng = res.index * step;
+        const needleDeg = (itemAng * 180) / Math.PI;
+        updateNeedleVisual(needleDeg, 124, true);
+      }
+    } else {
+      updateNeedleVisual(0, 50, false);
+    }
+
+    if (res.index !== selectedIndex || res.sub !== selectedSubIndex) {
+      selectedIndex = res.index;
+      selectedSubIndex = res.sub;
+      renderRadialMenu();
+    }
+  };
+
+  const pointerDown = (e: PointerEvent) => {
+    if (!isOpen) return;
+    activePointerId = e.pointerId;
+    try { overlay?.setPointerCapture(e.pointerId); } catch (_) {}
+    showRightJoycon(e.clientX, e.clientY);
+    if (e.pointerType === 'touch') {
+      selectedIndex = -1;
+      selectedSubIndex = -1;
+      isSubRingActive = false;
+      selectedCenterActive = false;
+      selectedCenterHalf = null;
+      updateNeedleVisual(0, 50, false);
+      renderRadialMenu();
+    } else {
+      handlePointerAction(e.clientX, e.clientY);
+    }
+  };
+
+  const pointerMove = (e: PointerEvent) => {
+    if (!isOpen) return;
+    if (e.pointerId === activePointerId || (e.pointerType === 'mouse' && activePointerId < 0)) {
+      if (e.pointerType === 'touch') {
+        if (activePointerId >= 0) {
+          updateRightJoyconKnob(e.clientX, e.clientY);
+          applyStickTouchSelection();
         }
       } else {
-        updateNeedleVisual(0, 50, false);
-      }
-
-      if (res.index !== selectedIndex || res.sub !== selectedSubIndex) {
-        selectedIndex = res.index;
-        selectedSubIndex = res.sub;
-        renderRadialMenu();
-      }
-    };
-
-    overlay.onpointerdown = (e) => {
-      if (!isOpen) return;
-
-      activePointerId = e.pointerId;
-      try { overlay.setPointerCapture(e.pointerId); } catch (_) {}
-
-      showRightJoycon(e.clientX, e.clientY);
-
-      if (e.pointerType === 'touch') {
-        selectedIndex = -1;
-        selectedSubIndex = -1;
-        isSubRingActive = false;
-        selectedCenterActive = false;
-        selectedCenterHalf = null;
-        updateNeedleVisual(0, 50, false);
-        renderRadialMenu();
-      } else {
+        if (activePointerId >= 0) {
+          updateRightJoyconKnob(e.clientX, e.clientY);
+        }
         handlePointerAction(e.clientX, e.clientY);
       }
-    };
+    }
+  };
 
-    overlay.onpointermove = (e) => {
-      if (!isOpen) return;
+  const pointerUp = (e: PointerEvent) => {
+    if (!isOpen) return;
+    if (e.pointerId === activePointerId) {
+      try { overlay?.releasePointerCapture(e.pointerId); } catch (_) {}
+      activePointerId = -1;
+      hideRightJoycon();
+      justExecutedOnRelease = Date.now();
+      executeSelectedRadialAction();
+    }
+  };
 
-      if (e.pointerId === activePointerId || (e.pointerType === 'mouse' && activePointerId < 0)) {
-        if (e.pointerType === 'touch') {
-          if (activePointerId >= 0) {
-            updateRightJoyconKnob(e.clientX, e.clientY);
-            applyStickTouchSelection();
-          }
-        } else {
-          if (activePointerId >= 0) {
-            updateRightJoyconKnob(e.clientX, e.clientY);
-          }
-          handlePointerAction(e.clientX, e.clientY);
-        }
-      }
-    };
+  const pointerCancel = (e: PointerEvent) => {
+    if (e.pointerId === activePointerId) {
+      try { overlay?.releasePointerCapture(e.pointerId); } catch (_) {}
+      activePointerId = -1;
+      hideRightJoycon();
+      selectedIndex = -1;
+      selectedSubIndex = -1;
+      isSubRingActive = false;
+      renderRadialMenu();
+    }
+  };
 
-    overlay.onpointerup = (e) => {
-      if (!isOpen) return;
+  const overlayClick = (e: MouseEvent) => {
+    if (Date.now() - justExecutedOnRelease < 400) {
+      e.stopPropagation();
+      return;
+    }
+    if (e.target === overlay) {
+      closeRadialMenu();
+    }
+  };
 
-      if (e.pointerId === activePointerId) {
-        try { overlay.releasePointerCapture(e.pointerId); } catch (_) {}
-        activePointerId = -1;
-        hideRightJoycon();
-        justExecutedOnRelease = Date.now();
-        executeSelectedRadialAction();
-      }
-    };
-
-    overlay.onpointercancel = (e) => {
-      if (e.pointerId === activePointerId) {
-        try { overlay.releasePointerCapture(e.pointerId); } catch (_) {}
-        activePointerId = -1;
-        hideRightJoycon();
-        selectedIndex = -1;
-        selectedSubIndex = -1;
-        isSubRingActive = false;
-        renderRadialMenu();
-      }
-    };
-
-    overlay.onclick = (e) => {
-      if (Date.now() - justExecutedOnRelease < 400) {
-        e.stopPropagation();
-        return;
-      }
-      if (e.target === overlay) {
-        closeRadialMenu();
-      }
-    };
+  if (overlay) {
+    overlay.addEventListener('pointerdown', pointerDown as EventListener);
+    overlay.addEventListener('pointermove', pointerMove as EventListener);
+    overlay.addEventListener('pointerup', pointerUp as EventListener);
+    overlay.addEventListener('pointercancel', pointerCancel as EventListener);
+    overlay.addEventListener('click', overlayClick as EventListener);
   }
 
-  window.addEventListener('spots-order-toast', ((e: CustomEvent) => {
+  const toastListener = ((e: CustomEvent) => {
     if (e && e.detail) showOrderToast(e.detail);
-  }) as EventListener);
+  }) as EventListener;
+  window.addEventListener('spots-order-toast', toastListener);
 
-  window.addEventListener('keydown', (e) => {
+  const keydownListener = (e: KeyboardEvent) => {
     if (e.code === 'KeyQ' && (e.target as HTMLElement).tagName !== 'INPUT') {
       e.preventDefault();
       e.stopPropagation();
@@ -2227,9 +2231,10 @@ export function setupRadialMenu(helpers?: any) {
       e.stopPropagation();
       executeSelectedRadialAction();
     }
-  });
+  };
+  window.addEventListener('keydown', keydownListener);
 
-  window.addEventListener('keyup', (e) => {
+  const keyupListener = (e: KeyboardEvent) => {
     if ((e.code === 'KeyQ' || e.code === 'Tab') && (e.target as HTMLElement).tagName !== 'INPUT') {
       e.preventDefault();
       e.stopPropagation();
@@ -2244,5 +2249,28 @@ export function setupRadialMenu(helpers?: any) {
         }
       }
     }
-  });
+  };
+  window.addEventListener('keyup', keyupListener);
+
+  const dispose = () => {
+    if (triggerBtn) triggerBtn.removeEventListener('click', triggerHandler);
+    if (invBtn) invBtn.removeEventListener('click', invHandler);
+    if (hubTop) hubTop.removeEventListener('click', hubTopHandler);
+    if (hubBottom) hubBottom.removeEventListener('click', hubBottomHandler);
+    if (hubCenter) hubCenter.removeEventListener('click', hubCenterHandler);
+    if (overlay) {
+      overlay.removeEventListener('pointerdown', pointerDown as EventListener);
+      overlay.removeEventListener('pointermove', pointerMove as EventListener);
+      overlay.removeEventListener('pointerup', pointerUp as EventListener);
+      overlay.removeEventListener('pointercancel', pointerCancel as EventListener);
+      overlay.removeEventListener('click', overlayClick as EventListener);
+    }
+    window.removeEventListener('spots-order-toast', toastListener);
+    window.removeEventListener('keydown', keydownListener);
+    window.removeEventListener('keyup', keyupListener);
+  };
+
+  activeRadialDispose = dispose;
+  return dispose;
 }
+

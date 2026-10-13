@@ -145,3 +145,12 @@ export function updateWeatherFx(dt: number): void {
     }
   }
 }
+
+export function getRipplesCount(): number {
+  return ripples.length;
+}
+
+export function getSplashesCount(): number {
+  return splashes.length;
+}
+

@@ -99,9 +99,15 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   const [shovelMode, setShovelMode] = useState(playerEquipment.shovelMode);
 
   useEffect(() => {
+    const disposeRadial = setupRadialMenu();
+    return () => {
+      disposeRadial();
+    };
+  }, []);
+
+  useEffect(() => {
     initHudEventListeners();
     fishingSystem.init();
-    setupRadialMenu();
     setupCannonMenu();
     bestiaryModal.init();
     updateRadialOrdersVisibility();

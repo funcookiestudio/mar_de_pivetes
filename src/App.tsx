@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { OceanScene, NavTelemetry, TerrainStats } from './ocean/OceanScene';
 import { OceanUI } from './components/OceanUI';
+import { PerformanceOverlay } from './components/PerformanceOverlay';
 import { CAM } from './core/state';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
 
@@ -211,6 +212,7 @@ export default function App() {
         onResetCamera={handleResetCamera}
         onZoomCamera={handleZoomCamera}
       />
+      <PerformanceOverlay />
     </div>
   );
 }

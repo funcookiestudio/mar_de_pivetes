@@ -1,16 +1,14 @@
+import { trackAudioVoiceStart, trackAudioVoiceEnd } from '../../core/debugProfiler';
+
 /**
  * sfx.ts — Efeitos sonoros sintéticos procedurais com Web Audio API.
- *
- * Gera ruídos sintetizados em tempo real sem arquivos de áudio externos:
- *  - 'boom': explosão de disparo com sub-grave ressonante e ruído filtrado.
- *  - 'hit': impacto de madeira estilhaçando / terra.
- *  - 'splash': ruído de água e borrifo suave.
  */
 
 export type CannonSoundKind = 'boom' | 'hit' | 'splash';
 
 let audioCtx: AudioContext | null = null;
 let isMuted = false;
+const noiseBufferMap = new Map<string, AudioBuffer>();
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -26,25 +24,29 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
-/**
- * Ativa ou desativa os efeitos sonoros dos canhões.
- */
 export function setMuteCannonSFX(muted: boolean): void {
   isMuted = muted;
 }
 
-/**
- * Retorna o estado atual de silenciamento.
- */
 export function isCannonSFXMuted(): boolean {
   return isMuted;
 }
 
-/**
- * Toca um efeito sonoro sintetizado em tempo real.
- * @param kind Tipo do efeito ('boom' | 'hit' | 'splash')
- * @param level Nível do canhão para modular o timbre grave da explosão
- */
+function getCachedNoiseBuffer(ac: AudioContext, kind: string, dur: number, decay: number): AudioBuffer {
+  const key = `${kind}_${dur}_${decay}`;
+  let buf = noiseBufferMap.get(key);
+  if (!buf) {
+    const sampleCount = Math.floor(ac.sampleRate * dur);
+    buf = ac.createBuffer(1, sampleCount, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / sampleCount, decay);
+    }
+    noiseBufferMap.set(key, buf);
+  }
+  return buf;
+}
+
 export function playCannonSound(kind: CannonSoundKind, level = 0): void {
   if (isMuted) return;
 
@@ -53,17 +55,10 @@ export function playCannonSound(kind: CannonSoundKind, level = 0): void {
     if (!ac) return;
 
     const t = ac.currentTime;
-    const sr = ac.sampleRate;
     const isBoom = kind === 'boom';
     const dur = isBoom ? 1.4 : 0.45;
-    const sampleCount = Math.floor(sr * dur);
-    const buf = ac.createBuffer(1, sampleCount, sr);
-    const d = buf.getChannelData(0);
     const decayPower = isBoom ? 2.5 : 4;
-
-    for (let i = 0; i < sampleCount; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / sampleCount, decayPower);
-    }
+    const buf = getCachedNoiseBuffer(ac, kind, dur, decayPower);
 
     const source = ac.createBufferSource();
     const filter = ac.createBiquadFilter();
@@ -79,7 +74,6 @@ export function playCannonSound(kind: CannonSoundKind, level = 0): void {
       filter.frequency.value = 500;
       gain.gain.value = 0.3;
     } else {
-      // splash
       filter.frequency.value = 1500;
       gain.gain.value = 0.3;
     }
@@ -87,9 +81,15 @@ export function playCannonSound(kind: CannonSoundKind, level = 0): void {
     source.connect(filter);
     filter.connect(gain);
     gain.connect(ac.destination);
+
+    trackAudioVoiceStart();
+    source.onended = () => {
+      try { source.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+      trackAudioVoiceEnd();
+    };
+
     source.start(t);
 
-    // Adiciona oscilador senoidal sub-grave para o tiro de canhão
     if (isBoom) {
       const osc = ac.createOscillator();
       const oscGain = ac.createGain();
@@ -103,6 +103,13 @@ export function playCannonSound(kind: CannonSoundKind, level = 0): void {
 
       osc.connect(oscGain);
       oscGain.connect(ac.destination);
+
+      trackAudioVoiceStart();
+      osc.onended = () => {
+        try { osc.disconnect(); oscGain.disconnect(); } catch (_) {}
+        trackAudioVoiceEnd();
+      };
+
       osc.start(t);
       osc.stop(t + 0.5);
     }

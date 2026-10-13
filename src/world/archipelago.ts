@@ -560,6 +560,11 @@ export class ArchipelagoTerrainManager {
     this.spawnParticles(x, y, z, count, speed, this.getDirtMaterial(x, z));
   }
 
+  public getParticleCount(): number {
+    return this.particles.length;
+  }
+
+
   /**
    * Atualiza física das partículas de deformação e efeito de onda de choque
    */

@@ -1,6 +1,6 @@
 {
-  "summary": "Plano detalhado de diagnóstico e correção da oscilação de tela (flicker) no jogo náutico low-poly, eliminando o redimensionamento dinâmico cíclico de WebGL, estabilizando a resolução gráfica e otimizando o fluxo de eventos de tela cheia e telemetria React.",
-  "updatedAt": "2026-10-13T09:40:53.376663117Z",
+  "summary": "Implementation plan for high-fidelity ocean/terrain close-up detail, dynamic LOD, and customizable distance fog toggle in settings.",
+  "updatedAt": "2026-10-13T11:55:07.968877427Z",
   "requestFeedback": true,
   "userFacing": true
 }

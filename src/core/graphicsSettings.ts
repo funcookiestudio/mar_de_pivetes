@@ -6,6 +6,7 @@ export interface GraphicsSettings {
   antialias: boolean;        // Suavização de serrilhado (Antialiasing)
   cloudsAndSky: boolean;     // Nuvens volumétricas e céu dinâmico
   lensFlare: boolean;        // Efeito de brilho solar na lente
+  showPerfMonitor: boolean;  // Monitor de FPS, CPU, GPU e RAM na tela
 }
 
 export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
@@ -15,7 +16,8 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   waveQuality: 2,
   antialias: true,
   cloudsAndSky: true,
-  lensFlare: true
+  lensFlare: true,
+  showPerfMonitor: false
 };
 
 const STORAGE_KEY = 'pirate_graphics_settings_v1';
@@ -64,6 +66,7 @@ export function saveGraphicsSettings(newSettings: GraphicsSettings): void {
 }
 
 export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): GraphicsSettings {
+  const currentShowPerf = GRAPHICS.showPerfMonitor;
   let settings: GraphicsSettings;
   switch (presetName) {
     case 'low':
@@ -74,7 +77,8 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         waveQuality: 1,
         antialias: false,
         cloudsAndSky: false,
-        lensFlare: false
+        lensFlare: false,
+        showPerfMonitor: currentShowPerf
       };
       break;
     case 'medium':
@@ -85,7 +89,8 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         waveQuality: 2,
         antialias: true,
         cloudsAndSky: true,
-        lensFlare: false
+        lensFlare: false,
+        showPerfMonitor: currentShowPerf
       };
       break;
     case 'high':
@@ -96,7 +101,8 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         waveQuality: 2,
         antialias: true,
         cloudsAndSky: true,
-        lensFlare: true
+        lensFlare: true,
+        showPerfMonitor: currentShowPerf
       };
       break;
     case 'ultra':
@@ -107,7 +113,8 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         waveQuality: 3,
         antialias: true,
         cloudsAndSky: true,
-        lensFlare: true
+        lensFlare: true,
+        showPerfMonitor: currentShowPerf
       };
       break;
   }

@@ -531,6 +531,11 @@ export class FishWorldManager {
     this.fishList = [];
   }
 
+  getFishCount(): number {
+    return this.fishList.length;
+  }
+
+
   update(dt: number, now: number, playerX: number, playerZ: number): void {
     const timeSec = now * 0.001;
 

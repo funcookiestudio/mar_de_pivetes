@@ -72,9 +72,32 @@ export function setupCannonHud(
   }
 }
 
+let cachedHud: HTMLElement | null = null;
+let cachedAnglesEl: HTMLElement | null = null;
+let cachedBtnAim: HTMLElement | null = null;
+let cachedBtnPort: HTMLElement | null = null;
+let cachedBtnStar: HTMLElement | null = null;
+let cachedBarPort: HTMLElement | null = null;
+let cachedStagePort: HTMLElement | null = null;
+let cachedBarStar: HTMLElement | null = null;
+let cachedStageStar: HTMLElement | null = null;
+
+let lastAngles = '';
+let lastPortDisplay = '';
+let lastStarDisplay = '';
+let lastAimDisplay = '';
+let lastAimOn = false;
+let lastPortCd = false;
+let lastStarCd = false;
+let lastPortWidth = '';
+let lastPortStage = '';
+let lastStarWidth = '';
+let lastStarStage = '';
+let lastHudOn = false;
+
 export function updateCannonHud(): void {
-  const hud = document.getElementById('cannon-hud');
-  if (!hud) return;
+  if (!cachedHud) cachedHud = document.getElementById('cannon-hud');
+  if (!cachedHud) return;
 
   if (!CANNON_CTRL.active) CANNON_CTRL.aimMode = false;
 
@@ -82,11 +105,9 @@ export function updateCannonHud(): void {
   const playing = GAME.state === 'PLAY' && GAME.canControl;
   let shouldShow: boolean, showPort: boolean, showStar: boolean, showAim: boolean;
   if (CAM.fpv) {
-    // FPV: só aparece o botão de fogo do canhão que está nas suas mãos
     shouldShow = playing && heldSide !== null;
     showPort = heldSide === 1; showStar = heldSide === -1; showAim = false;
   } else {
-    // Câmera livre: botões do(s) bordo(s) escolhido(s) no radial
     shouldShow = playing && CANNON_CTRL.active;
     showPort = CANNON_CTRL.battery !== 'starboard';
     showStar = CANNON_CTRL.battery !== 'port';
@@ -94,64 +115,112 @@ export function updateCannonHud(): void {
   }
 
   if (!shouldShow) {
-    hud.classList.remove('on');
+    if (lastHudOn) {
+      cachedHud.classList.remove('on');
+      lastHudOn = false;
+    }
     return;
   }
 
-  hud.classList.add('on');
-
-  const anglesEl = document.getElementById('cannon-angles');
-  if (anglesEl) {
-    anglesEl.textContent = 'ELEV ' + Math.round(CANNON_CTRL.elevDeg) + '° · AZIM ' + (CANNON_CTRL.azDeg > 0 ? '+' : '') + Math.round(CANNON_CTRL.azDeg) + '°';
+  if (!lastHudOn) {
+    cachedHud.classList.add('on');
+    lastHudOn = true;
   }
 
-  const btnAim = document.getElementById('cannon-aim-toggle');
-  if (btnAim) {
-    btnAim.style.display = showAim ? '' : 'none';
-    btnAim.classList.toggle('on', CANNON_CTRL.aimMode);
+  if (!cachedAnglesEl) cachedAnglesEl = document.getElementById('cannon-angles');
+  if (cachedAnglesEl) {
+    const text = 'ELEV ' + Math.round(CANNON_CTRL.elevDeg) + '° · AZIM ' + (CANNON_CTRL.azDeg > 0 ? '+' : '') + Math.round(CANNON_CTRL.azDeg) + '°';
+    if (text !== lastAngles) {
+      cachedAnglesEl.textContent = text;
+      lastAngles = text;
+    }
+  }
+
+  if (!cachedBtnAim) cachedBtnAim = document.getElementById('cannon-aim-toggle');
+  if (cachedBtnAim) {
+    const disp = showAim ? '' : 'none';
+    if (disp !== lastAimDisplay) {
+      cachedBtnAim.style.display = disp;
+      lastAimDisplay = disp;
+    }
+    if (CANNON_CTRL.aimMode !== lastAimOn) {
+      cachedBtnAim.classList.toggle('on', CANNON_CTRL.aimMode);
+      lastAimOn = CANNON_CTRL.aimMode;
+    }
   }
 
   const cannons = getCannonsRef?.();
 
-  // Botão BB (Bombordo, lado esquerdo da tela / navio, lado 1)
-  const btnPort = document.getElementById('cannon-fire-port');
-  if (btnPort) {
-    btnPort.style.display = showPort ? '' : 'none';
+  if (!cachedBtnPort) cachedBtnPort = document.getElementById('cannon-fire-port');
+  if (cachedBtnPort) {
+    const disp = showPort ? '' : 'none';
+    if (disp !== lastPortDisplay) {
+      cachedBtnPort.style.display = disp;
+      lastPortDisplay = disp;
+    }
 
     if (showPort) {
       const st = cannons?.reload(1);
       if (st) {
-        const bar = btnPort.querySelector('.cn-bar u') as HTMLElement | null;
-        if (bar) {
-          bar.style.width = `${Math.min(100, Math.max(0, st.progress * 100)).toFixed(1)}%`;
+        if (!cachedBarPort) cachedBarPort = cachedBtnPort.querySelector('.cn-bar u') as HTMLElement | null;
+        if (cachedBarPort) {
+          const w = `${Math.min(100, Math.max(0, st.progress * 100)).toFixed(1)}%`;
+          if (w !== lastPortWidth) {
+            cachedBarPort.style.width = w;
+            lastPortWidth = w;
+          }
         }
-        const stage = btnPort.querySelector('.cn-stage');
-        if (stage) {
-          stage.textContent = st.stage || '';
+        if (!cachedStagePort) cachedStagePort = cachedBtnPort.querySelector('.cn-stage');
+        if (cachedStagePort) {
+          const sText = st.stage || '';
+          if (sText !== lastPortStage) {
+            cachedStagePort.textContent = sText;
+            lastPortStage = sText;
+          }
         }
-        btnPort.classList.toggle('cd', !st.ready);
+        const cd = !st.ready;
+        if (cd !== lastPortCd) {
+          cachedBtnPort.classList.toggle('cd', cd);
+          lastPortCd = cd;
+        }
       }
     }
   }
 
-  // Botão EB (Estibordo, lado direito da tela / navio, lado -1)
-  const btnStar = document.getElementById('cannon-fire-star');
-  if (btnStar) {
-    btnStar.style.display = showStar ? '' : 'none';
+  if (!cachedBtnStar) cachedBtnStar = document.getElementById('cannon-fire-star');
+  if (cachedBtnStar) {
+    const disp = showStar ? '' : 'none';
+    if (disp !== lastStarDisplay) {
+      cachedBtnStar.style.display = disp;
+      lastStarDisplay = disp;
+    }
 
     if (showStar) {
       const st = cannons?.reload(-1);
       if (st) {
-        const bar = btnStar.querySelector('.cn-bar u') as HTMLElement | null;
-        if (bar) {
-          bar.style.width = `${Math.min(100, Math.max(0, st.progress * 100)).toFixed(1)}%`;
+        if (!cachedBarStar) cachedBarStar = cachedBtnStar.querySelector('.cn-bar u') as HTMLElement | null;
+        if (cachedBarStar) {
+          const w = `${Math.min(100, Math.max(0, st.progress * 100)).toFixed(1)}%`;
+          if (w !== lastStarWidth) {
+            cachedBarStar.style.width = w;
+            lastStarWidth = w;
+          }
         }
-        const stage = btnStar.querySelector('.cn-stage');
-        if (stage) {
-          stage.textContent = st.stage || '';
+        if (!cachedStageStar) cachedStageStar = cachedBtnStar.querySelector('.cn-stage');
+        if (cachedStageStar) {
+          const sText = st.stage || '';
+          if (sText !== lastStarStage) {
+            cachedStageStar.textContent = sText;
+            lastStarStage = sText;
+          }
         }
-        btnStar.classList.toggle('cd', !st.ready);
+        const cd = !st.ready;
+        if (cd !== lastStarCd) {
+          cachedBtnStar.classList.toggle('cd', cd);
+          lastStarCd = cd;
+        }
       }
     }
   }
 }
+

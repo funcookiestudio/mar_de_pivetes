@@ -1,3 +1,5 @@
+import { trackAudioVoiceStart, trackAudioVoiceEnd } from './debugProfiler';
+
 /**
  * Módulo de áudio procedural e sintetizado para sons marítimos, carretel e pesca.
  */
@@ -6,6 +8,7 @@ class AudioManager {
   private reelOsc: OscillatorNode | null = null;
   private reelGain: GainNode | null = null;
   private isReeling = false;
+  private noiseBuffers = new Map<string, AudioBuffer>();
 
   private initCtx(): AudioContext | null {
     if (!this.ctx && typeof window !== 'undefined') {
@@ -18,6 +21,21 @@ class AudioManager {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext, type: string, dur: number, decay: number): AudioBuffer {
+    const key = `${type}_${dur}_${decay}`;
+    let buf = this.noiseBuffers.get(key);
+    if (!buf) {
+      const sampleCount = Math.floor(ctx.sampleRate * dur);
+      buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-decay * (i / sampleCount));
+      }
+      this.noiseBuffers.set(key, buf);
+    }
+    return buf;
   }
 
   public play(name: string, params: Record<string, any> = {}): void {
@@ -38,6 +56,13 @@ class AudioManager {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
         osc.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        osc.onended = () => {
+          try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         osc.start(now);
         osc.stop(now + 0.13);
         break;
@@ -47,12 +72,8 @@ class AudioManager {
       case 'peixe_agua': {
         const k = params.k || 1.0;
         const dur = Math.min(0.6, 0.25 * k);
-        const bufferSize = ctx.sampleRate * dur;
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-4 * (i / bufferSize));
-        }
+        const buffer = this.getNoiseBuffer(ctx, 'splash', dur, 4);
+
         const noise = ctx.createBufferSource();
         noise.buffer = buffer;
         const filter = ctx.createBiquadFilter();
@@ -67,6 +88,13 @@ class AudioManager {
         noise.connect(filter);
         filter.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        noise.onended = () => {
+          try { noise.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         noise.start(now);
         break;
       }
@@ -82,6 +110,13 @@ class AudioManager {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
         osc.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        osc.onended = () => {
+          try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         osc.start(now);
         osc.stop(now + 0.42);
         break;
@@ -99,6 +134,13 @@ class AudioManager {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
         osc.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        osc.onended = () => {
+          try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         osc.start(now);
         osc.stop(now + 0.36);
         break;
@@ -115,6 +157,13 @@ class AudioManager {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
         osc.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        osc.onended = () => {
+          try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         osc.start(now);
         osc.stop(now + 0.2);
         break;
@@ -129,6 +178,13 @@ class AudioManager {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
         osc.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        osc.onended = () => {
+          try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         osc.start(now);
         osc.stop(now + 0.04);
         break;
@@ -137,12 +193,8 @@ class AudioManager {
       case 'dig':
       case 'fill': {
         const dur = 0.14;
-        const bufferSize = Math.floor(ctx.sampleRate * dur);
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-6 * (i / bufferSize));
-        }
+        const buffer = this.getNoiseBuffer(ctx, 'dig', dur, 6);
+
         const noise = ctx.createBufferSource();
         noise.buffer = buffer;
         const filter = ctx.createBiquadFilter();
@@ -154,6 +206,13 @@ class AudioManager {
         noise.connect(filter);
         filter.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        noise.onended = () => {
+          try { noise.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         noise.start(now);
         break;
       }
@@ -168,16 +227,19 @@ class AudioManager {
         oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
         osc.connect(oscGain);
         oscGain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        osc.onended = () => {
+          try { osc.disconnect(); oscGain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         osc.start(now);
         osc.stop(now + 0.52);
 
         const dur = 0.55;
-        const bufferSize = Math.floor(ctx.sampleRate * dur);
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-3 * (i / bufferSize));
-        }
+        const buffer = this.getNoiseBuffer(ctx, 'boom', dur, 3);
+
         const noise = ctx.createBufferSource();
         noise.buffer = buffer;
         const filter = ctx.createBiquadFilter();
@@ -190,12 +252,18 @@ class AudioManager {
         noise.connect(filter);
         filter.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        noise.onended = () => {
+          try { noise.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         noise.start(now);
         break;
       }
 
       case 'anchor_drop': {
-        // Corrente de âncora pesada desenrolando e chocalho metálico
         for (let i = 0; i < 4; i++) {
           const tOffset = i * 0.08;
           const osc = ctx.createOscillator();
@@ -207,18 +275,20 @@ class AudioManager {
           gain.gain.exponentialRampToValueAtTime(0.001, now + tOffset + 0.07);
           osc.connect(gain);
           gain.connect(ctx.destination);
+
+          trackAudioVoiceStart();
+          osc.onended = () => {
+            try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+            trackAudioVoiceEnd();
+          };
+
           osc.start(now + tOffset);
           osc.stop(now + tOffset + 0.08);
         }
 
-        // Ruído de atrito de corrente no ferro do escovém
         const dur = 0.45;
-        const bufferSize = Math.floor(ctx.sampleRate * dur);
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-2 * (i / bufferSize));
-        }
+        const buffer = this.getNoiseBuffer(ctx, 'anchor_drop', dur, 2);
+
         const noise = ctx.createBufferSource();
         noise.buffer = buffer;
         const filter = ctx.createBiquadFilter();
@@ -231,12 +301,18 @@ class AudioManager {
         noise.connect(filter);
         filter.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        noise.onended = () => {
+          try { noise.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         noise.start(now);
         break;
       }
 
       case 'anchor_raise': {
-        // Clique mecânico de catraca / molinete do cabrestante
         for (let i = 0; i < 3; i++) {
           const tOffset = i * 0.12;
           const osc = ctx.createOscillator();
@@ -248,6 +324,13 @@ class AudioManager {
           gain.gain.exponentialRampToValueAtTime(0.001, now + tOffset + 0.05);
           osc.connect(gain);
           gain.connect(ctx.destination);
+
+          trackAudioVoiceStart();
+          osc.onended = () => {
+            try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+            trackAudioVoiceEnd();
+          };
+
           osc.start(now + tOffset);
           osc.stop(now + tOffset + 0.06);
         }
@@ -255,7 +338,6 @@ class AudioManager {
       }
 
       case 'anchor_set': {
-        // Impacto surdo do ferro cravando no fundo do oceano
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
@@ -265,6 +347,13 @@ class AudioManager {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
         osc.connect(gain);
         gain.connect(ctx.destination);
+
+        trackAudioVoiceStart();
+        osc.onended = () => {
+          try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+          trackAudioVoiceEnd();
+        };
+
         osc.start(now);
         osc.stop(now + 0.4);
         break;
@@ -287,6 +376,7 @@ class AudioManager {
 
     this.reelOsc.connect(this.reelGain);
     this.reelGain.connect(ctx.destination);
+    trackAudioVoiceStart();
     this.reelOsc.start();
   }
 
@@ -316,6 +406,8 @@ class AudioManager {
         this.reelGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
         try { this.reelOsc.stop(now + 0.12); } catch (_) {}
       }
+      try { this.reelOsc.disconnect(); this.reelGain.disconnect(); } catch (_) {}
+      trackAudioVoiceEnd();
     }
     this.reelOsc = null;
     this.reelGain = null;

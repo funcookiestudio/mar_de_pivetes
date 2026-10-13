@@ -544,6 +544,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
                     />
                   </label>
+
+                  <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+                    <div>
+                      <div className="font-medium text-white/90 text-[#ffd400]">Monitor de Desempenho (FPS, CPU, GPU, RAM)</div>
+                      <div className="text-[10px] text-white/50">Exibe overlay em tempo real com métricas do sistema</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={!!graphics.showPerfMonitor}
+                      onChange={(e) => updateGraphicsSetting('showPerfMonitor', e.target.checked)}
+                      className="w-4 h-4 rounded accent-[#ffd400] cursor-pointer"
+                    />
+                  </label>
                 </div>
               </div>
 

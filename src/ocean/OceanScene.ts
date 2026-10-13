@@ -14,7 +14,8 @@ import { H } from '../world/ocean';
 import { setCanvas, sc, cam } from '../core/renderer';
 import { updFPV, updGlow, setFpv } from '../player/playerController';
 import { fishManager } from '../world/fish';
-import { updateWeatherFx } from '../world/weather';
+import { updateWeatherFx, getRipplesCount, getSplashesCount } from '../world/weather';
+import { debugProfiler, DEBUG_FLAGS, IS_DEBUG } from '../core/debugProfiler';
 import { fishingSystem } from '../world/fishing';
 import { updWind, WIND, WIND_CFG, setWind, pointOfSail } from '../world/wind';
 import { updWindFx } from '../world/windFx';
@@ -281,6 +282,9 @@ export class OceanScene {
     });
 
     setCanvas(this.renderer.domElement);
+    if (IS_DEBUG && typeof window !== 'undefined') {
+      (window as any).oceanScene = this;
+    }
 
     // Inicializa o ecossistema marinho procedural com as 15 espécies
     fishManager.spawnEcosystem(ST.px, ST.pz);
@@ -568,11 +572,19 @@ export class OceanScene {
       updGlow(dt, performance.now());
 
       // Atualiza cardumes e física de natação dos peixes
-      fishManager.update(dt, performance.now(), ST.px, ST.pz);
-      updateWeatherFx(dt);
+      if (DEBUG_FLAGS.fish) {
+        const t0Fish = performance.now();
+        fishManager.update(dt, performance.now(), ST.px, ST.pz);
+        debugProfiler.recordTime('fish', performance.now() - t0Fish);
+      }
 
-      // Atualiza riscos de vento e rajadas (cat's paws) ao redor da câmera/jogador
-      updWindFx(dt, this.cameraWorldPos.x, this.cameraWorldPos.z);
+      // Clima e ondulações
+      if (DEBUG_FLAGS.weatherRipples) {
+        const t0Weather = performance.now();
+        updateWeatherFx(dt);
+        updWindFx(dt, this.cameraWorldPos.x, this.cameraWorldPos.z);
+        debugProfiler.recordTime('weather', performance.now() - t0Weather);
+      }
 
       // Atualiza mecânica e dinâmica física da vara de pesca
       fishingSystem.update(dt, performance.now());
@@ -592,13 +604,19 @@ export class OceanScene {
       this.uniforms.uCamDir.value.copy(this.cameraWorldDir);
 
       // Atualiza sistema de Lens Flare procedural com teste de oclusão por raycast
-      this.lensFlare.update(
-        this.camera,
-        this.uniforms.uSunD.value,
-        this.uniforms.uSunC.value,
-        this.occluderObjects,
-        dt
-      );
+      if (DEBUG_FLAGS.lensFlare) {
+        const t0LensFlare = performance.now();
+        this.lensFlare.update(
+          this.camera,
+          this.uniforms.uSunD.value,
+          this.uniforms.uSunC.value,
+          this.occluderObjects,
+          dt
+        );
+        debugProfiler.recordTime('lensFlare', performance.now() - t0LensFlare);
+      } else if (this.lensFlare.group.visible) {
+        this.lensFlare.group.visible = false;
+      }
 
       // Adaptação visual fisiológica sutil ao olhar para o sol sem sobreexpor o navio
       const sunDotCam = this.cameraWorldDir.dot(this.uniforms.uSunD.value);
@@ -620,11 +638,13 @@ export class OceanScene {
       const followPlayer = CAM.fpv && PL.m === 'swim';
       const focusX = followPlayer ? PL.wx : ST.px;
       const focusZ = followPlayer ? PL.wz : ST.pz;
+      const t0Terrain = performance.now();
       archipelagoTerrain.stream(focusX, focusZ);
       this.farTerrain.update(focusX, focusZ);
       this.terrainHeightmap.update(focusX, focusZ);
       terrainLOD.updateFocus(focusX, focusZ);
       archipelagoTerrain.updateEffects(dt);
+      debugProfiler.recordTime('terrain', performance.now() - t0Terrain);
       playerEquipment.update(dt, this.scene);
 
       // Trepidação de impacto sísmico/explosão (Camera Shake)
@@ -636,7 +656,22 @@ export class OceanScene {
       }
 
       // Renderiza frame
+      const t0Render = performance.now();
       this.renderer.render(this.scene, this.camera);
+      debugProfiler.recordTime('render', performance.now() - t0Render);
+
+      if (IS_DEBUG) {
+        debugProfiler.tickFrame(this.renderer, this.scene, () => ({
+          ripples: getRipplesCount(),
+          splashes: getSplashesCount(),
+          sparks: this.shipCannons ? this.shipCannons.rigs.reduce((acc, r) => acc + (r.fx as any).sparks.length, 0) : 0,
+          balas: this.shipCannons ? this.shipCannons.rigs.reduce((acc, r) => acc + r.balls.length, 0) : 0,
+          fumaca: this.shipCannons ? this.shipCannons.rigs.reduce((acc, r) => acc + (r as any).puffs.length, 0) : 0,
+          peixes: fishManager.getFishCount(),
+          particulas: archipelagoTerrain.getParticleCount(),
+          edits: archipelagoTerrain.edits.size
+        }));
+      }
 
       // Atualiza telemetria de terreno (a cada 30 quadros)
       if (++this.frameCounter % 30 === 0 && this.onTerrainUpdate) {
