@@ -60,6 +60,8 @@ varying vec3 vW;
 varying float vF, vN, vR;
 uniform vec3 uDeep, uShal, uMoonC;
 uniform float uLit;
+uniform float uFogActive;
+uniform float uFogDensity;
 
 void main() {
   // Coordenadas locais do fragmento no sistema de referência do navio
@@ -141,9 +143,9 @@ void main() {
   // Aplicação da coloração e iluminação do chunk unificado de espuma
   c = applyUnifiedFoam(c, totalFoam, N, L, Lm, uSunC, uMoonC, uLit, su, mu, ndl, ndm);
 
-  // Neblina de distância em direção ao horizonte
+  // Neblina de distância em direção ao horizonte (controlada por uFogActive e uFogDensity)
   float d = distance(cameraPosition, vW);
-  c = mix(c, uHor, 1.0 - exp(-d * d * 0.0000185));
+  c = mix(c, uHor, 1.0 - exp(-d * d * uFogDensity * uFogActive));
 
   gl_FragColor = vec4(c, 1.0);
 }

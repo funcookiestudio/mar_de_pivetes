@@ -27,6 +27,7 @@ interface OceanUIProps {
   windGustiness?: number;
   isFpv: boolean;
   navTelemetry?: NavTelemetry;
+  hullIntegrity: number;
   terrainTool: 'none' | 'dig' | 'fill' | 'boom';
   terrainRadius: number;
   terrainStats: { chunks: number; edits: number };
@@ -67,6 +68,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   windGustiness,
   isFpv,
   navTelemetry,
+  hullIntegrity,
   terrainTool,
   terrainRadius,
   terrainStats,
@@ -149,6 +151,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       {/* Bússola Náutica do Vento (Canto Superior Direito) */}
       <WindCompassHUD
         navTelemetry={navTelemetry}
+        hullIntegrity={hullIntegrity}
         windSpeed={windSpeed}
         windDirDeg={windDirDeg}
         onClick={() => {

@@ -9,11 +9,11 @@ export const DEFAULT_LOD_RINGS: LODRingConfig[] = [
     ringIndex: 0,
     name: 'Near (Interativo / Deformável)',
     innerRadius: 0,
-    outerRadius: 128,
-    cellSize: 2.0,
+    outerRadius: 140,
+    cellSize: 1.5,
     cellsPerChunk: 16,
-    chunkWorldSize: 32, // 16 * 2m = 32m
-    maxActiveChunks: 64,
+    chunkWorldSize: 24, // 16 * 1.5m = 24m
+    maxActiveChunks: 72,
     priority: 1,
     skirtHeight: 1.5
   },

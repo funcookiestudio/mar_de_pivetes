@@ -43,6 +43,8 @@ export interface OceanUniforms {
   uTerrainBounds: { value: THREE.Vector4 };
   uTerrainHeightRange: { value: THREE.Vector2 };
   uTerrainHeightmapReady: { value: number };
+  uFogActive: { value: number };
+  uFogDensity: { value: number };
   [key: string]: THREE.IUniform;
 }
 

@@ -457,17 +457,7 @@ export class OceanScene {
           HM.t += (0 - HM.t) * Math.min(1, dt * 3.8);
         }
 
-        // Velas (Acelerar / Desacelerar): W abre velas (100%), S recolhe velas (0%), ou Analógico joy.dy (- = frente/içar, + = trás/recolher)
-        const throttleKey = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-        let throttle = throttleKey;
-        if (throttle === 0 && Math.abs(joy.dy) > 0.04) {
-          throttle = -joy.dy;
-        }
-        if (throttle !== 0) {
-          for (const s of SH.sails) {
-            s.t = Math.max(0, Math.min(1, s.t + throttle * dt * 0.95));
-          }
-        }
+
       }
 
       // 2. Atualiza hidrodinâmica e aerodinâmica do navio com vetor dinâmico de vento

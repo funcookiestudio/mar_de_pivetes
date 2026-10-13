@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { OceanScene, NavTelemetry, TerrainStats } from './ocean/OceanScene';
 import { OceanUI } from './components/OceanUI';
 import { PerformanceOverlay } from './components/PerformanceOverlay';
-import { CAM } from './core/state';
+import { CAM, GAME } from './core/state';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
 
 export default function App() {
@@ -23,11 +23,21 @@ export default function App() {
   const [windGustiness, setWindGustiness] = useState<number>(0.5);
   const [isFpv, setIsFpv] = useState<boolean>(false);
   const [navTelemetry, setNavTelemetry] = useState<NavTelemetry | undefined>(undefined);
+  const [hullIntegrity, setHullIntegrity] = useState<number>(100);
 
   // Estado das ferramentas de relevo e deformação
   const [terrainTool, setTerrainTool] = useState<'none' | 'dig' | 'fill' | 'boom'>('none');
   const [terrainRadius, setTerrainRadius] = useState<number>(0.5);
   const [terrainStats, setTerrainStats] = useState<TerrainStats>({ chunks: 0, edits: 0 });
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (hullIntegrity !== GAME.hp) {
+        setHullIntegrity(GAME.hp);
+      }
+    }, 100);
+    return () => clearInterval(interval);
+  }, [hullIntegrity]);
 
   useEffect(() => {
     const cleanupFullscreen = initForceFullscreenOnTouch();
@@ -188,6 +198,7 @@ export default function App() {
         windGustiness={windGustiness}
         isFpv={isFpv}
         navTelemetry={navTelemetry}
+        hullIntegrity={hullIntegrity}
         terrainTool={terrainTool}
         terrainRadius={terrainRadius}
         terrainStats={terrainStats}

@@ -7,6 +7,8 @@ export interface GraphicsSettings {
   cloudsAndSky: boolean;     // Nuvens volumétricas e céu dinâmico
   lensFlare: boolean;        // Efeito de brilho solar na lente
   showPerfMonitor: boolean;  // Monitor de FPS, CPU, GPU e RAM na tela
+  fogEnabled: boolean;       // Ativar/desativar neblina de distância
+  fogDensity: number;        // Densidade da neblina de distância
 }
 
 export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
@@ -17,7 +19,9 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   antialias: true,
   cloudsAndSky: true,
   lensFlare: true,
-  showPerfMonitor: false
+  showPerfMonitor: false,
+  fogEnabled: false,
+  fogDensity: 0.000018
 };
 
 const STORAGE_KEY = 'pirate_graphics_settings_v1';
@@ -78,7 +82,9 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         antialias: false,
         cloudsAndSky: false,
         lensFlare: false,
-        showPerfMonitor: currentShowPerf
+        showPerfMonitor: currentShowPerf,
+        fogEnabled: true,
+        fogDensity: 0.00003
       };
       break;
     case 'medium':
@@ -90,7 +96,9 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         antialias: true,
         cloudsAndSky: true,
         lensFlare: false,
-        showPerfMonitor: currentShowPerf
+        showPerfMonitor: currentShowPerf,
+        fogEnabled: true,
+        fogDensity: 0.000018
       };
       break;
     case 'high':
@@ -102,7 +110,9 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         antialias: true,
         cloudsAndSky: true,
         lensFlare: true,
-        showPerfMonitor: currentShowPerf
+        showPerfMonitor: currentShowPerf,
+        fogEnabled: false,
+        fogDensity: 0.00001
       };
       break;
     case 'ultra':
@@ -114,7 +124,9 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         antialias: true,
         cloudsAndSky: true,
         lensFlare: true,
-        showPerfMonitor: currentShowPerf
+        showPerfMonitor: currentShowPerf,
+        fogEnabled: false,
+        fogDensity: 0.000005
       };
       break;
   }

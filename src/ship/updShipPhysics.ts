@@ -145,6 +145,12 @@ export function updShipPhysics(
 
   for (const l of SH.ladders) {
     l.upd(dt, SEAS.wt, ST.heel, ST.pt, ST.svx, ST.svz, vwx, vwz);
+    // Link ladder unroll (0 to 1) to anchor extension (0 to 1)
+    // Ladder should be unrolled (d=1) when anchor is lowered (d=1)
+    // Ladder should be rolled up (d=0) when anchor is raised (d=0)
+    // LD.d is used by ladder.upd inside LadderObject, but actually the LD object is used in updShipPhysics line 89 to update LD.d.
+    // Let's set LD.t to be AN.d, so the ladder unrolls with the anchor.
+    LD.t = AN.d;
   }
 
   // 2. Ondas sob o casco (referencial girado pelo rumo do navio)
@@ -192,7 +198,7 @@ export function updShipPhysics(
 
   // 3. Vento + dinâmica: vento por altura, sustentação, estol, deriva, leme, banda
   HM.a += (HM.t - HM.a) * (1 - Math.exp(-dt * 3));
-  SH.wh.rotation.z = -HM.a * 1.6;
+  SH.wh.rotation.z = HM.a * 1.6;
 
   const wlx = vwx * ch - vwz * sh;
   const wlz = vwx * sh + vwz * ch;

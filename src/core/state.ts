@@ -191,7 +191,8 @@ export const GAME = {
   state: 'PLAY',
   canControl: true,
   backpack: [] as InventoryFishItem[],
-  discoveredSpecies: [] as number[]
+  discoveredSpecies: [] as number[],
+  hp: 100
 };
 
 /**

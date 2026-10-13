@@ -1,6 +1,6 @@
 {
-  "summary": "Implementation plan for high-fidelity ocean/terrain close-up detail, dynamic LOD, and customizable distance fog toggle in settings.",
-  "updatedAt": "2026-10-13T11:55:07.968877427Z",
+  "summary": "Plan to implement ship damage mechanics when hitting terrain. Added HP to game state, updated grounding resolution to apply damage based on impact speed, and will manage damage logic.",
+  "updatedAt": "2026-10-13T16:44:14.341991051Z",
   "requestFeedback": true,
   "userFacing": true
 }

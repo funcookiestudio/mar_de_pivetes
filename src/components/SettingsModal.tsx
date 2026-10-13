@@ -127,7 +127,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   terrainStats,
   currentWindTelemetry
 }) => {
-  // Aba principal: 'controls' | 'graphics' | 'wind' | 'environment' | 'terrain'
   const [activeTab, setActiveTab] = useState<'controls' | 'graphics' | 'wind' | 'environment' | 'terrain'>(
     initialTab || 'controls'
   );
@@ -138,10 +137,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }, [isOpen, initialTab]);
 
-  // Sub-aba de controles: 'freeCam' (3ª pessoa / navio) | 'fpv' (1ª pessoa / convés)
   const [controlSubMode, setControlSubMode] = useState<'freeCam' | 'fpv'>('freeCam');
 
-  // Cópia local reativa dos controles para sincronização com a UI
   const [settings, setSettings] = useState<AllControlSettings>(() => ({
     freeCam: {
       left: { ...CONTROLS.freeCam.left },
@@ -154,10 +151,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }));
 
-  // Cópia local reativa dos ajustes gráficos
   const [graphics, setGraphics] = useState<GraphicsSettings>(() => ({ ...GRAPHICS }));
-
-  // Notificação de salvar / redefinir
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -192,7 +186,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     saveGraphicsSettings(updated);
   };
 
-  // Fechar com tecla Escape
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -250,161 +243,161 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm select-none animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-black/50 select-none animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      {/* Right-Side Sliding Drawer */}
       <div
-        className="relative w-full max-w-[580px] max-h-[88vh] rounded-2xl shadow-2xl flex flex-col text-[#f3eedd] overflow-hidden border-2 border-[#ffc247]"
+        className="absolute inset-y-0 right-0 w-full max-w-[680px] shadow-2xl flex flex-col md:flex-row text-[#f3eedd] overflow-hidden border-l-2 border-[#ffc247]/50 animate-in slide-in-from-right duration-300"
         style={{
-          background: 'radial-gradient(ellipse at top, #26170e 0%, #150a04 100%)',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.85), 0 0 25px rgba(255, 194, 71, 0.25)'
+          background: 'radial-gradient(ellipse at top right, #26170e 0%, #150a04 100%)',
+          boxShadow: '-20px 0 50px rgba(0,0,0,0.85), 0 0 30px rgba(255, 194, 71, 0.2)'
         }}
       >
-        {/* Cabeçalho do Painel */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#ffc247]/25 bg-black/30">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">⚙️</span>
-            <div>
-              <h2 className="text-base font-black tracking-wider text-[#ffd400] font-pirata uppercase">
-                Ajustes & Configurações
-              </h2>
-              <p className="text-[10px] text-white/60 -mt-0.5">
-                Personalize joysticks, sensibilidade e ambiente náutico
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center bg-white/10 hover:bg-[#ffc247] hover:text-[#201109] text-white/80 font-black text-sm transition-colors cursor-pointer"
-            title="Fechar (Esc)"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Abas Principais (Mobile-Friendly) */}
-        <div className="flex border-b border-[#ffc247]/20 bg-black/20 p-1 gap-1">
-          <button
-            onClick={() => setActiveTab('controls')}
-            className={`flex-1 py-2 px-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-              activeTab === 'controls'
-                ? 'bg-[#ffc247] text-[#231009] shadow-md'
-                : 'text-white/70 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <span className="text-sm">🎮</span>
-            <span>Controles</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('graphics')}
-            className={`flex-1 py-2 px-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-              activeTab === 'graphics'
-                ? 'bg-[#ffc247] text-[#231009] shadow-md'
-                : 'text-white/70 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <span className="text-sm">🖥️</span>
-            <span>Gráficos</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('wind')}
-            className={`flex-1 py-2 px-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-              activeTab === 'wind'
-                ? 'bg-[#ffc247] text-[#231009] shadow-md'
-                : 'text-white/70 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <span className="text-sm">💨</span>
-            <span>Vento</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('environment')}
-            className={`flex-1 py-2 px-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-              activeTab === 'environment'
-                ? 'bg-[#ffc247] text-[#231009] shadow-md'
-                : 'text-white/70 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <span className="text-sm">🌊</span>
-            <span>Mar & Céu</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('terrain')}
-            className={`flex-1 py-2 px-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-              activeTab === 'terrain'
-                ? 'bg-[#ffc247] text-[#231009] shadow-md'
-                : 'text-white/70 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <span className="text-sm">🗺️</span>
-            <span>Ilhas</span>
-          </button>
-        </div>
-
-        {/* Conteúdo com Rolagem Suave */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* ========================================================================= */}
-          {/* ABA: GRÁFICOS & QUALIDADE                                                 */}
-          {/* ========================================================================= */}
-          {activeTab === 'graphics' && (
-            <div className="space-y-4">
-              {/* Presets Rápidos */}
-              <div className="p-4 rounded-xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-sm">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                  <span className="text-lg">⚡</span>
-                  <div>
-                    <h3 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
-                      Presets de Qualidade Gráfica
-                    </h3>
-                    <p className="text-[10px] text-white/60">
-                      Escolha um perfil predefinido ou personalize abaixo
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {(['low', 'medium', 'high', 'ultra'] as const).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => applyPreset(p)}
-                      className={`py-2 px-3 rounded-lg text-xs font-bold transition-all uppercase flex flex-col items-center gap-1 cursor-pointer ${
-                        graphics.preset === p
-                          ? 'bg-[#ffc247] text-[#231009] shadow-md scale-105'
-                          : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
-                      }`}
-                    >
-                      <span>
-                        {p === 'low' ? '⚡ Baixo' : p === 'medium' ? '⚖️ Médio' : p === 'high' ? '💎 Alto' : '🚀 Ultra'}
-                      </span>
-                      <span className="text-[9px] opacity-75 font-normal">
-                        {p === 'low' ? 'Desempenho' : p === 'medium' ? 'Equilibrado' : p === 'high' ? 'Qualidade' : 'Máximo'}
-                      </span>
-                    </button>
-                  ))}
+        {/* Left Vertical Sidebar (Desktop) / Horizontal Top Bar (Mobile) */}
+        <div className="w-full md:w-52 bg-black/50 border-b md:border-b-0 md:border-r border-[#ffc247]/20 flex flex-col justify-between shrink-0">
+          <div>
+            {/* Header / Brand */}
+            <div className="p-4 border-b border-[#ffc247]/20 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">⚙️</span>
+                <div>
+                  <h2 className="text-sm font-black tracking-wider text-[#ffd400] font-pirata uppercase">
+                    Ajustes
+                  </h2>
+                  <p className="text-[9px] text-white/50 -mt-0.5">Tempo Real</p>
                 </div>
               </div>
+              <button
+                onClick={onClose}
+                className="md:hidden w-7 h-7 rounded-full flex items-center justify-center bg-white/10 hover:bg-[#ffc247] hover:text-[#201109] text-white/80 font-black text-xs transition-colors cursor-pointer"
+                title="Fechar"
+              >
+                ✕
+              </button>
+            </div>
 
-              {/* Distância de Renderização */}
-              <div className="p-4 rounded-xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-sm">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                  <span className="text-lg">🔭</span>
-                  <div>
-                    <h3 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
-                      Distância de Renderização de Ilhas
-                    </h3>
-                    <p className="text-[10px] text-white/60">
-                      Raio máximo de aparição de ilhas e terreno no horizonte
-                    </p>
+            {/* Vertical Tabs */}
+            <div className="flex md:flex-col p-2 gap-1.5 overflow-x-auto md:overflow-visible">
+              {[
+                { id: 'controls', label: 'Controles', icon: '🎮' },
+                { id: 'graphics', label: 'Gráficos', icon: '🖥️' },
+                { id: 'wind', label: 'Vento', icon: '💨' },
+                { id: 'environment', label: 'Mar & Céu', icon: '🌊' },
+                { id: 'terrain', label: 'Ilhas', icon: '🗺️' }
+              ].map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`flex-1 md:flex-none py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-2.5 cursor-pointer text-left ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#ffc247] to-[#e0a838] text-[#231009] shadow-lg font-black scale-[1.02]'
+                        : 'text-white/75 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-base">{tab.icon}</span>
+                    <span className="hidden md:inline truncate">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Desktop Footer Action */}
+          <div className="hidden md:block p-3 border-t border-white/10 text-center">
+            <button
+              onClick={onClose}
+              className="w-full py-2 rounded-xl bg-white/10 hover:bg-[#ffc247] hover:text-[#231009] text-white/90 font-bold text-xs transition-all cursor-pointer shadow"
+            >
+              Concluir & Voltar (Esc)
+            </button>
+          </div>
+        </div>
+
+        {/* Right Main Content Area */}
+        <div className="flex-1 flex flex-col h-full overflow-hidden">
+          {/* Top Header Bar for Content */}
+          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-[#ffc247]/20 bg-black/20 shrink-0">
+            <div>
+              <h3 className="text-base font-black text-[#ffd400] uppercase tracking-wide flex items-center gap-2">
+                {activeTab === 'controls' && '🎮 Controles & Joysticks'}
+                {activeTab === 'graphics' && '🖥️ Qualidade Gráfica & Desempenho'}
+                {activeTab === 'wind' && '💨 Controle de Vento & Correntes'}
+                {activeTab === 'environment' && '🌊 Ambiente Náutico & Céu'}
+                {activeTab === 'terrain' && '🗺️ Arquipélago & Geração de Ilhas'}
+              </h3>
+              <p className="text-[11px] text-white/60">
+                {activeTab === 'controls' && 'Ajuste zonas mortas, sensibilidade e comportamento dos analógicos em tempo real.'}
+                {activeTab === 'graphics' && 'Selecione presets de desempenho, distância de renderização e efeitos visuais.'}
+                {activeTab === 'wind' && 'Configure força, direção exata e turbulência do vento na simulação.'}
+                {activeTab === 'environment' && 'Controle hora do dia, ciclo automático, ondulações e câmera orbital.'}
+                {activeTab === 'terrain' && 'Monitore o mundo procedural e regenere ilhas sob demanda.'}
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="w-9 h-9 rounded-full flex items-center justify-center bg-white/10 hover:bg-[#ffc247] hover:text-[#201109] text-white font-black text-sm transition-colors cursor-pointer shadow"
+              title="Fechar (Esc)"
+            >
+              ✕
+            </button>
+          </div>
+
+          {/* Scrollable Settings Content (Instant Real-time Updates) */}
+          <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
+            {/* ========================================================================= */}
+            {/* ABA: GRÁFICOS                                                             */}
+            {/* ========================================================================= */}
+            {activeTab === 'graphics' && (
+              <div className="space-y-4">
+                {/* Presets */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
+                  <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                    <span className="text-lg">⚡</span>
+                    <div>
+                      <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+                        Presets de Qualidade
+                      </h4>
+                      <p className="text-[10px] text-white/60">Aplica instantaneamente o perfil gráfico ideal</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {(['low', 'medium', 'high', 'ultra'] as const).map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => applyPreset(p)}
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all uppercase flex flex-col items-center gap-1 cursor-pointer ${
+                          graphics.preset === p
+                            ? 'bg-[#ffc247] text-[#231009] shadow-lg scale-105 font-black'
+                            : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
+                        }`}
+                      >
+                        <span>
+                          {p === 'low' ? '⚡ Baixo' : p === 'medium' ? '⚖️ Médio' : p === 'high' ? '💎 Alto' : '🚀 Ultra'}
+                        </span>
+                        <span className="text-[9px] opacity-75 font-normal">
+                          {p === 'low' ? 'FPS Máximo' : p === 'medium' ? 'Equilibrado' : p === 'high' ? 'Visual Rico' : 'Máximo'}
+                        </span>
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-white/80 font-medium">Distância</span>
-                    <span className="font-mono font-bold text-[#7fe3f0]">
-                      {graphics.renderDistance} metros
+                {/* Render Distance */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-md">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">🔭</span>
+                      <h4 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
+                        Distância de Renderização de Ilhas
+                      </h4>
+                    </div>
+                    <span className="font-mono text-sm font-bold text-[#7fe3f0]">
+                      {graphics.renderDistance}m
                     </span>
                   </div>
                   <input
@@ -419,447 +412,321 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="flex justify-between text-[9px] text-white/40">
                     <span>400m (Leve)</span>
                     <span>1000m (Padrão)</span>
-                    <span>2000m (Horizonte Extremo)</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Resolução de Renderização (Pixel Ratio) */}
-              <div className="p-4 rounded-xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-sm">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                  <span className="text-lg">📐</span>
-                  <div>
-                    <h3 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
-                      Resolução de Tela (Pixel Ratio)
-                    </h3>
-                    <p className="text-[10px] text-white/60">
-                      Ajuste a escala de resolução interna do WebGL para ganho de FPS
-                    </p>
+                    <span>2000m (Horizonte)</span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-5 gap-1.5">
-                  {[0.75, 1.0, 1.25, 1.5, 2.0].map((ratio) => (
-                    <button
-                      key={ratio}
-                      onClick={() => updateGraphicsSetting('pixelRatio', ratio)}
-                      className={`py-2 px-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        graphics.pixelRatio === ratio
-                          ? 'bg-[#ffc247] text-[#231009] shadow-md'
-                          : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
-                      }`}
-                    >
-                      {ratio}x
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Qualidade de Ondas e Mar */}
-              <div className="p-4 rounded-xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-sm">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                  <span className="text-lg">🌊</span>
-                  <div>
-                    <h3 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
-                      Qualidade de Ondas & Espuma
-                    </h3>
-                    <p className="text-[10px] text-white/60">
-                      Nível de detalhes hidrodinâmicos e rastros de espuma
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { val: 1, label: 'Baixa', desc: 'Ondas simples' },
-                    { val: 2, label: 'Média', desc: 'Espuma padrão' },
-                    { val: 3, label: 'Alta', desc: 'Hidrodinâmica rica' }
-                  ].map((w) => (
-                    <button
-                      key={w.val}
-                      onClick={() => updateGraphicsSetting('waveQuality', w.val)}
-                      className={`py-2 px-2 rounded-lg text-xs font-bold transition-all flex flex-col items-center gap-0.5 cursor-pointer ${
-                        graphics.waveQuality === w.val
-                          ? 'bg-[#7fe3f0] text-[#092226] shadow-md scale-105'
-                          : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
-                      }`}
-                    >
-                      <span>{w.label}</span>
-                      <span className="text-[9px] opacity-75 font-normal">{w.desc}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Toggles de Efeitos Visuais */}
-              <div className="p-4 rounded-xl bg-black/40 border border-white/10 flex flex-col gap-3 shadow-sm">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                  <span className="text-lg">✨</span>
-                  <div>
-                    <h3 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
-                      Efeitos Visuais & Pós-Processamento
-                    </h3>
-                    <p className="text-[10px] text-white/60">
-                      Ative ou desative recursos visuais avançados
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <label className="flex items-center justify-between text-xs cursor-pointer">
-                    <div>
-                      <div className="font-medium text-white/90">Antialiasing (FXAA/WebGL)</div>
-                      <div className="text-[10px] text-white/50">Suaviza bordas serrilhadas da geometria</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={graphics.antialias}
-                      onChange={(e) => updateGraphicsSetting('antialias', e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
-                    <div>
-                      <div className="font-medium text-white/90">Nuvens Volumétricas & Céu Dinâmico</div>
-                      <div className="text-[10px] text-white/50">Céu procedural e nuvens no horizonte</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={graphics.cloudsAndSky}
-                      onChange={(e) => updateGraphicsSetting('cloudsAndSky', e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
-                    <div>
-                      <div className="font-medium text-white/90">Efeito Lens Flare (Brilho Solar)</div>
-                      <div className="text-[10px] text-white/50">Reflexos ópticos ao olhar para o sol</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={graphics.lensFlare}
-                      onChange={(e) => updateGraphicsSetting('lensFlare', e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
-                    <div>
-                      <div className="font-medium text-white/90 text-[#ffd400]">Monitor de Desempenho (FPS, CPU, GPU, RAM)</div>
-                      <div className="text-[10px] text-white/50">Exibe overlay em tempo real com métricas do sistema</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={!!graphics.showPerfMonitor}
-                      onChange={(e) => updateGraphicsSetting('showPerfMonitor', e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#ffd400] cursor-pointer"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              {/* Botão de Restaurar Padrões */}
-              <div className="flex justify-end pt-2">
-                <button
-                  onClick={() => {
-                    resetGraphicsSettings();
-                    showToast('Configurações gráficas restauradas!');
-                  }}
-                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-white/80 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5"
-                >
-                  <span>🔄</span> Restaurar Padrões Gráficos
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* ABA: CONTROLES & JOYSTICKS (DESTAQUE DA SOLICITAÇÃO)                      */}
-          {/* ========================================================================= */}
-          {activeTab === 'controls' && (
-            <div className="space-y-4">
-              {/* Seletor de Modo: Câmera Livre vs FPV */}
-              <div className="bg-black/40 p-1.5 rounded-xl border border-white/10 flex gap-1.5">
-                <button
-                  onClick={() => setControlSubMode('freeCam')}
-                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    controlSubMode === 'freeCam'
-                      ? 'bg-gradient-to-r from-[#d9954f] to-[#ffc247] text-[#231009] shadow-md'
-                      : 'text-white/75 hover:bg-white/5'
-                  }`}
-                >
-                  <span className="text-base">⛵</span>
-                  <div className="text-left">
-                    <div className="leading-tight font-black">Câmera Livre</div>
-                    <div className="text-[9px] opacity-75">3ª Pessoa / Navio</div>
-                  </div>
-                </button>
-                <button
-                  onClick={() => setControlSubMode('fpv')}
-                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    controlSubMode === 'fpv'
-                      ? 'bg-gradient-to-r from-[#d9954f] to-[#ffc247] text-[#231009] shadow-md'
-                      : 'text-white/75 hover:bg-white/5'
-                  }`}
-                >
-                  <span className="text-base">🚶</span>
-                  <div className="text-left">
-                    <div className="leading-tight font-black">Primeira Pessoa</div>
-                    <div className="text-[9px] opacity-75">Modo Jogador (FPV)</div>
-                  </div>
-                </button>
-              </div>
-
-              {/* Descrição do modo selecionado */}
-              <div className="text-[11px] text-[#ffd400]/80 bg-[#ffd400]/10 px-3 py-1.5 rounded-lg border border-[#ffd400]/20 flex items-center justify-between">
-                <span>
-                  {controlSubMode === 'freeCam'
-                    ? 'Ajustando analógicos para navegação do navio e órbita livre.'
-                    : 'Ajustando analógicos para passos do jogador e rotação da visão.'}
-                </span>
-                <span className="text-[10px] font-bold text-white/50 uppercase">
-                  Salva auto
-                </span>
-              </div>
-
-              {/* Grid dos dois Joysticks: Esquerdo e Direito */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {/* --------------------------------------------------------------- */}
-                {/* JOYSTICK ESQUERDO (Movimento / Leme & Velas)                   */}
-                {/* --------------------------------------------------------------- */}
-                <div className="p-3.5 rounded-xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-sm">
+                {/* Pixel Ratio */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
                   <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                    <span className="text-lg">🕹️</span>
-                    <div>
-                      <h3 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
-                        Joystick Esquerdo
-                      </h3>
-                      <p className="text-[10px] text-white/60">
-                        {controlSubMode === 'freeCam' ? 'Leme & Velas do Barco' : 'Andar & Deslocamento'}
-                      </p>
-                    </div>
+                    <span className="text-lg">📐</span>
+                    <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+                      Resolução Interna (Pixel Ratio)
+                    </h4>
                   </div>
-
-                  {/* Zona Morta (Deadzone) */}
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-white/80 font-medium">Zona Morta</span>
-                      <span className="font-mono font-bold text-[#ffd400]">
-                        {Math.round(curProfile.left.deadzone * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.01"
-                      max="0.25"
-                      step="0.01"
-                      value={curProfile.left.deadzone}
-                      onChange={(e) =>
-                        updateSetting(controlSubMode, 'left', 'deadzone', parseFloat(e.target.value))
-                      }
-                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-                    />
-                    <div className="flex justify-between text-[9px] text-white/40">
-                      <span>1% Preciso</span>
-                      <span>25% Firme</span>
-                    </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {[0.75, 1.0, 1.25, 1.5, 2.0].map((ratio) => (
+                      <button
+                        key={ratio}
+                        onClick={() => updateGraphicsSetting('pixelRatio', ratio)}
+                        className={`py-2 px-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          graphics.pixelRatio === ratio
+                            ? 'bg-[#ffc247] text-[#231009] shadow-md font-black'
+                            : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
+                        }`}
+                      >
+                        {ratio}x
+                      </button>
+                    ))}
                   </div>
-
-                  {/* Sensibilidade Horizontal (Sens X) */}
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-white/80 font-medium">Sensibilidade Horizontal</span>
-                      <span className="font-mono font-bold text-[#ffd400]">
-                        {curProfile.left.sensX.toFixed(2)}x
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.2"
-                      max="3.0"
-                      step="0.05"
-                      value={curProfile.left.sensX}
-                      onChange={(e) =>
-                        updateSetting(controlSubMode, 'left', 'sensX', parseFloat(e.target.value))
-                      }
-                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-                    />
-                    <div className="flex justify-between text-[9px] text-white/40">
-                      <span>0.2x Suave</span>
-                      <span>3.0x Ágil</span>
-                    </div>
-                  </div>
-
-                  {/* Sensibilidade Vertical (Sens Y) */}
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-white/80 font-medium">Sensibilidade Vertical</span>
-                      <span className="font-mono font-bold text-[#ffd400]">
-                        {curProfile.left.sensY.toFixed(2)}x
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.2"
-                      max="3.0"
-                      step="0.05"
-                      value={curProfile.left.sensY}
-                      onChange={(e) =>
-                        updateSetting(controlSubMode, 'left', 'sensY', parseFloat(e.target.value))
-                      }
-                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-                    />
-                    <div className="flex justify-between text-[9px] text-white/40">
-                      <span>0.2x Suave</span>
-                       <span>3.0x Ágil</span>
-                    </div>
-                  </div>
-
-                  {/* Inverter Eixo X (Leme / Horizontal) */}
-                  <label className="flex items-center justify-between text-xs cursor-pointer pt-1 border-t border-white/10">
-                    <span className="text-white/80">
-                      {controlSubMode === 'freeCam' ? 'Inverter Leme (Eixo X)' : 'Inverter Eixo X (Passos)'}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={!!curProfile.left.invertX}
-                      onChange={(e) =>
-                        updateSetting(controlSubMode, 'left', 'invertX', e.target.checked)
-                      }
-                      className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
-                    />
-                  </label>
                 </div>
 
-                {/* --------------------------------------------------------------- */}
-                {/* JOYSTICK DIREITO (Câmera / Olhar / Órbita)                     */}
-                {/* --------------------------------------------------------------- */}
-                <div className="p-3.5 rounded-xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-sm">
+                {/* Wave Quality */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-md">
                   <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                    <span className="text-lg">🔭</span>
-                    <div>
-                      <h3 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
-                        Joystick Direito
-                      </h3>
-                      <p className="text-[10px] text-white/60">
-                        {controlSubMode === 'freeCam' ? 'Órbita da Câmera' : 'Olhar & Visão do Jogador'}
-                      </p>
-                    </div>
+                    <span className="text-lg">🌊</span>
+                    <h4 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
+                      Qualidade de Ondas & Hidrodinâmica
+                    </h4>
                   </div>
-
-                  {/* Zona Morta (Deadzone) */}
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-white/80 font-medium">Zona Morta</span>
-                      <span className="font-mono font-bold text-[#7fe3f0]">
-                        {Math.round(curProfile.right.deadzone * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.01"
-                      max="0.25"
-                      step="0.01"
-                      value={curProfile.right.deadzone}
-                      onChange={(e) =>
-                        updateSetting(controlSubMode, 'right', 'deadzone', parseFloat(e.target.value))
-                      }
-                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
-                    />
-                    <div className="flex justify-between text-[9px] text-white/40">
-                      <span>1% Preciso</span>
-                      <span>25% Firme</span>
-                    </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { val: 1, label: 'Baixa', desc: 'Simples' },
+                      { val: 2, label: 'Média', desc: 'Padrão' },
+                      { val: 3, label: 'Alta', desc: 'Detalhada' }
+                    ].map((w) => (
+                      <button
+                        key={w.val}
+                        onClick={() => updateGraphicsSetting('waveQuality', w.val)}
+                        className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-0.5 cursor-pointer ${
+                          graphics.waveQuality === w.val
+                            ? 'bg-[#7fe3f0] text-[#092226] shadow-md scale-105 font-black'
+                            : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
+                        }`}
+                      >
+                        <span>{w.label}</span>
+                        <span className="text-[9px] opacity-75 font-normal">{w.desc}</span>
+                      </button>
+                    ))}
                   </div>
+                </div>
 
-                  {/* Sensibilidade Horizontal (Sens X) */}
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-white/80 font-medium">Sensibilidade Horizontal</span>
-                      <span className="font-mono font-bold text-[#7fe3f0]">
-                        {curProfile.right.sensX.toFixed(2)}x
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.2"
-                      max="3.0"
-                      step="0.05"
-                      value={curProfile.right.sensX}
-                      onChange={(e) =>
-                        updateSetting(controlSubMode, 'right', 'sensX', parseFloat(e.target.value))
-                      }
-                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
-                    />
-                    <div className="flex justify-between text-[9px] text-white/40">
-                      <span>0.2x Lento</span>
-                      <span>3.0x Rápido</span>
-                    </div>
+                {/* Visual Effects Toggles */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 flex flex-col gap-3 shadow-md">
+                  <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                    <span className="text-lg">✨</span>
+                    <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+                      Efeitos Visuais & Monitor
+                    </h4>
                   </div>
-
-                  {/* Sensibilidade Vertical (Sens Y) */}
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-white/80 font-medium">Sensibilidade Vertical</span>
-                      <span className="font-mono font-bold text-[#7fe3f0]">
-                        {curProfile.right.sensY.toFixed(2)}x
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.2"
-                      max="3.0"
-                      step="0.05"
-                      value={curProfile.right.sensY}
-                      onChange={(e) =>
-                        updateSetting(controlSubMode, 'right', 'sensY', parseFloat(e.target.value))
-                      }
-                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
-                    />
-                    <div className="flex justify-between text-[9px] text-white/40">
-                      <span>0.2x Lento</span>
-                      <span>3.0x Rápido</span>
-                    </div>
+                  <div className="space-y-3">
+                    <label className="flex items-center justify-between text-xs cursor-pointer">
+                      <span className="font-medium text-white/90">Antialiasing (FXAA)</span>
+                      <input
+                        type="checkbox"
+                        checked={graphics.antialias}
+                        onChange={(e) => updateGraphicsSetting('antialias', e.target.checked)}
+                        className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+                      <span className="font-medium text-white/90">Nuvens Volumétricas & Céu</span>
+                      <input
+                        type="checkbox"
+                        checked={graphics.cloudsAndSky}
+                        onChange={(e) => updateGraphicsSetting('cloudsAndSky', e.target.checked)}
+                        className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+                      <span className="font-medium text-white/90">Lens Flare (Brilho Solar)</span>
+                      <input
+                        type="checkbox"
+                        checked={graphics.lensFlare}
+                        onChange={(e) => updateGraphicsSetting('lensFlare', e.target.checked)}
+                        className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+                      <span className="font-medium text-[#ffd400]">Monitor de Desempenho (FPS / FPS Overlay)</span>
+                      <input
+                        type="checkbox"
+                        checked={!!graphics.showPerfMonitor}
+                        onChange={(e) => updateGraphicsSetting('showPerfMonitor', e.target.checked)}
+                        className="w-4 h-4 rounded accent-[#ffd400] cursor-pointer"
+                      />
+                    </label>
                   </div>
+                </div>
 
-                  {/* Inverter Eixo Y */}
-                  <label className="flex items-center justify-between text-xs cursor-pointer pt-1 border-t border-white/10">
-                    <span className="text-white/80">Inverter Eixo Y</span>
-                    <input
-                      type="checkbox"
-                      checked={!!curProfile.right.invertY}
-                      onChange={(e) =>
-                        updateSetting(controlSubMode, 'right', 'invertY', e.target.checked)
-                      }
-                      className="w-4 h-4 rounded accent-[#7fe3f0] cursor-pointer"
-                    />
-                  </label>
+                <div className="flex justify-end pt-1">
+                  <button
+                    onClick={() => {
+                      resetGraphicsSettings();
+                      showToast('Gráficos restaurados!');
+                    }}
+                    className="px-3 py-1.5 text-xs font-bold rounded-xl border border-white/20 bg-white/5 hover:bg-white/15 text-white/80 transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <span>🔄</span> Restaurar Padrões Gráficos
+                  </button>
                 </div>
               </div>
+            )}
 
-              {/* Slider de FOV da Câmera FPV (Exclusivo para modo Primeira Pessoa) */}
-              {controlSubMode === 'fpv' && (
-                <div className="p-4 rounded-xl bg-black/40 border border-[#7fe3f0]/30 flex flex-col gap-3 shadow-sm">
-                  <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                    <span className="text-lg">👁️</span>
-                    <div>
-                      <h3 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
-                        Campo de Visão (FOV) em Primeira Pessoa
-                      </h3>
-                      <p className="text-[10px] text-white/60">
-                        Regule a abertura visual ao explorar o convés (50° a 110°)
-                      </p>
+            {/* ========================================================================= */}
+            {/* ABA: CONTROLES                                                            */}
+            {/* ========================================================================= */}
+            {activeTab === 'controls' && (
+              <div className="space-y-4">
+                {/* Submode Switcher */}
+                <div className="bg-black/40 p-1.5 rounded-2xl border border-white/10 flex gap-1.5">
+                  <button
+                    onClick={() => setControlSubMode('freeCam')}
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      controlSubMode === 'freeCam'
+                        ? 'bg-gradient-to-r from-[#d9954f] to-[#ffc247] text-[#231009] shadow-md font-black'
+                        : 'text-white/75 hover:bg-white/5'
+                    }`}
+                  >
+                    <span>⛵</span>
+                    <span>Câmera Livre (Navio)</span>
+                  </button>
+                  <button
+                    onClick={() => setControlSubMode('fpv')}
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      controlSubMode === 'fpv'
+                        ? 'bg-gradient-to-r from-[#d9954f] to-[#ffc247] text-[#231009] shadow-md font-black'
+                        : 'text-white/75 hover:bg-white/5'
+                    }`}
+                  >
+                    <span>🚶</span>
+                    <span>Primeira Pessoa (Convés)</span>
+                  </button>
+                </div>
+
+                {/* Joysticks Grid */}
+                <div className="grid grid-cols-1 gap-4">
+                  {/* Left Joystick */}
+                  <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 space-y-3 shadow-md">
+                    <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                      <span className="text-lg">🕹️</span>
+                      <div>
+                        <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+                          Joystick Esquerdo ({controlSubMode === 'freeCam' ? 'Leme & Velas' : 'Movimento'})
+                        </h4>
+                        <p className="text-[10px] text-white/60">Ajuste sensibilidade e zona morta</p>
+                      </div>
                     </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-white/80">Zona Morta</span>
+                        <span className="font-mono font-bold text-[#ffd400]">
+                          {Math.round(curProfile.left.deadzone * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.01"
+                        max="0.25"
+                        step="0.01"
+                        value={curProfile.left.deadzone}
+                        onChange={(e) => updateSetting(controlSubMode, 'left', 'deadzone', parseFloat(e.target.value))}
+                        className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-white/80">Sensibilidade X</span>
+                        <span className="font-mono font-bold text-[#ffd400]">
+                          {curProfile.left.sensX.toFixed(2)}x
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.2"
+                        max="3.0"
+                        step="0.05"
+                        value={curProfile.left.sensX}
+                        onChange={(e) => updateSetting(controlSubMode, 'left', 'sensX', parseFloat(e.target.value))}
+                        className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-white/80">Sensibilidade Y</span>
+                        <span className="font-mono font-bold text-[#ffd400]">
+                          {curProfile.left.sensY.toFixed(2)}x
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.2"
+                        max="3.0"
+                        step="0.05"
+                        value={curProfile.left.sensY}
+                        onChange={(e) => updateSetting(controlSubMode, 'left', 'sensY', parseFloat(e.target.value))}
+                        className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+                      />
+                    </div>
+
+                    <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+                      <span className="text-white/80">Inverter Eixo X</span>
+                      <input
+                        type="checkbox"
+                        checked={!!curProfile.left.invertX}
+                        onChange={(e) => updateSetting(controlSubMode, 'left', 'invertX', e.target.checked)}
+                        className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                      />
+                    </label>
                   </div>
 
-                  <div className="flex flex-col gap-1.5">
+                  {/* Right Joystick */}
+                  <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/25 space-y-3 shadow-md">
+                    <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                      <span className="text-lg">🔭</span>
+                      <div>
+                        <h4 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
+                          Joystick Direito ({controlSubMode === 'freeCam' ? 'Órbita da Câmera' : 'Visão & Olhar'})
+                        </h4>
+                        <p className="text-[10px] text-white/60">Ajuste rotação e visão</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-white/80">Zona Morta</span>
+                        <span className="font-mono font-bold text-[#7fe3f0]">
+                          {Math.round(curProfile.right.deadzone * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.01"
+                        max="0.25"
+                        step="0.01"
+                        value={curProfile.right.deadzone}
+                        onChange={(e) => updateSetting(controlSubMode, 'right', 'deadzone', parseFloat(e.target.value))}
+                        className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-white/80">Sensibilidade X</span>
+                        <span className="font-mono font-bold text-[#7fe3f0]">
+                          {curProfile.right.sensX.toFixed(2)}x
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.2"
+                        max="3.0"
+                        step="0.05"
+                        value={curProfile.right.sensX}
+                        onChange={(e) => updateSetting(controlSubMode, 'right', 'sensX', parseFloat(e.target.value))}
+                        className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-white/80">Sensibilidade Y</span>
+                        <span className="font-mono font-bold text-[#7fe3f0]">
+                          {curProfile.right.sensY.toFixed(2)}x
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.2"
+                        max="3.0"
+                        step="0.05"
+                        value={curProfile.right.sensY}
+                        onChange={(e) => updateSetting(controlSubMode, 'right', 'sensY', parseFloat(e.target.value))}
+                        className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
+                      />
+                    </div>
+
+                    <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+                      <span className="text-white/80">Inverter Eixo Y</span>
+                      <input
+                        type="checkbox"
+                        checked={!!curProfile.right.invertY}
+                        onChange={(e) => updateSetting(controlSubMode, 'right', 'invertY', e.target.checked)}
+                        className="w-4 h-4 rounded accent-[#7fe3f0] cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {/* FPV FOV Slider */}
+                {controlSubMode === 'fpv' && (
+                  <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/30 space-y-2 shadow-md">
                     <div className="flex justify-between text-xs">
-                      <span className="text-white/80 font-medium">FOV (Graus)</span>
-                      <span className="font-mono font-bold text-[#7fe3f0]">
-                        {Math.round(settings.fpv.fov ?? 75)}°
-                      </span>
+                      <span className="font-bold text-[#7fe3f0]">Campo de Visão FPV (FOV)</span>
+                      <span className="font-mono font-bold text-[#7fe3f0]">{Math.round(settings.fpv.fov ?? 75)}°</span>
                     </div>
                     <input
                       type="range"
@@ -871,109 +738,89 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         const val = parseInt(e.target.value, 10);
                         const updated: AllControlSettings = {
                           ...settings,
-                          fpv: {
-                            ...settings.fpv,
-                            fov: val
-                          }
+                          fpv: { ...settings.fpv, fov: val }
                         };
                         setSettings(updated);
                         saveControlSettings(updated);
                       }}
                       className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
                     />
-                    <div className="flex justify-between text-[9px] text-white/40">
-                      <span>50° (Zoom / Fechado)</span>
-                      <span>75° (Padrão)</span>
-                      <span>110° (Panorâmico)</span>
-                    </div>
                   </div>
+                )}
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    onClick={handleResetControls}
+                    className="px-3 py-1.5 text-xs font-bold rounded-xl border border-white/20 bg-white/5 hover:bg-white/15 text-white/80 transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <span>🔄</span> Restaurar Controles Padrão
+                  </button>
                 </div>
-              )}
-
-              {/* Botão de Restaurar Padrões */}
-              <div className="flex justify-end pt-2">
-                <button
-                  onClick={handleResetControls}
-                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-white/80 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5"
-                >
-                  <span>🔄</span> Restaurar Padrões de Controle
-                </button>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ========================================================================= */}
-          {/* ABA: CONTROLE DO VENTO (FORÇA E DIREÇÃO)                                  */}
-          {/* ========================================================================= */}
-          {activeTab === 'wind' && (
-            <div className="space-y-3.5 text-xs">
-              {/* Telemetria e Ponto de Vela em Tempo Real */}
-              <div className="p-3 rounded-xl bg-black/45 border border-[#ffc247]/30 flex flex-wrap items-center justify-between gap-2 shadow-sm">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">🌬️</span>
-                  <div>
-                    <div className="font-black text-xs text-[#ffd400] uppercase tracking-wide">
-                      Vento & Correntes Náuticas
-                    </div>
-                    <div className="text-[10px] text-white/60">
-                      {currentWindTelemetry?.pointOfSail ? (
-                        <span>Ponto de Vela: <b className="text-[#38ef7d]">{currentWindTelemetry.pointOfSail}</b></span>
-                      ) : (
-                        'Influencia velocidade das velas, inclinação do casco e mar'
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Badge Beaufort */}
-                {(() => {
-                  const bftInfo = getBeaufortData(windSpeed);
-                  return (
-                    <div
-                      className="px-2.5 py-1 rounded-lg text-[10px] font-black border uppercase tracking-wider flex items-center gap-1.5"
-                      style={{
-                        backgroundColor: `${bftInfo.color}22`,
-                        borderColor: `${bftInfo.color}66`,
-                        color: bftInfo.color
-                      }}
-                    >
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: bftInfo.color }} />
-                      <span>{bftInfo.label} (F{bftInfo.bft})</span>
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* CARD 1: FORÇA DO VENTO (VELOCIDADE) */}
-              <div className="p-3.5 rounded-xl bg-black/40 border border-[#ffc247]/25 space-y-3 shadow-sm">
-                <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-base">💨</span>
+            {/* ========================================================================= */}
+            {/* ABA: VENTO                                                                */}
+            {/* ========================================================================= */}
+            {activeTab === 'wind' && (
+              <div className="space-y-4 text-xs">
+                {/* Telemetry Badge */}
+                <div className="p-3.5 rounded-2xl bg-black/45 border border-[#ffc247]/30 flex flex-wrap items-center justify-between gap-2 shadow-md">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">🌬️</span>
                     <div>
-                      <h3 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
-                        Força do Vento (Velocidade)
-                      </h3>
-                      <p className="text-[10px] text-white/60">
-                        {getBeaufortData(windSpeed).desc}
-                      </p>
+                      <div className="font-black text-xs text-[#ffd400] uppercase tracking-wide">
+                        Vento & Correntes Náuticas
+                      </div>
+                      <div className="text-[10px] text-white/60">
+                        {currentWindTelemetry?.pointOfSail ? (
+                          <span>Ponto de Vela: <b className="text-[#38ef7d]">{currentWindTelemetry.pointOfSail}</b></span>
+                        ) : (
+                          'Influencia velocidade das velas e inclinação do casco'
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <span className="font-mono text-sm font-black text-[#ffd400]">
-                      {windSpeed.toFixed(1)} <span className="text-[10px] text-white/70">m/s</span>
-                    </span>
-                    <span className="text-[10px] text-white/50 block font-mono">
-                      ~{(windSpeed * 1.94384).toFixed(1)} nós
-                    </span>
-                  </div>
+                  {(() => {
+                    const bftInfo = getBeaufortData(windSpeed);
+                    return (
+                      <div
+                        className="px-2.5 py-1 rounded-xl text-[10px] font-black border uppercase tracking-wider flex items-center gap-1.5 shadow"
+                        style={{
+                          backgroundColor: `${bftInfo.color}22`,
+                          borderColor: `${bftInfo.color}66`,
+                          color: bftInfo.color
+                        }}
+                      >
+                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: bftInfo.color }} />
+                        <span>{bftInfo.label} (F{bftInfo.bft})</span>
+                      </div>
+                    );
+                  })()}
                 </div>
 
-                {/* Slider de Força */}
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-white/70">Intensidade Base</span>
-                    <span className="font-bold text-[#ffc247]">{windSpeed.toFixed(1)} / 22.0 m/s</span>
+                {/* Wind Speed Card */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 space-y-3 shadow-md">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-base">💨</span>
+                      <div>
+                        <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+                          Força do Vento (Velocidade)
+                        </h4>
+                        <p className="text-[10px] text-white/60">{getBeaufortData(windSpeed).desc}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-mono text-sm font-black text-[#ffd400]">
+                        {windSpeed.toFixed(1)} <span className="text-[10px] text-white/70">m/s</span>
+                      </span>
+                      <span className="text-[10px] text-white/50 block font-mono">
+                        ~{(windSpeed * 1.94384).toFixed(1)} nós
+                      </span>
+                    </div>
                   </div>
+
                   <input
                     type="range"
                     min="0"
@@ -983,114 +830,81 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => onWindSpeedChange(parseFloat(e.target.value))}
                     className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
                   />
-                  <div className="flex justify-between text-[9px] text-white/40">
-                    <span>0 m/s (Calmaria)</span>
-                    <span>8 m/s (Brisa Moderada)</span>
-                    <span>22 m/s (Temporal)</span>
-                  </div>
-                </div>
 
-                {/* Presets Rápidos de Força */}
-                <div className="pt-1">
-                  <div className="text-[10px] font-bold text-white/60 mb-1.5 uppercase tracking-wide">
-                    Predefinições de Intensidade:
-                  </div>
-                  <div className="grid grid-cols-5 gap-1.5">
+                  <div className="grid grid-cols-5 gap-1.5 pt-1">
                     {SPEED_PRESETS.map((preset) => {
                       const active = Math.abs(windSpeed - preset.speed) < 0.3;
                       return (
                         <button
                           key={preset.speed}
                           onClick={() => onWindSpeedChange(preset.speed)}
-                          className={`py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer text-center border ${
+                          className={`py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer text-center border ${
                             active
                               ? 'bg-[#ffc247] text-[#231009] border-[#ffc247] font-black shadow'
                               : 'bg-white/5 hover:bg-white/10 text-white/70 border-white/10'
                           }`}
                         >
-                          <div className="leading-tight">{preset.label}</div>
-                          <div className="text-[8px] opacity-70 mt-0.5">{preset.desc}</div>
+                          <div>{preset.label}</div>
+                          <div className="text-[8px] opacity-70">{preset.desc}</div>
                         </button>
                       );
                     })}
                   </div>
                 </div>
-              </div>
 
-              {/* CARD 2: DIREÇÃO DO VENTO */}
-              <div className="p-3.5 rounded-xl bg-black/40 border border-[#7fe3f0]/25 space-y-3 shadow-sm">
-                <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-base">🧭</span>
-                    <div>
-                      <h3 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
-                        Direção do Vento
-                      </h3>
-                      <p className="text-[10px] text-white/60">
-                        Rumo para onde a massa de ar sopra
-                      </p>
+                {/* Wind Direction Card */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/25 space-y-3 shadow-md">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-base">🧭</span>
+                      <div>
+                        <h4 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
+                          Direção do Vento
+                        </h4>
+                        <p className="text-[10px] text-white/60">Rumo para onde o vento sopra</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-mono text-sm font-black text-[#7fe3f0]">
+                        {Math.round(windDirDeg)}°
+                      </span>
+                      <span className="text-[10px] text-white/70 block">{getDirectionName(windDirDeg)}</span>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <span className="font-mono text-sm font-black text-[#7fe3f0]">
-                      {Math.round(windDirDeg)}°
-                    </span>
-                    <span className="text-[10px] text-white/70 block">
-                      {getDirectionName(windDirDeg)}
-                    </span>
-                  </div>
-                </div>
 
-                {/* Rosa dos Ventos Interativa */}
-                <div className="flex items-center justify-center py-2">
-                  <div
-                    className="relative w-32 h-32 rounded-full border-2 border-[#7fe3f0]/40 bg-black/50 shadow-inner flex items-center justify-center cursor-pointer select-none group hover:border-[#7fe3f0] transition-colors"
-                    title="Clique em qualquer ponto do mostrador para definir a direção do vento"
-                    onClick={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const cx = rect.left + rect.width / 2;
-                      const cy = rect.top + rect.height / 2;
-                      const dx = e.clientX - cx;
-                      const dy = e.clientY - cy;
-                      let deg = Math.round((Math.atan2(dx, -dy) * 180) / Math.PI);
-                      if (deg < 0) deg += 360;
-                      onWindDirChange(deg);
-                    }}
-                  >
-                    {/* Linhas de referência */}
-                    <div className="absolute inset-x-2 top-1/2 h-[1px] bg-white/10 pointer-events-none" />
-                    <div className="absolute inset-y-2 left-1/2 w-[1px] bg-white/10 pointer-events-none" />
-
-                    {/* Marcadores Cardinais */}
-                    <span className="absolute top-1 text-[10px] font-black text-[#ffc247] pointer-events-none">N</span>
-                    <span className="absolute bottom-1 text-[10px] font-bold text-white/50 pointer-events-none">S</span>
-                    <span className="absolute right-1.5 text-[10px] font-bold text-white/50 pointer-events-none">L</span>
-                    <span className="absolute left-1.5 text-[10px] font-bold text-white/50 pointer-events-none">O</span>
-
-                    {/* Círculo Interno */}
-                    <div className="w-16 h-16 rounded-full border border-white/10 flex items-center justify-center">
-                      <span className="text-base opacity-40">⛵</span>
-                    </div>
-
-                    {/* Agulha Rotacionável */}
+                  {/* Compass Rose */}
+                  <div className="flex items-center justify-center py-2">
                     <div
-                      className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-100 ease-out"
-                      style={{ transform: `rotate(${windDirDeg}deg)` }}
+                      className="relative w-32 h-32 rounded-full border-2 border-[#7fe3f0]/40 bg-black/50 shadow-inner flex items-center justify-center cursor-pointer select-none hover:border-[#7fe3f0] transition-colors"
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const cx = rect.left + rect.width / 2;
+                        const cy = rect.top + rect.height / 2;
+                        const dx = e.clientX - cx;
+                        const dy = e.clientY - cy;
+                        let deg = Math.round((Math.atan2(dx, -dy) * 180) / Math.PI);
+                        if (deg < 0) deg += 360;
+                        onWindDirChange(deg);
+                      }}
                     >
-                      <div className="relative w-full h-full flex flex-col items-center">
-                        <div className="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[14px] border-b-[#7fe3f0] filter drop-shadow-[0_0_6px_rgba(127,227,240,0.8)] mt-2" />
-                        <div className="w-[3px] h-10 bg-gradient-to-b from-[#7fe3f0] to-transparent rounded-full" />
+                      <div className="absolute inset-x-2 top-1/2 h-[1px] bg-white/10 pointer-events-none" />
+                      <div className="absolute inset-y-2 left-1/2 w-[1px] bg-white/10 pointer-events-none" />
+                      <span className="absolute top-1 text-[10px] font-black text-[#ffc247] pointer-events-none">N</span>
+                      <span className="absolute bottom-1 text-[10px] font-bold text-white/50 pointer-events-none">S</span>
+                      <span className="absolute right-1.5 text-[10px] font-bold text-white/50 pointer-events-none">L</span>
+                      <span className="absolute left-1.5 text-[10px] font-bold text-white/50 pointer-events-none">O</span>
+                      <div
+                        className="absolute inset-0 flex items-center justify-center pointer-events-none transition-transform duration-100 ease-out"
+                        style={{ transform: `rotate(${windDirDeg}deg)` }}
+                      >
+                        <div className="relative w-full h-full flex flex-col items-center">
+                          <div className="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[14px] border-b-[#7fe3f0] filter drop-shadow-[0_0_6px_rgba(127,227,240,0.8)] mt-2" />
+                          <div className="w-[3px] h-10 bg-gradient-to-b from-[#7fe3f0] to-transparent rounded-full" />
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Slider de Direção (0° a 359°) */}
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-white/70">Ajuste Angular Fino</span>
-                    <span className="font-mono font-bold text-[#7fe3f0]">{Math.round(windDirDeg)}°</span>
-                  </div>
                   <input
                     type="range"
                     min="0"
@@ -1100,32 +914,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => onWindDirChange(parseFloat(e.target.value))}
                     className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
                   />
-                  <div className="flex justify-between text-[9px] text-white/40 font-mono">
-                    <span>0° (Norte)</span>
-                    <span>90° (Leste)</span>
-                    <span>180° (Sul)</span>
-                    <span>270° (Oeste)</span>
-                  </div>
-                </div>
 
-                {/* Botões Rápidos dos 8 Pontos Cardinais */}
-                <div className="pt-1">
-                  <div className="text-[10px] font-bold text-white/60 mb-1.5 uppercase tracking-wide">
-                    Pontos Cardinais Rápidos:
-                  </div>
-                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-1">
+                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 pt-1">
                     {CARDINALS.map((cardinal) => {
                       const active = Math.abs((((windDirDeg - cardinal.deg) % 360) + 360) % 360) < 15;
                       return (
                         <button
                           key={cardinal.deg}
                           onClick={() => onWindDirChange(cardinal.deg)}
-                          className={`py-1.5 px-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer text-center border ${
+                          className={`py-1.5 px-0.5 rounded-xl text-[10px] font-bold transition-all cursor-pointer text-center border ${
                             active
                               ? 'bg-[#7fe3f0] text-[#112328] border-[#7fe3f0] font-black shadow'
                               : 'bg-white/5 hover:bg-white/10 text-white/70 border-white/10'
                           }`}
-                          title={`${cardinal.full} (${cardinal.deg}°)`}
                         >
                           <div className="font-black">{cardinal.label}</div>
                           <div className="text-[8px] opacity-70">{cardinal.deg}°</div>
@@ -1134,274 +935,237 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     })}
                   </div>
                 </div>
-              </div>
 
-              {/* CARD 3: COMPORTAMENTO AVANÇADO (RAJADAS & DINÂMICA) */}
-              <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-3 shadow-sm">
-                <div className="font-bold text-white/90 text-xs flex items-center justify-between border-b border-white/10 pb-2">
-                  <span>🌊 Comportamento das Rajadas & Dinâmica</span>
-                  <span className="text-[10px] text-white/50">Física Náutica</span>
-                </div>
-
-                {/* Variação Automática */}
-                <label className="flex items-center justify-between cursor-pointer pt-0.5">
-                  <div>
-                    <div className="font-bold text-white/90">Variação Automática Contínua</div>
-                    <div className="text-[10px] text-white/50">
-                      Vento oscila e vira naturalmente com o tempo (correntes oceânicas)
+                {/* Advanced Wind Behavior */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3 shadow-md">
+                  <div className="font-bold text-white/90 text-xs border-b border-white/10 pb-2">
+                    🌊 Rajadas & Dinâmica Natural
+                  </div>
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <div>
+                      <div className="font-bold text-white/90">Variação Automática Contínua</div>
+                      <div className="text-[10px] text-white/50">Vento oscila naturalmente ao longo do tempo</div>
                     </div>
+                    <input
+                      type="checkbox"
+                      checked={windAuto}
+                      onChange={(e) => onWindAutoChange(e.target.checked)}
+                      className="accent-[#ffc247] w-4 h-4 cursor-pointer"
+                    />
+                  </label>
+
+                  {onWindGustinessChange && (
+                    <div className="space-y-1 pt-2 border-t border-white/10">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-white/80">Intensidade das Rajadas</span>
+                        <span className="font-mono font-bold text-[#ffd400]">
+                          {Math.round(windGustiness * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        value={windGustiness}
+                        onChange={(e) => onWindGustinessChange(parseFloat(e.target.value))}
+                        className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex justify-end pt-1">
+                    <button
+                      onClick={() => {
+                        onWindSpeedChange(8.0);
+                        onWindDirChange(0);
+                        onWindAutoChange(false);
+                        if (onWindGustinessChange) onWindGustinessChange(0.5);
+                        showToast('Vento restaurado ao padrão!');
+                      }}
+                      className="px-3 py-1.5 text-xs font-bold rounded-xl border border-white/20 bg-white/5 hover:bg-white/15 text-white/80 transition-colors cursor-pointer flex items-center gap-1.5"
+                    >
+                      <span>🔄</span> Restaurar Vento Padrão (8 m/s, Norte)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================================= */}
+            {/* ABA: MAR & CÉU (ENVIRONMENT)                                              */}
+            {/* ========================================================================= */}
+            {activeTab === 'environment' && (
+              <div className="space-y-4 text-xs">
+                {/* Time of Day */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3 shadow-md">
+                  <div className="flex justify-between items-center border-b border-white/10 pb-2">
+                    <span className="font-black text-sm text-[#ffd400] uppercase">Hora do Dia</span>
+                    <span className="font-mono text-sm font-bold text-[#ffd400]">
+                      {Math.floor(hour).toString().padStart(2, '0')}:
+                      {Math.floor((hour % 1) * 60).toString().padStart(2, '0')}
+                    </span>
                   </div>
                   <input
-                    type="checkbox"
-                    checked={windAuto}
-                    onChange={(e) => onWindAutoChange(e.target.checked)}
-                    className="accent-[#ffc247] w-4 h-4 cursor-pointer"
+                    type="range"
+                    min="0"
+                    max="24"
+                    step="0.05"
+                    value={hour}
+                    onChange={(e) => onHourChange(parseFloat(e.target.value))}
+                    className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
                   />
-                </label>
+                  <div className="flex items-center justify-between pt-1">
+                    <label className="flex items-center gap-2 font-bold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoTime}
+                        onChange={(e) => onAutoTimeChange(e.target.checked)}
+                        className="accent-[#ffc247] w-4 h-4"
+                      />
+                      <span>Ciclo Dia / Noite Automático</span>
+                    </label>
+                  </div>
+                </div>
 
-                {/* Slider de Rajadas (Gustiness) */}
-                {onWindGustinessChange && (
+                {/* Day Duration */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3 shadow-md">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-white/90">Duração Completa do Dia</span>
+                    <span className="font-mono font-bold text-[#ffd400]">{dayDuration}s</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="30"
+                    max="400"
+                    step="5"
+                    value={dayDuration}
+                    onChange={(e) => onDayDurationChange(parseFloat(e.target.value))}
+                    className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+                  />
+                </div>
+
+                {/* Ocean Waves & Foam */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/30 space-y-3 shadow-md">
+                  <div className="font-black text-xs text-[#7fe3f0] uppercase border-b border-white/10 pb-2">
+                    Hidrodinâmica & Espuma do Oceano
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-white/80">Altura das Ondas</span>
+                      <span className="font-mono font-bold text-[#7fe3f0]">{waveHeight.toFixed(2)}m</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.2"
+                      max="2.5"
+                      step="0.05"
+                      value={waveHeight}
+                      onChange={(e) => onWaveHeightChange(parseFloat(e.target.value))}
+                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
+                    />
+                  </div>
+
                   <div className="space-y-1 pt-2 border-t border-white/10">
-                    <div className="flex justify-between text-[11px]">
-                      <span className="text-white/80">Intensidade das Rajadas (Turbulência)</span>
-                      <span className="font-mono font-bold text-[#ffd400]">
-                        {Math.round(windGustiness * 100)}%
-                      </span>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-white/80">Agitação (Choppiness)</span>
+                      <span className="font-mono font-bold text-[#7fe3f0]">{choppiness.toFixed(2)}</span>
                     </div>
                     <input
                       type="range"
                       min="0"
-                      max="1"
+                      max="1.2"
                       step="0.05"
-                      value={windGustiness}
-                      onChange={(e) => onWindGustinessChange(parseFloat(e.target.value))}
-                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+                      value={choppiness}
+                      onChange={(e) => onChoppinessChange(parseFloat(e.target.value))}
+                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
                     />
-                    <div className="flex justify-between text-[9px] text-white/40">
-                      <span>0% Vento Constante</span>
-                      <span>100% Rajadas Fortes (Cat's Paws)</span>
+                  </div>
+
+                  <div className="space-y-1 pt-2 border-t border-white/10">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-white/80">Densidade de Espuma</span>
+                      <span className="font-mono font-bold text-[#7fe3f0]">{foam.toFixed(2)}</span>
                     </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1.8"
+                      step="0.05"
+                      value={foam}
+                      onChange={(e) => onFoamChange(parseFloat(e.target.value))}
+                      className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
+                    />
                   </div>
-                )}
-
-                {/* Botão de Restaurar Vento Padrão */}
-                <div className="flex justify-end pt-2 border-t border-white/10">
-                  <button
-                    onClick={() => {
-                      onWindSpeedChange(8.0);
-                      onWindDirChange(0);
-                      onWindAutoChange(false);
-                      if (onWindGustinessChange) onWindGustinessChange(0.5);
-                    }}
-                    className="px-3 py-1.5 text-xs font-bold rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-white/80 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <span>🔄</span> Restaurar Vento Padrão (8 m/s, 0°)
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* ABA: AMBIENTE & MAR (AJUSTES DE ONDAS E TEMPO)                            */}
-          {/* ========================================================================= */}
-          {activeTab === 'environment' && (
-            <div className="space-y-3.5 text-xs">
-              {/* Resumo Rápido de Vento no Ambiente */}
-              <div className="p-3.5 rounded-xl bg-black/40 border border-[#ffc247]/25 space-y-3">
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-base">💨</span>
-                    <span className="font-bold text-[#ffd400]">Vento & Correntes</span>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab('wind')}
-                    className="text-[10px] font-bold text-[#ffd400] hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    Rosa dos Ventos Completa ➔
-                  </button>
                 </div>
 
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-white/80">Força do Vento:</span>
-                  <span className="font-mono font-bold text-[#ffd400]">{windSpeed.toFixed(1)} m/s (~{(windSpeed * 1.94).toFixed(1)} kn)</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="22"
-                  step="0.5"
-                  value={windSpeed}
-                  onChange={(e) => onWindSpeedChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-                />
-
-                <div className="flex justify-between items-center text-xs pt-1 border-t border-white/10">
-                  <span className="text-white/80">Direção do Vento:</span>
-                  <span className="font-mono font-bold text-[#7fe3f0]">{Math.round(windDirDeg)}° • {getDirectionName(windDirDeg)}</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="359"
-                  step="1"
-                  value={Math.round(windDirDeg)}
-                  onChange={(e) => onWindDirChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
-                />
-              </div>
-              <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-[#ffd400]">Hora do Dia:</span>
-                  <span className="font-mono text-sm font-bold">
-                    {Math.floor(hour).toString().padStart(2, '0')}:
-                    {Math.floor((hour % 1) * 60).toString().padStart(2, '0')}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="24"
-                  step="0.05"
-                  value={hour}
-                  onChange={(e) => onHourChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-                />
-                <label className="flex items-center gap-2 font-bold cursor-pointer pt-1">
+                {/* Auto Camera */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between shadow-md">
+                  <span className="font-bold text-white/90">Câmera Orbital Automática</span>
                   <input
                     type="checkbox"
-                    checked={autoTime}
-                    onChange={(e) => onAutoTimeChange(e.target.checked)}
-                    className="accent-[#ffc247] w-4 h-4"
+                    checked={autoCamera}
+                    onChange={(e) => onAutoCameraChange(e.target.checked)}
+                    className="accent-[#ffc247] w-4 h-4 cursor-pointer"
                   />
-                  <span>Ciclo dia/noite automático</span>
-                </label>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-[#ffd400]">Duração do Dia:</span>
-                  <span className="font-mono font-bold">{dayDuration} segundos</span>
-                </div>
-                <input
-                  type="range"
-                  min="30"
-                  max="400"
-                  step="5"
-                  value={dayDuration}
-                  onChange={(e) => onDayDurationChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-                />
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-[#ffd400]">Altura das Ondas:</span>
-                  <span className="font-mono font-bold">{waveHeight.toFixed(2)} m</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.2"
-                  max="2.5"
-                  step="0.05"
-                  value={waveHeight}
-                  onChange={(e) => onWaveHeightChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-                />
-
-                <div className="flex justify-between items-center pt-2 border-t border-white/10">
-                  <span className="font-bold text-[#ffd400]">Agitação (Choppiness):</span>
-                  <span className="font-mono font-bold">{choppiness.toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="1.2"
-                  step="0.05"
-                  value={choppiness}
-                  onChange={(e) => onChoppinessChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-                />
-
-                <div className="flex justify-between items-center pt-2 border-t border-white/10">
-                  <span className="font-bold text-[#ffd400]">Densidade da Espuma:</span>
-                  <span className="font-mono font-bold">{foam.toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="1.8"
-                  step="0.05"
-                  value={foam}
-                  onChange={(e) => onFoamChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-                />
-              </div>
-
-              <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
-                <span className="font-bold">Câmera Orbital Automática:</span>
-                <input
-                  type="checkbox"
-                  checked={autoCamera}
-                  onChange={(e) => onAutoCameraChange(e.target.checked)}
-                  className="accent-[#ffc247] w-4 h-4 cursor-pointer"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* ABA: ARQUIPÉLAGO & TERRENO                                                */}
-          {/* ========================================================================= */}
-          {activeTab === 'terrain' && (
-            <div className="space-y-3.5 text-xs">
-              <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2.5">
-                <div className="font-black text-sm text-[#ffd400] uppercase">
-                  Estatísticas do Mundo Procedural
-                </div>
-                <div className="flex justify-between py-1 border-b border-white/10">
-                  <span className="text-white/70">Chunks Ativos ao Redor:</span>
-                  <span className="font-mono font-bold text-white">{terrainStats.chunks}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-white/10">
-                  <span className="text-white/70">Deformações de Terreno:</span>
-                  <span className="font-mono font-bold text-white">{terrainStats.edits}</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-white/70">Resolução do Heightmap:</span>
-                  <span className="text-[#38ef7d] font-bold">256x256 GPU Shader</span>
                 </div>
               </div>
+            )}
 
-              <button
-                onClick={() => {
-                  onResetTerrainWorld();
-                  showToast('Novo mundo procedural gerado!');
-                }}
-                className="w-full py-2.5 bg-[#d9954f] hover:bg-[#ffc247] text-[#231009] font-black rounded-xl transition-all shadow-lg active:scale-98 cursor-pointer text-xs uppercase tracking-wider flex items-center justify-center gap-2"
-              >
-                <span>🏝️</span> Gerar Novo Arquipélago
-              </button>
-            </div>
-          )}
-        </div>
+            {/* ========================================================================= */}
+            {/* ABA: TERRAIN / ILHAS                                                      */}
+            {/* ========================================================================= */}
+            {activeTab === 'terrain' && (
+              <div className="space-y-4 text-xs">
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3 shadow-md">
+                  <div className="font-black text-sm text-[#ffd400] uppercase border-b border-white/10 pb-2">
+                    Estatísticas do Arquipélago
+                  </div>
+                  <div className="flex justify-between py-1">
+                    <span className="text-white/70">Chunks Ativos:</span>
+                    <span className="font-mono font-bold text-white">{terrainStats.chunks}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-t border-white/10">
+                    <span className="text-white/70">Deformações de Casco:</span>
+                    <span className="font-mono font-bold text-white">{terrainStats.edits}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-t border-white/10">
+                    <span className="text-white/70">Motor de Terreno:</span>
+                    <span className="text-[#38ef7d] font-bold">GPU Procedural Heightfield</span>
+                  </div>
+                </div>
 
-        {/* Toast Notificação de Salvo */}
-        {toastMessage && (
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-lg bg-[#ffd400] text-[#231009] font-black text-xs shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-150 flex items-center gap-1.5">
-            <span>✓</span> {toastMessage}
+                <button
+                  onClick={() => {
+                    onResetTerrainWorld();
+                    showToast('Novo mundo gerado!');
+                  }}
+                  className="w-full py-3 bg-[#d9954f] hover:bg-[#ffc247] text-[#231009] font-black rounded-2xl transition-all shadow-lg active:scale-98 cursor-pointer text-xs uppercase tracking-wider flex items-center justify-center gap-2"
+                >
+                  <span>🏝️</span> Gerar Novo Arquipélago
+                </button>
+              </div>
+            )}
           </div>
-        )}
 
-        {/* Rodapé do Modal */}
-        <div className="px-4 py-2.5 bg-black/40 border-t border-white/10 flex items-center justify-between text-[11px] text-white/60">
-          <span>Pressione <b>Esc</b> para fechar</span>
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-[#ffc247] hover:bg-[#ffe066] text-[#231009] font-black text-xs transition-colors cursor-pointer"
-          >
-            Concluir
-          </button>
+          {/* Toast Notification */}
+          {toastMessage && (
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-[#ffd400] text-[#231009] font-black text-xs shadow-2xl animate-in fade-in slide-in-from-bottom-2 duration-150 flex items-center gap-2 z-50">
+              <span>✓</span> {toastMessage}
+            </div>
+          )}
+
+          {/* Drawer Footer (Mobile) */}
+          <div className="md:hidden p-3 bg-black/40 border-t border-white/10 flex items-center justify-between shrink-0">
+            <span className="text-[10px] text-white/50">Modo Painel Lateral</span>
+            <button
+              onClick={onClose}
+              className="px-4 py-1.5 rounded-xl bg-[#ffc247] text-[#231009] font-black text-xs cursor-pointer shadow"
+            >
+              Concluir
+            </button>
+          </div>
         </div>
       </div>
     </div>

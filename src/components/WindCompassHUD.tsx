@@ -3,6 +3,7 @@ import { NavTelemetry } from '../ocean/OceanScene';
 
 interface WindCompassHUDProps {
   navTelemetry?: NavTelemetry;
+  hullIntegrity: number;
   windSpeed: number;
   windDirDeg: number;
   onClick?: () => void;
@@ -58,6 +59,7 @@ function useSmoothRotation(targetAngle: number): React.RefObject<HTMLDivElement 
 
 export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   navTelemetry,
+  hullIntegrity,
   windSpeed,
   windDirDeg,
   onClick
@@ -69,7 +71,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   const cardinal = getCardinalAbbr(dirDeg);
   
   const smoothDir = useSmoothRotation(dirDeg);
-  const smoothHeading = useSmoothRotation(headingDeg);
+  const smoothHeading = useSmoothRotation(360 - headingDeg);
 
   return (
     <div
@@ -115,6 +117,20 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
             stroke="rgba(255, 255, 255, 0.1)"
             strokeWidth="0.5"
             strokeDasharray="2, 2"
+          />
+
+          {/* Medidor de Integridade do Casco */}
+          <circle
+            cx="50"
+            cy="50"
+            r="47"
+            fill="none"
+            stroke={hullIntegrity > 30 ? "#38ef7d" : hullIntegrity > 15 ? "#f59e0b" : "#ff4d4d"}
+            strokeWidth="2"
+            strokeDasharray={`${2 * Math.PI * 47 * (hullIntegrity / 100)} ${2 * Math.PI * 47}`}
+            transform="rotate(-90 50 50)"
+            className={hullIntegrity <= 15 ? "health-blink" : ""}
+            style={{ transition: 'stroke-dasharray 0.3s ease, stroke 0.3s ease' }}
           />
 
           {/* Marcas Cardinais de 45 em 45 graus */}

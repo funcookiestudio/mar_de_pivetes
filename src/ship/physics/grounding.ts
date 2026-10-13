@@ -1,4 +1,5 @@
 import { archipelagoTerrain, CELL } from '../../world/archipelago';
+import { GAME } from '../../core/state';
 
 const KEEL_B = [-0.8, -1.1, -1.3, -1.35, -1.35, -1.3, -1.2, -1.0, -0.7, -0.3, 0.1];
 const DRAFT_SCALE = 0.7;
@@ -56,7 +57,17 @@ export function resolveGrounding(s: GroundingInput): GroundingResult {
 
   const vn = vx * nx + vz * nz;
   let impact = 0;
-  if (vn < 0) { impact = -vn; vx -= 1.1 * vn * nx; vz -= 1.1 * vn * nz; }
+  if (vn < 0) {
+    impact = -vn;
+    vx -= 1.1 * vn * nx;
+    vz -= 1.1 * vn * nz;
+    
+    // Apply damage
+    const damage = Math.max(0, Math.floor((impact - 2.0) * 10));
+    if (damage > 0) {
+      GAME.hp = Math.max(0, GAME.hp - damage);
+    }
+  }
 
   const stuck = maxPen > 0.5;
   const mu = stuck ? 6.0 : 1.6 + maxPen * 2.0;

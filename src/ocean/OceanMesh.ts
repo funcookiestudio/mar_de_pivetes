@@ -27,7 +27,7 @@ export function initWaveUniforms(uniforms: OceanUniforms): void {
  * Cria a malha do oceano com grade deformada não-uniforme
  * (mais densa próximo ao centro e espaçada até o horizonte).
  */
-export function createOceanGeometry(gridSegments: number = 128, extent: number = 420): THREE.BufferGeometry {
+export function createOceanGeometry(gridSegments: number = 160, extent: number = 420): THREE.BufferGeometry {
   let seed = 1337;
   const rnd = () => {
     seed = (seed * 16807) % 2147483647;
