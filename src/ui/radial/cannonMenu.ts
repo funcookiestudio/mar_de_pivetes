@@ -3,14 +3,10 @@ import { AMMO } from '../../combat/cannon/ammo';
 import {
   registerRadialMenu,
   registerRadialIcons,
-  openRadialMenu,
   closeRadialMenu,
-  showOrderToast,
-  isRadialMenuOpen,
-  getActiveRadialMenu
+  showOrderToast
 } from '../radialOrders';
 import { IC as SVG_IC } from '../svgIcons';
-import { GAME } from '../../core/state';
 
 export const CANNON_ICONS: Record<string, [string, string][]> = {
   cannon: [
