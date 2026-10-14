@@ -59,17 +59,17 @@ describe('world/wind', () => {
       expect(sailPowerFactor(90)).toBe(1);
     });
 
-    it('a popa rende menos que o través, mas mais que a zona morta', () => {
-      expect(sailPowerFactor(180)).toBeLessThan(sailPowerFactor(90));
+    it('a popa compensa o vento aparente fraco com mais pano, e rende mais que a zona morta', () => {
+      expect(sailPowerFactor(180)).toBeGreaterThan(sailPowerFactor(90));
       expect(sailPowerFactor(180)).toBeGreaterThan(sailPowerFactor(20));
     });
 
-    it('é simétrica em bombordo e estibordo e fica limitada a 0..1', () => {
+    it('é simétrica em bombordo e estibordo e fica limitada a 0..2,5', () => {
       expect(sailPowerFactor(-70)).toBeCloseTo(sailPowerFactor(70), 10);
       for (let a = -200; a <= 200; a += 10) {
         const f = sailPowerFactor(a);
         expect(f).toBeGreaterThanOrEqual(0);
-        expect(f).toBeLessThanOrEqual(1);
+        expect(f).toBeLessThanOrEqual(2.5);
       }
     });
   });

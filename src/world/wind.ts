@@ -174,12 +174,12 @@ export function idealYardAngle(hd: number, vwx = WIND.vx, vwz = WIND.vz, maxA = 
 
 /** Curva de potência das velas por ângulo do vento verdadeiro (graus; 0 = de proa, 180 = de popa). */
 const SAIL_POWER_CURVE: ReadonlyArray<readonly [number, number]> = [
-  [0, 0], [30, 0], [55, 0.55], [90, 1], [130, 1], [180, 0.85]
+  [0, 0], [30, 0], [55, 0.55], [90, 1], [130, 1], [150, 1.6], [180, 2.3]
 ];
 
 /**
  * Fração (0..1) da força propulsora que as velas entregam para um dado ângulo do vento verdadeiro.
- * Zona morta (< 30°): as velas só batem pano; o rendimento máximo está no través/largo; a popa rende menos.
+ * Zona morta (< 30°): as velas só batem pano; o rendimento chega ao máximo no través/largo; na popa o fator passa de 1 para compensar o vento aparente fraco.
  */
 export function sailPowerFactor(twaDeg: number): number {
   const a = clamp(Math.abs(twaDeg), 0, 180);
