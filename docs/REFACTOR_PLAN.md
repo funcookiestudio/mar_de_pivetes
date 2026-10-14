@@ -10,7 +10,7 @@ ESLint, testes e build verdes.
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
 | 4 | Loop dividido em sistemas, `GameWorld` com reset e ciclo de vida dos serviços (`resetGameServices`) | feito |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | feito |
-| 6 | Divisão do bundle (feito); interface em React: bestiário, HUD do canhão, monitor de FPS, HUD de pesca e profiler `?debug=1` (feitos); menu radial (em andamento: casca, título, fatias e limpeza feitos; entrada pendente) | parcial |
+| 6 | Divisão do bundle (feito); interface em React: bestiário, HUD do canhão, monitor de FPS, HUD de pesca e profiler `?debug=1` (feitos); menu radial (em andamento: casca, título, fatias, limpeza e ponteiro/joystick feitos; teclado e botões pendentes) | parcial |
 
 ## Dívida técnica registrada pelo ESLint (avisos)
 
@@ -113,4 +113,5 @@ Uma tela por PR. O que ainda é DOM montado à mão migra para componentes React
   - **Fatia 1 (feita):** `components/RadialMenuOverlay.tsx` tem a casca (título, roda, centros, descrição, joystick) e `ui/radial/radialStore.ts` guarda aberto/fechado e o título. O overlay fica sempre montado e só muda o `display`, porque o desenho das fatias e a seleção ainda procuram os elementos pelo id.
   - **Fatia 2 (feita):** os auxiliares de `svg.ts` montam uma árvore de dados (`SvgNode`) na mesma ordem de chamadas de antes (o sorteio das rachaduras não muda); `radial/radialScene.ts` (`buildRadialScene`, sem DOM) devolve a árvore; `radialStore` a publica junto com o banner inferior; `components/RadialScene.tsx` a desenha. Os ouvintes (`pointerenter`, `click`) seguem nativos, ligados por `ref`, para o `stopPropagation` se comportar como antes.
   - **Fatia 3a (feita):** código morto fora. A agulha (`updateNeedleVisual`, `createRadialNeedle`, os campos de estado dela) procurava elementos que nada cria, e os botões HTML escondidos do centro (`radial-hub-top/bottom/center`) nunca eram mostrados, então os handlers deles não disparavam.
-  - **Fatia 3b (pendente):** ponteiro e joystick (`setup.ts`, `selection.ts`, `needle.ts` com os auxiliares do joystick) como props e estado do React. **Fatia 3c (pendente):** teclado (Q/Tab/Esc/WASD/Enter), botões de abrir (`btn-radial-*`), visibilidade deles e o toast de ordens.
+  - **Fatia 3b (feita):** `radial/pointerInput.ts` tem os tratadores de ponteiro (descer, mover, soltar, cancelar, clique no fundo), tipados só nos campos que leem, e `RadialMenuOverlay` os recebe como props. O joystick virtual é um componente pequeno (`RadialJoystickView`) alimentado por uma fatia própria do `radialStore`, para arrastar o dedo não redesenhar a roda; `needle.ts` virou `joystick.ts`.
+  - **Fatia 3c (pendente):** teclado (Q/Tab/Esc/WASD/Enter), botões de abrir (`btn-radial-*`), visibilidade deles e o toast de ordens.
