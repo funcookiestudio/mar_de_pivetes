@@ -1,22 +1,6 @@
 import { shipModel } from '../../ship/ship';
-import { radial } from './state';
 
-export function registerRadialHelpers(helpers: any) {
-  if (helpers && helpers.setAll) {
-    radial.setAllFn = helpers.setAll;
-  }
-}
-
-export function showOrderToast(msg: string) {
-  const toast = document.getElementById('order-toast');
-  if (!toast) return;
-  toast.textContent = msg;
-  toast.classList.add('show');
-  if (radial.toastTimeout) clearTimeout(radial.toastTimeout);
-  radial.toastTimeout = setTimeout(() => {
-    toast.classList.remove('show');
-  }, 2500);
-}
+export { showOrderToast } from './orderToast';
 
 export function setSailHoist(group: string, hoistVal: number) {
   if (!shipModel || !shipModel.sails) return;

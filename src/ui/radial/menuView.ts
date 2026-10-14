@@ -63,19 +63,10 @@ export function closeRadialMenu() {
   }
 }
 
-export function updateRadialOrdersVisibility() {
-  const triggerBtn = document.getElementById('btn-radial-orders');
-  const invBtn = document.getElementById('btn-radial-inventory');
-  const cannonBtn = document.getElementById('btn-radial-cannons');
-  const show = GAME.state === 'PLAY' && GAME.canControl;
-  
-  if (triggerBtn) triggerBtn.style.display = show ? 'flex' : 'none';
-  if (invBtn) invBtn.style.display = show ? 'flex' : 'none';
-  if (cannonBtn) cannonBtn.style.display = show ? 'flex' : 'none';
-
-  if (GAME.state !== 'PLAY') {
-    if (radial.isOpen) closeRadialMenu();
-  }
+/** Abre o menu `menu`, ou fecha se ele já é o que está aberto (botões da tela e atalhos). */
+export function toggleRadialMenu(menu: string) {
+  if (radial.isOpen && radial.activeMenu === menu) closeRadialMenu();
+  else openRadialMenu(menu);
 }
 
 /** Texto do banner inferior para a seleção atual. */

@@ -3,10 +3,12 @@ import { initHudEventListeners } from '../player/playerController';
 import { NavTelemetry } from '../ocean/OceanScene';
 import { fishingSystem } from '../world/fishing';
 import { playerEquipment } from '../ship/playerEquipment';
-import { setupRadialMenu, updateRadialOrdersVisibility } from '../ui/radialOrders';
+import { toggleRadialMenu } from '../ui/radialOrders';
 import { setupCannonMenu } from '../ui/radial/cannonMenu';
 import { BestiaryModal } from './BestiaryModal';
 import { RadialMenuOverlay } from './RadialMenuOverlay';
+import { OrderToast } from './OrderToast';
+import { useRadialKeyboard } from './useRadialKeyboard';
 import { CannonHud } from './CannonHud';
 import { FishingHud } from './FishingHud';
 import { ShipStatusPanel } from './ShipStatusPanel';
@@ -120,19 +122,17 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   const [currentTool, setCurrentTool] = useState(playerEquipment.currentTool);
   const [shovelMode, setShovelMode] = useState(playerEquipment.shovelMode);
 
-  useEffect(() => {
-    const disposeRadial = setupRadialMenu();
-    return () => {
-      disposeRadial();
-    };
-  }, []);
+  useRadialKeyboard();
+
+  // Os botões de ordens, inventário e canhões só aparecem se o jogo está em andamento quando a interface monta
+  // (a visibilidade nunca foi reavaliada depois disso).
+  const [radialButtonsDisplay] = useState(() => (GAME.state === 'PLAY' && GAME.canControl ? 'flex' : 'none'));
 
   // Montagem única: liga a interface e os controles e os solta ao desmontar.
   useEffect(() => {
     initHudEventListeners();
     fishingSystem.init();
     setupCannonMenu();
-    updateRadialOrdersVisibility();
 
     let disposed = false;
     // Baixa o painel de ajustes em segundo plano. O jogo desenha quadros sem parar e quase não deixa o navegador
@@ -211,6 +211,11 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         </button>
         <button
           id="btn-radial-orders"
+          style={{ display: radialButtonsDisplay }}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleRadialMenu('main');
+          }}
           className="pn ab flex flex-col items-center justify-center"
           title="Ordens do Capitão (Q)"
         >
@@ -219,6 +224,11 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         </button>
         <button
           id="btn-radial-inventory"
+          style={{ display: radialButtonsDisplay }}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleRadialMenu('inventory');
+          }}
           className="pn ab flex flex-col items-center justify-center"
           title="Inventário & Mochila (Tab)"
         >
@@ -227,6 +237,11 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         </button>
         <button
           id="btn-radial-cannons"
+          style={{ display: radialButtonsDisplay }}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleRadialMenu('cannons');
+          }}
           className="pn ab flex flex-col items-center justify-center"
           title="Canhões (C)"
         >
@@ -416,13 +431,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       {/* HUD de Pesca Low-Poly */}
       <FishingHud />
 
-      {/* Toast de Notificação de Ordens */}
-      <div
-        id="order-toast"
-        className="pn"
-      >
-        <span>📜</span>
-      </div>
+      <OrderToast />
 
       <RadialMenuOverlay />
 
