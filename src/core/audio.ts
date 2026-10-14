@@ -496,6 +496,23 @@ class AudioManager {
     this.reelOsc = null;
     this.reelGain = null;
   }
+
+  /** Para o carretel e fecha o AudioContext. Pode ser chamado mais de uma vez. */
+  public dispose(): void {
+    this.reelStop(false);
+    this.noiseBuffers.clear();
+    const ctx = this.ctx;
+    this.ctx = null;
+    ctx?.close().catch(() => {});
+  }
 }
 
-export const Audio = new AudioManager();
+/** Instância atual (ligação viva do ES; troca depois de `recreateAudio()`). */
+export let Audio = new AudioManager();
+
+/** Fecha o contexto de áudio atual e cria um gerenciador novo. */
+export function recreateAudio(): AudioManager {
+  Audio.dispose();
+  Audio = new AudioManager();
+  return Audio;
+}

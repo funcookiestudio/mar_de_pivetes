@@ -523,6 +523,12 @@ export class FishWorldManager {
     return fishData;
   }
 
+  /** Remove todos os peixes e o contêiner da cena. */
+  dispose(): void {
+    this.clearAll();
+    worldScene.remove(this.container);
+  }
+
   clearAll(): void {
     this.fishList.forEach(f => {
       this.container.remove(f.group);
@@ -664,7 +670,18 @@ export class FishWorldManager {
   }
 }
 
-export const fishManager = new FishWorldManager();
-if (typeof window !== 'undefined') {
-  (window as any).fishManager = fishManager;
+/** Instância atual (ligação viva do ES; troca depois de `recreateFishManager()`). */
+export let fishManager = new FishWorldManager();
+exposeForDebug();
+
+/** Descarta a instância atual e cria uma nova. */
+export function recreateFishManager(): FishWorldManager {
+  fishManager.dispose();
+  fishManager = new FishWorldManager();
+  exposeForDebug();
+  return fishManager;
+}
+
+function exposeForDebug(): void {
+  if (typeof window !== 'undefined') (window as unknown as { fishManager: FishWorldManager }).fishManager = fishManager;
 }

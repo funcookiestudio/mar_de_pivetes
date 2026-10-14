@@ -103,7 +103,6 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<'controls' | 'wind' | 'environment' | 'terrain'>('controls');
 
-  const [isFishing, setIsFishing] = useState(fishingSystem.equipped);
   const [currentTool, setCurrentTool] = useState(playerEquipment.currentTool);
   const [shovelMode, setShovelMode] = useState(playerEquipment.shovelMode);
 
@@ -114,24 +113,13 @@ export const OceanUI: React.FC<OceanUIProps> = ({
     };
   }, []);
 
+  // Montagem única: liga a interface e os controles e os solta ao desmontar.
   useEffect(() => {
     initHudEventListeners();
     fishingSystem.init();
     setupCannonMenu();
     bestiaryModal.init();
     updateRadialOrdersVisibility();
-
-    const interval = setInterval(() => {
-      if (isFishing !== fishingSystem.equipped) {
-        setIsFishing(fishingSystem.equipped);
-      }
-      if (currentTool !== playerEquipment.currentTool) {
-        setCurrentTool(playerEquipment.currentTool);
-      }
-      if (shovelMode !== playerEquipment.shovelMode) {
-        setShovelMode(playerEquipment.shovelMode);
-      }
-    }, 200);
 
     const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
     if (isTouch) {
@@ -146,9 +134,18 @@ export const OceanUI: React.FC<OceanUIProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      clearInterval(interval);
+      fishingSystem.disposeInputs();
     };
-  }, [isFishing]);
+  }, []);
+
+  // Lê do jogo, a cada 200 ms, o que a interface mostra. Sem dependências: usa atualizações funcionais.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTool((prev) => (prev !== playerEquipment.currentTool ? playerEquipment.currentTool : prev));
+      setShovelMode((prev) => (prev !== playerEquipment.shovelMode ? playerEquipment.shovelMode : prev));
+    }, 200);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
     <>

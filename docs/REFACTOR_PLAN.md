@@ -8,7 +8,7 @@ ESLint, testes e build verdes.
 | 1 | ESLint, Prettier, Vitest, CI, README, CONTRIBUTING; remover lixo do repositório | feito |
 | 2 | `strict` e nomes legíveis para os globais | feito (campos internos ainda curtos) |
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
-| 4 | Loop dividido em sistemas e `GameWorld` com reset (feito); instanciar o mundo em vez de singletons (pendente) | parcial |
+| 4 | Loop dividido em sistemas, `GameWorld` com reset e ciclo de vida dos serviços (`resetGameServices`) | feito |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | feito |
 | 6 | Interface toda em React; divisão do bundle | pendente |
 
@@ -61,9 +61,14 @@ Para adicionar uma etapa, crie `xxxSystem.ts` e registre no `index.ts`. Renderiz
 partir de um instantâneo do carregamento. `OceanScene.dispose()` chama o reset, então recriar a cena não herda posição,
 vida, inventário ou teclas. Os testes usam o mesmo reset.
 
-**Ainda singletons (próximo passo):** `shipModel` (malha e velas), `WIND`/`WIND_CFG`, `fishManager`, `fishingSystem`,
-`archipelagoTerrain`, `playerEquipment`, `Audio`. Eles guardam recursos de GPU/DOM e precisam virar instâncias criadas e
-destruídas pelo `GameWorld`. Só depois disso dá para ter mais de um navio (inimigos) ou duas cenas na mesma página.
+**Serviços com ciclo de vida (fase 4C):** `shipModel`, `fishManager`, `fishingSystem`, `archipelagoTerrain`,
+`playerEquipment`, `terrainLOD` e `Audio` continuam sendo exportados por módulo, mas agora como ligações vivas do ES
+(`export let`) e cada um tem `dispose()` e `recreateX()`. `resetGameServices()` (em `core/services.ts`) descarta e recria
+todos e reinicia o estado da partida; a `OceanScene.dispose()` o chama. Quem importa o serviço passa a ver a nova
+instância, sem mudar os imports. Evita: listeners duplicados, objetos empilhados na câmera/cena global e materiais
+descartados reaproveitados numa cena nova. Não evita (de propósito, fica para depois): passar os serviços por parâmetro
+(injeção explícita) e ter duas cenas ao mesmo tempo, o que ainda exigiria que `worldScene`, `cam` e `shipState` deixassem
+de ser globais.
 
 ## Arquivos divididos (fase 5)
 
@@ -77,3 +82,10 @@ destruídas pelo `GameWorld`. Só depois disso dá para ter mais de um navio (in
 Arquivos ainda acima de ~400 linhas: `ui/radial/menus.ts` (dados dos menus), `ship/build/sails.ts`, `OceanScene.ts`,
 `player/playerController.ts`, `world/archipelago.ts`, `world/fish.ts`, `ship/playerEquipment.ts`, `core/debugProfiler.ts`.
 Os estados de pesca ainda leem muitos campos públicos de `FishingSystem`; um `FishingState` tipado é o próximo passo.
+
+## Remontagem e StrictMode
+
+O app não usa `StrictMode`. Para verificar o ciclo de vida, monte temporariamente com `<StrictMode>` em `main.tsx`
+(em desenvolvimento ele monta, desmonta e monta de novo): na `main` anterior o `F` nunca equipava a vara e o WebGL
+acusava erro de shader num material já descartado; com `resetGameServices()` funciona. Ligar o `StrictMode` de forma
+permanente é uma decisão à parte.
