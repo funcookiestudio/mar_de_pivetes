@@ -50,6 +50,8 @@ interface OceanUIProps {
   onTerrainToolChange: (tool: 'none' | 'dig' | 'fill' | 'boom') => void;
   onTerrainRadiusChange: (radius: number) => void;
   onResetTerrainWorld: () => void;
+  onSaveTerrainWorld?: () => boolean;
+  onLoadTerrainWorld?: () => boolean;
   onToggleAnchor?: () => void;
   onCenterHelm?: () => void;
   onSetAllSails?: (target: number) => void;
@@ -94,6 +96,8 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   onTerrainToolChange,
   onTerrainRadiusChange,
   onResetTerrainWorld,
+  onSaveTerrainWorld,
+  onLoadTerrainWorld,
   onToggleAnchor,
   onCenterHelm,
   onSetAllSails,
@@ -379,6 +383,8 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         onWindAutoChange={onWindAutoChange}
         onWindGustinessChange={onWindGustinessChange}
         onResetTerrainWorld={onResetTerrainWorld}
+        onSaveTerrainWorld={onSaveTerrainWorld}
+        onLoadTerrainWorld={onLoadTerrainWorld}
         terrainStats={terrainStats}
         currentWindTelemetry={
           navTelemetry

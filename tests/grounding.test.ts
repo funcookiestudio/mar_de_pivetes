@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { archipelagoTerrain } from '../src/world/archipelago';
 import { GAME } from '../src/core/state';
 import { resolveGrounding, GroundingInput } from '../src/ship/physics/grounding';
 
@@ -8,6 +9,12 @@ const base: GroundingInput = { px: 0, pz: 0, hd: 0, y: 0, v: 5, sw: 0, helm: 0, 
 describe('ship/physics/grounding', () => {
   beforeEach(() => {
     GAME.hp = 100;
+    // Fundo plano: o resultado não depende do relevo gerado na origem do mundo
+    vi.spyOn(archipelagoTerrain, 'getHeight').mockReturnValue(0);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('sem contato com o fundo devolve o estado inalterado', () => {

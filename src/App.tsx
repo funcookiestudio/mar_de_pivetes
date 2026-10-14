@@ -6,6 +6,8 @@ import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
 
+const WORLD_STORAGE_KEY = 'mar-de-pivetes:world';
+
 export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
   const oceanSceneRef = useRef<OceanScene | null>(null);
@@ -186,6 +188,26 @@ export default function App() {
     oceanSceneRef.current?.resetTerrainWorld();
   };
 
+  const handleSaveTerrainWorld = (): boolean => {
+    const json = oceanSceneRef.current?.exportTerrainWorld();
+    if (!json) return false;
+    try {
+      localStorage.setItem(WORLD_STORAGE_KEY, json);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleLoadTerrainWorld = (): boolean => {
+    try {
+      const json = localStorage.getItem(WORLD_STORAGE_KEY);
+      return json ? oceanSceneRef.current?.importTerrainWorld(json) ?? false : false;
+    } catch {
+      return false;
+    }
+  };
+
   const handleToggleAnchor = () => {
     oceanSceneRef.current?.toggleAnchor();
   };
@@ -246,6 +268,8 @@ export default function App() {
         onTerrainToolChange={handleTerrainToolChange}
         onTerrainRadiusChange={handleTerrainRadiusChange}
         onResetTerrainWorld={handleResetTerrainWorld}
+        onSaveTerrainWorld={handleSaveTerrainWorld}
+        onLoadTerrainWorld={handleLoadTerrainWorld}
         onToggleAnchor={handleToggleAnchor}
         onCenterHelm={handleCenterHelm}
         onSetAllSails={handleSetAllSails}

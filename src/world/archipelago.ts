@@ -3,6 +3,7 @@ import { clamp } from '../core/math';
 import { Audio } from '../core/audio';
 import { perfCount } from '../debug/perfOverlay';
 import { shadeColor, tmpColor } from './terrain/terrainColor';
+import type { TerrainWorldState } from './terrain/worldState';
 import { TerrainEffects } from './terrain/terrainEffects';
 import type { TerrainToolMode } from './terrain/tools/toolTypes';
 import { centerToolAt, pointerToolAt } from './terrain/tools/pointerTools';
@@ -511,14 +512,14 @@ export class ArchipelagoTerrainManager {
   }
 
   /** Estado serializável do mundo: seed e edições do jogador (JSON-safe). */
-  public exportState(): { seedX: number; seedZ: number; edits: number[][] } {
+  public exportState(): TerrainWorldState {
     const seed = getTerrainSeedOffset();
     const edits: number[][] = [];
     for (const [key, e] of this.edits) edits.push([key, e[0], e[1], e[2]]);
     return { seedX: seed.x, seedZ: seed.z, edits };
   }
 
-  public importState(state: { seedX: number; seedZ: number; edits: number[][] }): void {
+  public importState(state: TerrainWorldState): void {
     this.clearAll();
     this.edits.clear();
     setTerrainSeedOffset(state.seedX, state.seedZ);
