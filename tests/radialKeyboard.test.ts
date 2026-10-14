@@ -220,6 +220,12 @@ describe('aviso das ordens (toast)', () => {
     expect(getOrderToast().visible).toBe(false);
   });
 
+  it('antes do primeiro aviso a caixa mostra só o pergaminho', async () => {
+    vi.resetModules();
+    const { OrderToast: Fresh } = await import('../src/components/OrderToast');
+    expect(renderToStaticMarkup(React.createElement(Fresh))).toBe('<div id="order-toast" class="pn"><span>📜</span></div>');
+  });
+
   it('o componente usa a classe show só enquanto visível', () => {
     vi.useFakeTimers();
     showOrderToast('Oi');

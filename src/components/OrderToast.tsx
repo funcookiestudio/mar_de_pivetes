@@ -6,7 +6,7 @@ export const OrderToast: React.FC = () => {
   const { message, visible } = useSyncExternalStore(subscribeOrderToast, getOrderToast, getOrderToast);
   return (
     <div id="order-toast" className={visible ? 'pn show' : 'pn'}>
-      {message}
+      {message ?? <span>📜</span>}
     </div>
   );
 };

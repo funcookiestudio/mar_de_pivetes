@@ -1,12 +1,13 @@
 /** Aviso rápido das ordens do capitão ("Capitão ordenou: ..."): texto e se está visível. */
 export interface OrderToastView {
-  message: string;
+  /** `null` até o primeiro aviso: a caixa mostra só o pergaminho. */
+  message: string | null;
   visible: boolean;
 }
 
 const HIDE_AFTER_MS = 2500;
 
-let view: OrderToastView = { message: '📜', visible: false };
+let view: OrderToastView = { message: null, visible: false };
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 
