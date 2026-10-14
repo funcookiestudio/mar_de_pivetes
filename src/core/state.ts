@@ -192,7 +192,9 @@ export const GAME = {
   canControl: true,
   backpack: [] as InventoryFishItem[],
   discoveredSpecies: [] as number[],
-  hp: 100
+  hp: 100,
+  wood: 50,
+  isRepairing: false
 };
 
 /**

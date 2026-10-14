@@ -32,6 +32,7 @@ import { setupCannonHud, updateCannonHud } from '../ui/cannonHud';
 import { adjustAim, isAimActive } from '../combat/cannon/cannonAim';
 import { AimGuide } from '../combat/cannon/aimGuide';
 import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
+import { setupPerfOverlay, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfOverlay';
 
 export interface NavTelemetry {
   speedKnots: number;
@@ -88,8 +89,11 @@ export class OceanScene {
   private isDestroyed = false;
 
   private pixelRatio: number;
+  private maxPixelRatio = 2;
+  private goodSeconds = 0;
   private frameAccumulator = 0;
   private frameCounter = 0;
+  private terrainCounter = 0;
   private telemetryTimer = 0;
   private cameraWorldPos = new THREE.Vector3();
   private cameraWorldDir = new THREE.Vector3();
@@ -131,9 +135,13 @@ export class OceanScene {
       antialias: GRAPHICS.antialias,
       powerPreference: 'high-performance'
     });
+    this.renderer.shadowMap.enabled = GRAPHICS.shadowQuality !== 'low';
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
-    this.pixelRatio = GRAPHICS.pixelRatio;
+    const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+    this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+    this.pixelRatio = Math.min(GRAPHICS.pixelRatio, this.maxPixelRatio);
     this.renderer.setPixelRatio(this.pixelRatio);
 
     this.renderer.domElement.style.position = 'fixed';
@@ -153,6 +161,17 @@ export class OceanScene {
     const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
     const fog = new THREE.FogExp2(0xffffff, getFogDensity(GRAPHICS.renderDistance));
     this.scene.fog = fog;
+
+    setupPerfOverlay({
+      renderer: this.renderer,
+      scene: this.scene,
+      getExtra: () => ({
+        chunks: archipelagoTerrain.chunks.size,
+        edits: archipelagoTerrain.edits.size,
+        tParticles: (archipelagoTerrain as any).particles?.length ?? 0,
+        balls: this.shipCannons ? this.shipCannons.rigs.reduce((n, r) => n + r.balls.length, 0) : 0
+      })
+    });
 
     // 3. Inicializar Textura de Altura do Terreno e Uniforms
     this.terrainHeightmap = new TerrainHeightmap();
@@ -204,6 +223,12 @@ export class OceanScene {
 
     // 4. Luzes
     const sun = new THREE.DirectionalLight(0xffffff, 1);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 2048;
+    sun.shadow.mapSize.height = 2048;
+    sun.shadow.camera.near = 0.5;
+    sun.shadow.camera.far = 2000;
+    
     const moon = new THREE.DirectionalLight(0x9db8ff, 0);
     const hemi = new THREE.HemisphereLight(0xffffff, 0x1a5a70, 0.6);
     this.scene.add(sun, moon, hemi);
@@ -275,6 +300,7 @@ export class OceanScene {
     this.unsubscribeGraphics = subscribeGraphicsSettings((g) => {
       this.pixelRatio = g.pixelRatio;
       this.renderer.setPixelRatio(this.pixelRatio);
+      this.renderer.shadowMap.enabled = g.shadowQuality !== 'low';
       this.handleResize();
       if (this.scene.fog) {
         const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
@@ -426,6 +452,7 @@ export class OceanScene {
   private startLoop(): void {
     const loop = () => {
       if (this.isDestroyed) return;
+      perfBeginFrame();
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
 
@@ -653,7 +680,9 @@ export class OceanScene {
 
       // Renderiza frame
       const t0Render = performance.now();
+      perfBeforeRender();
       this.renderer.render(this.scene, this.camera);
+      perfFrame(dt);
       debugProfiler.recordTime('render', performance.now() - t0Render);
 
       if (IS_DEBUG) {
@@ -670,8 +699,24 @@ export class OceanScene {
       }
 
       // Atualiza telemetria de terreno (a cada 30 quadros)
-      if (++this.frameCounter % 30 === 0 && this.onTerrainUpdate) {
+      if (++this.terrainCounter % 30 === 0 && this.onTerrainUpdate) {
         this.onTerrainUpdate(this.getTerrainStats());
+      }
+
+      if (dt < 0.2) { this.frameAccumulator += dt; this.frameCounter++; }   // ignora travadas de aba/troca de janela
+      if (this.frameAccumulator >= 1.0) {
+        const fps = this.frameCounter / this.frameAccumulator;
+        this.frameAccumulator = 0; this.frameCounter = 0;
+        if (fps < 45 && this.pixelRatio > 0.75) {
+          this.goodSeconds = 0; this.pixelRatio = Math.max(0.75, this.pixelRatio - 0.15);
+          this.renderer.setPixelRatio(this.pixelRatio); this.handleResize();
+        } else if (fps >= 56) {
+          this.goodSeconds++;
+          if (this.goodSeconds >= 4 && this.pixelRatio < this.maxPixelRatio) {
+            this.goodSeconds = 0; this.pixelRatio = Math.min(this.maxPixelRatio, this.pixelRatio + 0.1);
+            this.renderer.setPixelRatio(this.pixelRatio); this.handleResize();
+          }
+        } else { this.goodSeconds = 0; }
       }
 
       this.animationFrameId = requestAnimationFrame(loop);

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { OceanScene, NavTelemetry, TerrainStats } from './ocean/OceanScene';
 import { OceanUI } from './components/OceanUI';
 import { PerformanceOverlay } from './components/PerformanceOverlay';
-import { CAM, GAME } from './core/state';
+import { CAM, GAME, AN } from './core/state';
+import { showOrderToast } from './ui/radialOrders';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
 
 export default function App() {
@@ -24,6 +25,8 @@ export default function App() {
   const [isFpv, setIsFpv] = useState<boolean>(false);
   const [navTelemetry, setNavTelemetry] = useState<NavTelemetry | undefined>(undefined);
   const [hullIntegrity, setHullIntegrity] = useState<number>(100);
+  const [wood, setWood] = useState<number>(GAME.wood);
+  const [showShipPanel, setShowShipPanel] = useState<boolean>(false);
 
   // Estado das ferramentas de relevo e deformação
   const [terrainTool, setTerrainTool] = useState<'none' | 'dig' | 'fill' | 'boom'>('none');
@@ -33,8 +36,33 @@ export default function App() {
   useEffect(() => {
     const interval = setInterval(() => {
       setHullIntegrity((prev) => (prev !== GAME.hp ? GAME.hp : prev));
+      setWood((prev) => (prev !== GAME.wood ? GAME.wood : prev));
     }, 100);
-    return () => clearInterval(interval);
+
+    const repairInterval = setInterval(() => {
+      if (GAME.isRepairing) {
+        if (AN.t <= 0.5) {
+          GAME.isRepairing = false;
+          showOrderToast('Reparos interrompidos: O navio começou a se mover!');
+        } else if (GAME.hp >= 100) {
+          GAME.isRepairing = false;
+          showOrderToast('Capitão: Reparos concluídos!');
+        } else if (GAME.wood < 0.5) {
+          GAME.isRepairing = false;
+          showOrderToast('Reparos interrompidos: Acabou a madeira!');
+        } else {
+          GAME.hp = Math.min(100, GAME.hp + 1);
+          GAME.wood -= 0.5;
+          setHullIntegrity(GAME.hp);
+          setWood(GAME.wood);
+        }
+      }
+    }, 1000);
+
+    return () => {
+      clearInterval(interval);
+      clearInterval(repairInterval);
+    };
   }, []);
 
   useEffect(() => {
@@ -197,6 +225,9 @@ export default function App() {
         isFpv={isFpv}
         navTelemetry={navTelemetry}
         hullIntegrity={hullIntegrity}
+        wood={wood}
+        showShipPanel={showShipPanel}
+        onToggleShipPanel={() => setShowShipPanel(!showShipPanel)}
         terrainTool={terrainTool}
         terrainRadius={terrainRadius}
         terrainStats={terrainStats}

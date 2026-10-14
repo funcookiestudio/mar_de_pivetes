@@ -814,6 +814,29 @@ const MENUS: Record<string, any> = {
         dir: 'starboard',
         actionName: 'Vergas a Estibordo',
         subTabs: RIG_SUB_TABS
+      },
+      {
+        id: 'repair_hull',
+        label: 'Reparar Casco',
+        icon: 'gear',
+        desc: 'Repara 10% do casco (custa 5 de madeira, requer âncora)',
+        action: () => {
+          if (AN.t <= 0.5) {
+            showOrderToast('Capitão: Preciso fundear para reparar!');
+            return;
+          }
+          if (GAME.wood < 5) {
+            showOrderToast('Capitão: Precisamos de mais madeira!');
+            return;
+          }
+          if (GAME.hp >= 100) {
+            showOrderToast('Capitão: O casco já está perfeito!');
+            return;
+          }
+          GAME.isRepairing = true;
+          showOrderToast('Capitão: Iniciando reparos...');
+          closeRadialMenu();
+        }
       }
     ]
   },

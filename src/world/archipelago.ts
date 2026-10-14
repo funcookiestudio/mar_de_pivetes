@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { createPalmTree } from './flora/palmTree';
 import { clamp } from '../core/math';
 import { Audio } from '../core/audio';
+import { perfCount } from '../debug/perfOverlay';
 
 const T = THREE;
 
@@ -290,7 +292,29 @@ export class ArchipelagoTerrainManager {
     this.group.add(ch.mesh);
     this.chunks.set(`${cx},${cz}`, ch);
     this.fillChunk(ch);
+    this.addFlora(ch);
+    perfCount('ch_add');
     return ch;
+  }
+
+  // Add this method
+  private addFlora(ch: ChunkData): void {
+    const x0 = ch.cx * CS;
+    const z0 = ch.cz * CS;
+    for (let k = 0; k < 3; k++) {
+      const i = Math.floor(Math.random() * CS);
+      const j = Math.floor(Math.random() * CS);
+      const x = (x0 + i) * CELL;
+      const z = (z0 + j) * CELL;
+      const h = ch.hh[j * W + i];
+      
+      // Check for beach condition: altitude near sea level
+      if (h > 0.5 && h < 2.0) {
+        const tree = createPalmTree();
+        tree.position.set(x, h, z);
+        ch.mesh.add(tree);
+      }
+    }
   }
 
   /**
@@ -321,6 +345,7 @@ export class ArchipelagoTerrainManager {
         this.group.remove(c.mesh);
         c.geo.dispose();
         this.chunks.delete(key);
+        perfCount('ch_del');
       }
     }
 
@@ -338,6 +363,7 @@ export class ArchipelagoTerrainManager {
    * Modifica vértices em uma área circular e atualiza chunks correspondentes
    */
   public modifyArea(cx: number, cz: number, radius: number, modifier: (i: number, j: number, normalizedDist: number) => void): void {
+    perfCount('mods');
     const effRadius = Math.max(radius, 0.45);
     const L = Math.max(radius * 1.5, CELL * 1.0);
     const i0 = Math.floor((cx - L) / CELL);

@@ -1,0 +1,6 @@
+{
+  "summary": "This plan focuses on improving the atmospheric quality of the scene by enhancing ship definition through custom rim lighting via material injection and improving water depth/reflection through shader adjustments.\n\n1. **Ship Definition**: Use `onBeforeCompile` to inject a custom shader chunk into the `MeshStandardMaterial` of the ship's mesh objects. This will add subtle, PBR-compliant rim lighting to define the ship's edges against the environment.\n2. **Water Depth**: Adjust the color mixing in the `oceanFragmentShader` (`src/ocean/shaders/oceanShader.ts`) to make the water look deeper and more atmospheric, potentially by increasing the Fresnel effect contribution and subtle depth-based fog enhancements.\n3. **Environmental Interaction**: Introduce a slight ambient light boost or shadow-blending logic at the hull-water contact point if possible to improve integration.\n",
+  "updatedAt": "2026-10-13T21:50:00.858595694Z",
+  "requestFeedback": true,
+  "userFacing": true
+}

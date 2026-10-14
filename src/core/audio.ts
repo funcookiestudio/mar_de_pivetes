@@ -10,6 +10,16 @@ class AudioManager {
   private isReeling = false;
   private noiseBuffers = new Map<string, AudioBuffer>();
 
+  // New ambient state
+  private ambientEnabled = false;
+  private ambientVolume = 0.5;
+  private windOsc: OscillatorNode | null = null;
+  private windGain: GainNode | null = null;
+  private windFilter: BiquadFilterNode | null = null;
+  private oceanNoise: AudioBufferSourceNode | null = null;
+  private oceanGain: GainNode | null = null;
+  private oceanFilter: BiquadFilterNode | null = null;
+
   private initCtx(): AudioContext | null {
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -21,6 +31,80 @@ class AudioManager {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  public setAmbientVolume(vol: number): void {
+    this.ambientVolume = Math.max(0, Math.min(1, vol));
+    if (this.windGain) this.windGain.gain.setTargetAtTime(this.ambientVolume * 0.1, this.ctx?.currentTime || 0, 0.1);
+    if (this.oceanGain) this.oceanGain.gain.setTargetAtTime(this.ambientVolume * 0.15, this.ctx?.currentTime || 0, 0.1);
+  }
+
+  public toggleAmbient(enabled: boolean): void {
+    this.ambientEnabled = enabled;
+    if (enabled) {
+      this.startAmbient();
+    } else {
+      this.stopAmbient();
+    }
+  }
+
+  private startAmbient(): void {
+    const ctx = this.initCtx();
+    if (!ctx) return;
+    
+    // Wind (Filtered Oscillator)
+    this.windOsc = ctx.createOscillator();
+    this.windOsc.type = 'triangle';
+    this.windFilter = ctx.createBiquadFilter();
+    this.windFilter.type = 'bandpass';
+    this.windGain = ctx.createGain();
+    this.windGain.gain.setValueAtTime(this.ambientVolume * 0.1, ctx.currentTime);
+    
+    this.windOsc.connect(this.windFilter);
+    this.windFilter.connect(this.windGain);
+    this.windGain.connect(ctx.destination);
+    this.windOsc.start();
+
+    // Ocean (Filtered Noise)
+    const buffer = this.getNoiseBuffer(ctx, 'ocean', 2, 1);
+    this.oceanNoise = ctx.createBufferSource();
+    this.oceanNoise.buffer = buffer;
+    this.oceanNoise.loop = true;
+    this.oceanFilter = ctx.createBiquadFilter();
+    this.oceanFilter.type = 'lowpass';
+    this.oceanGain = ctx.createGain();
+    this.oceanGain.gain.setValueAtTime(this.ambientVolume * 0.15, ctx.currentTime);
+    
+    this.oceanNoise.connect(this.oceanFilter);
+    this.oceanFilter.connect(this.oceanGain);
+    this.oceanGain.connect(ctx.destination);
+    this.oceanNoise.start();
+  }
+
+  public updateAmbient(windSpeed: number, oceanIntensity: number): void {
+    if (!this.ambientEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    
+    // Update Wind
+    if (this.windOsc && this.windFilter) {
+      this.windOsc.frequency.setTargetAtTime(100 + windSpeed * 20, now, 0.2);
+      this.windFilter.frequency.setTargetAtTime(200 + windSpeed * 50, now, 0.2);
+      this.windFilter.Q.setTargetAtTime(1 + windSpeed * 0.5, now, 0.2);
+    }
+    
+    // Update Ocean
+    if (this.oceanFilter) {
+      this.oceanFilter.frequency.setTargetAtTime(100 + oceanIntensity * 100, now, 0.2);
+    }
+  }
+
+  private stopAmbient(): void {
+    if (this.windOsc) { this.windOsc.stop(); this.windOsc.disconnect(); this.windOsc = null; }
+    if (this.windGain) { this.windGain.disconnect(); this.windGain = null; }
+    if (this.windFilter) { this.windFilter.disconnect(); this.windFilter = null; }
+    if (this.oceanNoise) { this.oceanNoise.stop(); this.oceanNoise.disconnect(); this.oceanNoise = null; }
+    if (this.oceanGain) { this.oceanGain.disconnect(); this.oceanGain = null; }
+    if (this.oceanFilter) { this.oceanFilter.disconnect(); this.oceanFilter = null; }
   }
 
   private getNoiseBuffer(ctx: AudioContext, type: string, dur: number, decay: number): AudioBuffer {

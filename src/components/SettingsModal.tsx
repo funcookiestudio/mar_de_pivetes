@@ -508,6 +508,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                     </label>
                     <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+                      <span className="font-medium text-white/90">Sombras de Contato</span>
+                      <input
+                        type="checkbox"
+                        checked={graphics.contactShadows}
+                        onChange={(e) => updateGraphicsSetting('contactShadows', e.target.checked)}
+                        className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
                       <span className="font-medium text-[#ffd400]">Monitor de Desempenho (FPS / FPS Overlay)</span>
                       <input
                         type="checkbox"
@@ -517,6 +526,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                     </label>
                   </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                        <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Qualidade das Sombras</h4>
+                        <span className="text-[10px] text-white/70">{graphics.shadowQuality.toUpperCase()}</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                        {(['low', 'medium', 'high'] as const).map(q => (
+                            <button
+                                key={q}
+                                onClick={() => updateGraphicsSetting('shadowQuality', q)}
+                                className={`py-1.5 px-2 rounded-xl text-[10px] font-bold ${graphics.shadowQuality === q ? 'bg-[#ffc247] text-black' : 'bg-white/10'}`}
+                            >
+                                {q.toUpperCase()}
+                            </button>
+                        ))}
+                    </div>
                 </div>
 
                 <div className="flex justify-end pt-1">

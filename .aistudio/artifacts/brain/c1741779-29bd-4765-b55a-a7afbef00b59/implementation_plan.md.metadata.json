@@ -1,6 +1,6 @@
 {
-  "summary": "Plan to implement ship damage mechanics when hitting terrain. Added HP to game state, updated grounding resolution to apply damage based on impact speed, and will manage damage logic.",
-  "updatedAt": "2026-10-13T16:44:14.341991051Z",
+  "summary": "Refinement plan for dynamic ship and sail shadows on the ocean surface, focusing on sail-deformed projection, wave-blended penumbras, and selective structural self-shadowing.",
+  "updatedAt": "2026-10-13T21:41:57.206592128Z",
   "requestFeedback": true,
   "userFacing": true
 }

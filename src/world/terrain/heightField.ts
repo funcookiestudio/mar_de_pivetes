@@ -66,17 +66,26 @@ export function baseH(x: number, z: number): number {
   const qx = terrainNoise(wx * TP.warpFreq + 11.7, wz * TP.warpFreq - 5.3) - 0.5;
   const qz = terrainNoise(wx * TP.warpFreq - 31.1, wz * TP.warpFreq + 17.9) - 0.5;
   wx += qx * 2 * TP.warpAmp; wz += qz * 2 * TP.warpAmp;
-  const h0 = (terrainFbm(wx * 0.0045, wz * 0.0045, 3) - 0.55) * 80;
+  const dist = Math.sqrt(wx * wx + wz * wz);
+  const farFactor = sstep(500, 2500, dist);
+  const freqMul = 1.0 - farFactor * 0.8;
+  const h0 = (terrainFbm(wx * 0.0045 * freqMul, wz * 0.0045 * freqMul, 5) - 0.5) * 120; // Increased octaves and amplitude
   let h: number;
   if (h0 >= 0) {
+    // Sharp peaks
     h = h0 * (TP.shelfSlope + (1 - TP.shelfSlope) * sstep(TP.shelfRange, 3 * TP.shelfRange, h0));
+    // Lagoon effect: lower terrain in specific valleys
+    const lagoonNoise = terrainFbm(wx * 0.01, wz * 0.01, 2);
+    if (h0 > 5 && h0 < 20 && lagoonNoise < 0.4) {
+      h -= (0.4 - lagoonNoise) * 15;
+    }
   } else {
     const m = -h0;
     const m2 = m * (TP.seaSlope + (1 - TP.seaSlope) * sstep(TP.seaRange, 3 * TP.seaRange, m));
     h = -16 * (1 - Math.exp(-m2 / 9));
   }
   const w = sstep(TP.detailStart, TP.detailFull, h);
-  h += (terrainFbm(wx * 0.022 + 300, wz * 0.022 - 300, 3) - 0.5) * 22 * w;
-  h -= sstep(0.58, 0.7, terrainFbm(wx * 0.035 - 77, wz * 0.035 + 55, 2)) * w * 9;
+  h += (terrainFbm(wx * 0.03 + 300, wz * 0.03 - 300, 4) - 0.5) * 35 * w;
+  h -= sstep(0.58, 0.7, terrainFbm(wx * 0.05 - 77, wz * 0.05 + 55, 3)) * w * 12;
   return h;
 }

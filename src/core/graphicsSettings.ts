@@ -9,6 +9,9 @@ export interface GraphicsSettings {
   showPerfMonitor: boolean;  // Monitor de FPS, CPU, GPU e RAM na tela
   fogEnabled: boolean;       // Ativar/desativar neblina de distância
   fogDensity: number;        // Densidade da neblina de distância
+  shadowQuality: 'low' | 'medium' | 'high'; // Qualidade das sombras
+  contactShadows: boolean;    // Ativar sombras de contato
+  shadowSoftness: number;    // Suavidade das sombras (blur)
 }
 
 export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
@@ -21,7 +24,10 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   lensFlare: true,
   showPerfMonitor: false,
   fogEnabled: false,
-  fogDensity: 0.000018
+  fogDensity: 0.000018,
+  shadowQuality: 'medium',
+  contactShadows: true,
+  shadowSoftness: 0.5
 };
 
 const STORAGE_KEY = 'pirate_graphics_settings_v1';
@@ -84,7 +90,10 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         lensFlare: false,
         showPerfMonitor: currentShowPerf,
         fogEnabled: true,
-        fogDensity: 0.00003
+        fogDensity: 0.00003,
+        shadowQuality: 'low',
+        contactShadows: false,
+        shadowSoftness: 0.2
       };
       break;
     case 'medium':
@@ -98,7 +107,10 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         lensFlare: false,
         showPerfMonitor: currentShowPerf,
         fogEnabled: true,
-        fogDensity: 0.000018
+        fogDensity: 0.000018,
+        shadowQuality: 'medium',
+        contactShadows: true,
+        shadowSoftness: 0.5
       };
       break;
     case 'high':
@@ -112,7 +124,10 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         lensFlare: true,
         showPerfMonitor: currentShowPerf,
         fogEnabled: false,
-        fogDensity: 0.00001
+        fogDensity: 0.00001,
+        shadowQuality: 'high',
+        contactShadows: true,
+        shadowSoftness: 0.7
       };
       break;
     case 'ultra':
@@ -126,7 +141,10 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         lensFlare: true,
         showPerfMonitor: currentShowPerf,
         fogEnabled: false,
-        fogDensity: 0.000005
+        fogDensity: 0.000005,
+        shadowQuality: 'high',
+        contactShadows: true,
+        shadowSoftness: 1.0
       };
       break;
   }

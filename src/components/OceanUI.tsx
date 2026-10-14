@@ -6,11 +6,12 @@ import { playerEquipment } from '../ship/playerEquipment';
 import { setupRadialMenu, updateRadialOrdersVisibility } from '../ui/radialOrders';
 import { setupCannonMenu } from '../ui/radial/cannonMenu';
 import { bestiaryModal } from '../ui/BestiaryModal';
+import { ShipStatusPanel } from './ShipStatusPanel';
 import { icSvg } from '../ui/svgIcons';
 import { VirtualAnalogs } from './VirtualAnalogs';
 import { SettingsModal } from './SettingsModal';
 import { WindCompassHUD } from './WindCompassHUD';
-import { keys, INT } from '../core/state';
+import { keys, INT, GAME } from '../core/state';
 
 interface OceanUIProps {
   timeStr: string;
@@ -28,6 +29,9 @@ interface OceanUIProps {
   isFpv: boolean;
   navTelemetry?: NavTelemetry;
   hullIntegrity: number;
+  wood: number;
+  showShipPanel: boolean;
+  onToggleShipPanel: () => void;
   terrainTool: 'none' | 'dig' | 'fill' | 'boom';
   terrainRadius: number;
   terrainStats: { chunks: number; edits: number };
@@ -69,6 +73,9 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   isFpv,
   navTelemetry,
   hullIntegrity,
+  wood,
+  showShipPanel,
+  onToggleShipPanel,
   terrainTool,
   terrainRadius,
   terrainStats,
@@ -152,12 +159,17 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       <WindCompassHUD
         navTelemetry={navTelemetry}
         hullIntegrity={hullIntegrity}
+        wood={wood}
         windSpeed={windSpeed}
         windDirDeg={windDirDeg}
-        onClick={() => {
-          setSettingsInitialTab('wind');
-          setShowSettingsModal(true);
-        }}
+        onClick={onToggleShipPanel}
+      />
+      <ShipStatusPanel
+        isOpen={showShipPanel}
+        onClose={onToggleShipPanel}
+        hullIntegrity={hullIntegrity}
+        wood={wood}
+        isRepairing={GAME.isRepairing}
       />
 
       {/* Botões de Ação Empilhados no Canto Superior Esquerdo (Ajustes no topo, depois Ordens, Inventário, Canhões) */}
