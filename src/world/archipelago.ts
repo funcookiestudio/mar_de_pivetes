@@ -121,6 +121,9 @@ export class ArchipelagoTerrainManager {
   public toolRadius: number = 0.5;
   public onModified?: (x: number, z: number, radius: number) => void;
   private lastStreamKey = '';
+  private baseCache = new Map<number, number>();
+  private baseCacheSeedX = NaN;
+  private baseCacheSeedZ = NaN;
   private raycaster = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
 
@@ -173,8 +176,25 @@ export class ArchipelagoTerrainManager {
 
   /** Altura do vértice inteiro (i, j): base procedural + edição. */
   private vertexHeight(i: number, j: number): number {
-    const e = this.edits.get(EK(i, j));
-    return baseH(i * CELL, j * CELL) + (e ? e[0] : 0);
+    const k = EK(i, j);
+    const e = this.edits.get(k);
+    return this.cachedBaseH(k, i, j) + (e ? e[0] : 0);
+  }
+
+  /** baseH é cara (vários FBM); cache limitado, invalidado quando a seed muda. */
+  private cachedBaseH(k: number, i: number, j: number): number {
+    const seed = getTerrainSeedOffset();
+    if (seed.x !== this.baseCacheSeedX || seed.z !== this.baseCacheSeedZ || this.baseCache.size > 200000) {
+      this.baseCache.clear();
+      this.baseCacheSeedX = seed.x;
+      this.baseCacheSeedZ = seed.z;
+    }
+    let h = this.baseCache.get(k);
+    if (h === undefined) {
+      h = baseH(i * CELL, j * CELL);
+      this.baseCache.set(k, h);
+    }
+    return h;
   }
 
   /**
