@@ -1,0 +1,38 @@
+import { helmState } from '../../core/state';
+import type { buildBase } from './base';
+import type { buildHull } from './hull';
+import type { buildDecks } from './decks';
+import type { buildCabin } from './cabin';
+import type { buildStairs } from './stairs';
+import type { buildStern } from './stern';
+import type { buildHelmStation } from './helmStation';
+import type { buildSails } from './sails';
+import type { buildRigging } from './rigging';
+import type { buildRopeLadders } from './ropeLadders';
+import type { buildWalkway } from './walkway';
+
+/** Fecha o navio e devolve o modelo com todas as peças expostas. */
+export function buildTail(c: ReturnType<typeof buildBase> & ReturnType<typeof buildHull> & ReturnType<typeof buildDecks> & ReturnType<typeof buildCabin> & ReturnType<typeof buildStairs> & ReturnType<typeof buildStern> & ReturnType<typeof buildHelmStation> & ReturnType<typeof buildSails> & ReturnType<typeof buildRigging> & ReturnType<typeof buildRopeLadders> & ReturnType<typeof buildWalkway>) {
+  const { G, anc, arope, cap, fl, inter, ladderDims, ladders, lanterns, mats, rigs, sails, ship, walk, wh, whm } = c;
+
+  ship.rotation.order = 'YXZ';
+
+  return {
+    ship,
+    fl,
+    mats,
+    sails,
+    rigs,
+    walk,
+    inter,
+    wh,
+    helm: helmState,
+    anc,
+    arope,
+    cap,
+    lad: ladderDims,
+    ladders,
+    whg: whm.map((o) => G(o, 'h')),
+    lanterns
+  };
+}
