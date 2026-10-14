@@ -7,15 +7,14 @@ import { DayNightCycle } from './DayNightCycle';
 import { CameraController } from './CameraController';
 import { shipModel } from '../ship/ship';
 import { archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
-import { SEAS, shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState, resetGameWorld } from '../core/state';
+import { SEAS, shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState } from '../core/state';
 import { CONTROLS } from '../core/controlSettings';
-import { waveHeightAt, setWaveHeading } from '../world/ocean';
+import { waveHeightAt } from '../world/ocean';
 import { setCanvas, worldScene, cam } from '../core/renderer';
 import { setFpv } from '../player/playerController';
 import { fishManager } from '../world/fish';
 import { getRipplesCount, getSplashesCount } from '../world/weather';
 import { debugProfiler, IS_DEBUG } from '../core/debugProfiler';
-import { fishingSystem } from '../world/fishing';
 import { WIND_CFG, pointOfSail } from '../world/wind';
 import { playerEquipment } from '../ship/playerEquipment';
 import { ProceduralLensFlare } from './LensFlare';
@@ -26,6 +25,7 @@ import { applyWetSand } from '../world/terrain/wetSand';
 import { buildShipCannons } from '../ship/model/cannons';
 import { setupCannonHud } from '../ui/cannonHud';
 import { AimGuide } from '../combat/cannon/aimGuide';
+import { resetGameServices } from '../core/services';
 import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
 import { SCENE_SYSTEMS, type FrameState, type SceneRuntime } from './systems';
 import { setupPerfOverlay, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfOverlay';
@@ -657,18 +657,9 @@ export class OceanScene implements SceneRuntime {
     this.shipCannons?.dispose();
     this.aimGuide?.dispose();
 
-    // Limpa entidades marinhas
-    fishManager.clearAll();
-    fishingSystem.unequip();
-
-    // Desaloca equipamentos do jogador
+    // Itens da cena que pertencem a esta instância (os serviços são descartados mais abaixo)
     this.scene.remove(playerEquipment.thrownBombsGroup);
-    playerEquipment.dispose();
-
-    // Desaloca terreno procedural do arquipélago
-    archipelagoTerrain.onModified = undefined;
     this.terrainHeightmap.dispose();
-    archipelagoTerrain.dispose();
     this.scene.remove(archipelagoTerrain.group);
     this.farTerrain.dispose();
     this.scene.remove(this.farTerrain.group);
@@ -677,11 +668,12 @@ export class OceanScene implements SceneRuntime {
     this.camera.remove(this.lensFlare.group);
     this.lensFlare.dispose();
 
-    // Desalocar geometrias e materiais
-    // Devolve o estado da partida ao inicial para a próxima cena não herdar posição, vida ou teclas
-    resetGameWorld();
-    setWaveHeading(0);
+    // Descarta e recria navio, terreno, peixes, pesca, equipamento e áudio, e devolve o estado da partida (inclusive a
+    // direção das ondas) ao inicial, para a próxima cena não herdar posição, vida, teclas, listeners nem objetos
+    // pendurados na câmera.
+    resetGameServices();
 
+    // Desalocar geometrias e materiais
     this.oceanMesh.geometry.dispose();
     (this.oceanMesh.material as THREE.Material).dispose();
 
