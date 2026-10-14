@@ -1,6 +1,6 @@
 {
-  "name": "Oceano Low Poly",
+  "name": "Mar de Pivetes",
   "description": "Módulo base de oceano low poly para jogo de exploração e navegação pirata com ciclo dia/noite, ondas e nuvens modulares.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

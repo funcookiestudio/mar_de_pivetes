@@ -32,12 +32,10 @@ export default function App() {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      if (hullIntegrity !== GAME.hp) {
-        setHullIntegrity(GAME.hp);
-      }
+      setHullIntegrity((prev) => (prev !== GAME.hp ? GAME.hp : prev));
     }, 100);
     return () => clearInterval(interval);
-  }, [hullIntegrity]);
+  }, []);
 
   useEffect(() => {
     const cleanupFullscreen = initForceFullscreenOnTouch();

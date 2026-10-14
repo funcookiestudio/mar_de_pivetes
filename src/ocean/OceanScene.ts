@@ -108,6 +108,7 @@ export class OceanScene {
   public onFpvChange?: (isFpv: boolean) => void;
 
   private onResizeBound: () => void;
+  private unsubscribeGraphics?: () => void;
 
   constructor(container: HTMLElement, options: OceanSceneOptions = {}) {
     this.container = container;
@@ -188,6 +189,8 @@ export class OceanScene {
       uMoonDiskC: { value: new THREE.Color('#a8c0ff') },
       uMoonPhase: { value: 0.55 },
       uGreenFlash: { value: 0.0 },
+      uFogActive: { value: 1.0 },
+      uFogDensity: { value: fog.density * fog.density },
       uTerrainHeightmap: this.terrainHeightmap.uniforms.uTerrainHeightmap,
       uTerrainBounds: this.terrainHeightmap.uniforms.uTerrainBounds,
       uTerrainHeightRange: this.terrainHeightmap.uniforms.uTerrainHeightRange,
@@ -269,7 +272,7 @@ export class OceanScene {
     this.camera.add(this.lensFlare.group);
     this.scene.add(this.camera);
 
-    subscribeGraphicsSettings((g) => {
+    this.unsubscribeGraphics = subscribeGraphicsSettings((g) => {
       this.pixelRatio = g.pixelRatio;
       this.renderer.setPixelRatio(this.pixelRatio);
       this.handleResize();
@@ -527,6 +530,9 @@ export class OceanScene {
 
       // Atualiza ciclo de luz solar/lunar centrado na posição mundial do jogador
       this.dayNightCycle.update(dt, this.cameraWorldPos);
+      // Neblina do shader do oceano acompanha o FogExp2 da cena (densidade ao quadrado)
+      const fogD = (this.scene.fog as THREE.FogExp2).density;
+      this.uniforms.uFogDensity.value = fogD * fogD;
 
       // Atualiza telemetria de navegação e relógio em taxa estável (~10 Hz)
       this.telemetryTimer += dt;
@@ -811,6 +817,9 @@ export class OceanScene {
     }
 
     window.removeEventListener('resize', this.onResizeBound);
+    this.unsubscribeGraphics?.();
+    if (this.onPointerMoveBound) window.removeEventListener('pointermove', this.onPointerMoveBound);
+    if (this.onPointerUpBound) window.removeEventListener('pointercancel', this.onPointerUpBound);
     if (this.onKeyDownBound) window.removeEventListener('keydown', this.onKeyDownBound);
     if (this.onKeyUpBound) window.removeEventListener('keyup', this.onKeyUpBound);
     if (this.onMouseMoveBound) window.removeEventListener('mousemove', this.onMouseMoveBound);
@@ -839,7 +848,7 @@ export class OceanScene {
     this.terrainHeightmap.dispose();
     terrainLOD.clear();
     archipelagoTerrain.dispose();
-    this.scene.remove(createArchipelagoMesh());
+    this.scene.remove(archipelagoTerrain.group);
     this.farTerrain.dispose();
     this.scene.remove(this.farTerrain.group);
 
