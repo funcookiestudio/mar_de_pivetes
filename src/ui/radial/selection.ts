@@ -41,7 +41,6 @@ export function executeItem(item: any, subIndex = -1) {
     const sub = subIndex >= 0 && item.subTabs ? item.subTabs[subIndex] : null;
     const group = sub ? sub.id : 'all';
     setSailHoist(group, item.hoistVal);
-    if (group === 'all' && radial.setAllFn) radial.setAllFn(item.hoistVal);
 
     const groupText = group === 'all' ? 'em TODAS as velas' : `na ${sub.fullLabel}`;
     showOrderToast(`📜 Capitão ordenou: ${item.actionName} ${groupText}!`);

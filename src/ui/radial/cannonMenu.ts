@@ -3,14 +3,10 @@ import { AMMO } from '../../combat/cannon/ammo';
 import {
   registerRadialMenu,
   registerRadialIcons,
-  openRadialMenu,
   closeRadialMenu,
-  showOrderToast,
-  isRadialMenuOpen,
-  getActiveRadialMenu
+  showOrderToast
 } from '../radialOrders';
 import { IC as SVG_IC } from '../svgIcons';
-import { GAME } from '../../core/state';
 
 export const CANNON_ICONS: Record<string, [string, string][]> = {
   cannon: [
@@ -241,45 +237,8 @@ export const CANNON_MENU_DEF = {
   ]
 };
 
-let isKeyBound = false;
-
 export function setupCannonMenu(): void {
   registerRadialIcons(CANNON_ICONS);
   Object.assign(SVG_IC, CANNON_ICONS);
   registerRadialMenu('cannons', CANNON_MENU_DEF);
-
-  const cannonBtn = document.getElementById('btn-radial-cannons');
-  if (cannonBtn) {
-    cannonBtn.onclick = (e) => {
-      e.stopPropagation();
-      const isCannonsOpen = isRadialMenuOpen() && getActiveRadialMenu() === 'cannons';
-      if (isCannonsOpen) {
-        closeRadialMenu();
-      } else {
-        openRadialMenu('cannons');
-      }
-    };
-  }
-
-  if (!isKeyBound) {
-    isKeyBound = true;
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyC') {
-        const target = e.target as HTMLElement | null;
-        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
-          return;
-        }
-        if (!e.repeat && GAME.state === 'PLAY' && GAME.canControl) {
-          e.preventDefault();
-          e.stopPropagation();
-          const isCannonsOpen = isRadialMenuOpen() && getActiveRadialMenu() === 'cannons';
-          if (isCannonsOpen) {
-            closeRadialMenu();
-          } else {
-            openRadialMenu('cannons');
-          }
-        }
-      }
-    });
-  }
 }
