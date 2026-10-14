@@ -10,7 +10,7 @@ ESLint, testes e build verdes.
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
 | 4 | Loop dividido em sistemas, `GameWorld` com reset e ciclo de vida dos serviços (`resetGameServices`) | feito |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | feito |
-| 6 | Divisão do bundle (feito); interface em React: bestiário e HUD do canhão (feitos); menu radial, HUD de pesca e profiler (pendentes) | parcial |
+| 6 | Divisão do bundle (feito); interface em React: bestiário, HUD do canhão e HUD de pesca (feitos); menu radial e profiler (pendentes) | parcial |
 
 ## Dívida técnica registrada pelo ESLint (avisos)
 
@@ -106,3 +106,4 @@ Uma tela por PR. O que ainda é DOM montado à mão migra para componentes React
 
 - **Bestiário (feito):** `components/BestiaryModal.tsx`, com o estado aberto/fechado em `ui/bestiaryStore.ts`. O menu radial, que não é React, abre pelo `bestiaryStore.open()`. Fechado, o componente não renderiza nada; Esc e o X fecham.
 - **HUD do canhão (feito):** `components/CannonHud.tsx` lê o estado a cada quadro (`ui/cannonHudView.ts`, função pura e testada) e só redesenha quando algo muda. O teclado (Z/X/M) e o disparo ficaram em `ui/cannonInput.ts`; os botões chamam as mesmas funções. A regra "sem canhões ativos, a mira volta ao leme" saiu do HUD e foi para o `shipSystem`.
+- **HUD de pesca (feito):** `components/FishingHud.tsx` lê `fishing/hudView.ts` (função pura, testada) a cada quadro, pelo hook `useFrameSnapshot` que o HUD do canhão também usa. Os botões da tela chamam `fishing/buttons.ts`. O `FishingSystem` deixou de guardar referências do DOM (`ui`, `bindUI`, `updateHUD`); `inputs.ts` ficou só com o teclado e o mouse livre.
