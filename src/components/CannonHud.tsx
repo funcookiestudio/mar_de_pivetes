@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useFrameSnapshot } from './useFrameSnapshot';
 import { fireCannon, toggleCannonAim } from '../ui/cannonInput';
-import { readCannonHud, sameCannonHud, type CannonHudView, type CannonSideView } from '../ui/cannonHudView';
+import { readCannonHud, sameCannonHud, type CannonSideView } from '../ui/cannonHudView';
 
 const FireButton: React.FC<{ id: string; label: string; side: 1 | -1; view: CannonSideView }> = ({ id, label, side, view }) => (
   <button
@@ -21,18 +22,7 @@ const FireButton: React.FC<{ id: string; label: string; side: 1 | -1; view: Cann
 
 /** HUD de disparo dos canhões. Lê o estado do jogo a cada quadro e só redesenha quando algo muda. */
 export const CannonHud: React.FC = () => {
-  const [view, setView] = useState<CannonHudView | null>(null);
-
-  useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      const next = readCannonHud();
-      setView((prev) => (sameCannonHud(prev, next) ? prev : next));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
+  const view = useFrameSnapshot(readCannonHud, sameCannonHud);
 
   if (!view) return null;
 
