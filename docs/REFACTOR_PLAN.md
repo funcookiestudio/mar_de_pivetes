@@ -10,7 +10,7 @@ ESLint, testes e build verdes.
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
 | 4 | Loop dividido em sistemas, `GameWorld` com reset e ciclo de vida dos serviços (`resetGameServices`) | feito |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | feito |
-| 6 | Divisão do bundle (feito); interface em React: bestiário, HUD do canhão, monitor de FPS, HUD de pesca e profiler `?debug=1` (feitos); menu radial (pendente) | parcial |
+| 6 | Divisão do bundle (feito); interface em React: bestiário, HUD do canhão, monitor de FPS, HUD de pesca e profiler `?debug=1` (feitos); menu radial (em andamento: casca e título feitos) | parcial |
 
 ## Dívida técnica registrada pelo ESLint (avisos)
 
@@ -109,3 +109,6 @@ Uma tela por PR. O que ainda é DOM montado à mão migra para componentes React
 - **Monitor de FPS (F3) (feito):** a coleta saiu do DOM. `debug/perfMetrics.ts` mede, monta o relatório CSV e publica um snapshot (`getPerfSnapshot`/`subscribePerf`), e `components/PerfOverlay.tsx` desenha o botão, o painel e o modal de cópia. O F3 e o redimensionamento agora são ligados e desligados com o componente, e religar a coleta (cena recriada) não duplica nada.
 - **HUD de pesca (feito):** `components/FishingHud.tsx` lê `fishing/hudView.ts` (função pura, testada) a cada quadro, pelo hook `useFrameSnapshot` que o HUD do canhão também usa. Os botões da tela chamam `fishing/buttons.ts`. O `FishingSystem` deixou de guardar referências do DOM (`ui`, `bindUI`, `updateHUD`); `inputs.ts` ficou só com o teclado e o mouse livre.
 - **Profiler `?debug=1` (feito):** `core/debugProfiler.ts` só mede (intercepta rAF, timers e listeners, tempos por sistema, log de 30 s) e publica um snapshot a 1 Hz (`getDebugSnapshot`/`subscribeDebug`); `components/DebugProfilerPanel.tsx` desenha o painel. As chaves e o PixelRatio passam por `setDebugFlag`/`setDebugPixelRatio`, em vez de a interface alterar imports.
+- **Menu radial (em andamento, em fatias):** é a tela mais acoplada (SVG desenhado à mão, ponteiro, joystick, agulha). Cada fatia é uma PR com o mesmo visual, comprovado comparando o HTML do overlay antes e depois (a cena 3D ao fundo é animada, então captura de tela não serve para isso).
+  - **Fatia 1 (feita):** `components/RadialMenuOverlay.tsx` tem a casca (título, roda, centros, descrição, joystick) e `ui/radial/radialStore.ts` guarda aberto/fechado e o título. O overlay fica sempre montado e só muda o `display`, porque o desenho das fatias e a seleção ainda procuram os elementos pelo id.
+  - **Fatia 2 (pendente):** desenhar as fatias em JSX a partir de uma função pura. **Fatia 3 (pendente):** seleção por ponteiro/joystick, centros e agulha.
