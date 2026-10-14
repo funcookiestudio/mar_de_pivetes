@@ -8,7 +8,7 @@ ESLint, testes e build verdes.
 | 1 | ESLint, Prettier, Vitest, CI, README, CONTRIBUTING; remover lixo do repositório | feito |
 | 2 | `strict` e nomes legíveis para os globais | feito (campos internos ainda curtos) |
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
-| 4 | `GameWorld` no lugar dos singletons; loop dividido em sistemas com `update(dt)` | pendente |
+| 4 | Loop dividido em sistemas (feito); `GameWorld` no lugar dos singletons (pendente) | em andamento |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | pendente |
 | 6 | Interface toda em React; divisão do bundle | pendente |
 
@@ -46,3 +46,11 @@ ESLint, testes e build verdes.
 
 O projeto já compilava com `strict`; agora ele está ligado no `tsconfig.json`. Os **campos** dos estados (`d`, `t`, `hd`,
 `pt`, `wr`…) continuam curtos e documentados em comentários; renomeá-los fica para a fase 4, junto com o `GameWorld`.
+
+## Loop em sistemas (fase 4A)
+
+`OceanScene` não contém mais o corpo do quadro. Cada etapa é um `SceneSystem` em `src/ocean/systems/`, executado na ordem
+de `SCENE_SYSTEMS`: `seaClock → wind → helm → ship → camera → lighting → telemetry → entities → sky → lensFlare →
+exposure → terrain → cameraShake`. Um sistema recebe `SceneRuntime` (a própria cena) e `FrameState` (`dt` e o vento do
+quadro). A ordem importa: `wind` publica `vwx/vwz/wang` que `ship` consome; `lighting` roda antes de `telemetry`.
+Para adicionar uma etapa, crie `xxxSystem.ts` e registre no `index.ts`. Renderização e resolução dinâmica seguem na cena.
