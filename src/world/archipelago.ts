@@ -210,8 +210,6 @@ export class ArchipelagoTerrainManager {
         bb[k] = e ? e[2] : 0;
       }
     }
-    // console.log('fillChunk called for chunk', ch.cx, ch.cz);
-    console.log('fillChunk called for chunk', ch.cx, ch.cz);
 
     for (let j = 0; j < CS; j++) {
       for (let i = 0; i < CS; i++) {
@@ -441,7 +439,6 @@ export class ArchipelagoTerrainManager {
    * Aplica a ação da ferramenta selecionada (dig: 50cm, fill: 50cm, boom: 1.5m)
    */
   public applyToolAt(x: number, y: number, z: number, mode = this.toolMode, radius?: number): boolean {
-    console.log('applyToolAt', { x, y, z, mode });
     if (mode === 'none') return false;
     if (mode === 'dig') {
       const r = radius !== undefined ? radius : this.shovelRadius; // 50 cm
@@ -492,7 +489,6 @@ export class ArchipelagoTerrainManager {
     );
     this.raycaster.setFromCamera(this.ndc, camera);
     const hit = this.raycastTerrain(this.raycaster);
-    console.log('actPointer raycast result:', hit ? 'hit' : 'miss', hit ? hit.point : 'none');
     if (!hit) return false;
 
     // Validação de proximidade: máximo 2 metros do player para cavar/aterrar
@@ -522,7 +518,6 @@ export class ArchipelagoTerrainManager {
     this.raycaster.far = maxDistance;
     const hit = this.raycastTerrain(this.raycaster);
     this.raycaster.far = Infinity;
-    console.log('actCenter hit:', !!hit);
     if (!hit) return false;
 
     // Validação de proximidade: máximo 2 metros do player para cavar/aterrar
