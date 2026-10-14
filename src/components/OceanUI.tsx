@@ -5,7 +5,7 @@ import { fishingSystem } from '../world/fishing';
 import { playerEquipment } from '../ship/playerEquipment';
 import { setupRadialMenu, updateRadialOrdersVisibility } from '../ui/radialOrders';
 import { setupCannonMenu } from '../ui/radial/cannonMenu';
-import { bestiaryModal } from '../ui/BestiaryModal';
+import { BestiaryModal } from './BestiaryModal';
 import { ShipStatusPanel } from './ShipStatusPanel';
 import { icSvg } from '../ui/svgIcons';
 import { VirtualAnalogs } from './VirtualAnalogs';
@@ -129,7 +129,6 @@ export const OceanUI: React.FC<OceanUIProps> = ({
     initHudEventListeners();
     fishingSystem.init();
     setupCannonMenu();
-    bestiaryModal.init();
     updateRadialOrdersVisibility();
 
     let disposed = false;
@@ -555,37 +554,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         </div>
       </div>
 
-      {/* Modal do Bestiário Náutico */}
-      <div
-        id="bestiary-modal"
-        style={{ display: 'none' }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) bestiaryModal.close();
-        }}
-      >
-        <div className="pn" id="bp">
-          <div className="hd">
-            <div dangerouslySetInnerHTML={{ __html: icSvg('book', 34) }} />
-            <div>
-              <h1>BESTIÁRIO NÁUTICO</h1>
-              <small>15 espécies catalogadas nas águas</small>
-            </div>
-            <div
-              className="pn ab"
-              onClick={() => bestiaryModal.close()}
-              style={{ width: '42px', height: '42px', cursor: 'pointer' }}
-              title="Fechar (Esc)"
-              dangerouslySetInnerHTML={{ __html: icSvg('x', 22) }}
-            />
-          </div>
-
-          <div
-            id="bestiary-list"
-          >
-            {/* Cards preenchidos dinamicamente por BestiaryModal.render() */}
-          </div>
-        </div>
-      </div>
+      <BestiaryModal />
     </>
   );
 };

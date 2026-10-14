@@ -10,7 +10,7 @@ ESLint, testes e build verdes.
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
 | 4 | Loop dividido em sistemas, `GameWorld` com reset e ciclo de vida dos serviços (`resetGameServices`) | feito |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | feito |
-| 6 | Divisão do bundle (feito); interface toda em React (pendente) | parcial |
+| 6 | Divisão do bundle (feito); interface em React: bestiário (feito); menu radial, HUD do canhão, HUD de pesca e profiler (pendentes) | parcial |
 
 ## Dívida técnica registrada pelo ESLint (avisos)
 
@@ -99,3 +99,9 @@ arquivos próprios (`vendor-three`, `vendor-react`) que não mudam a cada atuali
 e abas) virou um arquivo sob demanda, baixado em segundo plano (com prazo de 3 s, porque o jogo quase não deixa o navegador
 ocioso) e montado fechado quando chega. `motion` e `lucide-react` estavam no `package.json` sem nenhum uso e foram
 removidos. Tetos de tamanho por arquivo no CI (`scripts/checkBundleSize.mjs`).
+
+## Interface em React (fase 6b)
+
+Uma tela por PR. O que ainda é DOM montado à mão migra para componentes React, sem mudar o visual.
+
+- **Bestiário (feito):** `components/BestiaryModal.tsx`, com o estado aberto/fechado em `ui/bestiaryStore.ts`. O menu radial, que não é React, abre pelo `bestiaryStore.open()`. Fechado, o componente não renderiza nada; Esc e o X fecham.
