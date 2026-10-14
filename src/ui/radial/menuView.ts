@@ -2,6 +2,7 @@ import { cameraState, GAME } from '../../core/state';
 import { canvasEl } from '../../core/renderer';
 import { radial } from './state';
 import { bestiaryStore } from '../bestiaryStore';
+import { setRadialOpen, setRadialTitle } from './radialStore';
 import { OL, TAU, getSubTabs } from './geometry';
 import { IC, K } from './icons';
 import { MENUS } from './menus';
@@ -36,11 +37,8 @@ export function openRadialMenu(menuKey = 'main') {
   if (document.pointerLockElement) {
     try { document.exitPointerLock(); } catch (_) {}
   }
-  const overlay = document.getElementById('radial-orders-overlay');
-  if (overlay) {
-    overlay.style.display = 'flex';
-    renderRadialMenu();
-  }
+  setRadialOpen(true);
+  renderRadialMenu();
 }
 
 export function closeRadialMenu() {
@@ -55,11 +53,8 @@ export function closeRadialMenu() {
   radial.rjoy.dx = 0;
   radial.rjoy.dy = 0;
   hideRightJoycon();
-  const overlay = document.getElementById('radial-orders-overlay');
-  if (overlay) {
-    overlay.style.display = 'none';
-  }
-  
+  setRadialOpen(false);
+
   if (bestiaryStore.isOpen()) return;
 
   if (cameraState.fpv && GAME.state === 'PLAY') {
@@ -87,11 +82,8 @@ export function updateRadialOrdersVisibility() {
 
 export function renderRadialMenu() {
   const menu = MENUS[radial.activeMenu] || MENUS.main;
-  const titleEl = document.getElementById('radial-title');
-  if (titleEl) {
-    const rawTitle = typeof menu.title === 'function' ? menu.title() : menu.title;
-    titleEl.textContent = rawTitle.replace(/[^\w\sÀ-ÿ\(\)\/\:\-\,\.]/g, '').trim();
-  }
+  const rawTitle = typeof menu.title === 'function' ? menu.title() : menu.title;
+  setRadialTitle(rawTitle.replace(/[^\w\sÀ-ÿ\(\)\/\:\-\,\.]/g, '').trim());
 
   const slicesGroup = document.getElementById('gta-slices-group');
   if (!slicesGroup) return;
