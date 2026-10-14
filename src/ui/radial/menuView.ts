@@ -1,6 +1,7 @@
 import { cameraState, GAME } from '../../core/state';
 import { canvasEl } from '../../core/renderer';
 import { radial } from './state';
+import { bestiaryStore } from '../bestiaryStore';
 import { OL, TAU, getSubTabs } from './geometry';
 import { IC, K } from './icons';
 import { MENUS } from './menus';
@@ -59,8 +60,7 @@ export function closeRadialMenu() {
     overlay.style.display = 'none';
   }
   
-  const bestiary = document.getElementById('bestiary-modal');
-  if (bestiary && bestiary.style.display === 'flex') return;
+  if (bestiaryStore.isOpen()) return;
 
   if (cameraState.fpv && GAME.state === 'PLAY') {
     const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;

@@ -555,14 +555,10 @@ body.fishing-equipped #gb,
   position: fixed;
   inset: 0;
   background: rgba(8, 18, 24, 0.62);
-  display: none;
+  display: grid;
   place-items: center;
   z-index: 50;
   backdrop-filter: blur(4px);
-}
-
-#bestiary-modal.on {
-  display: grid;
 }
 
 #bp {

@@ -2,7 +2,7 @@ import { anchorState, ladderState, cameraState, GAME, interactionState } from '.
 import { setFpv } from '../../player/playerController';
 import { shipModel } from '../../ship/ship';
 import { fishingSystem, RODS, CAP } from '../../world/fishing';
-import { bestiaryModal } from '../BestiaryModal';
+import { bestiaryStore } from '../bestiaryStore';
 import { playerEquipment } from '../../ship/playerEquipment';
 import { Audio } from '../../core/audio';
 import { radial } from './state';
@@ -354,7 +354,7 @@ export const MENUS: Record<string, any> = {
           disabled: false,
           desc: 'Diário de bordo e observação de espécies marinhas',
           action: () => {
-            if (bestiaryModal) bestiaryModal.open();
+            bestiaryStore.open();
             closeRadialMenu();
           }
         },
