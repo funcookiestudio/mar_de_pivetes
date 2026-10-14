@@ -65,6 +65,11 @@ export const WIND = {
   seaAmp: 1
 };
 
+/** `seaAmp` com o vento padrão (speed 8): o mar fica na altura que o jogador escolheu. */
+const NEUTRAL_SEA_AMP = 0.35 + 0.075 * 8;
+/** Máxima rotação do mar por segundo (rad/s), para as ondas não "girarem" de repente. */
+const MAX_SWELL_TURN = 0.04;
+
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
@@ -137,6 +142,21 @@ export function updWind(dt: number, shipX: number, shipZ: number) {
   return { vwx: WIND.vx, vwz: WIND.vz, wang: WIND.ang };
 }
 
+/** Multiplicador da altura de onda pedida pelo jogador: mar mais alto com vento forte, mais baixo na calmaria. */
+export function windSeaFactor(seaAmp = WIND.seaAmp): number {
+  return clamp(seaAmp / NEUTRAL_SEA_AMP, 0.5, 1.6);
+}
+
+/**
+ * Gira a direção do mar rumo à do vento (com vento padrão, ang = 0, o mar fica como está).
+ * Cada onda vem na direção (cos φ, sin φ) em (x, z) e o vento em (sin ang, cos ang): φ = π/2 - ang.
+ */
+export function stepSwellHeading(current: number, dt: number, windAng = WIND.baseAng): number {
+  const diff = wrap(-windAng - current);
+  const maxStep = MAX_SWELL_TURN * dt;
+  return wrap(current + clamp(diff * (1 - Math.exp(-dt / 20)), -maxStep, maxStep));
+}
+
 /** Define o vento (ang = para onde sopra, rad; speed = força). */
 export function setWind(ang: number, speed: number) {
   WIND_CFG.dir = wrap(ang);
@@ -154,7 +174,7 @@ export function idealYardAngle(hd: number, vwx = WIND.vx, vwz = WIND.vz, maxA = 
 
 /** Curva de potência das velas por ângulo do vento verdadeiro (graus; 0 = de proa, 180 = de popa). */
 const SAIL_POWER_CURVE: ReadonlyArray<readonly [number, number]> = [
-  [0, 0], [30, 0], [55, 0.55], [90, 1], [130, 1], [180, 0.75]
+  [0, 0], [30, 0], [55, 0.55], [90, 1], [130, 1], [180, 0.85]
 ];
 
 /**

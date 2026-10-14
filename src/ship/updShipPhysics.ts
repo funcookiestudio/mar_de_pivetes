@@ -51,6 +51,11 @@ const shade = (x: { name: string; d: number }, wx: number, wz: number, yc: numbe
   return k;
 };
 
+/** Banda (rad) por unidade de força lateral do velame (Fz/AT x componente lateral do vento aparente). */
+const HEEL_PER_FORCE = 0.005;
+/** Banda máxima por vento (rad, ~17°). A das ondas soma por cima em shipSystem. */
+const MAX_HEEL = 0.3;
+
 export interface ShipPhysicsResult {
   hb: number;
   hs: number;
@@ -193,8 +198,9 @@ export function updShipPhysics(
   const orbSway = orbVx * ch - orbVz * sh;
 
   const waveDriftDamp = anchorState.set ? 0.05 : anchorState.d > 0.9 ? 0.25 : 1.0;
-  const waveSurgeForce = (waveSurgeSlope + orbSurge * 0.35) * SEAS.amp * waveDriftDamp;
-  const waveSwayForce = (waveSwaySlope + orbSway * 0.35) * SEAS.amp * waveDriftDamp;
+  // hb/hs/hp/ht e o deslocamento orbital já são proporcionais à amplitude: não multiplicar por SEAS.amp de novo
+  const waveSurgeForce = (waveSurgeSlope + orbSurge * 0.35) * waveDriftDamp;
+  const waveSwayForce = (waveSwaySlope + orbSway * 0.35) * waveDriftDamp;
 
   shipState.surge += (waveSurgeForce - shipState.surge) * Math.min(1, dt * 5.0);
   shipState.sway += (waveSwayForce - shipState.sway) * Math.min(1, dt * 5.0);
@@ -208,7 +214,7 @@ export function updShipPhysics(
   const ax = wlx - shipState.sw;
   const az = wlz - shipState.v;
 
-  let Fx = 0, Fz = 0, Mh = 0, Ty = 0, AT = 0, lf = 0;
+  let Fx = 0, Fz = 0, Ty = 0, AT = 0, lf = 0;
   for (const x of shipModel.sails) {
     const sp = SP[x.name] || [6, 4, 0];
     const yc = sp[0] - (sp[0] - sp[1]) * x.d;
@@ -278,7 +284,6 @@ export function updShipPhysics(
 
     Fx += Ar * fx;
     Fz += Ar * fz;
-    Mh += Ar * fx * yc;
     Ty += Ar * fx * (sp[2] - 0.3);
     AT += x.ar;
 
@@ -290,7 +295,7 @@ export function updShipPhysics(
   }
   shipState.fl = lf;
 
-  const spl = Math.abs(shipState.heel) > 0.15 ? Math.max(0.1, 1 - (Math.abs(shipState.heel) - 0.15) * 3) : 1;
+  const spl = Math.abs(shipState.heel) > 0.25 ? Math.max(0.1, 1 - (Math.abs(shipState.heel) - 0.25) * 3) : 1;
   const eff = Math.cos(clamp(shipState.heel * 1.6, -1.2, 1.2)) * spl;
 
   // Propulsão calibrada de galeão pirata (6-12 nós em cruzeiro, máx ~13.5 nós com vento favorável)
@@ -312,7 +317,8 @@ export function updShipPhysics(
   // Resistência hidrodinâmica do casco com barreira de ondas proporcional
   const waveDrag = 0.010 * Math.pow(Math.max(0, ar0 - 8.5), 2);
   const hullDrag = (0.012 * ar0 + 0.0022 * (1 + 0.3 * sw) * ar0 * ar0 + waveDrag + furledBrake + 0.005 * Math.abs(helmState.a) * ar0 * ar0) * Math.sign(shipState.v);
-  const waveResist = ((hb - hs) / 10) * 0.12 + 0.002 * SEAS.amp * SEAS.amp * 0.4 * (1 - (sh * Math.sin(wang) + ch * Math.cos(wang))) * ar0 * Math.sign(shipState.v);
+  // A inclinação da onda já empurra o casco via `surge`; aqui fica só o arrasto de mar de proa
+  const waveResist = 0.002 * SEAS.amp * SEAS.amp * 0.4 * (1 - (sh * Math.sin(wang) + ch * Math.cos(wang))) * ar0 * Math.sign(shipState.v);
 
   // Impulso suave apenas quando as velas estão abertas (sem impulso forçado fantasma)
   const baseArcadeThrust = avgHoist > 0.05 ? 0.05 * avgHoist : 0;
@@ -426,14 +432,18 @@ export function updShipPhysics(
 
   // Banda (Adernamento / Heel) e momento restaurador calibrados
   // Impede que o barco deite na água: inclinação suave, proporcional e elegante (~10° a 12° máx)
-  const Hm = (Mh / AT) * 0.000038 * spl - 0.04 * shipState.v * shipState.r;
+  // A banda vem da força lateral do vento aparente sobre o velame, para o lado de sotavento (heel > 0 = sotavento a +X)
+  const apparent = Math.hypot(ax, az) + 0.001;
+  const sideForce = AT > 0.1 ? (Fz / AT) * (ax / apparent) : 0;
+  const heelTarget = clamp(HEEL_PER_FORCE * sideForce, -MAX_HEEL, MAX_HEEL);
+  const Hm = -2.4 * Math.sin(heelTarget) - 0.04 * shipState.v * shipState.r;
   const ph = shipState.heel;
   // Rigidez restauradora de lastro/quilha: puxa o barco de volta para a vertical com firmeza
   const R = 2.4 * Math.sin(ph);
   // Amortecimento viscoso aprimorado para evitar oscilações bruscas
   shipState.hr += ((-Hm - R) - (2.4 + (8 * Math.abs(Hm)) / Math.max(2, Math.hypot(ax, az))) * shipState.hr) * 1.5 * dt;
-  // Trava de segurança: inclinação máxima entre -0.22 e +0.22 rad (~12.6°), nunca deitando lateralmente
-  shipState.heel = clamp(ph + shipState.hr * dt, -0.22, 0.22);
+  // Trava de segurança: inclinação máxima ~20° a 23°, nunca deitando lateralmente
+  shipState.heel = clamp(ph + shipState.hr * dt, -MAX_HEEL - 0.05, MAX_HEEL + 0.05);
 
   return { hb, hs, hp, ht, hw0: hw(0, 0), shipY: shipState.y, ax, az, waveSurge: shipState.surge, waveSway: shipState.sway, ground: gr.contact ? gr : null };
 }

@@ -7,9 +7,9 @@ import { DayNightCycle } from './DayNightCycle';
 import { CameraController } from './CameraController';
 import { shipModel } from '../ship/ship';
 import { archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
-import { shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState, resetGameWorld } from '../core/state';
+import { SEAS, shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState, resetGameWorld } from '../core/state';
 import { CONTROLS } from '../core/controlSettings';
-import { waveHeightAt } from '../world/ocean';
+import { waveHeightAt, setWaveHeading } from '../world/ocean';
 import { setCanvas, worldScene, cam } from '../core/renderer';
 import { setFpv } from '../player/playerController';
 import { fishManager } from '../world/fish';
@@ -113,6 +113,7 @@ export class OceanScene implements SceneRuntime {
 
   constructor(container: HTMLElement, options: OceanSceneOptions = {}) {
     this.container = container;
+    SEAS.userAmp = options.waveHeight ?? 1.0;
     this.onTimeUpdate = options.onTimeUpdate;
     this.onNavUpdate = options.onNavUpdate;
     this.onTerrainUpdate = options.onTerrainUpdate;
@@ -504,7 +505,7 @@ export class OceanScene implements SceneRuntime {
 
   // Métodos de Controle Público
   public setWaveHeight(height: number): void {
-    this.uniforms.uH.value = height;
+    SEAS.userAmp = height;
   }
 
   public setChoppiness(choppiness: number): void {
@@ -681,6 +682,7 @@ export class OceanScene implements SceneRuntime {
     // Desalocar geometrias e materiais
     // Devolve o estado da partida ao inicial para a próxima cena não herdar posição, vida ou teclas
     resetGameWorld();
+    setWaveHeading(0);
 
     this.oceanMesh.geometry.dispose();
     (this.oceanMesh.material as THREE.Material).dispose();

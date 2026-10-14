@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WIND_CFG, idealYardAngle, pointOfSail, sailPowerFactor, setWind } from '../src/world/wind';
+import { WIND_CFG, idealYardAngle, pointOfSail, sailPowerFactor, setWind, stepSwellHeading, windSeaFactor } from '../src/world/wind';
 
 const deg = (d: number) => (d * Math.PI) / 180;
 
@@ -71,6 +71,26 @@ describe('world/wind', () => {
         expect(f).toBeGreaterThanOrEqual(0);
         expect(f).toBeLessThanOrEqual(1);
       }
+    });
+  });
+
+  describe('mar acompanhando o vento', () => {
+    it('windSeaFactor é neutro com o vento padrão, cresce com vento forte e fica limitado', () => {
+      expect(windSeaFactor(0.35 + 0.075 * 8)).toBeCloseTo(1, 10);
+      expect(windSeaFactor(1.5)).toBeGreaterThan(1);
+      expect(windSeaFactor(0.25)).toBeLessThan(1);
+      expect(windSeaFactor(100)).toBe(1.6);
+      expect(windSeaFactor(0)).toBe(0.5);
+    });
+
+    it('stepSwellHeading não muda com vento padrão e gira devagar rumo ao vento', () => {
+      expect(stepSwellHeading(0, 1, 0)).toBe(0);
+      const one = stepSwellHeading(0, 1, Math.PI / 2);
+      expect(one).toBeLessThan(0); // gira no sentido de -ang
+      expect(Math.abs(one)).toBeLessThanOrEqual(0.04 + 1e-9);
+      let h = 0;
+      for (let i = 0; i < 600; i++) h = stepSwellHeading(h, 0.5, Math.PI / 2);
+      expect(h).toBeCloseTo(-Math.PI / 2, 1);
     });
   });
 });

@@ -124,5 +124,32 @@ describe('ship/updShipPhysics (caracterização)', () => {
       expect(at144 / at60).toBeGreaterThan(0.85);
       expect(at144 / at60).toBeLessThan(1.15);
     });
+
+    it('com vento pelo través o navio inclina para sotavento (~10°), simetricamente nos dois bordos', () => {
+      const heelAt = (hd: number) => {
+        resetShip();
+        vi.spyOn(archipelagoTerrain, 'getHeight').mockReturnValue(-50);
+        SEAS.amp = 0;
+        shipState.hd = hd;
+        for (let i = 0; i < 25 / DT; i++) {
+          SEAS.wt += DT;
+          const ch = Math.cos(hd);
+          const sh = Math.sin(hd);
+          const a = Math.max(-1.2, Math.min(1.2, Math.atan2(WIND.vx * ch - WIND.vz * sh, WIND.vx * sh + WIND.vz * ch)));
+          for (const g of shipModel.rigs) g.t = a;
+          updShipPhysics(DT, 0.4, 1, WIND.ang, WIND.vx, WIND.vz);
+          shipState.hd = hd;
+          shipState.r = 0;
+        }
+        vi.restoreAllMocks();
+        return shipState.heel;
+      };
+      // hd = -π/2: o vento (para +Z) chega por +X do navio, então a banda é positiva (sotavento a +X)
+      const star = heelAt(-Math.PI / 2);
+      const port = heelAt(Math.PI / 2);
+      expect(star).toBeGreaterThan(0.1);
+      expect(star).toBeLessThan(0.3);
+      expect(port).toBeCloseTo(-star, 1);
+    });
   });
 });
