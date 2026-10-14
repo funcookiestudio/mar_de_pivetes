@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { sc } from '../core/renderer';
-import { H } from './ocean';
+import { worldScene } from '../core/renderer';
+import { waveHeightAt } from './ocean';
 
 const T = THREE;
 
@@ -48,14 +48,14 @@ const splashMat = new T.MeshStandardMaterial({
 
 const fxContainer = new T.Group();
 fxContainer.name = 'ocean_weather_fx';
-sc.add(fxContainer);
+worldScene.add(fxContainer);
 
 /**
  * Cria ondulação concêntrica de choque/queda na água
  */
 export function spawnRipple(x: number, z: number, scale = 1.0, duration = 1.5): void {
   const mesh = new T.Mesh(rippleGeo, rippleMat.clone());
-  mesh.position.set(x, H(x, z) + 0.04, z);
+  mesh.position.set(x, waveHeightAt(x, z) + 0.04, z);
   mesh.scale.setScalar(scale * 0.5);
   fxContainer.add(mesh);
 
@@ -74,7 +74,7 @@ export function spawnRipple(x: number, z: number, scale = 1.0, duration = 1.5): 
  * Cria partículas de respingo balístico
  */
 export function spawnSplash(x: number, z: number, count = 12, force = 1.0): void {
-  const baseY = H(x, z) + 0.05;
+  const baseY = waveHeightAt(x, z) + 0.05;
   const num = Math.min(count, 20);
 
   for (let i = 0; i < num; i++) {
@@ -123,7 +123,7 @@ export function updateWeatherFx(dt: number): void {
       const curScale = r.initialScale + (r.maxScale - r.initialScale) * progress;
       r.mesh.scale.set(curScale, 1, curScale);
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1.0 - progress);
-      r.mesh.position.y = H(r.x, r.z) + 0.03;
+      r.mesh.position.y = waveHeightAt(r.x, r.z) + 0.03;
     }
   }
 
@@ -137,7 +137,7 @@ export function updateWeatherFx(dt: number): void {
     s.mesh.position.z += s.vz * dt;
 
     const progress = s.age / s.maxAge;
-    const waterY = H(s.mesh.position.x, s.mesh.position.z);
+    const waterY = waveHeightAt(s.mesh.position.x, s.mesh.position.z);
 
     if (progress >= 1.0 || (s.mesh.position.y <= waterY && s.vy < 0)) {
       fxContainer.remove(s.mesh);

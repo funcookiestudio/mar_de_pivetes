@@ -6,7 +6,7 @@ ESLint, testes e build verdes.
 | Fase | Entrega | Estado |
 | ---- | ------- | ------ |
 | 1 | ESLint, Prettier, Vitest, CI, README, CONTRIBUTING; remover lixo do repositório | feito |
-| 2 | `strict` por pasta e nomes legíveis para os globais (`ST`, `WI`, `PL`, `SH`…) | pendente |
+| 2 | `strict` e nomes legíveis para os globais | feito (campos internos ainda curtos) |
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
 | 4 | `GameWorld` no lugar dos singletons; loop dividido em sistemas com `update(dt)` | pendente |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | pendente |
@@ -31,3 +31,18 @@ ESLint, testes e build verdes.
 - São testes de **caracterização**: fixam o comportamento atual para que as fases 4 e 5 provem que não o alteraram.
 - `updShipPhysics` e `resolveStickSelection` ainda são testados pelos singletons globais e pelo módulo inteiro
   (`radialOrders` importa DOM). Na fase 4/5, extrair a lógica pura para módulos próprios e testar sem happy-dom.
+
+## Nomes dos globais (fase 2)
+
+| Antes | Depois | Antes | Depois |
+| ----- | ------ | ----- | ------ |
+| `ST` | `shipState` | `INT` | `interactionState` |
+| `WI` | `windState` | `REF` | `originRef` |
+| `HM` | `helmState` | `SH` | `shipModel` |
+| `AN` | `anchorState` | `H()` | `waveHeightAt()` |
+| `LD` | `ladderState` | `sc` | `worldScene` |
+| `PL` | `playerState` | `cv` | `canvasEl` |
+| `fp` | `fpvView` | `CAM` | `cameraState` |
+
+O projeto já compilava com `strict`; agora ele está ligado no `tsconfig.json`. Os **campos** dos estados (`d`, `t`, `hd`,
+`pt`, `wr`…) continuam curtos e documentados em comentários; renomeá-los fica para a fase 4, junto com o `GameWorld`.

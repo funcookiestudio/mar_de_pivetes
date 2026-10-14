@@ -3,7 +3,7 @@ import { CannonRig } from '../../combat/cannon/rig';
 import { createGameBallisticsEnv } from '../../combat/cannonEnv';
 import { CANNON_CTRL, SLEW_AZ, SLEW_ELEV } from '../../combat/cannon/cannonState';
 import { rigAzimuth } from '../../combat/cannon/cannonAim';
-import { SH } from '../ship';
+import { shipModel } from '../ship';
 
 export const CANNON_SLOTS = [
   { side: 1, z: 0.3 },
@@ -19,8 +19,8 @@ export interface ShipCannonEntry {
 }
 
 export function getGunwaleSlotPos(side: number, z: number): { x: number; y: number; z: number } {
-  const s = SH.walk.rY(z);
-  const w = SH.walk.edge(z, s);
+  const s = shipModel.walk.rY(z);
+  const w = shipModel.walk.edge(z, s);
   return {
     x: side * (w - 0.02),
     y: s + 0.03,

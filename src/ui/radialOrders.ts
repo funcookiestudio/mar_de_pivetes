@@ -1,7 +1,7 @@
-import { AN, LD, CAM, GAME, INT } from '../core/state';
+import { anchorState, ladderState, cameraState, GAME, interactionState } from '../core/state';
 import { setFpv } from '../player/playerController';
-import { SH } from '../ship/ship';
-import { cv } from '../core/renderer';
+import { shipModel } from '../ship/ship';
+import { canvasEl } from '../core/renderer';
 import { fishingSystem, RODS, CAP } from '../world/fishing';
 import { bestiaryModal } from './BestiaryModal';
 import { playerEquipment } from '../ship/playerEquipment';
@@ -665,8 +665,8 @@ export function showOrderToast(msg: string) {
 }
 
 export function setSailHoist(group: string, hoistVal: number) {
-  if (!SH || !SH.sails) return;
-  SH.sails.forEach(so => {
+  if (!shipModel || !shipModel.sails) return;
+  shipModel.sails.forEach(so => {
     if (group === 'all') {
       so.t = hoistVal;
     } else if (group === 'front' && so.name === 'Bujarrona') {
@@ -686,8 +686,8 @@ export function setSailHoist(group: string, hoistVal: number) {
 }
 
 export function setRigRotation(group: string, dir: string) {
-  if (!SH || !SH.rigs) return;
-  SH.rigs.forEach(g => {
+  if (!shipModel || !shipModel.rigs) return;
+  shipModel.rigs.forEach(g => {
     let targetAngle = 0;
     if (dir === 'port') targetAngle = -g.lim;
     else if (dir === 'starboard') targetAngle = g.lim;
@@ -729,10 +729,10 @@ const MENUS: Record<string, any> = {
         icon: 'anchor',
         desc: 'Baixar ou içar a âncora do galeão',
         action: () => {
-          AN.t = AN.t > 0.5 ? 0 : 1;
-          if (AN.t > 0.5) Audio.play('anchor_drop');
+          anchorState.t = anchorState.t > 0.5 ? 0 : 1;
+          if (anchorState.t > 0.5) Audio.play('anchor_drop');
           else Audio.play('anchor_raise');
-          showOrderToast('Capitão ordenou: ' + (AN.t > 0.5 ? 'Baixar Âncora!' : 'Subir Âncora!'));
+          showOrderToast('Capitão ordenou: ' + (anchorState.t > 0.5 ? 'Baixar Âncora!' : 'Subir Âncora!'));
           closeRadialMenu();
         }
       },
@@ -772,10 +772,10 @@ const MENUS: Record<string, any> = {
         icon: 'lantern',
         desc: 'Liga ou apaga todas as lanternas do navio simultaneamente',
         action: () => {
-          if (SH && SH.lanterns) {
-            const anyOn = SH.lanterns.some((l: any) => l.on);
+          if (shipModel && shipModel.lanterns) {
+            const anyOn = shipModel.lanterns.some((l: any) => l.on);
             const targetOn = !anyOn;
-            SH.lanterns.forEach((l: any) => {
+            shipModel.lanterns.forEach((l: any) => {
               l.on = targetOn;
               if (l.light) l.light.intensity = targetOn ? 1.6 : 0;
               if (l.mat) l.mat.emissiveIntensity = targetOn ? 0.9 : 0.05;
@@ -821,7 +821,7 @@ const MENUS: Record<string, any> = {
         icon: 'gear',
         desc: 'Repara 10% do casco (custa 5 de madeira, requer âncora)',
         action: () => {
-          if (AN.t <= 0.5) {
+          if (anchorState.t <= 0.5) {
             showOrderToast('Capitão: Preciso fundear para reparar!');
             return;
           }
@@ -861,7 +861,7 @@ const MENUS: Record<string, any> = {
         icon: 'ancd',
         desc: 'Solta a âncora até o fundo do oceano',
         action: () => {
-          AN.t = 1;
+          anchorState.t = 1;
           Audio.play('anchor_drop');
           showOrderToast('Capitão ordenou: Baixar Âncora!');
           closeRadialMenu();
@@ -873,7 +873,7 @@ const MENUS: Record<string, any> = {
         icon: 'ancu',
         desc: 'Recolhe a âncora para navegar',
         action: () => {
-          AN.t = 0;
+          anchorState.t = 0;
           Audio.play('anchor_raise');
           showOrderToast('Capitão ordenou: Subir Âncora!');
           closeRadialMenu();
@@ -891,7 +891,7 @@ const MENUS: Record<string, any> = {
         icon: 'ancd',
         desc: 'Baixa as escadas laterais',
         action: () => {
-          LD.t = 1;
+          ladderState.t = 1;
           showOrderToast('Capitão ordenou: Baixar Escadas!');
           closeRadialMenu();
         }
@@ -902,7 +902,7 @@ const MENUS: Record<string, any> = {
         icon: 'ancu',
         desc: 'Recolhe as escadas laterais',
         action: () => {
-          LD.t = 0;
+          ladderState.t = 0;
           showOrderToast('Capitão ordenou: Subir Escadas!');
           closeRadialMenu();
         }
@@ -992,8 +992,8 @@ const MENUS: Record<string, any> = {
         icon: 'eye',
         desc: 'Câmera livre ao redor do navio',
         action: () => {
-          INT.tFree = !INT.tFree;
-          showOrderToast('Capitão: ' + (INT.tFree ? 'Olhar livre ativado' : 'Olhar livre desativado'));
+          interactionState.tFree = !interactionState.tFree;
+          showOrderToast('Capitão: ' + (interactionState.tFree ? 'Olhar livre ativado' : 'Olhar livre desativado'));
           closeRadialMenu();
         }
       },
@@ -1014,10 +1014,10 @@ const MENUS: Record<string, any> = {
         icon: 'lantern',
         desc: 'Liga ou apaga as lanternas do navio simultaneamente',
         action: () => {
-          if (SH && SH.lanterns) {
-            const anyOn = SH.lanterns.some((l: any) => l.on);
+          if (shipModel && shipModel.lanterns) {
+            const anyOn = shipModel.lanterns.some((l: any) => l.on);
             const targetOn = !anyOn;
-            SH.lanterns.forEach((l: any) => {
+            shipModel.lanterns.forEach((l: any) => {
               l.on = targetOn;
               if (l.light) l.light.intensity = targetOn ? 1.6 : 0;
               if (l.mat) l.mat.emissiveIntensity = targetOn ? 0.9 : 0.05;
@@ -1032,7 +1032,7 @@ const MENUS: Record<string, any> = {
   inventory: {
     title: 'INVENTÁRIO DO EXPLORADOR',
     get items() {
-      const off = !CAM.fpv;
+      const off = !cameraState.fpv;
       return [
         {
           id: 'backpack',
@@ -1228,17 +1228,17 @@ const MENUS: Record<string, any> = {
         {
           id: 'cam_toggle',
           get label() {
-            return CAM.fpv ? 'Visão Orbital' : 'Primeira Pessoa';
+            return cameraState.fpv ? 'Visão Orbital' : 'Primeira Pessoa';
           },
           get icon() {
-            return CAM.fpv ? 'cam' : 'eye';
+            return cameraState.fpv ? 'cam' : 'eye';
           },
           get desc() {
-            return CAM.fpv ? 'Alterna para a visão orbital (terceira pessoa)' : 'Entra na visão em primeira pessoa (FPV)';
+            return cameraState.fpv ? 'Alterna para a visão orbital (terceira pessoa)' : 'Entra na visão em primeira pessoa (FPV)';
           },
           action: () => {
-            setFpv(!CAM.fpv);
-            showOrderToast(CAM.fpv ? 'Primeira Pessoa (FPV)' : 'Visão Orbital');
+            setFpv(!cameraState.fpv);
+            showOrderToast(cameraState.fpv ? 'Primeira Pessoa (FPV)' : 'Visão Orbital');
             closeRadialMenu();
           }
         }
@@ -1354,10 +1354,10 @@ export function closeRadialMenu() {
   const bestiary = document.getElementById('bestiary-modal');
   if (bestiary && bestiary.style.display === 'flex') return;
 
-  if (CAM.fpv && GAME.state === 'PLAY') {
+  if (cameraState.fpv && GAME.state === 'PLAY') {
     const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
-    if (!isTouch && cv) {
-      try { cv.requestPointerLock(); } catch (_) {}
+    if (!isTouch && canvasEl) {
+      try { canvasEl.requestPointerLock(); } catch (_) {}
     }
   }
 }
@@ -1732,7 +1732,7 @@ function executeItem(item: any, subIndex = -1) {
   }
 
   if (item.subType === 'rod_select' || item.id === 'fishing_rod') {
-    if (!CAM.fpv) {
+    if (!cameraState.fpv) {
       showOrderToast('🎣 Vara de pesca desativada na Câmera Livre (mude para FPV com V)');
       closeRadialMenu();
       return;
@@ -1773,7 +1773,7 @@ function executeItem(item: any, subIndex = -1) {
   }
 
   if (item.subType === 'lantern_equip' || item.id === 'lantern') {
-    if (!CAM.fpv) {
+    if (!cameraState.fpv) {
       showOrderToast('💡 Lanterna desativada na Câmera Livre (mude para FPV com V)');
       closeRadialMenu();
       return;

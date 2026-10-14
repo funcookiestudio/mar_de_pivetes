@@ -29,7 +29,7 @@ const waveCache: WaveCache[] = DEFAULT_WAVE_PARAMS.map(({ angle, length, amplitu
  * Calcula a altura da água H(x, z) no mundo no instante atual de SEAS.wt.
  * Avalia analiticamente a mesma soma de ondas de Gerstner calculada na GPU pelo wavesShader.
  */
-export function H(x: number, z: number, t: number = SEAS.wt): number {
+export function waveHeightAt(x: number, z: number, t: number = SEAS.wt): number {
   const ampScale = SEAS.amp * shoalFactor(x, z);
   let height = 0;
 

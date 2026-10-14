@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { sc } from '../core/renderer';
-import { H } from './ocean';
+import { worldScene } from '../core/renderer';
+import { waveHeightAt } from './ocean';
 import { spawnRipple } from './weather';
 import { sampleWind, WIND, WindSample } from './wind';
 
@@ -25,14 +25,14 @@ const mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, op
 const lines = new THREE.LineSegments(geo, mat);
 lines.frustumCulled = false;
 lines.name = 'wind_streaks';
-sc.add(lines);
+worldScene.add(lines);
 
 function respawn(i: number, cx: number, cz: number) {
   const a = Math.random() * Math.PI * 2;
   const d = Math.sqrt(Math.random()) * R;
   px[i] = cx + Math.cos(a) * d;
   pz[i] = cz + Math.sin(a) * d;
-  py[i] = H(px[i], pz[i]) + 1 + Math.random() * 9;
+  py[i] = waveHeightAt(px[i], pz[i]) + 1 + Math.random() * 9;
   life[i] = 0;
   maxLife[i] = 2 + Math.random() * 3;
 }

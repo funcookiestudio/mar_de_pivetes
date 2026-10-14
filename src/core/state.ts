@@ -12,7 +12,7 @@ export const SEAS = {
 /**
  * Estado dinâmico de navegação e cinemática do navio (Ship State)
  */
-export const ST = {
+export const shipState = {
   px: 0,       // Posição no mundo X (metros)
   pz: 0,       // Posição no mundo Z (metros)
   v: 0,        // Velocidade à vante (nós / m/s)
@@ -37,7 +37,7 @@ export const ST = {
 /**
  * Estado dinâmico do vento (Wind)
  */
-export const WI = {
+export const windState = {
   s: 6.5,      // Velocidade do vento em m/s (ou nós base)
   d: 0.4,      // Direção do vento no mundo (radianos)
   vx: 0,       // Componente X do vento no mundo
@@ -45,13 +45,13 @@ export const WI = {
 };
 
 // Inicializa componentes do vetor de vento
-WI.vx = WI.s * Math.sin(WI.d);
-WI.vz = WI.s * Math.cos(WI.d);
+windState.vx = windState.s * Math.sin(windState.d);
+windState.vz = windState.s * Math.cos(windState.d);
 
 /**
  * Estado do leme e timão (Helm)
  */
-export const HM = {
+export const helmState = {
   a: 0,        // Ângulo atual do leme (radianos / -1 a +1 normalizado)
   t: 0         // Ângulo alvo requisitado pelo timoneiro (-1 a +1)
 };
@@ -59,7 +59,7 @@ export const HM = {
 /**
  * Estado da âncora (Anchor)
  */
-export const AN = {
+export const anchorState = {
   d: 0,        // Extensão lançada da âncora (0 = recolhida, 1 = fundo)
   t: 0,        // Alvo (0 = recolher, 1 = lançar)
   set: 0,      // Fundeada com firmeza (1 = cravada no fundo)
@@ -73,7 +73,7 @@ export const AN = {
 /**
  * Estado da escada (Ladder)
  */
-export const LD = {
+export const ladderState = {
   d: 0,        // Extensão lançada da escada (0 = recolhida, 1 = baixada)
   t: 0         // Alvo (0 = recolher, 1 = baixar)
 };
@@ -81,7 +81,7 @@ export const LD = {
 /**
  * Estado do jogador (Player)
  */
-export const PL = {
+export const playerState = {
   m: 'ship' as 'ship' | 'swim' | 'climb', // Modo: a bordo, nadando ou escalando
   wx: 0,       // Posição absoluta X no mundo
   wz: 0,       // Posição absoluta Z no mundo
@@ -100,7 +100,7 @@ export const PL = {
 /**
  * Posição e orientação relativa da câmera em 1ª Pessoa (First Person)
  */
-export const fp = {
+export const fpvView = {
   x: 0,
   y: 0.35,
   z: 0.9,
@@ -111,14 +111,14 @@ export const fp = {
 /**
  * Estado do sistema de câmera
  */
-export const CAM = {
+export const cameraState = {
   fpv: false   // true = Primeira pessoa no navio/nado; false = Câmera livre orbital
 };
 
 /**
  * Estado de interação (Interaction)
  */
-export const INT = {
+export const interactionState = {
   near: null as any,
   grab: null as any,
   limHit: false,
@@ -135,7 +135,7 @@ export const INT = {
 /**
  * Referência de origem local de coordenadas
  */
-export const REF = {
+export const originRef = {
   x: 0,
   z: 0
 };

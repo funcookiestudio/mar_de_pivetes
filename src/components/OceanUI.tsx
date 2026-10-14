@@ -11,7 +11,7 @@ import { icSvg } from '../ui/svgIcons';
 import { VirtualAnalogs } from './VirtualAnalogs';
 import { SettingsModal } from './SettingsModal';
 import { WindCompassHUD } from './WindCompassHUD';
-import { keys, INT, GAME } from '../core/state';
+import { keys, interactionState, GAME } from '../core/state';
 
 interface OceanUIProps {
   timeStr: string;
@@ -313,17 +313,17 @@ export const OceanUI: React.FC<OceanUIProps> = ({
           id="btn-jump"
           onPointerDown={(e) => {
             e.stopPropagation();
-            INT.tJump = true;
+            interactionState.tJump = true;
             keys.Space = 1;
           }}
           onPointerUp={(e) => {
             e.stopPropagation();
-            INT.tJump = false;
+            interactionState.tJump = false;
             keys.Space = 0;
           }}
           onPointerCancel={(e) => {
             e.stopPropagation();
-            INT.tJump = false;
+            interactionState.tJump = false;
             keys.Space = 0;
           }}
           className="pn fixed z-40 pointer-events-auto rounded-full flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 bg-[#ffc247] select-none shadow-2xl"

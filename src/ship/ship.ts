@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, D2 } from '../core/math';
-import { HM, AN, LD } from '../core/state';
+import { helmState, anchorState } from '../core/state';
 
 const T = THREE;
 
@@ -73,7 +73,7 @@ export interface LadderObject {
 }
 
 // Navio pirata procedural estilizado low-poly
-export const SH = (() => {
+export const shipModel = (() => {
   const mats: THREE.Material[] = [];
   const ship = new T.Group();
   const inter: InteractionPoint[] = [];
@@ -980,12 +980,12 @@ export const SH = (() => {
 
   /* Escadas de cordas nas laterais (z=2.1) */
   const cz = (z: number) => Math.max(-5.99, Math.min(5.99, z));
-  const LZ = 2.1, LD = { top: L(S, LZ) + 0.05, bot: -1.05, d: 0 };
+  const LZ = 2.1, ladderDims = { top: L(S, LZ) + 0.05, bot: -1.05, d: 0 };
   const ladders: LadderObject[] = [];
 
   for (const s of [1, -1]) {
     const nR = 10, xRail = s * L(W, LZ);
-    box(0.16, 0.1, 0.7, iron, xRail, LD.top - 0.02, LZ);
+    box(0.16, 0.1, 0.7, iron, xRail, ladderDims.top - 0.02, LZ);
     const zOffsets = [LZ - 0.24, LZ + 0.24];
     const ropeSegs = zOffsets.map((zz) => {
       const segs: any[] = [];
@@ -998,8 +998,8 @@ export const SH = (() => {
     const ladderObj: LadderObject = {
       side: s,
       xRail,
-      topY: LD.top,
-      botY: LD.bot,
+      topY: ladderDims.top,
+      botY: ladderDims.bot,
       nR,
       zOffsets,
       ropeSegs,
@@ -1011,7 +1011,7 @@ export const SH = (() => {
       velZ: 0,
       waveX: 0,
       waveZ: 0,
-      unroll: LD.d || 0,
+      unroll: ladderDims.d || 0,
       getPt(t: number, zz: number) {
         const y = this.topY - t * (this.topY - this.botY);
         const inf = t * t;
@@ -1020,7 +1020,7 @@ export const SH = (() => {
         return V(x, y, z);
       },
       upd(dt: number, tt: number, roll: number, pitch: number, svx: number, svz: number, wx: number, wz: number) {
-        const targetUnroll = Math.max(0, Math.min(1, LD.d));
+        const targetUnroll = Math.max(0, Math.min(1, ladderDims.d));
         this.unroll += (targetUnroll - this.unroll) * Math.min(1, dt * 5);
 
         const targetX = this.side * (0.2 + Math.abs(roll) * 0.7) + wx * 0.12 - svx * 0.06;
@@ -1200,16 +1200,16 @@ export const SH = (() => {
     walk,
     inter,
     wh,
-    helm: HM,
+    helm: helmState,
     anc,
     arope,
     cap,
-    lad: LD,
+    lad: ladderDims,
     ladders,
     whg: whm.map((o) => G(o, 'h')),
     lanterns
   };
 })();
 
-export const ship = SH.ship;
-export const fl = SH.fl;
+export const ship = shipModel.ship;
+export const fl = shipModel.fl;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { OceanScene, NavTelemetry, TerrainStats } from './ocean/OceanScene';
 import { OceanUI } from './components/OceanUI';
 import { PerformanceOverlay } from './components/PerformanceOverlay';
-import { CAM, GAME, AN } from './core/state';
+import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
 
@@ -41,7 +41,7 @@ export default function App() {
 
     const repairInterval = setInterval(() => {
       if (GAME.isRepairing) {
-        if (AN.t <= 0.5) {
+        if (anchorState.t <= 0.5) {
           GAME.isRepairing = false;
           showOrderToast('Reparos interrompidos: O navio começou a se mover!');
         } else if (GAME.hp >= 100) {
@@ -166,7 +166,7 @@ export default function App() {
 
   const handleToggleFpv = () => {
     oceanSceneRef.current?.toggleFpv();
-    setIsFpv(CAM.fpv);
+    setIsFpv(cameraState.fpv);
   };
 
   const handleTerrainToolChange = (tool: 'none' | 'dig' | 'fill' | 'boom') => {

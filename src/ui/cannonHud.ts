@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CANNON_CTRL } from '../combat/cannon/cannonState';
-import { GAME, CAM, INT } from '../core/state';
+import { GAME, cameraState, interactionState } from '../core/state';
 
 export interface ShipCannonsController {
   fireSide(side: 1 | -1, shipVel: THREE.Vector3): boolean;
@@ -55,15 +55,15 @@ export function setupCannonHud(
       if (!GAME.canControl || GAME.state !== 'PLAY') return;
 
       if (e.code === 'KeyM') {
-        if (!CAM.fpv && CANNON_CTRL.active) {
+        if (!cameraState.fpv && CANNON_CTRL.active) {
           e.preventDefault();
           e.stopPropagation();
           CANNON_CTRL.aimMode = !CANNON_CTRL.aimMode;
         }
       } else if (e.code === 'KeyZ' || e.code === 'KeyX') {
         const side: 1 | -1 = e.code === 'KeyZ' ? 1 : -1;
-        const held = INT.grab && INT.grab.t === 'cannon' ? INT.grab.side : null;
-        const allowed = CAM.fpv ? held === side : CANNON_CTRL.active && (side === 1 ? CANNON_CTRL.battery !== 'starboard' : CANNON_CTRL.battery !== 'port');
+        const held = interactionState.grab && interactionState.grab.t === 'cannon' ? interactionState.grab.side : null;
+        const allowed = cameraState.fpv ? held === side : CANNON_CTRL.active && (side === 1 ? CANNON_CTRL.battery !== 'starboard' : CANNON_CTRL.battery !== 'port');
         if (!allowed) return;
         e.preventDefault(); e.stopPropagation();
         getCannonsRef?.()?.fireSide(side, getShipVelRef ? getShipVelRef() : new THREE.Vector3());
@@ -101,10 +101,10 @@ export function updateCannonHud(): void {
 
   if (!CANNON_CTRL.active) CANNON_CTRL.aimMode = false;
 
-  const heldSide: 1 | -1 | null = INT.grab && INT.grab.t === 'cannon' ? (INT.grab.side as 1 | -1) : null;
+  const heldSide: 1 | -1 | null = interactionState.grab && interactionState.grab.t === 'cannon' ? (interactionState.grab.side as 1 | -1) : null;
   const playing = GAME.state === 'PLAY' && GAME.canControl;
   let shouldShow: boolean, showPort: boolean, showStar: boolean, showAim: boolean;
-  if (CAM.fpv) {
+  if (cameraState.fpv) {
     shouldShow = playing && heldSide !== null;
     showPort = heldSide === 1; showStar = heldSide === -1; showAim = false;
   } else {

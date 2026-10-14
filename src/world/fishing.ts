@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { clamp, wrapA } from '../core/math';
-import { cam, sc } from '../core/renderer';
-import { WI, ST, CAM, GAME } from '../core/state';
-import { H, getWaveDisplacement } from './ocean';
+import { cam, worldScene } from '../core/renderer';
+import { windState, shipState, cameraState, GAME } from '../core/state';
+import { waveHeightAt, getWaveDisplacement } from './ocean';
 import { spawnSplash, spawnRipple, spawnLineWake } from './weather';
 import { SPC, buildFish, swim } from './fish';
 import { Audio } from '../core/audio';
@@ -226,13 +226,13 @@ export class FishingSystem {
     this.line = new T.Line(this.lg, new T.LineBasicMaterial({ color: 0xe3d2a2, linewidth: 1.5 }));
     this.line.frustumCulled = false;
     this.line.visible = false;
-    sc.add(this.line);
+    worldScene.add(this.line);
 
     this.bob = new T.Group();
     this.bob.name = 'fishing_bobber';
     this.bob.visible = false;
     this.buildBobber();
-    sc.add(this.bob);
+    worldScene.add(this.bob);
   }
 
   public init(): void {
@@ -413,9 +413,9 @@ export class FishingSystem {
       put(this.T);
     }
 
-    const windEffect = WI.s * 0.012;
-    const windDirX = Math.sin(WI.d);
-    const windDirZ = Math.cos(WI.d);
+    const windEffect = windState.s * 0.012;
+    const windDirX = Math.sin(windState.d);
+    const windDirZ = Math.cos(windState.d);
 
     for (let i = 1; i <= this.NL; i++) {
       const u = i / this.NL;
@@ -705,7 +705,7 @@ export class FishingSystem {
   }
 
   public equipRod(k: number): void {
-    if (!CAM.fpv) return;
+    if (!cameraState.fpv) return;
     if (k === this.currentRodIdx && this.equipped) {
       this.unequip();
       return;
@@ -757,7 +757,7 @@ export class FishingSystem {
   }
 
   public toggleFishing(): void {
-    if (!CAM.fpv) {
+    if (!cameraState.fpv) {
       if (this.equipped) this.unequip();
       return;
     }
@@ -798,7 +798,7 @@ export class FishingSystem {
       const onActionDown = (e: Event) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!this.equipped || GAME.state !== 'PLAY' || !CAM.fpv) return;
+        if (!this.equipped || GAME.state !== 'PLAY' || !cameraState.fpv) return;
 
         if (this.state === 'catch') {
           this.collectFish();
@@ -867,7 +867,7 @@ export class FishingSystem {
     }
 
     window.addEventListener('pointerdown', e => {
-      if (!this.equipped || GAME.state !== 'PLAY' || !CAM.fpv) return;
+      if (!this.equipped || GAME.state !== 'PLAY' || !cameraState.fpv) return;
       if (e.pointerType !== 'mouse') return;
       const target = e.target as HTMLElement | null;
       if (target && (target.closest('#fishing-btn-action') || target.closest('.fishing-action-btn') || target.closest('#fishing-sel') || target.closest('#settings-modal') || target.closest('#controls-modal') || target.closest('#radial-orders-overlay') || target.closest('.modal-overlay'))) return;
@@ -891,7 +891,7 @@ export class FishingSystem {
     });
 
     window.addEventListener('keydown', e => {
-      if (GAME.state !== 'PLAY' || !CAM.fpv) return;
+      if (GAME.state !== 'PLAY' || !cameraState.fpv) return;
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
 
       if (e.code === 'KeyF') {
@@ -1395,13 +1395,13 @@ export class FishingSystem {
     if (this.state === 'cast') {
       const u = Math.min(1, this.castTimer / this.castDuration);
       this.bp.lerpVectors(this.from, this.to, u);
-      const targetWaterY = H(this.to.x, this.to.z) - 0.025;
+      const targetWaterY = waveHeightAt(this.to.x, this.to.z) - 0.025;
       this.bp.y = THREE.MathUtils.lerp(this.from.y, targetWaterY, u) + 4 * u * (1 - u) * (1.8 + this.castDist * 0.18);
     } else if (this.state === 'wait' || this.state === 'approach' || this.state === 'bite' || this.state === 'bite_pause' || this.state === 'suspicious' || this.state === 'escape') {
       const disp = getWaveDisplacement(this.to.x, this.to.z);
       const floatX = this.to.x + disp.x * 0.45;
       const floatZ = this.to.z + disp.z * 0.45;
-      let floatY = H(floatX, floatZ) - 0.025; // 50% submergida na linha d'água
+      let floatY = waveHeightAt(floatX, floatZ) - 0.025; // 50% submergida na linha d'água
 
       if (this.state === 'bite') {
         floatY -= 0.16;
@@ -1417,7 +1417,7 @@ export class FishingSystem {
       const disp = getWaveDisplacement(this.fishPos.x, this.fishPos.z);
       const floatX = this.fishPos.x + disp.x * 0.35;
       const floatZ = this.fishPos.z + disp.z * 0.35;
-      const floatY = H(floatX, floatZ) - 0.025 + fishY;
+      const floatY = waveHeightAt(floatX, floatZ) - 0.025 + fishY;
       this.bp.set(floatX, floatY, floatZ);
     } else if (this.state === 'catch') {
       cam.getWorldPosition(this.camWorldPos);
@@ -1458,9 +1458,9 @@ export class FishingSystem {
       const sampleDist = 0.35;
       const bx = this.bp.x;
       const bz = this.bp.z;
-      const h0 = H(bx, bz);
-      const hFwd = H(bx, bz + sampleDist);
-      const hRight = H(bx + sampleDist, bz);
+      const h0 = waveHeightAt(bx, bz);
+      const hFwd = waveHeightAt(bx, bz + sampleDist);
+      const hRight = waveHeightAt(bx + sampleDist, bz);
 
       const targetPitch = Math.atan2(hFwd - h0, sampleDist);
       const targetRoll = -Math.atan2(hRight - h0, sampleDist);
