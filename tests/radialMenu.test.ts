@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { angDiff, getSubTabAngles, hasSubs, resolveStickSelection } from '../src/ui/radialOrders';
+import { angDiff, getSubTabAngles, hasSubs, resolveStickSelection } from '../src/ui/radial/geometry';
 
 const TAU = Math.PI * 2;
 const items = (n: number, withSubs: number[] = []) =>
