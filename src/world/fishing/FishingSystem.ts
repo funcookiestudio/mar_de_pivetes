@@ -4,6 +4,7 @@ import { windState, cameraState, GAME } from '../../core/state';
 import { spawnSplash, spawnRipple } from '../weather';
 import { SPC, buildFish } from '../fish';
 import { Audio } from '../../core/audio';
+import { disposeObject3D } from '../../core/disposeObject';
 import { updateHUD } from './hud';
 import { setupInputs } from './inputs';
 import { T } from './materials';
@@ -17,6 +18,8 @@ export class FishingSystem {
   public equipped = false;
   public currentRodIdx = 0; // Cana crua por padrão
   public rod: THREE.Group | null = null;
+  /** Remove os listeners de entrada ligados por `setupInputs`. */
+  public inputsCleanup: (() => void) | null = null;
   public segs: THREE.Group[] = [];
   public guides: THREE.Mesh[] = [];
   public tip: THREE.Object3D | null = null;
@@ -156,6 +159,7 @@ export class FishingSystem {
     worldScene.add(this.bob);
   }
 
+  /** Liga a interface e os controles. Pode ser chamado de novo: antes remove os listeners anteriores. */
   public init(): void {
     this.bindUI();
     this.setupInputs();
@@ -573,7 +577,27 @@ export class FishingSystem {
   }
 
   public setupInputs(): void {
-    setupInputs(this);
+    this.disposeInputs();
+    this.inputsCleanup = setupInputs(this);
+  }
+
+  public disposeInputs(): void {
+    this.inputsCleanup?.();
+    this.inputsCleanup = null;
+  }
+
+  /** Remove tudo que este sistema pendurou na câmera e na cena e solta seus listeners. */
+  public dispose(): void {
+    this.disposeInputs();
+    this.unequip();
+    if (this.rod) {
+      cam.remove(this.rod);
+      disposeObject3D(this.rod, { materials: false }); // materiais da vara são compartilhados
+      this.rod = null;
+    }
+    worldScene.remove(this.line, this.bob);
+    disposeObject3D(this.line);
+    disposeObject3D(this.bob, { materials: false });
   }
 
   public update(dt: number, t: number): void {
@@ -640,7 +664,21 @@ export class FishingSystem {
 }
 
 
-export const fishingSystem = new FishingSystem();
-if (typeof window !== 'undefined') {
-  (window as any).fishingSystem = fishingSystem;
+/**
+ * Instância atual do sistema de pesca. É uma ligação viva do ES: quem importa `fishingSystem` passa a ver a nova
+ * instância depois de `recreateFishingSystem()`.
+ */
+export let fishingSystem = new FishingSystem();
+exposeForDebug();
+
+/** Descarta a instância atual (listeners, objetos da cena e da câmera) e cria uma nova. */
+export function recreateFishingSystem(): FishingSystem {
+  fishingSystem.dispose();
+  fishingSystem = new FishingSystem();
+  exposeForDebug();
+  return fishingSystem;
+}
+
+function exposeForDebug(): void {
+  if (typeof window !== 'undefined') (window as unknown as { fishingSystem: FishingSystem }).fishingSystem = fishingSystem;
 }
