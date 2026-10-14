@@ -24,7 +24,7 @@ import { FarTerrain } from '../world/terrain';
 import { parseTerrainWorld } from '../world/terrain/worldState';
 import { applyWetSand } from '../world/terrain/wetSand';
 import { buildShipCannons } from '../ship/model/cannons';
-import { setupCannonHud } from '../ui/cannonHud';
+import { setupCannonInput } from '../ui/cannonInput';
 import { AimGuide } from '../combat/cannon/aimGuide';
 import { resetGameServices } from '../core/services';
 import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
@@ -277,7 +277,7 @@ export class OceanScene implements SceneRuntime {
     this.scene.add(shipModel.ship);
     this.shipCannons = buildShipCannons(shipModel.ship, this.scene, shipModel.walk.ob, shipModel.inter);
     this.aimGuide = new AimGuide(this.scene);
-    setupCannonHud(() => this.shipCannons, () => this.shipVel);
+    setupCannonInput(() => this.shipCannons, () => this.shipVel);
 
     // Inicia com as velas abertas (60%) prontas para navegar estilo arcade
     for (const s of shipModel.sails) {
