@@ -7,6 +7,7 @@ import { setupRadialMenu, updateRadialOrdersVisibility } from '../ui/radialOrder
 import { setupCannonMenu } from '../ui/radial/cannonMenu';
 import { BestiaryModal } from './BestiaryModal';
 import { CannonHud } from './CannonHud';
+import { FishingHud } from './FishingHud';
 import { ShipStatusPanel } from './ShipStatusPanel';
 import { icSvg } from '../ui/svgIcons';
 import { VirtualAnalogs } from './VirtualAnalogs';
@@ -412,60 +413,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       )}
 
       {/* HUD de Pesca Low-Poly */}
-      <div id="fishing-hud" style={{ display: 'none' }}>
-        {/* Barra de Arrancada do Peixe */}
-        <div id="fishing-box-lateral" className="pn iron bx" style={{ display: 'none' }}>
-          <small>ARRANCADA DO PEIXE</small>
-          <div id="fishing-pwb" className="bar" style={{ opacity: 0 }}>
-            <u></u>
-            <i id="fishing-pwf" style={{ left: '50%', width: '0%' }}></i>
-          </div>
-        </div>
-
-        {/* Barra de Tensão da Linha */}
-        <div id="fishing-box-tension" className="pn iron bx" style={{ display: 'none' }}>
-          <small>
-            <span>TENSÃO DA LINHA</span>
-            <b id="fishing-tn-val">0%</b>
-          </small>
-          <div id="fishing-tnb" className="bar" style={{ opacity: 0 }}>
-            <i id="fishing-tnf" style={{ width: '0%' }}></i>
-          </div>
-        </div>
-
-        {/* Controles de Ação e Combate */}
-        <div id="fishing-fight-controls">
-          {/* Botão Lateral Esquerdo (Mobile / Touch) */}
-          <button
-            id="fishing-btn-left"
-            className="pn ab cy rb fishing-lateral-btn"
-            aria-label="Resistir para a Esquerda"
-          >
-            <span className="gl">◀</span>
-          </button>
-
-          {/* Botão Lateral Direito (Mobile / Touch) */}
-          <button
-            id="fishing-btn-right"
-            className="pn ab cy rb fishing-lateral-btn"
-            aria-label="Resistir para a Direita"
-          >
-            <span className="gl">▶</span>
-          </button>
-        </div>
-
-        {/* Botão de ação da pesca (lançar / fisgar / recolher / coletar) */}
-        <button
-          id="fishing-btn-action"
-          className="pn ab fishing-action-btn"
-          aria-label="Ação de pesca"
-          title="Lançar / Recolher (Espaço)"
-        >
-          <span id="fishing-btn-icon" className="fishing-btn-icon">🎣</span>
-          <span id="fishing-btn-label">LANÇAR</span>
-          <kbd>Espaço</kbd>
-        </button>
-      </div>
+      <FishingHud />
 
       {/* Toast de Notificação de Ordens */}
       <div
