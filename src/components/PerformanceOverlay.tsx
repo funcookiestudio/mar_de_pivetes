@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
+import { GRAPHICS, saveGraphicsSettings, subscribeGraphicsSettings } from '../core/graphicsSettings';
 import { debugProfiler } from '../core/debugProfiler';
 
 export const PerformanceOverlay: React.FC = () => {
@@ -106,9 +106,7 @@ export const PerformanceOverlay: React.FC = () => {
         </div>
         <button
           onClick={() => {
-            import('../core/graphicsSettings').then(({ saveGraphicsSettings }) => {
-              saveGraphicsSettings({ ...GRAPHICS, showPerfMonitor: false });
-            });
+            saveGraphicsSettings({ ...GRAPHICS, showPerfMonitor: false });
             setShow(false);
           }}
           className="text-white/50 hover:text-white px-1.5 py-0.5 rounded hover:bg-white/10 text-xs transition-colors cursor-pointer"

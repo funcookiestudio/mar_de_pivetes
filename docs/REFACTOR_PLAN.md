@@ -10,7 +10,7 @@ ESLint, testes e build verdes.
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
 | 4 | Loop dividido em sistemas, `GameWorld` com reset e ciclo de vida dos serviços (`resetGameServices`) | feito |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | feito |
-| 6 | Interface toda em React; divisão do bundle | pendente |
+| 6 | Divisão do bundle (feito); interface toda em React (pendente) | parcial |
 
 ## Dívida técnica registrada pelo ESLint (avisos)
 
@@ -90,3 +90,12 @@ O app não usa `StrictMode`. Para verificar o ciclo de vida, monte temporariamen
 (em desenvolvimento ele monta, desmonta e monta de novo): na `main` anterior o `F` nunca equipava a vara e o WebGL
 acusava erro de shader num material já descartado; com `resetGameServices()` funciona. Ligar o `StrictMode` de forma
 permanente é uma decisão à parte.
+
+## Divisão do bundle (fase 6a)
+
+Medido no build: `three` é ~55% do JS e `react-dom` ~17%; o código do jogo é ~25%. Como o jogo precisa de `three` e de
+React para iniciar, o primeiro acesso baixa quase o mesmo total (-3%); o ganho real é de **cache**: bibliotecas em
+arquivos próprios (`vendor-three`, `vendor-react`) que não mudam a cada atualização. O painel de ajustes (`SettingsModal`
+e abas) virou um arquivo sob demanda, baixado em segundo plano (com prazo de 3 s, porque o jogo quase não deixa o navegador
+ocioso) e montado fechado quando chega. `motion` e `lucide-react` estavam no `package.json` sem nenhum uso e foram
+removidos. Tetos de tamanho por arquivo no CI (`scripts/checkBundleSize.mjs`).
