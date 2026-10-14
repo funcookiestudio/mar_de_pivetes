@@ -43,7 +43,7 @@ float islandT(float wx, float wz, out float bestPeak) {
       if (tHash(ix * 3 + 1, iz * 7 + 2) >= chance) continue;
       float px = (float(ix) + ${g(TP.islandJitter)} + span * tHash(ix * 5 + 3, iz * 11 + 4)) * ${g(TP.islandCell)};
       float pz = (float(iz) + ${g(TP.islandJitter)} + span * tHash(ix * 13 + 5, iz * 17 + 6)) * ${g(TP.islandCell)};
-      float radius = ${g(TP.islandRadiusMin)} + ${g(TP.islandRadiusMax - TP.islandRadiusMin)} * tHash(ix * 19 + 7, iz * 23 + 8);
+      float radius = ${g(TP.islandRadiusMin)} + ${g(TP.islandRadiusMax - TP.islandRadiusMin)} * sqrt(tHash(ix * 19 + 7, iz * 23 + 8));
       float ang = 6.2831853 * tHash(ix * 29 + 9, iz * 31 + 10);
       float aspect = ${g(TP.islandAspectMin)} + ${g(1 - TP.islandAspectMin)} * tHash(ix * 37 + 11, iz * 41 + 12);
       float ddx = wx - px;

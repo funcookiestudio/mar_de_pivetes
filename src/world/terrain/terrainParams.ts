@@ -11,10 +11,10 @@ export const TP = {
   // (1 - 2 * jitter) * islandCell uma da outra; raio máximo x distorção da costa deixa canais.
   islandCell: 700.0, islandJitter: 0.32,
   // Aglomerados: a chance de haver ilha na célula varia suavemente (grupos de ilhas e mar vazio)
-  clusterScale: 0.4, clusterGain: 1.7, clusterBias: -0.15, chanceMax: 0.95,
-  islandRadiusMin: 70.0, islandRadiusMax: 140.0, islandAspectMin: 0.55,
+  clusterScale: 0.35, clusterGain: 2.6, clusterBias: -0.55, chanceMax: 1.0,
+  islandRadiusMin: 40.0, islandRadiusMax: 145.0, islandAspectMin: 0.35,
   islandPeakMin: 12.0, islandPeakMax: 42.0,
-  coastFreq: 0.015, coastWobble: 0.5,
+  coastFreq: 0.015, coastWobble: 0.6,
   // Mar: profundidade máxima e quão rápido o fundo desce a partir da praia
   seaDepth: 24.0, seaGradient: 25.0,
   openSea: -10.0

@@ -80,7 +80,8 @@ function islandField(wx: number, wz: number): void {
       const span = 1 - 2 * TP.islandJitter;
       const px = (ix + TP.islandJitter + span * terrainHash(ix * 5 + 3, iz * 11 + 4)) * TP.islandCell;
       const pz = (iz + TP.islandJitter + span * terrainHash(ix * 13 + 5, iz * 17 + 6)) * TP.islandCell;
-      const radius = TP.islandRadiusMin + (TP.islandRadiusMax - TP.islandRadiusMin) * terrainHash(ix * 19 + 7, iz * 23 + 8);
+      const rh = terrainHash(ix * 19 + 7, iz * 23 + 8);
+      const radius = TP.islandRadiusMin + (TP.islandRadiusMax - TP.islandRadiusMin) * Math.sqrt(rh);
       const ang = 6.2831853 * terrainHash(ix * 29 + 9, iz * 31 + 10);
       const aspect = TP.islandAspectMin + (1 - TP.islandAspectMin) * terrainHash(ix * 37 + 11, iz * 41 + 12);
       const dx = wx - px;
