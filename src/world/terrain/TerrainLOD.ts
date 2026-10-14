@@ -131,4 +131,12 @@ export class TerrainLODManager {
   }
 }
 
-export const terrainLOD = new TerrainLODManager();
+/** Instância atual (ligação viva do ES; troca depois de `recreateTerrainLOD()`). */
+export let terrainLOD = new TerrainLODManager();
+
+/** Descarta a instância atual e cria uma nova, sem anéis nem chunks ativos. */
+export function recreateTerrainLOD(): TerrainLODManager {
+  terrainLOD.clear();
+  terrainLOD = new TerrainLODManager();
+  return terrainLOD;
+}

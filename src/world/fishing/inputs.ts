@@ -1,7 +1,10 @@
 import { cameraState, GAME } from '../../core/state';
+import { ListenerBag } from '../../core/listenerBag';
 import type { FishingSystem } from './FishingSystem';
 
-export function setupInputs(sys: FishingSystem): void {
+/** Liga os controles de pesca e devolve uma função que remove todos os listeners. */
+export function setupInputs(sys: FishingSystem): () => void {
+  const bag = new ListenerBag();
   const look = (e: MouseEvent | PointerEvent) => {
     if (document.pointerLockElement) {
       sys.mx = Math.max(-1, Math.min(1, sys.mx + (e.movementX || 0) * 0.005));
@@ -12,7 +15,7 @@ export function setupInputs(sys: FishingSystem): void {
     }
   };
 
-  window.addEventListener('pointermove', look);
+  bag.on(window, 'pointermove', look);
 
   if (sys.ui.btnAction) {
     const onActionDown = (e: Event) => {
@@ -40,10 +43,10 @@ export function setupInputs(sys: FishingSystem): void {
       }
     };
 
-    sys.ui.btnAction.addEventListener('pointerdown', onActionDown);
-    sys.ui.btnAction.addEventListener('pointerup', onActionUp);
-    sys.ui.btnAction.addEventListener('pointercancel', onActionUp);
-    sys.ui.btnAction.addEventListener('pointerleave', onActionUp);
+    bag.on(sys.ui.btnAction, 'pointerdown', onActionDown);
+    bag.on(sys.ui.btnAction, 'pointerup', onActionUp);
+    bag.on(sys.ui.btnAction, 'pointercancel', onActionUp);
+    bag.on(sys.ui.btnAction, 'pointerleave', onActionUp);
   }
 
   if (sys.ui.btnLeft) {
@@ -60,10 +63,10 @@ export function setupInputs(sys: FishingSystem): void {
       sys.btnLeftHold = false;
       if (sys.ui.btnLeft) sys.ui.btnLeft.classList.remove('active');
     };
-    sys.ui.btnLeft.addEventListener('pointerdown', onLeftDown);
-    sys.ui.btnLeft.addEventListener('pointerup', onLeftUp);
-    sys.ui.btnLeft.addEventListener('pointercancel', onLeftUp);
-    sys.ui.btnLeft.addEventListener('pointerleave', onLeftUp);
+    bag.on(sys.ui.btnLeft, 'pointerdown', onLeftDown);
+    bag.on(sys.ui.btnLeft, 'pointerup', onLeftUp);
+    bag.on(sys.ui.btnLeft, 'pointercancel', onLeftUp);
+    bag.on(sys.ui.btnLeft, 'pointerleave', onLeftUp);
   }
 
   if (sys.ui.btnRight) {
@@ -80,13 +83,13 @@ export function setupInputs(sys: FishingSystem): void {
       sys.btnRightHold = false;
       if (sys.ui.btnRight) sys.ui.btnRight.classList.remove('active');
     };
-    sys.ui.btnRight.addEventListener('pointerdown', onRightDown);
-    sys.ui.btnRight.addEventListener('pointerup', onRightUp);
-    sys.ui.btnRight.addEventListener('pointercancel', onRightUp);
-    sys.ui.btnRight.addEventListener('pointerleave', onRightUp);
+    bag.on(sys.ui.btnRight, 'pointerdown', onRightDown);
+    bag.on(sys.ui.btnRight, 'pointerup', onRightUp);
+    bag.on(sys.ui.btnRight, 'pointercancel', onRightUp);
+    bag.on(sys.ui.btnRight, 'pointerleave', onRightUp);
   }
 
-  window.addEventListener('pointerdown', e => {
+  bag.on(window, 'pointerdown', e => {
     if (!sys.equipped || GAME.state !== 'PLAY' || !cameraState.fpv) return;
     if (e.pointerType !== 'mouse') return;
     const target = e.target as HTMLElement | null;
@@ -100,17 +103,17 @@ export function setupInputs(sys: FishingSystem): void {
     sys.hold = sys.pressed = 1;
   });
 
-  window.addEventListener('pointerup', () => {
+  bag.on(window, 'pointerup', () => {
     sys.hold = 0;
   });
-  window.addEventListener('pointercancel', () => {
+  bag.on(window, 'pointercancel', () => {
     sys.hold = 0;
   });
-  window.addEventListener('blur', () => {
+  bag.on(window, 'blur', () => {
     sys.hold = 0;
   });
 
-  window.addEventListener('keydown', e => {
+  bag.on(window, 'keydown', e => {
     if (GAME.state !== 'PLAY' || !cameraState.fpv) return;
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
 
@@ -137,9 +140,11 @@ export function setupInputs(sys: FishingSystem): void {
     }
   });
 
-  window.addEventListener('keyup', e => {
+  bag.on(window, 'keyup', e => {
     if (e.code === 'Space' && sys.equipped) {
       sys.hold = 0;
     }
   });
+
+  return () => bag.dispose();
 }
