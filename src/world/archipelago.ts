@@ -4,6 +4,8 @@ import { Audio } from '../core/audio';
 import { perfCount } from '../debug/perfOverlay';
 import { shadeColor, tmpColor } from './terrain/terrainColor';
 import { TerrainEffects } from './terrain/terrainEffects';
+import type { TerrainToolMode } from './terrain/tools/toolTypes';
+import { centerToolAt, pointerToolAt } from './terrain/tools/pointerTools';
 
 const T = THREE;
 
@@ -56,7 +58,7 @@ export class ArchipelagoTerrainManager {
   private effects = new TerrainEffects();
 
   // Ferramentas ativas de deformação
-  public toolMode: 'none' | 'dig' | 'fill' | 'boom' = 'none';
+  public toolMode: TerrainToolMode = 'none';
   public shovelRadius: number = 0.5; // 50 cm para escavar e aterrar
   public bombRadius: number = 1.5;   // 1.5 m para explosões
   public toolRadius: number = 0.5;
@@ -66,7 +68,6 @@ export class ArchipelagoTerrainManager {
   private baseCacheSeedX = NaN;
   private baseCacheSeedZ = NaN;
   private raycaster = new THREE.Raycaster();
-  private ndc = new THREE.Vector2();
 
   constructor() {
     this.terrainMaterial = new T.MeshLambertMaterial({
@@ -450,63 +451,14 @@ export class ArchipelagoTerrainManager {
     return hits.length > 0 ? hits[0] : null;
   }
 
-  /**
-   * Aplica a ferramenta a partir de coordenadas de tela (clique / toque do ponteiro)
-   * Restrição: escavação e aterro permitidos apenas a até 2 metros do jogador
-   */
+  /** Aplica a ferramenta no ponto clicado/tocado da tela. */
   public actPointer(screenX: number, screenY: number, camera: THREE.Camera, rect: DOMRect): boolean {
-    if (this.toolMode === 'none') return false;
-    this.ndc.set(
-      ((screenX - rect.left) / rect.width) * 2 - 1,
-      -((screenY - rect.top) / rect.height) * 2 + 1
-    );
-    this.raycaster.setFromCamera(this.ndc, camera);
-    const hit = this.raycastTerrain(this.raycaster);
-    if (!hit) return false;
-
-    // Validação de proximidade: máximo 2 metros do player para cavar/aterrar
-    if (this.toolMode === 'dig' || this.toolMode === 'fill') {
-      const pPos = new THREE.Vector3();
-      camera.getWorldPosition(pPos);
-      const horizontalDist = Math.hypot(hit.point.x - pPos.x, hit.point.z - pPos.z);
-      if (horizontalDist > 2.0) {
-        window.dispatchEvent(new CustomEvent('spots-order-toast', {
-          detail: '⚠️ Muito longe! Aproxime-se a menos de 2 metros para ' + (this.toolMode === 'dig' ? 'cavar' : 'aterrar') + '.'
-        }));
-        return false;
-      }
-    }
-
-    return this.applyToolAt(hit.point.x, hit.point.y, hit.point.z);
+    return pointerToolAt(this, this.raycaster, screenX, screenY, camera, rect);
   }
 
-  /**
-   * Aplica a ferramenta para a frente da mira (usado em primeira pessoa FPV)
-   * Restrição: escavação e aterro permitidos apenas a até 2 metros do jogador
-   */
+  /** Aplica a ferramenta à frente da mira (primeira pessoa). */
   public actCenter(camera: THREE.Camera, maxDistance: number = 45): boolean {
-    if (this.toolMode === 'none') return false;
-    this.ndc.set(0, 0);
-    this.raycaster.setFromCamera(this.ndc, camera);
-    this.raycaster.far = maxDistance;
-    const hit = this.raycastTerrain(this.raycaster);
-    this.raycaster.far = Infinity;
-    if (!hit) return false;
-
-    // Validação de proximidade: máximo 2 metros do player para cavar/aterrar
-    if (this.toolMode === 'dig' || this.toolMode === 'fill') {
-      const pPos = new THREE.Vector3();
-      camera.getWorldPosition(pPos);
-      const horizontalDist = Math.hypot(hit.point.x - pPos.x, hit.point.z - pPos.z);
-      if (horizontalDist > 2.0) {
-        window.dispatchEvent(new CustomEvent('spots-order-toast', {
-          detail: '⚠️ Muito longe! Aproxime-se a menos de 2 metros para ' + (this.toolMode === 'dig' ? 'cavar' : 'aterrar') + '.'
-        }));
-        return false;
-      }
-    }
-
-    return this.applyToolAt(hit.point.x, hit.point.y, hit.point.z);
+    return centerToolAt(this, this.raycaster, camera, maxDistance);
   }
 
   public emitDirt(x: number, y: number, z: number, count: number, speed: number): void {
@@ -543,14 +495,19 @@ export class ArchipelagoTerrainManager {
   /**
    * Limpa todo o relevo e reinicia mundo com novas seeds
    */
-  public resetWorld(seedX?: number, seedZ?: number, avoidX?: number, avoidZ?: number): { x: number; z: number } {
+  public resetWorld(
+    seedX?: number,
+    seedZ?: number,
+    avoidX?: number,
+    avoidZ?: number,
+    rng: () => number = Math.random
+  ): { x: number; z: number; seedX: number; seedZ: number } {
     this.clearAll();
     this.edits.clear();
-    setTerrainSeedOffset(
-      seedX !== undefined ? seedX : Math.random() * 1e4,
-      seedZ !== undefined ? seedZ : Math.random() * 1e4
-    );
-    return this.findLand(0, 0, avoidX, avoidZ);
+    const sx = seedX !== undefined ? seedX : rng() * 1e4;
+    const sz = seedZ !== undefined ? seedZ : rng() * 1e4;
+    setTerrainSeedOffset(sx, sz);
+    return { ...this.findLand(0, 0, avoidX, avoidZ), seedX: sx, seedZ: sz };
   }
 
   /** Estado serializável do mundo: seed e edições do jogador (JSON-safe). */
