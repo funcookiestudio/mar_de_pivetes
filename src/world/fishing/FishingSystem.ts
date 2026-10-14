@@ -5,7 +5,6 @@ import { spawnSplash, spawnRipple } from '../weather';
 import { SPC, buildFish } from '../fish';
 import { Audio } from '../../core/audio';
 import { disposeObject3D } from '../../core/disposeObject';
-import { updateHUD } from './hud';
 import { setupInputs } from './inputs';
 import { T } from './materials';
 import { updateReel } from './reelState';
@@ -130,20 +129,8 @@ export class FishingSystem {
 
   public btnLeftHold = false;
   public btnRightHold = false;
-
-  // Cache de referências de UI
-  public ui: Record<string, HTMLElement | null> = {
-    hud: null,
-    pwb: null,
-    pwf: null,
-    tnb: null,
-    tnf: null,
-    btnAction: null,
-    btnLabel: null,
-    btnIcon: null,
-    btnLeft: null,
-    btnRight: null
-  };
+  /** Botão de ação da tela segurado com o dedo ou o mouse (o Espaço não conta). */
+  public btnActionHold = false;
 
   constructor() {
     this.lg.setAttribute('position', new T.BufferAttribute(this.lp, 3));
@@ -159,9 +146,8 @@ export class FishingSystem {
     worldScene.add(this.bob);
   }
 
-  /** Liga a interface e os controles. Pode ser chamado de novo: antes remove os listeners anteriores. */
+  /** Liga os controles. Pode ser chamado de novo: antes remove os listeners anteriores. */
   public init(): void {
-    this.bindUI();
     this.setupInputs();
   }
 
@@ -522,7 +508,6 @@ export class FishingSystem {
     this.line.visible = true;
     this.bob.visible = true;
 
-    if (this.ui.hud) this.ui.hud.style.display = 'flex';
     document.body.classList.add('fishing-equipped');
     const gb = document.getElementById('gb');
     if (gb) gb.classList.remove('on');
@@ -543,12 +528,10 @@ export class FishingSystem {
     this.statusTimer = 0;
     this.btnLeftHold = false;
     this.btnRightHold = false;
+    this.btnActionHold = false;
     this.line.visible = false;
     this.bob.visible = false;
 
-    if (this.ui.btnLeft) this.ui.btnLeft.classList.remove('visible', 'pulse', 'active');
-    if (this.ui.btnRight) this.ui.btnRight.classList.remove('visible', 'pulse', 'active');
-    if (this.ui.hud) this.ui.hud.style.display = 'none';
   }
 
   public toggleFishing(): void {
@@ -561,19 +544,6 @@ export class FishingSystem {
     } else {
       this.equipRod(this.currentRodIdx);
     }
-  }
-
-  public bindUI(): void {
-    this.ui.hud = document.getElementById('fishing-hud');
-    this.ui.pwb = document.getElementById('fishing-pwb');
-    this.ui.pwf = document.getElementById('fishing-pwf');
-    this.ui.tnb = document.getElementById('fishing-tnb');
-    this.ui.tnf = document.getElementById('fishing-tnf');
-    this.ui.btnAction = document.getElementById('fishing-btn-action');
-    this.ui.btnLabel = document.getElementById('fishing-btn-label');
-    this.ui.btnIcon = document.getElementById('fishing-btn-icon');
-    this.ui.btnLeft = document.getElementById('fishing-btn-left');
-    this.ui.btnRight = document.getElementById('fishing-btn-right');
   }
 
   public setupInputs(): void {
@@ -653,13 +623,8 @@ export class FishingSystem {
     updateRodPose(this, c);
 
     this.statusTimer -= dt;
-    this.updateHUD();
 
     this.pressed = 0;
-  }
-
-  public updateHUD(): void {
-    updateHUD(this);
   }
 }
 
