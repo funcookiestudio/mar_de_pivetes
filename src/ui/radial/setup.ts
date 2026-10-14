@@ -1,10 +1,10 @@
 import { GAME } from '../../core/state';
 import { radial } from './state';
 import { registerRadialHelpers, showOrderToast } from './actions';
-import { TAU, getSubTabAngles, hasSubs, resolveStickSelection } from './geometry';
+import { resolveStickSelection } from './geometry';
 import { closeRadialMenu, openRadialMenu, renderRadialMenu } from './menuView';
 import { MENUS } from './menus';
-import { hideRightJoycon, showRightJoycon, updateNeedleVisual, updateRightJoyconKnob } from './needle';
+import { hideRightJoycon, showRightJoycon, updateRightJoyconKnob } from './needle';
 import { executeSelectedRadialAction, updateRadialSelectionByDirection } from './selection';
 
 export function setupRadialMenu(helpers?: any): () => void {
@@ -37,50 +37,6 @@ export function setupRadialMenu(helpers?: any): () => void {
   };
   if (invBtn) invBtn.addEventListener('click', invHandler);
 
-  const hubTop = document.getElementById('radial-hub-top');
-  const hubTopHandler = (e: MouseEvent) => {
-    e.stopPropagation();
-    if (Date.now() - radial.justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
-    if (radial.activeMenu === 'main') {
-      radial.activeMenu = 'submenus';
-      radial.selectedIndex = -1;
-      radial.selectedSubIndex = -1;
-      radial.isSubRingActive = false;
-      radial.selectedCenterActive = false;
-      radial.selectedCenterHalf = null;
-      renderRadialMenu();
-    }
-  };
-  if (hubTop) hubTop.addEventListener('click', hubTopHandler);
-
-  const hubBottom = document.getElementById('radial-hub-bottom');
-  const hubBottomHandler = (e: MouseEvent) => {
-    e.stopPropagation();
-    if (Date.now() - radial.justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
-    closeRadialMenu();
-  };
-  if (hubBottom) hubBottom.addEventListener('click', hubBottomHandler);
-
-  const hubCenter = document.getElementById('radial-hub-center');
-  const hubCenterHandler = (e: MouseEvent) => {
-    e.stopPropagation();
-    if (Date.now() - radial.justExecutedOnRelease < 400 || (e as any).pointerType === 'touch') return;
-    const menu = MENUS[radial.activeMenu] || MENUS.main;
-    if (menu.parent) {
-      radial.activeMenu = menu.parent;
-      radial.selectedIndex = -1;
-      radial.selectedSubIndex = -1;
-      radial.isSubRingActive = false;
-      radial.discardConfirmIdx = -1;
-      radial.selectedCenterActive = false;
-      radial.selectedCenterHalf = null;
-      renderRadialMenu();
-    } else {
-      closeRadialMenu();
-    }
-  };
-  if (hubCenter) hubCenter.addEventListener('click', hubCenterHandler);
-
   const overlay = document.getElementById('radial-orders-overlay');
   const handlePointerAction = (clientX: number, clientY: number) => {
     const wheel = document.getElementById('radial-wheel');
@@ -107,23 +63,6 @@ export function setupRadialMenu(helpers?: any): () => void {
     radial.selectedCenterActive = false;
     radial.selectedCenterHalf = null;
 
-    if (res.index >= 0) {
-      const activeItem = items[res.index];
-      const step = TAU / items.length;
-      if (res.sub >= 0 && hasSubs(activeItem)) {
-        const subAngles = getSubTabAngles(res.index, items.length, activeItem);
-        const subAng = subAngles[res.sub] ?? (res.index * step);
-        const needleDeg = (subAng * 180) / Math.PI;
-        updateNeedleVisual(needleDeg, 167, true);
-      } else {
-        const itemAng = res.index * step;
-        const needleDeg = (itemAng * 180) / Math.PI;
-        updateNeedleVisual(needleDeg, 124, true);
-      }
-    } else {
-      updateNeedleVisual(0, 50, false);
-    }
-
     if (res.index !== radial.selectedIndex || res.sub !== radial.selectedSubIndex) {
       radial.selectedIndex = res.index;
       radial.selectedSubIndex = res.sub;
@@ -142,7 +81,6 @@ export function setupRadialMenu(helpers?: any): () => void {
       radial.isSubRingActive = false;
       radial.selectedCenterActive = false;
       radial.selectedCenterHalf = null;
-      updateNeedleVisual(0, 50, false);
       renderRadialMenu();
     } else {
       handlePointerAction(e.clientX, e.clientY);
@@ -293,9 +231,6 @@ export function setupRadialMenu(helpers?: any): () => void {
   const dispose = () => {
     if (triggerBtn) triggerBtn.removeEventListener('click', triggerHandler);
     if (invBtn) invBtn.removeEventListener('click', invHandler);
-    if (hubTop) hubTop.removeEventListener('click', hubTopHandler);
-    if (hubBottom) hubBottom.removeEventListener('click', hubBottomHandler);
-    if (hubCenter) hubCenter.removeEventListener('click', hubCenterHandler);
     if (overlay) {
       overlay.removeEventListener('pointerdown', pointerDown as EventListener);
       overlay.removeEventListener('pointermove', pointerMove as EventListener);

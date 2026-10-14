@@ -15,10 +15,6 @@ export const radial = {
   selectedCenterHalf: null as 'top' | 'bottom' | null,
   toastTimeout: null as ReturnType<typeof setTimeout> | null,
 
-  currentPointerDeg: 0,
-  isPointerActive: false,
-  currentPointerRadius: 124,
-
   activePointerId: -1,
   justExecutedOnRelease: 0,
   rjoy: { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 },
