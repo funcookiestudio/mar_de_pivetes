@@ -59,3 +59,18 @@ describe('world/terrain/heightField', () => {
     expect(land).toBeGreaterThan(0);
   });
 });
+
+describe('world/terrain/terrainGlsl', () => {
+  it('o GLSL usa os mesmos parâmetros e oitavas que baseH', async () => {
+    const { TERRAIN_GLSL } = await import('../src/world/terrain/terrainGlsl');
+    const { TP } = await import('../src/world/terrain/terrainParams');
+    for (const v of [
+      TP.baseFreq, TP.baseAmp, TP.farStart, TP.farEnd, TP.farFreqCut,
+      TP.lagoonFreq, TP.detailFreq, TP.detailAmp, TP.pitFreq, TP.pitDepth,
+    ]) {
+      expect(TERRAIN_GLSL).toContain(v.toFixed(5));
+    }
+    expect(TERRAIN_GLSL).toContain(`, ${TP.baseOctaves}) - 0.5)`);
+    expect(TERRAIN_GLSL).toContain('k < 5');
+  });
+});

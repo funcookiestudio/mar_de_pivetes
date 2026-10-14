@@ -6,7 +6,6 @@ import { recreatePlayerEquipment } from '../ship/playerEquipment';
 import { recreateArchipelagoTerrain } from '../world/archipelago';
 import { recreateFishManager } from '../world/fish';
 import { recreateFishingSystem } from '../world/fishing';
-import { recreateTerrainLOD } from '../world/terrain/TerrainLOD';
 
 /**
  * Ciclo de vida dos serviços do jogo (navio, terreno, peixes, pesca, equipamento, áudio) e do estado da partida.
@@ -21,7 +20,6 @@ export function resetGameServices(): void {
   recreatePlayerEquipment();
   recreateFishingSystem();
   recreateFishManager();
-  recreateTerrainLOD();
   recreateArchipelagoTerrain();
   recreateShipModel();
   recreateAudio();

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { createPalmTree } from './flora/palmTree';
 import { clamp } from '../core/math';
 import { Audio } from '../core/audio';
 import { perfCount } from '../debug/perfOverlay';
+import { shadeColor, tmpColor } from './terrain/terrainColor';
+import { TerrainEffects } from './terrain/terrainEffects';
 
 const T = THREE;
 
@@ -13,13 +14,8 @@ export const W = CS + 1;            // Vértices por lado (17x17 = 289 vértices
 export const CW = CS * CELL;        // Largura total de um chunk no mundo (32 metros)
 export const VR = 4;                // Raio de varredura em chunks (stream radius)
 export const TARGET_ACTIVE_CHUNKS = 64; // 64 chunks x 512 triângulos = exatamente 32.768 triângulos (idêntico à malha do oceano)
-export const MIN_HEIGHT = -24;      // Profundidade mínima da base
-export const MAX_HEIGHT = 60;       // Altura máxima do relevo
-
-const sstep = (a: number, b: number, x: number): number => {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-};
+export { MIN_HEIGHT, MAX_HEIGHT } from './terrain/terrainBounds';
+import { MIN_HEIGHT, MAX_HEIGHT } from './terrain/terrainBounds';
 
 export {
   baseH,
@@ -29,14 +25,7 @@ export {
   getTerrainSeedOffset,
   setTerrainSeedOffset
 } from './terrain/heightField';
-import {
-  baseH,
-  terrainHash,
-  terrainNoise,
-  terrainFbm,
-  getTerrainSeedOffset,
-  setTerrainSeedOffset
-} from './terrain/heightField';
+import { baseH, getTerrainSeedOffset, setTerrainSeedOffset } from './terrain/heightField';
 
 // Chave global única para vértice inteiro: (i, j)
 export const EK = (i: number, j: number): number => (i + 1e6) * 2e6 + (j + 1e6);
@@ -54,61 +43,6 @@ export interface ChunkData {
   mesh: THREE.Mesh;
 }
 
-// Paleta de cores do relevo low-poly
-const C = {
-  sand: new T.Color('#e2cf8e'),
-  deep: new T.Color('#5f8683'),
-  grass: new T.Color('#4f9a40'),
-  grass2: new T.Color('#86b64e'),
-  rock: new T.Color('#8b9099'),
-  peak: new T.Color('#c9ced4'),
-  dirt: new T.Color('#7b5031'),
-  burn: new T.Color('#2a2322'),
-  bed: new T.Color('#4b3b34'),
-  sandD: new T.Color('#bfa86a'),
-  rockD: new T.Color('#656a72')
-};
-
-const tmpColor = new T.Color();
-const layColor = new T.Color();
-
-/**
- * Função de coloração procedural por altitude, declive e deformações
- */
-function shadeColor(h: number, slope: number, dirt: number, burn: number, variation: number, baseAltitude: number): THREE.Color {
-  const sandWeight = 1 - sstep(1.5, 4.0, baseAltitude);
-  const rockWeight = sstep(11.0, 15.0, baseAltitude);
-
-  if (h < 1.5) {
-    tmpColor.copy(C.sand).lerp(C.deep, clamp(-h / 10, 0, 1));
-  } else if (h < 13.0) {
-    tmpColor.copy(C.grass).lerp(C.grass2, (h - 1.5) / 11.5);
-  } else {
-    tmpColor.copy(C.rock).lerp(C.peak, clamp((h - 13.0) / 8, 0, 1));
-  }
-
-  // Declive rochoso (areia preserva aspecto praiano sem virar rocha escarpada)
-  tmpColor.lerp(C.rock, clamp((slope - 0.5) / 0.8, 0, 1) * (1 - sandWeight));
-
-  // Camada de corte/escavação exposta
-  layColor.copy(C.dirt).lerp(C.sandD, sandWeight).lerp(C.rockD, rockWeight);
-  tmpColor.lerp(layColor, Math.min(1, dirt * 1.3)).lerp(C.burn, Math.min(1, burn * 1.2));
-
-  if (h < MIN_HEIGHT + 0.6) {
-    tmpColor.lerp(C.bed, 0.8);
-  }
-
-  // Variação micro tonal por face facetada
-  tmpColor.multiplyScalar(0.9 + 0.04 * variation);
-  return tmpColor;
-}
-
-export interface TerrainParticle {
-  mesh: THREE.Mesh;
-  v: THREE.Vector3;
-  life: number;
-}
-
 /**
  * Gerenciador de Terreno Procedural Infinito com Deformação em Tempo Real
  */
@@ -118,14 +52,8 @@ export class ArchipelagoTerrainManager {
   public chunks: Map<string, ChunkData> = new Map();
 
   private terrainMaterial: THREE.MeshLambertMaterial;
-  private particleGroup: THREE.Group = new THREE.Group();
-  private particles: TerrainParticle[] = [];
-
-  // Shockwave mesh para explosões
-  private shockwaveMesh: THREE.Mesh;
-  private shockwaveTime = 0;
-  private shockwaveRadius = 1;
-  public cameraShake = 0;
+  // Partículas, onda de choque e tremor de câmera
+  private effects = new TerrainEffects();
 
   // Ferramentas ativas de deformação
   public toolMode: 'none' | 'dig' | 'fill' | 'boom' = 'none';
@@ -133,15 +61,12 @@ export class ArchipelagoTerrainManager {
   public bombRadius: number = 1.5;   // 1.5 m para explosões
   public toolRadius: number = 0.5;
   public onModified?: (x: number, z: number, radius: number) => void;
+  private lastStreamKey = '';
+  private baseCache = new Map<number, number>();
+  private baseCacheSeedX = NaN;
+  private baseCacheSeedZ = NaN;
   private raycaster = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
-
-  // Materiais para partículas de impacto
-  private matSand = new T.MeshLambertMaterial({ color: 0xbfa86a });
-  private matRock = new T.MeshLambertMaterial({ color: 0x656a72 });
-  private matDirt = new T.MeshLambertMaterial({ color: 0x7b5031 });
-  private matDark = new T.MeshLambertMaterial({ color: 0x2e2724 });
-  private tetraGeo = new T.TetrahedronGeometry(0.6);
 
   constructor() {
     this.terrainMaterial = new T.MeshLambertMaterial({
@@ -149,14 +74,11 @@ export class ArchipelagoTerrainManager {
       reflectivity: 0.2
     });
 
-    this.shockwaveMesh = new T.Mesh(
-      new T.IcosahedronGeometry(1, 1),
-      new T.MeshBasicMaterial({ color: 0xffa640, transparent: true, opacity: 0.9 })
-    );
-    this.shockwaveMesh.visible = false;
+    this.group.add(this.effects.group);
+  }
 
-    this.group.add(this.particleGroup);
-    this.group.add(this.shockwaveMesh);
+  public get cameraShake(): number {
+    return this.effects.cameraShake;
   }
 
   public getMaterial(): THREE.Material {
@@ -183,24 +105,74 @@ export class ArchipelagoTerrainManager {
     return edit;
   }
 
+  /** Altura do vértice inteiro (i, j): base procedural + edição. */
+  private vertexHeight(i: number, j: number): number {
+    const k = EK(i, j);
+    const e = this.edits.get(k);
+    return this.cachedBaseH(k, i, j) + (e ? e[0] : 0);
+  }
+
+  /** baseH é cara (vários FBM); cache limitado, invalidado quando a seed muda. */
+  private cachedBaseH(k: number, i: number, j: number): number {
+    const seed = getTerrainSeedOffset();
+    if (seed.x !== this.baseCacheSeedX || seed.z !== this.baseCacheSeedZ || this.baseCache.size > 200000) {
+      this.baseCache.clear();
+      this.baseCacheSeedX = seed.x;
+      this.baseCacheSeedZ = seed.z;
+    }
+    let h = this.baseCache.get(k);
+    if (h === undefined) {
+      h = baseH(i * CELL, j * CELL);
+      this.baseCache.set(k, h);
+    }
+    return h;
+  }
+
   /**
-   * Obtém a altitude exata em qualquer coordenada de mundo (x, z)
+   * Obtém a altitude em qualquer coordenada de mundo (x, z), interpolada sobre os
+   * mesmos triângulos da malha (diagonal alternada por (i + j) & 1, como em fillChunk).
    */
   public getHeight(x: number, z: number): number {
-    const i = Math.round(x / CELL);
-    const j = Math.round(z / CELL);
-    const e = this.edits.get(EK(i, j));
-    return baseH(i * CELL, j * CELL) + (e ? e[0] : 0);
+    const gx = x / CELL;
+    const gz = z / CELL;
+    const i = Math.floor(gx);
+    const j = Math.floor(gz);
+    const u = gx - i;
+    const v = gz - j;
+    // Caminho rápido: coordenada sobre um vértice
+    if (u === 0 && v === 0) return this.vertexHeight(i, j);
+
+    const ha = this.vertexHeight(i, j);
+    const hd = this.vertexHeight(i + 1, j + 1);
+    if ((i + j) & 1) {
+      // diagonal b–c: triângulos (a, c, b) e (b, c, d)
+      const hb = this.vertexHeight(i + 1, j);
+      const hc = this.vertexHeight(i, j + 1);
+      return u + v <= 1
+        ? ha + (hb - ha) * u + (hc - ha) * v
+        : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+    }
+    // diagonal a–d: triângulos (a, c, d) e (a, d, b)
+    if (v >= u) {
+      const hc = this.vertexHeight(i, j + 1);
+      return ha + (hc - ha) * v + (hd - hc) * u;
+    }
+    const hb = this.vertexHeight(i + 1, j);
+    return ha + (hb - ha) * u + (hd - hb) * v;
   }
 
   /**
    * Atualiza malha de um chunk específico calculando normais e cores facetadas
    */
-  public fillChunk(ch: ChunkData): void {
+  public fillChunk(ch: ChunkData, cells?: { i0: number; i1: number; j0: number; j1: number }): void {
     const x0 = ch.cx * CS;
     const z0 = ch.cz * CS;
     const { hh, dd, bb, pos, col } = ch;
-    let p = 0;
+    const ci0 = cells ? Math.max(0, cells.i0) : 0;
+    const ci1 = cells ? Math.min(CS - 1, cells.i1) : CS - 1;
+    const cj0 = cells ? Math.max(0, cells.j0) : 0;
+    const cj1 = cells ? Math.min(CS - 1, cells.j1) : CS - 1;
+    if (ci0 > ci1 || cj0 > cj1) return;
 
     for (let j = 0; j < W; j++) {
       for (let i = 0; i < W; i++) {
@@ -211,11 +183,10 @@ export class ArchipelagoTerrainManager {
         bb[k] = e ? e[2] : 0;
       }
     }
-    // console.log('fillChunk called for chunk', ch.cx, ch.cz);
-    console.log('fillChunk called for chunk', ch.cx, ch.cz);
 
-    for (let j = 0; j < CS; j++) {
-      for (let i = 0; i < CS; i++) {
+    for (let j = cj0; j <= cj1; j++) {
+      for (let i = ci0; i <= ci1; i++) {
+        let p = (j * CS + i) * 18;
         const a = j * W + i;
         const b = a + 1;
         const c = a + W;
@@ -292,29 +263,8 @@ export class ArchipelagoTerrainManager {
     this.group.add(ch.mesh);
     this.chunks.set(`${cx},${cz}`, ch);
     this.fillChunk(ch);
-    this.addFlora(ch);
     perfCount('ch_add');
     return ch;
-  }
-
-  // Add this method
-  private addFlora(ch: ChunkData): void {
-    const x0 = ch.cx * CS;
-    const z0 = ch.cz * CS;
-    for (let k = 0; k < 3; k++) {
-      const i = Math.floor(Math.random() * CS);
-      const j = Math.floor(Math.random() * CS);
-      const x = (x0 + i) * CELL;
-      const z = (z0 + j) * CELL;
-      const h = ch.hh[j * W + i];
-      
-      // Check for beach condition: altitude near sea level
-      if (h > 0.5 && h < 2.0) {
-        const tree = createPalmTree();
-        tree.position.set(x, h, z);
-        ch.mesh.add(tree);
-      }
-    }
   }
 
   /**
@@ -325,6 +275,11 @@ export class ArchipelagoTerrainManager {
   public stream(tx: number, tz: number, loadAllImmediately: boolean = false): void {
     const ccx = Math.floor(tx / CW);
     const ccz = Math.floor(tz / CW);
+
+    // Mesmo chunk central e nada pendente: nada a recalcular
+    const streamKey = `${ccx},${ccz}`;
+    if (streamKey === this.lastStreamKey && this.chunks.size >= TARGET_ACTIVE_CHUNKS) return;
+    this.lastStreamKey = streamKey;
 
     // Avalia todos os chunks candidatos ao redor do foco e ordena por proximidade circular
     const candidates: [number, number, number][] = [];
@@ -403,7 +358,8 @@ export class ArchipelagoTerrainManager {
       for (let b = minChunkZ; b <= maxChunkZ; b++) {
         const ch = this.chunks.get(`${a},${b}`);
         if (ch) {
-          this.fillChunk(ch);
+          // Células tocadas: vértices i0..i1 afetam as células i0-1..i1
+          this.fillChunk(ch, { i0: i0 - 1 - a * CS, i1: i1 - a * CS, j0: j0 - 1 - b * CS, j1: j1 - b * CS });
         }
       }
     }
@@ -449,26 +405,18 @@ export class ArchipelagoTerrainManager {
       e[1] = Math.min(1, e[1] + Math.max(0, 1.3 - r));  // Terra exposta
     });
 
-    this.spawnParticles(x, y, z, 26, 14, this.matDark);
-    this.spawnParticles(x, y, z, 14, 10, this.getDirtMaterial(x, z));
-
-    this.shockwaveMesh.position.set(x, y + 1, z);
-    this.shockwaveRadius = radius;
-    this.shockwaveTime = 0.45;
-    this.shockwaveMesh.visible = true;
-    this.cameraShake = 1.0;
+    this.effects.explosion(x, y, z, radius, baseH(x, z));
   }
 
   /**
    * Aplica a ação da ferramenta selecionada (dig: 50cm, fill: 50cm, boom: 1.5m)
    */
   public applyToolAt(x: number, y: number, z: number, mode = this.toolMode, radius?: number): boolean {
-    console.log('applyToolAt', { x, y, z, mode });
     if (mode === 'none') return false;
     if (mode === 'dig') {
       const r = radius !== undefined ? radius : this.shovelRadius; // 50 cm
       this.carve(x, z, r, 2.0, true);
-      this.spawnParticles(x, y, z, 7, 5, this.getDirtMaterial(x, z));
+      this.effects.emitDirt(x, y, z, 7, 5, baseH(x, z));
       Audio.play('dig');
       return true;
     } else if (mode === 'fill') {
@@ -514,7 +462,6 @@ export class ArchipelagoTerrainManager {
     );
     this.raycaster.setFromCamera(this.ndc, camera);
     const hit = this.raycastTerrain(this.raycaster);
-    console.log('actPointer raycast result:', hit ? 'hit' : 'miss', hit ? hit.point : 'none');
     if (!hit) return false;
 
     // Validação de proximidade: máximo 2 metros do player para cavar/aterrar
@@ -544,7 +491,6 @@ export class ArchipelagoTerrainManager {
     this.raycaster.far = maxDistance;
     const hit = this.raycastTerrain(this.raycaster);
     this.raycaster.far = Infinity;
-    console.log('actCenter hit:', !!hit);
     if (!hit) return false;
 
     // Validação de proximidade: máximo 2 metros do player para cavar/aterrar
@@ -563,68 +509,17 @@ export class ArchipelagoTerrainManager {
     return this.applyToolAt(hit.point.x, hit.point.y, hit.point.z);
   }
 
-  private getDirtMaterial(x: number, z: number): THREE.MeshLambertMaterial {
-    const b = baseH(x, z);
-    if (b < 2.5) return this.matSand;
-    if (b > 14) return this.matRock;
-    return this.matDirt;
-  }
-
-  private spawnParticles(x: number, y: number, z: number, count: number, speed: number, material: THREE.MeshLambertMaterial): void {
-    for (let k = 0; k < count; k++) {
-      const pMesh = new T.Mesh(this.tetraGeo, material);
-      pMesh.position.set(x, y + 0.5, z);
-      pMesh.scale.setScalar(0.6 + Math.random() * 1.3);
-      const vel = new T.Vector3(
-        (Math.random() - 0.5) * speed,
-        (0.5 + Math.random()) * speed * 0.8,
-        (Math.random() - 0.5) * speed
-      );
-      this.particleGroup.add(pMesh);
-      this.particles.push({ mesh: pMesh, v: vel, life: 1.5 });
-    }
-  }
-
   public emitDirt(x: number, y: number, z: number, count: number, speed: number): void {
-    this.spawnParticles(x, y, z, count, speed, this.getDirtMaterial(x, z));
+    this.effects.emitDirt(x, y, z, count, speed, baseH(x, z));
   }
 
   public getParticleCount(): number {
-    return this.particles.length;
+    return this.effects.particleCount;
   }
 
-
-  /**
-   * Atualiza física das partículas de deformação e efeito de onda de choque
-   */
+  /** Atualiza física das partículas de deformação e efeito de onda de choque. */
   public updateEffects(dt: number): void {
-    this.cameraShake = Math.max(0, this.cameraShake - dt * 2.2);
-
-    for (let k = this.particles.length - 1; k >= 0; k--) {
-      const p = this.particles[k];
-      p.v.y -= 26 * dt;
-      p.mesh.position.addScaledVector(p.v, dt);
-      p.mesh.rotation.x += dt * 6;
-      p.mesh.rotation.z += dt * 4;
-      p.life -= dt;
-
-      const groundY = Math.max(0, this.getHeight(p.mesh.position.x, p.mesh.position.z));
-      if (p.life <= 0 || p.mesh.position.y < groundY - 0.3) {
-        this.particleGroup.remove(p.mesh);
-        this.particles.splice(k, 1);
-      }
-    }
-
-    if (this.shockwaveTime > 0) {
-      this.shockwaveTime -= dt;
-      const k = 1 - Math.max(this.shockwaveTime, 0) / 0.45;
-      this.shockwaveMesh.scale.setScalar(this.shockwaveRadius * (0.2 + 0.8 * k));
-      const mat = this.shockwaveMesh.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.9 * (1 - k);
-      if (this.shockwaveTime <= 0) {
-        this.shockwaveMesh.visible = false;
-      }
-    }
+    this.effects.update(dt, (x, z) => this.getHeight(x, z));
   }
 
   /**
@@ -658,18 +553,32 @@ export class ArchipelagoTerrainManager {
     return this.findLand(0, 0, avoidX, avoidZ);
   }
 
+  /** Estado serializável do mundo: seed e edições do jogador (JSON-safe). */
+  public exportState(): { seedX: number; seedZ: number; edits: number[][] } {
+    const seed = getTerrainSeedOffset();
+    const edits: number[][] = [];
+    for (const [key, e] of this.edits) edits.push([key, e[0], e[1], e[2]]);
+    return { seedX: seed.x, seedZ: seed.z, edits };
+  }
+
+  public importState(state: { seedX: number; seedZ: number; edits: number[][] }): void {
+    this.clearAll();
+    this.edits.clear();
+    setTerrainSeedOffset(state.seedX, state.seedZ);
+    for (const [key, d, dirt, burn] of state.edits) {
+      this.edits.set(key, Float32Array.of(d, dirt, burn));
+    }
+  }
+
   public clearAll(): void {
+    this.lastStreamKey = '';
     for (const c of this.chunks.values()) {
       this.group.remove(c.mesh);
       c.geo.dispose();
     }
     this.chunks.clear();
 
-    for (const p of this.particles) {
-      this.particleGroup.remove(p.mesh);
-    }
-    this.particles = [];
-    this.shockwaveMesh.visible = false;
+    this.effects.clear();
   }
 
   public dispose(): void {
@@ -677,13 +586,7 @@ export class ArchipelagoTerrainManager {
     this.group.removeFromParent();
     this.edits.clear();
     this.terrainMaterial.dispose();
-    this.tetraGeo.dispose();
-    this.matSand.dispose();
-    this.matRock.dispose();
-    this.matDirt.dispose();
-    this.matDark.dispose();
-    this.shockwaveMesh.geometry.dispose();
-    (this.shockwaveMesh.material as THREE.Material).dispose();
+    this.effects.dispose();
   }
 }
 
@@ -696,17 +599,6 @@ export function recreateArchipelagoTerrain(): ArchipelagoTerrainManager {
   archipelagoTerrain = new ArchipelagoTerrainManager();
   return archipelagoTerrain;
 }
-
-export interface IslandData {
-  x: number;
-  z: number;
-  radius: number;
-  height: number;
-  name: string;
-  seed: number;
-}
-
-export const ISLANDS_LIST: IslandData[] = [];
 
 /**
  * Interface de consulta física e colisão do arquipélago

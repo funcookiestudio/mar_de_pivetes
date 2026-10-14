@@ -10,7 +10,6 @@ import { archipelagoTerrain } from '../src/world/archipelago';
 import { fishManager } from '../src/world/fish';
 import { fishingSystem } from '../src/world/fishing';
 import { setWaveHeading, waveHeightAt } from '../src/world/ocean';
-import { terrainLOD } from '../src/world/terrain/TerrainLOD';
 
 const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, cancelable: true }));
 
@@ -26,14 +25,13 @@ describe('core/services: ciclo de vida dos serviços', () => {
   });
 
   it('resetGameServices troca cada serviço por uma instância nova (as importações enxergam a nova)', () => {
-    const before = { shipModel, fishManager, fishingSystem, archipelagoTerrain, playerEquipment, terrainLOD, Audio };
+    const before = { shipModel, fishManager, fishingSystem, archipelagoTerrain, playerEquipment, Audio };
     resetGameServices();
     expect(shipModel).not.toBe(before.shipModel);
     expect(fishManager).not.toBe(before.fishManager);
     expect(fishingSystem).not.toBe(before.fishingSystem);
     expect(archipelagoTerrain).not.toBe(before.archipelagoTerrain);
     expect(playerEquipment).not.toBe(before.playerEquipment);
-    expect(terrainLOD).not.toBe(before.terrainLOD);
     expect(Audio).not.toBe(before.Audio);
   });
 

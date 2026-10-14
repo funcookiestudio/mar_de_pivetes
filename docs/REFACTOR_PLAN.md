@@ -63,7 +63,7 @@ partir de um instantâneo do carregamento. `OceanScene.dispose()` chama o reset,
 vida, inventário ou teclas. Os testes usam o mesmo reset.
 
 **Serviços com ciclo de vida (fase 4C):** `shipModel`, `fishManager`, `fishingSystem`, `archipelagoTerrain`,
-`playerEquipment`, `terrainLOD` e `Audio` continuam sendo exportados por módulo, mas agora como ligações vivas do ES
+`playerEquipment` e `Audio` continuam sendo exportados por módulo, mas agora como ligações vivas do ES
 (`export let`) e cada um tem `dispose()` e `recreateX()`. `resetGameServices()` (em `core/services.ts`) descarta e recria
 todos e reinicia o estado da partida; a `OceanScene.dispose()` o chama. Quem importa o serviço passa a ver a nova
 instância, sem mudar os imports. Evita: listeners duplicados, objetos empilhados na câmera/cena global e materiais

@@ -20,7 +20,7 @@ import { playerEquipment } from '../ship/playerEquipment';
 import { ProceduralLensFlare } from './LensFlare';
 import { Audio } from '../core/audio';
 import { TerrainHeightmap } from './TerrainHeightmap';
-import { terrainLOD, FarTerrain } from '../world/terrain';
+import { FarTerrain } from '../world/terrain';
 import { applyWetSand } from '../world/terrain/wetSand';
 import { buildShipCannons } from '../ship/model/cannons';
 import { setupCannonHud } from '../ui/cannonHud';
@@ -623,7 +623,6 @@ export class OceanScene implements SceneRuntime {
     shipState.pz = land.z + 80;
     archipelagoTerrain.stream(shipState.px, shipState.pz, true);
     this.terrainHeightmap.update(shipState.px, shipState.pz, true);
-    terrainLOD.updateFocus(shipState.px, shipState.pz, true);
   }
 
   public getTerrainStats(): { chunks: number; edits: number } {
