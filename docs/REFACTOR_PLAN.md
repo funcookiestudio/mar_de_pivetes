@@ -10,7 +10,7 @@ ESLint, testes e build verdes.
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
 | 4 | Loop dividido em sistemas, `GameWorld` com reset e ciclo de vida dos serviços (`resetGameServices`) | feito |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | feito |
-| 6 | Divisão do bundle (feito); interface em React: bestiário, HUD do canhão, monitor de FPS, HUD de pesca e profiler `?debug=1` (feitos); menu radial (em andamento: casca e título feitos) | parcial |
+| 6 | Divisão do bundle (feito); interface em React: bestiário, HUD do canhão, monitor de FPS, HUD de pesca e profiler `?debug=1` (feitos); menu radial (em andamento: casca, título e fatias feitos) | parcial |
 
 ## Dívida técnica registrada pelo ESLint (avisos)
 
@@ -111,4 +111,5 @@ Uma tela por PR. O que ainda é DOM montado à mão migra para componentes React
 - **Profiler `?debug=1` (feito):** `core/debugProfiler.ts` só mede (intercepta rAF, timers e listeners, tempos por sistema, log de 30 s) e publica um snapshot a 1 Hz (`getDebugSnapshot`/`subscribeDebug`); `components/DebugProfilerPanel.tsx` desenha o painel. As chaves e o PixelRatio passam por `setDebugFlag`/`setDebugPixelRatio`, em vez de a interface alterar imports.
 - **Menu radial (em andamento, em fatias):** é a tela mais acoplada (SVG desenhado à mão, ponteiro, joystick, agulha). Cada fatia é uma PR com o mesmo visual, comprovado comparando o HTML do overlay antes e depois (a cena 3D ao fundo é animada, então captura de tela não serve para isso).
   - **Fatia 1 (feita):** `components/RadialMenuOverlay.tsx` tem a casca (título, roda, centros, descrição, joystick) e `ui/radial/radialStore.ts` guarda aberto/fechado e o título. O overlay fica sempre montado e só muda o `display`, porque o desenho das fatias e a seleção ainda procuram os elementos pelo id.
-  - **Fatia 2 (pendente):** desenhar as fatias em JSX a partir de uma função pura. **Fatia 3 (pendente):** seleção por ponteiro/joystick, centros e agulha.
+  - **Fatia 2 (feita):** os auxiliares de `svg.ts` montam uma árvore de dados (`SvgNode`) na mesma ordem de chamadas de antes (o sorteio das rachaduras não muda); `radial/radialScene.ts` (`buildRadialScene`, sem DOM) devolve a árvore; `radialStore` a publica junto com o banner inferior; `components/RadialScene.tsx` a desenha. Os ouvintes (`pointerenter`, `click`) seguem nativos, ligados por `ref`, para o `stopPropagation` se comportar como antes.
+  - **Fatia 3 (pendente):** seleção por ponteiro/joystick (`setup.ts`, `selection.ts`) e os botões do centro. O `createRadialNeedle`/`updateNeedleVisual` (`needle.ts`) é código morto: nada chama `createRadialNeedle`, então a agulha nunca é desenhada; remover na fatia 3.
