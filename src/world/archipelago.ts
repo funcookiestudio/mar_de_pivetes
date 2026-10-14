@@ -15,11 +15,6 @@ export const TARGET_ACTIVE_CHUNKS = 64; // 64 chunks x 512 triângulos = exatame
 export const MIN_HEIGHT = -24;      // Profundidade mínima da base
 export const MAX_HEIGHT = 60;       // Altura máxima do relevo
 
-const sstep = (a: number, b: number, x: number): number => {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-};
-
 export {
   baseH,
   terrainHash,
@@ -28,14 +23,7 @@ export {
   getTerrainSeedOffset,
   setTerrainSeedOffset
 } from './terrain/heightField';
-import {
-  baseH,
-  terrainHash,
-  terrainNoise,
-  terrainFbm,
-  getTerrainSeedOffset,
-  setTerrainSeedOffset
-} from './terrain/heightField';
+import { baseH, sstep, getTerrainSeedOffset, setTerrainSeedOffset } from './terrain/heightField';
 
 // Chave global única para vértice inteiro: (i, j)
 export const EK = (i: number, j: number): number => (i + 1e6) * 2e6 + (j + 1e6);
@@ -132,6 +120,7 @@ export class ArchipelagoTerrainManager {
   public bombRadius: number = 1.5;   // 1.5 m para explosões
   public toolRadius: number = 0.5;
   public onModified?: (x: number, z: number, radius: number) => void;
+  private lastStreamKey = '';
   private raycaster = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
 
@@ -182,14 +171,43 @@ export class ArchipelagoTerrainManager {
     return edit;
   }
 
-  /**
-   * Obtém a altitude exata em qualquer coordenada de mundo (x, z)
-   */
-  public getHeight(x: number, z: number): number {
-    const i = Math.round(x / CELL);
-    const j = Math.round(z / CELL);
+  /** Altura do vértice inteiro (i, j): base procedural + edição. */
+  private vertexHeight(i: number, j: number): number {
     const e = this.edits.get(EK(i, j));
     return baseH(i * CELL, j * CELL) + (e ? e[0] : 0);
+  }
+
+  /**
+   * Obtém a altitude em qualquer coordenada de mundo (x, z), interpolada sobre os
+   * mesmos triângulos da malha (diagonal alternada por (i + j) & 1, como em fillChunk).
+   */
+  public getHeight(x: number, z: number): number {
+    const gx = x / CELL;
+    const gz = z / CELL;
+    const i = Math.floor(gx);
+    const j = Math.floor(gz);
+    const u = gx - i;
+    const v = gz - j;
+    // Caminho rápido: coordenada sobre um vértice
+    if (u === 0 && v === 0) return this.vertexHeight(i, j);
+
+    const ha = this.vertexHeight(i, j);
+    const hd = this.vertexHeight(i + 1, j + 1);
+    if ((i + j) & 1) {
+      // diagonal b–c: triângulos (a, c, b) e (b, c, d)
+      const hb = this.vertexHeight(i + 1, j);
+      const hc = this.vertexHeight(i, j + 1);
+      return u + v <= 1
+        ? ha + (hb - ha) * u + (hc - ha) * v
+        : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+    }
+    // diagonal a–d: triângulos (a, c, d) e (a, d, b)
+    if (v >= u) {
+      const hc = this.vertexHeight(i, j + 1);
+      return ha + (hc - ha) * v + (hd - hc) * u;
+    }
+    const hb = this.vertexHeight(i + 1, j);
+    return ha + (hb - ha) * u + (hd - hb) * v;
   }
 
   /**
@@ -301,6 +319,11 @@ export class ArchipelagoTerrainManager {
   public stream(tx: number, tz: number, loadAllImmediately: boolean = false): void {
     const ccx = Math.floor(tx / CW);
     const ccz = Math.floor(tz / CW);
+
+    // Mesmo chunk central e nada pendente: nada a recalcular
+    const streamKey = `${ccx},${ccz}`;
+    if (streamKey === this.lastStreamKey && this.chunks.size >= TARGET_ACTIVE_CHUNKS) return;
+    this.lastStreamKey = streamKey;
 
     // Avalia todos os chunks candidatos ao redor do foco e ordena por proximidade circular
     const candidates: [number, number, number][] = [];
@@ -632,6 +655,7 @@ export class ArchipelagoTerrainManager {
   }
 
   public clearAll(): void {
+    this.lastStreamKey = '';
     for (const c of this.chunks.values()) {
       this.group.remove(c.mesh);
       c.geo.dispose();
@@ -661,17 +685,6 @@ export class ArchipelagoTerrainManager {
 
 // Instância singleton do gerenciador de terreno do arquipélago
 export const archipelagoTerrain = new ArchipelagoTerrainManager();
-
-export interface IslandData {
-  x: number;
-  z: number;
-  radius: number;
-  height: number;
-  name: string;
-  seed: number;
-}
-
-export const ISLANDS_LIST: IslandData[] = [];
 
 /**
  * Interface de consulta física e colisão do arquipélago

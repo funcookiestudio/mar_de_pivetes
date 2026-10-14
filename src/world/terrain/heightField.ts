@@ -1,7 +1,7 @@
 import { clamp } from '../../core/math';
 import { TP } from './terrainParams';
 
-const sstep = (a: number, b: number, x: number): number => {
+export const sstep = (a: number, b: number, x: number): number => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };

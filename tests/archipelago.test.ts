@@ -1,0 +1,61 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { ArchipelagoTerrainManager, CELL, CS, CW, TARGET_ACTIVE_CHUNKS } from '../src/world/archipelago';
+import { baseH, setTerrainSeedOffset } from '../src/world/terrain/heightField';
+
+describe('world/archipelago ArchipelagoTerrainManager', () => {
+  afterEach(() => setTerrainSeedOffset(0, 0));
+
+  it('getHeight coincide com baseH + edição nos vértices', () => {
+    const t = new ArchipelagoTerrainManager();
+    expect(t.getHeight(10 * CELL, -7 * CELL)).toBe(baseH(10 * CELL, -7 * CELL));
+    t.getEdit(10, -7, true)![0] = 1.5;
+    expect(t.getHeight(10 * CELL, -7 * CELL)).toBeCloseTo(baseH(10 * CELL, -7 * CELL) + 1.5, 10);
+    t.dispose();
+  });
+
+  it('getHeight interpola de forma contínua e dentro dos limites da célula', () => {
+    const t = new ArchipelagoTerrainManager();
+    for (const [i, j] of [[3, 4], [4, 4], [-5, 2], [-6, -3]]) {
+      const x0 = i * CELL;
+      const z0 = j * CELL;
+      const hs = [t.getHeight(x0, z0), t.getHeight(x0 + CELL, z0), t.getHeight(x0, z0 + CELL), t.getHeight(x0 + CELL, z0 + CELL)];
+      const lo = Math.min(...hs) - 1e-9;
+      const hi = Math.max(...hs) + 1e-9;
+      for (const [fx, fz] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75], [0.5, 0.5]]) {
+        const h = t.getHeight(x0 + fx * CELL, z0 + fz * CELL);
+        expect(h).toBeGreaterThanOrEqual(lo);
+        expect(h).toBeLessThanOrEqual(hi);
+      }
+      // continuidade perto de um vértice
+      expect(Math.abs(t.getHeight(x0 + 1e-6, z0 + 1e-6) - hs[0])).toBeLessThan(1e-3);
+    }
+    t.dispose();
+  });
+
+  it('stream mantém 64 chunks e não recalcula com o foco no mesmo chunk', () => {
+    const t = new ArchipelagoTerrainManager();
+    t.stream(5, 5, true);
+    expect(t.chunks.size).toBe(TARGET_ACTIVE_CHUNKS);
+    const first = new Set(t.chunks.keys());
+    t.stream(5 + CW * 0.5, 5, false);
+    expect(new Set(t.chunks.keys())).toEqual(first);
+    t.stream(5 + CW * 3, 5, true);
+    expect(t.chunks.size).toBe(TARGET_ACTIVE_CHUNKS);
+    expect(new Set(t.chunks.keys())).not.toEqual(first);
+    t.dispose();
+  });
+
+  it('modifyArea altera a altura e preserva o delta ao recarregar o chunk', () => {
+    const t = new ArchipelagoTerrainManager();
+    t.stream(0, 0, true);
+    const before = t.getHeight(0, 0);
+    t.carve(0, 0, 1.5, 2.0, true);
+    expect(t.getHeight(0, 0)).toBeLessThan(before);
+    const after = t.getHeight(0, 0);
+    t.stream(CW * 20, 0, true);
+    t.stream(0, 0, true);
+    expect(t.getHeight(0, 0)).toBe(after);
+    expect(CS * CELL).toBe(CW);
+    t.dispose();
+  });
+});
