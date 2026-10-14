@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math';
 import { Audio } from '../core/audio';
-import { perfCount } from '../debug/perfOverlay';
+import { perfCount } from '../debug/perfMetrics';
 import { shadeColor, tmpColor } from './terrain/terrainColor';
 import type { TerrainWorldState } from './terrain/worldState';
 import { TerrainEffects } from './terrain/terrainEffects';
