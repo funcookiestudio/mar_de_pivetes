@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { archipelagoTerrain, MIN_HEIGHT, MAX_HEIGHT, CELL } from '../world/archipelago';
+import { archipelagoTerrain, getTerrainSeedOffset, MIN_HEIGHT, MAX_HEIGHT, CELL } from '../world/archipelago';
 import { perfCount } from '../debug/perfOverlay';
 
 export interface TerrainHeightmapOptions {
@@ -40,6 +40,12 @@ export class TerrainHeightmap {
   private rebuildOriginZ = 0;
   private rebuildBoundCenterX = 0;
   private rebuildBoundCenterZ = 0;
+  // Reaproveita texels do buffer ativo na sobreposição entre grades alinhadas (mesma seed)
+  private rebuildReuse = false;
+  private rebuildShiftI = 0;
+  private rebuildShiftJ = 0;
+  private activeSeedX = NaN;
+  private activeSeedZ = NaN;
 
   // Região suja agrupada por frame para notifyTerrainModified
   private hasDirtyRegion = false;
@@ -170,6 +176,10 @@ export class TerrainHeightmap {
         this.rebuildBoundCenterZ = this.rebuildOriginZ + 0.5 * (this.resolution - 1) * CELL;
         this.rebuildRow = 0;
         this.rebuildInProgress = true;
+        const seed = getTerrainSeedOffset();
+        this.rebuildReuse = !force && this.isReady && seed.x === this.activeSeedX && seed.z === this.activeSeedZ;
+        this.rebuildShiftI = Math.round((this.rebuildOriginX - this.activeOriginX) / CELL);
+        this.rebuildShiftJ = Math.round((this.rebuildOriginZ - this.activeOriginZ) / CELL);
       }
     }
 
@@ -181,7 +191,14 @@ export class TerrainHeightmap {
       for (let j = this.rebuildRow; j < endRow; j++) {
         const wz = this.rebuildOriginZ + j * CELL;
         const rowOffset = j * this.resolution;
+        const sj = j + this.rebuildShiftJ;
+        const rowReusable = this.rebuildReuse && sj >= 0 && sj < this.resolution;
         for (let i = 0; i < this.resolution; i++) {
+          const si = i + this.rebuildShiftI;
+          if (rowReusable && si >= 0 && si < this.resolution) {
+            this.stagingData[rowOffset + i] = this.activeData[sj * this.resolution + si];
+            continue;
+          }
           const wx = this.rebuildOriginX + i * CELL;
           const h = archipelagoTerrain.getHeight(wx, wz);
           this.stagingData[rowOffset + i] = THREE.DataUtils.toHalfFloat(h);
@@ -206,6 +223,9 @@ export class TerrainHeightmap {
         this.activeOriginX = this.rebuildOriginX;
         this.activeOriginZ = this.rebuildOriginZ;
         this.activeCenter.set(this.rebuildGridCenterX, this.rebuildGridCenterZ);
+        const seedNow = getTerrainSeedOffset();
+        this.activeSeedX = seedNow.x;
+        this.activeSeedZ = seedNow.z;
 
         // Atualiza uniforms: amostrar (origemX + i*CELL, origemZ + j*CELL) devolve exatamente texel (i, j)
         this.uniforms.uTerrainHeightmap.value = this.activeTexture;

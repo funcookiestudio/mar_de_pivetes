@@ -98,4 +98,14 @@ describe('world/archipelago ArchipelagoTerrainManager', () => {
     expect(t.getParticleCount()).toBe(0);
     t.dispose();
   });
+
+  it('resetWorld devolve a seed usada e aceita um gerador determinístico', () => {
+    const t = new ArchipelagoTerrainManager();
+    const a = t.resetWorld(undefined, undefined, undefined, undefined, () => 0.25);
+    expect([a.seedX, a.seedZ]).toEqual([2500, 2500]);
+    expect(t.getSeed()).toEqual({ sx: 2500, sz: 2500 });
+    const b = t.resetWorld(11, 22);
+    expect([b.seedX, b.seedZ]).toEqual([11, 22]);
+    t.dispose();
+  });
 });
