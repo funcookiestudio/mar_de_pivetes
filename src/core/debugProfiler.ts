@@ -11,6 +11,20 @@ export const DEBUG_FLAGS = {
   pixelRatio: 1.0
 };
 
+export type DebugToggle = 'lensFlare' | 'fish' | 'weatherRipples' | 'audio';
+
+/** Liga ou desliga uma parte do jogo para isolar o custo dela. */
+export function setDebugFlag(key: DebugToggle, value: boolean): void {
+  DEBUG_FLAGS[key] = value;
+}
+
+/** Fixa o PixelRatio do renderizador (e guarda a escolha em `DEBUG_FLAGS`). */
+export function setDebugPixelRatio(ratio: number): void {
+  DEBUG_FLAGS.pixelRatio = ratio;
+  const scene = (window as any).oceanScene;
+  if (scene && scene.renderer) scene.renderer.setPixelRatio(ratio);
+}
+
 // Contadores de vozes de áudio
 export let audioVoicesStarted = 0;
 export let audioVoicesEnded = 0;
@@ -128,8 +142,50 @@ export interface ExtraCounters {
   edits: number;
 }
 
+export type SystemName = 'lensFlare' | 'fish' | 'weather' | 'terrain' | 'render';
+
+export interface DebugSnapshot {
+  fps: number;
+  avgFps: number;
+  minFps: number;
+  times: Record<SystemName, { current: number; max: number }>;
+  calls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  programs: number;
+  meshes: number;
+  groups: number;
+  lights: number;
+  others: number;
+  extras: ExtraCounters;
+  domNodes: number;
+  heap: string;
+  audio: { started: number; ended: number; active: number };
+  raf: number;
+  timers: number;
+  listeners: number;
+  logLines: number;
+  lastLine: string;
+}
+
+let snapshot: DebugSnapshot | null = null;
+const listeners = new Set<() => void>();
+
+/** Última medição (1 Hz); `null` até o primeiro segundo ou fora do modo debug. */
+export function getDebugSnapshot(): DebugSnapshot | null {
+  return snapshot;
+}
+
+export function subscribeDebug(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
 class DebugProfiler {
-  public systemTimes: Record<'lensFlare' | 'fish' | 'weather' | 'terrain' | 'render', SystemTimeRecord> = {
+  public systemTimes: Record<SystemName, SystemTimeRecord> = {
     lensFlare: { current: 0, max: 0, sum: 0, count: 0, avg: 0 },
     fish: { current: 0, max: 0, sum: 0, count: 0, avg: 0 },
     weather: { current: 0, max: 0, sum: 0, count: 0, avg: 0 },
@@ -152,22 +208,7 @@ class DebugProfiler {
   private circularBuffer: string[] = [];
   private readonly MAX_LOG_LINES = 60;
 
-  // Elementos do Overlay DOM
-  private containerEl: HTMLElement | null = null;
-  private statsContentEl: HTMLElement | null = null;
-  private copyFallbackTextarea: HTMLTextAreaElement | null = null;
-  private isCollapsed = false;
-
-  constructor() {
-    if (IS_DEBUG && typeof window !== 'undefined') {
-      window.addEventListener('DOMContentLoaded', () => this.initUI());
-      if (document.body) {
-        this.initUI();
-      }
-    }
-  }
-
-  public recordTime(system: 'lensFlare' | 'fish' | 'weather' | 'terrain' | 'render', ms: number): void {
+  public recordTime(system: SystemName, ms: number): void {
     const rec = this.systemTimes[system];
     rec.current = ms;
     if (ms > rec.max) rec.max = ms;
@@ -179,8 +220,7 @@ class DebugProfiler {
   public tickFrame(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
-    getExtras: () => ExtraCounters,
-    onPixelRatioChange?: (ratio: number) => void
+    getExtras: () => ExtraCounters
   ): void {
     if (!IS_DEBUG) return;
 
@@ -218,7 +258,7 @@ class DebugProfiler {
         rec.count = 0;
       });
 
-      this.updateUI1Hz(renderer, scene, getExtras, onPixelRatioChange);
+      this.publishSnapshot(renderer, scene, getExtras);
       this.frameCount = 0;
       this.oneSecTimer = 0;
     }
@@ -248,289 +288,60 @@ class DebugProfiler {
     }
   }
 
-  private updateUI1Hz(
+  private publishSnapshot(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
-    getExtras: () => ExtraCounters,
-    onPixelRatioChange?: (ratio: number) => void
+    getExtras: () => ExtraCounters
   ): void {
-    if (!this.statsContentEl) return;
-
-    // Traverse da cena só aqui a 1 Hz
-    let meshCount = 0;
-    let groupCount = 0;
-    let lightCount = 0;
-    let otherCount = 0;
-
+    // Traverse da cena só aqui, a 1 Hz
+    let meshes = 0;
+    let groups = 0;
+    let lights = 0;
+    let others = 0;
     scene.traverse((obj) => {
-      if ((obj as any).isMesh) meshCount++;
-      else if ((obj as any).isLight) lightCount++;
-      else if ((obj as any).isGroup) groupCount++;
-      else otherCount++;
+      if ((obj as any).isMesh) meshes++;
+      else if ((obj as any).isLight) lights++;
+      else if ((obj as any).isGroup) groups++;
+      else others++;
     });
 
     const info = renderer.info;
-    const extras = getExtras();
-    const domNodes = document.querySelectorAll('*').length;
-    const heapJs = (performance as any).memory
-      ? `${Math.round((performance as any).memory.usedJSHeapSize / 1048576)} MB`
-      : 'N/A';
+    const mem = (performance as any).memory;
+    const times = {} as DebugSnapshot['times'];
+    (Object.keys(this.systemTimes) as SystemName[]).forEach((k) => {
+      times[k] = { current: this.systemTimes[k].current, max: this.systemTimes[k].max };
+    });
 
-    const activeAudioVoices = Math.max(0, audioVoicesStarted - audioVoicesEnded);
-
-    const html = `
-      <div style="margin-bottom:6px; border-bottom:1px solid #334; padding-bottom:4px; font-weight:bold; color:#ffc247; display:flex; justify-content:space-between;">
-        <span>FPS: <span style="color:#7fe3f0">${this.currentFps}</span> (Média: ${this.avgFps} | Mín: ${this.minFps})</span>
-      </div>
-
-      <div style="margin-bottom:6px;">
-        <div style="color:#a8c0ff; font-weight:bold;">Tempo por Sistema (ms - Atual / Máx):</div>
-        <div>· LensFlare: <b>${this.systemTimes.lensFlare.current.toFixed(2)}</b> ms (máx: ${this.systemTimes.lensFlare.max.toFixed(2)})</div>
-        <div>· Peixes: <b>${this.systemTimes.fish.current.toFixed(2)}</b> ms (máx: ${this.systemTimes.fish.max.toFixed(2)})</div>
-        <div>· Clima/Ondulações: <b>${this.systemTimes.weather.current.toFixed(2)}</b> ms (máx: ${this.systemTimes.weather.max.toFixed(2)})</div>
-        <div>· Terreno: <b>${this.systemTimes.terrain.current.toFixed(2)}</b> ms (máx: ${this.systemTimes.terrain.max.toFixed(2)})</div>
-        <div>· Render: <b>${this.systemTimes.render.current.toFixed(2)}</b> ms (máx: ${this.systemTimes.render.max.toFixed(2)})</div>
-      </div>
-
-      <div style="margin-bottom:6px;">
-        <div style="color:#a8c0ff; font-weight:bold;">WebGL Renderer:</div>
-        <div>· Draw Calls: <b>${info.render.calls}</b> | Triângulos: <b>${info.render.triangles.toLocaleString()}</b></div>
-        <div>· Geometrias: <b>${info.memory.geometries}</b> | Texturas: <b>${info.memory.textures}</b></div>
-        <div>· Programas Shader: <b>${info.programs?.length ?? 0}</b></div>
-      </div>
-
-      <div style="margin-bottom:6px;">
-        <div style="color:#a8c0ff; font-weight:bold;">Cena & Luzes (1 Hz):</div>
-        <div>· Malhas: <b>${meshCount}</b> | Grupos: <b>${groupCount}</b> | Luzes: <b>${lightCount}</b></div>
-        <div>· Outros nós 3D: <b>${otherCount}</b></div>
-      </div>
-
-      <div style="margin-bottom:6px;">
-        <div style="color:#a8c0ff; font-weight:bold;">Entidades & Partículas:</div>
-        <div>· Ripples: <b>${extras.ripples}</b> | Splashes: <b>${extras.splashes}</b></div>
-        <div>· Faíscas: <b>${extras.sparks}</b> | Balas: <b>${extras.balas}</b> | Fumaça: <b>${extras.fumaca}</b></div>
-        <div>· Peixes: <b>${extras.peixes}</b> | Partículas chão: <b>${extras.particulas}</b></div>
-        <div>· Archipelago Edits: <b>${extras.edits}</b></div>
-      </div>
-
-      <div style="margin-bottom:6px;">
-        <div style="color:#a8c0ff; font-weight:bold;">DOM & Memória & Eventos:</div>
-        <div>· Nós DOM: <b>${domNodes}</b> | Heap JS: <b>${heapJs}</b></div>
-        <div>· Áudio: <b>${audioVoicesStarted}</b> iniciadas / <b>${audioVoicesEnded}</b> terminadas (ativas: <b style="color:${activeAudioVoices > 4 ? '#ff5555' : '#7fe3f0'}">${activeAudioVoices}</b>)</div>
-        <div>· rAF ativos: <b>${activeRafCount}</b> | Timers ativos: <b>${activeTimersCount}</b></div>
-        <div>· Listeners Window ativos: <b>${activeWindowListenersCount}</b></div>
-      </div>
-
-      <div style="margin-top:6px; padding-top:4px; border-top:1px solid #334;">
-        <div style="font-weight:bold; color:#ffc247; margin-bottom:2px;">Buffer Circular (${this.circularBuffer.length}/60 linhas):</div>
-        <div style="font-size:9px; color:#889; max-height:48px; overflow-y:auto; word-break:break-all;">
-          ${this.circularBuffer.length ? this.circularBuffer[this.circularBuffer.length - 1] : 'Gravando a cada 30 segundos...'}
-        </div>
-      </div>
-    `;
-
-    this.statsContentEl.innerHTML = html;
+    snapshot = {
+      fps: this.currentFps,
+      avgFps: this.avgFps,
+      minFps: this.minFps,
+      times,
+      calls: info.render.calls,
+      triangles: info.render.triangles,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      programs: info.programs?.length ?? 0,
+      meshes,
+      groups,
+      lights,
+      others,
+      extras: getExtras(),
+      domNodes: document.querySelectorAll('*').length,
+      heap: mem ? `${Math.round(mem.usedJSHeapSize / 1048576)} MB` : 'N/A',
+      audio: { started: audioVoicesStarted, ended: audioVoicesEnded, active: Math.max(0, audioVoicesStarted - audioVoicesEnded) },
+      raf: activeRafCount,
+      timers: activeTimersCount,
+      listeners: activeWindowListenersCount,
+      logLines: this.circularBuffer.length,
+      lastLine: this.circularBuffer.length ? this.circularBuffer[this.circularBuffer.length - 1] : '',
+    };
+    listeners.forEach((fn) => fn());
   }
 
-  private initUI(): void {
-    if (this.containerEl) return;
-
-    this.containerEl = document.createElement('div');
-    this.containerEl.id = 'ai-debug-profiler-panel';
-    Object.assign(this.containerEl.style, {
-      position: 'fixed',
-      top: '6px',
-      left: '6px',
-      zIndex: '999999',
-      width: '320px',
-      maxWidth: '92vw',
-      maxHeight: '88vh',
-      backgroundColor: 'rgba(10, 16, 28, 0.92)',
-      color: '#e2e8f0',
-      border: '1px solid #3b82f6',
-      borderRadius: '6px',
-      padding: '8px',
-      fontFamily: 'monospace, monospace',
-      fontSize: '10.5px',
-      lineHeight: '1.35',
-      boxShadow: '0 4px 18px rgba(0,0,0,0.85)',
-      overflowY: 'auto',
-      pointerEvents: 'auto',
-      userSelect: 'text'
-    });
-
-    const header = document.createElement('div');
-    header.style.display = 'flex';
-    header.style.justifyContent = 'space-between';
-    header.style.alignItems = 'center';
-    header.style.marginBottom = '6px';
-    header.style.borderBottom = '1px solid #384252';
-    header.style.paddingBottom = '4px';
-
-    const title = document.createElement('span');
-    title.innerHTML = '⚙️ <b>PROFILER DEBUG (?debug=1)</b>';
-    title.style.color = '#60a5fa';
-
-    const btnCollapse = document.createElement('button');
-    btnCollapse.textContent = 'Minimizar';
-    Object.assign(btnCollapse.style, {
-      padding: '2px 6px',
-      fontSize: '9.5px',
-      backgroundColor: '#1e293b',
-      color: '#cbd5e1',
-      border: '1px solid #475569',
-      borderRadius: '3px',
-      cursor: 'pointer'
-    });
-    btnCollapse.onclick = () => {
-      this.isCollapsed = !this.isCollapsed;
-      if (this.statsContentEl) this.statsContentEl.style.display = this.isCollapsed ? 'none' : 'block';
-      if (controlsArea) controlsArea.style.display = this.isCollapsed ? 'none' : 'block';
-      btnCollapse.textContent = this.isCollapsed ? 'Expandir' : 'Minimizar';
-    };
-
-    header.appendChild(title);
-    header.appendChild(btnCollapse);
-    this.containerEl.appendChild(header);
-
-    // Controles: Chaves Liga/Desliga
-    const controlsArea = document.createElement('div');
-    controlsArea.style.marginBottom = '8px';
-    controlsArea.style.paddingBottom = '6px';
-    controlsArea.style.borderBottom = '1px solid #384252';
-
-    const btnStyle = (active: boolean) => ({
-      padding: '2px 5px',
-      margin: '1px 2px',
-      fontSize: '9px',
-      backgroundColor: active ? '#15803d' : '#334155',
-      color: '#fff',
-      border: '1px solid ' + (active ? '#22c55e' : '#64748b'),
-      borderRadius: '3px',
-      cursor: 'pointer'
-    });
-
-    const createToggle = (label: string, getVal: () => boolean, setVal: (v: boolean) => void) => {
-      const b = document.createElement('button');
-      b.textContent = `${label}: ${getVal() ? 'ON' : 'OFF'}`;
-      Object.assign(b.style, btnStyle(getVal()));
-      b.onclick = () => {
-        setVal(!getVal());
-        b.textContent = `${label}: ${getVal() ? 'ON' : 'OFF'}`;
-        Object.assign(b.style, btnStyle(getVal()));
-      };
-      return b;
-    };
-
-    const flareBtn = createToggle('Flare', () => DEBUG_FLAGS.lensFlare, (v) => { DEBUG_FLAGS.lensFlare = v; });
-    const fishBtn = createToggle('Peixes', () => DEBUG_FLAGS.fish, (v) => { DEBUG_FLAGS.fish = v; });
-    const weatherBtn = createToggle('Clima', () => DEBUG_FLAGS.weatherRipples, (v) => { DEBUG_FLAGS.weatherRipples = v; });
-    const audioBtn = createToggle('Áudio', () => DEBUG_FLAGS.audio, (v) => { DEBUG_FLAGS.audio = v; });
-
-    const togglesRow = document.createElement('div');
-    togglesRow.style.display = 'flex';
-    togglesRow.style.flexWrap = 'wrap';
-    togglesRow.style.marginBottom = '4px';
-    togglesRow.appendChild(flareBtn);
-    togglesRow.appendChild(fishBtn);
-    togglesRow.appendChild(weatherBtn);
-    togglesRow.appendChild(audioBtn);
-    controlsArea.appendChild(togglesRow);
-
-    // PixelRatio buttons (1x, 0.75x, 0.5x)
-    const prRow = document.createElement('div');
-    prRow.style.display = 'flex';
-    prRow.style.alignItems = 'center';
-    prRow.style.gap = '4px';
-    prRow.style.marginTop = '2px';
-    const prLabel = document.createElement('span');
-    prLabel.textContent = 'PixelRatio:';
-    prLabel.style.color = '#94a3b8';
-    prRow.appendChild(prLabel);
-
-    [1.0, 0.75, 0.5].forEach((ratio) => {
-      const prBtn = document.createElement('button');
-      prBtn.textContent = `${ratio}×`;
-      Object.assign(prBtn.style, btnStyle(DEBUG_FLAGS.pixelRatio === ratio));
-      prBtn.onclick = () => {
-        DEBUG_FLAGS.pixelRatio = ratio;
-        const allPr = prRow.querySelectorAll('button');
-        allPr.forEach((b, idx) => {
-          const r = [1.0, 0.75, 0.5][idx];
-          Object.assign((b as HTMLElement).style, btnStyle(DEBUG_FLAGS.pixelRatio === r));
-        });
-        const win = window as any;
-        if (win.oceanScene && win.oceanScene.renderer) {
-          win.oceanScene.renderer.setPixelRatio(ratio);
-        }
-      };
-      prRow.appendChild(prBtn);
-    });
-    controlsArea.appendChild(prRow);
-
-    // Botão de Copiar Log Circular
-    const copyRow = document.createElement('div');
-    copyRow.style.marginTop = '6px';
-    const btnCopy = document.createElement('button');
-    btnCopy.textContent = '📋 Copiar Buffer 30s (Log)';
-    Object.assign(btnCopy.style, {
-      width: '100%',
-      padding: '3px 6px',
-      fontSize: '10px',
-      fontWeight: 'bold',
-      backgroundColor: '#0284c7',
-      color: '#fff',
-      border: 'none',
-      borderRadius: '3px',
-      cursor: 'pointer'
-    });
-
-    btnCopy.onclick = () => {
-      const text = this.circularBuffer.join('\n');
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => {
-          btnCopy.textContent = '✅ Copiado com sucesso!';
-          setTimeout(() => { btnCopy.textContent = '📋 Copiar Buffer 30s (Log)'; }, 2000);
-        }).catch(() => {
-          this.showFallbackTextarea(text);
-        });
-      } else {
-        this.showFallbackTextarea(text);
-      }
-    };
-    copyRow.appendChild(btnCopy);
-    controlsArea.appendChild(copyRow);
-
-    this.containerEl.appendChild(controlsArea);
-
-    this.statsContentEl = document.createElement('div');
-    this.containerEl.appendChild(this.statsContentEl);
-
-    document.body.appendChild(this.containerEl);
-  }
-
-  private showFallbackTextarea(text: string): void {
-    if (!this.copyFallbackTextarea) {
-      this.copyFallbackTextarea = document.createElement('textarea');
-      Object.assign(this.copyFallbackTextarea.style, {
-        position: 'fixed',
-        bottom: '8px',
-        left: '8px',
-        width: '320px',
-        height: '140px',
-        zIndex: '1000000',
-        backgroundColor: '#111827',
-        color: '#f3f4f6',
-        fontSize: '9px',
-        fontFamily: 'monospace',
-        border: '1px solid #60a5fa',
-        borderRadius: '4px',
-        padding: '6px'
-      });
-      document.body.appendChild(this.copyFallbackTextarea);
-    }
-    this.copyFallbackTextarea.value = text;
-    this.copyFallbackTextarea.select();
+  /** Buffer circular (uma linha a cada 30 s), pronto para copiar. */
+  public getLog(): string {
+    return this.circularBuffer.join('\n');
   }
 }
 

@@ -3,6 +3,7 @@ import { OceanScene, NavTelemetry, TerrainStats } from './ocean/OceanScene';
 import { OceanUI } from './components/OceanUI';
 import { PerformanceOverlay } from './components/PerformanceOverlay';
 import { PerfOverlay } from './components/PerfOverlay';
+import { DebugProfilerPanel } from './components/DebugProfilerPanel';
 import { BuildBadge } from './components/BuildBadge';
 import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
@@ -280,6 +281,7 @@ export default function App() {
       />
       <PerformanceOverlay />
       <PerfOverlay />
+      <DebugProfilerPanel />
       <BuildBadge />
     </div>
   );
