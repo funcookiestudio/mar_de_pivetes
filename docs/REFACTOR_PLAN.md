@@ -9,7 +9,7 @@ ESLint, testes e build verdes.
 | 2 | `strict` e nomes legíveis para os globais | feito (campos internos ainda curtos) |
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
 | 4 | Loop dividido em sistemas e `GameWorld` com reset (feito); instanciar o mundo em vez de singletons (pendente) | parcial |
-| 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | pendente |
+| 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | feito |
 | 6 | Interface toda em React; divisão do bundle | pendente |
 
 ## Dívida técnica registrada pelo ESLint (avisos)
@@ -64,3 +64,16 @@ vida, inventário ou teclas. Os testes usam o mesmo reset.
 **Ainda singletons (próximo passo):** `shipModel` (malha e velas), `WIND`/`WIND_CFG`, `fishManager`, `fishingSystem`,
 `archipelagoTerrain`, `playerEquipment`, `Audio`. Eles guardam recursos de GPU/DOM e precisam virar instâncias criadas e
 destruídas pelo `GameWorld`. Só depois disso dá para ter mais de um navio (inimigos) ou duas cenas na mesma página.
+
+## Arquivos divididos (fase 5)
+
+| Antes | Depois | Como foi provado que nada mudou |
+| ----- | ------ | ------------------------------- |
+| `ui/radialOrders.ts` (2276 linhas) | fachada + `ui/radial/*` (geometry, icons, svg, palette, subTabs, needle, actions, menus, menuView, selection, setup, state) | mesma contagem de polígonos ao abrir o menu; testes de geometria sem DOM |
+| `world/fishing.ts` (1751) | `world/fishing/*` (FishingSystem, rods, materials, rodModel, inputs, hud, states, reelState, rodPose) | todas as linhas de lógica preservadas; 11 estados exercitados no navegador |
+| `ship/ship.ts` (1215) | `ship/build/*` (12 etapas em ordem) + `shipTypes.ts` | impressão digital da geometria idêntica (`tests/shipModel.test.ts`) |
+| `components/SettingsModal.tsx` (1173) | modal + `components/settings/*Tab.tsx` | HTML das 5 abas idêntico (`tests/settingsModal.test.ts`) |
+
+Arquivos ainda acima de ~400 linhas: `ui/radial/menus.ts` (dados dos menus), `ship/build/sails.ts`, `OceanScene.ts`,
+`player/playerController.ts`, `world/archipelago.ts`, `world/fish.ts`, `ship/playerEquipment.ts`, `core/debugProfiler.ts`.
+Os estados de pesca ainda leem muitos campos públicos de `FishingSystem`; um `FishingState` tipado é o próximo passo.
