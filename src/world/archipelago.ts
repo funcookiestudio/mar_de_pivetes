@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../core/math';
 import { Audio } from '../core/audio';
 import { perfCount } from '../debug/perfOverlay';
+import { shadeColor, tmpColor } from './terrain/terrainColor';
 
 const T = THREE;
 
@@ -12,8 +13,8 @@ export const W = CS + 1;            // Vértices por lado (17x17 = 289 vértices
 export const CW = CS * CELL;        // Largura total de um chunk no mundo (32 metros)
 export const VR = 4;                // Raio de varredura em chunks (stream radius)
 export const TARGET_ACTIVE_CHUNKS = 64; // 64 chunks x 512 triângulos = exatamente 32.768 triângulos (idêntico à malha do oceano)
-export const MIN_HEIGHT = -24;      // Profundidade mínima da base
-export const MAX_HEIGHT = 60;       // Altura máxima do relevo
+export { MIN_HEIGHT, MAX_HEIGHT } from './terrain/terrainBounds';
+import { MIN_HEIGHT, MAX_HEIGHT } from './terrain/terrainBounds';
 
 export {
   baseH,
@@ -23,7 +24,7 @@ export {
   getTerrainSeedOffset,
   setTerrainSeedOffset
 } from './terrain/heightField';
-import { baseH, sstep, getTerrainSeedOffset, setTerrainSeedOffset } from './terrain/heightField';
+import { baseH, getTerrainSeedOffset, setTerrainSeedOffset } from './terrain/heightField';
 
 // Chave global única para vértice inteiro: (i, j)
 export const EK = (i: number, j: number): number => (i + 1e6) * 2e6 + (j + 1e6);
@@ -39,55 +40,6 @@ export interface ChunkData {
   col: Float32Array;  // Cores dos vértices (BufferAttribute)
   geo: THREE.BufferGeometry;
   mesh: THREE.Mesh;
-}
-
-// Paleta de cores do relevo low-poly
-const C = {
-  sand: new T.Color('#e2cf8e'),
-  deep: new T.Color('#5f8683'),
-  grass: new T.Color('#4f9a40'),
-  grass2: new T.Color('#86b64e'),
-  rock: new T.Color('#8b9099'),
-  peak: new T.Color('#c9ced4'),
-  dirt: new T.Color('#7b5031'),
-  burn: new T.Color('#2a2322'),
-  bed: new T.Color('#4b3b34'),
-  sandD: new T.Color('#bfa86a'),
-  rockD: new T.Color('#656a72')
-};
-
-const tmpColor = new T.Color();
-const layColor = new T.Color();
-
-/**
- * Função de coloração procedural por altitude, declive e deformações
- */
-function shadeColor(h: number, slope: number, dirt: number, burn: number, variation: number, baseAltitude: number): THREE.Color {
-  const sandWeight = 1 - sstep(1.5, 4.0, baseAltitude);
-  const rockWeight = sstep(11.0, 15.0, baseAltitude);
-
-  if (h < 1.5) {
-    tmpColor.copy(C.sand).lerp(C.deep, clamp(-h / 10, 0, 1));
-  } else if (h < 13.0) {
-    tmpColor.copy(C.grass).lerp(C.grass2, (h - 1.5) / 11.5);
-  } else {
-    tmpColor.copy(C.rock).lerp(C.peak, clamp((h - 13.0) / 8, 0, 1));
-  }
-
-  // Declive rochoso (areia preserva aspecto praiano sem virar rocha escarpada)
-  tmpColor.lerp(C.rock, clamp((slope - 0.5) / 0.8, 0, 1) * (1 - sandWeight));
-
-  // Camada de corte/escavação exposta
-  layColor.copy(C.dirt).lerp(C.sandD, sandWeight).lerp(C.rockD, rockWeight);
-  tmpColor.lerp(layColor, Math.min(1, dirt * 1.3)).lerp(C.burn, Math.min(1, burn * 1.2));
-
-  if (h < MIN_HEIGHT + 0.6) {
-    tmpColor.lerp(C.bed, 0.8);
-  }
-
-  // Variação micro tonal por face facetada
-  tmpColor.multiplyScalar(0.9 + 0.04 * variation);
-  return tmpColor;
 }
 
 export interface TerrainParticle {
@@ -233,11 +185,15 @@ export class ArchipelagoTerrainManager {
   /**
    * Atualiza malha de um chunk específico calculando normais e cores facetadas
    */
-  public fillChunk(ch: ChunkData): void {
+  public fillChunk(ch: ChunkData, cells?: { i0: number; i1: number; j0: number; j1: number }): void {
     const x0 = ch.cx * CS;
     const z0 = ch.cz * CS;
     const { hh, dd, bb, pos, col } = ch;
-    let p = 0;
+    const ci0 = cells ? Math.max(0, cells.i0) : 0;
+    const ci1 = cells ? Math.min(CS - 1, cells.i1) : CS - 1;
+    const cj0 = cells ? Math.max(0, cells.j0) : 0;
+    const cj1 = cells ? Math.min(CS - 1, cells.j1) : CS - 1;
+    if (ci0 > ci1 || cj0 > cj1) return;
 
     for (let j = 0; j < W; j++) {
       for (let i = 0; i < W; i++) {
@@ -249,8 +205,9 @@ export class ArchipelagoTerrainManager {
       }
     }
 
-    for (let j = 0; j < CS; j++) {
-      for (let i = 0; i < CS; i++) {
+    for (let j = cj0; j <= cj1; j++) {
+      for (let i = ci0; i <= ci1; i++) {
+        let p = (j * CS + i) * 18;
         const a = j * W + i;
         const b = a + 1;
         const c = a + W;
@@ -422,7 +379,8 @@ export class ArchipelagoTerrainManager {
       for (let b = minChunkZ; b <= maxChunkZ; b++) {
         const ch = this.chunks.get(`${a},${b}`);
         if (ch) {
-          this.fillChunk(ch);
+          // Células tocadas: vértices i0..i1 afetam as células i0-1..i1
+          this.fillChunk(ch, { i0: i0 - 1 - a * CS, i1: i1 - a * CS, j0: j0 - 1 - b * CS, j1: j1 - b * CS });
         }
       }
     }
@@ -672,6 +630,23 @@ export class ArchipelagoTerrainManager {
       seedZ !== undefined ? seedZ : Math.random() * 1e4
     );
     return this.findLand(0, 0, avoidX, avoidZ);
+  }
+
+  /** Estado serializável do mundo: seed e edições do jogador (JSON-safe). */
+  public exportState(): { seedX: number; seedZ: number; edits: number[][] } {
+    const seed = getTerrainSeedOffset();
+    const edits: number[][] = [];
+    for (const [key, e] of this.edits) edits.push([key, e[0], e[1], e[2]]);
+    return { seedX: seed.x, seedZ: seed.z, edits };
+  }
+
+  public importState(state: { seedX: number; seedZ: number; edits: number[][] }): void {
+    this.clearAll();
+    this.edits.clear();
+    setTerrainSeedOffset(state.seedX, state.seedZ);
+    for (const [key, d, dirt, burn] of state.edits) {
+      this.edits.set(key, Float32Array.of(d, dirt, burn));
+    }
   }
 
   public clearAll(): void {

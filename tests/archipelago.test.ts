@@ -58,4 +58,32 @@ describe('world/archipelago ArchipelagoTerrainManager', () => {
     expect(CS * CELL).toBe(CW);
     t.dispose();
   });
+
+  it('fillChunk parcial produz a mesma malha que um refill completo', () => {
+    const t = new ArchipelagoTerrainManager();
+    t.stream(0, 0, true);
+    t.carve(3, 3, 3.0, 2.0, true);
+    const ch = t.chunks.get('0,0')!;
+    const partial = { pos: ch.pos.slice(), col: ch.col.slice() };
+    t.fillChunk(ch);
+    expect(Array.from(ch.pos)).toEqual(Array.from(partial.pos));
+    expect(Array.from(ch.col)).toEqual(Array.from(partial.col));
+    t.dispose();
+  });
+
+  it('exportState/importState preservam seed e edições (via JSON)', () => {
+    const a = new ArchipelagoTerrainManager();
+    setTerrainSeedOffset(321, -654);
+    a.carve(10, 12, 2.0, 1.5, true);
+    const h = a.getHeight(10, 12);
+    const saved = JSON.parse(JSON.stringify(a.exportState()));
+    setTerrainSeedOffset(0, 0);
+    a.edits.clear();
+    const b = new ArchipelagoTerrainManager();
+    b.importState(saved);
+    expect(b.getSeed()).toEqual({ sx: 321, sz: -654 });
+    expect(b.getHeight(10, 12)).toBeCloseTo(h, 5);
+    a.dispose();
+    b.dispose();
+  });
 });
