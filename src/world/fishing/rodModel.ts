@@ -69,7 +69,8 @@ export function buildRod(sys: FishingSystem, k: number): void {
     } else {
       sys.crank = sys.spool;
     }
-  } else if (S.q && S.r) {
+  } else if (S.q) {
+    // Vara com guias mas sem molinete: um nó de linha perto do cabo, de onde a linha parte
     sys.spool = new T.Object3D();
     sys.spool.position.set(0, -0.1, -b0 * 1.25);
     sys.rod.add(sys.spool);
