@@ -1,7 +1,7 @@
 import { radial } from './state';
 import { OL } from './geometry';
 import { K } from './icons';
-import { el, hex, line, poly, pt } from './svg';
+import { el, hex, line, poly, pt, type SvgNode } from './svg';
 
 export function showRightJoycon(x: number, y: number) {
   radial.rjoy.x0 = x;
@@ -66,7 +66,7 @@ export function updateNeedleVisual(deg: number, radius: number, active: boolean)
   }
 }
 
-export function createRadialNeedle(container: Element) {
+export function createRadialNeedle(container: SvgNode) {
   const layer = el('g', { id: 'radial-needle-layer', 'pointer-events': 'none' }, container);
 
   // Rosa dos ventos sutil de fundo (marcas a cada 22.5 graus para precisão náutica em 360°)

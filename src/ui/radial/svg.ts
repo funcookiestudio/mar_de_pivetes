@@ -1,4 +1,4 @@
-import { NS, OL, TAU } from './geometry';
+import { OL, TAU } from './geometry';
 import { IC, K } from './icons';
 
 export const pr = (r: number, a: number) => (12 + Math.cos(a) * r).toFixed(1) + ',' + (12 + Math.sin(a) * r).toFixed(1);
@@ -22,16 +22,35 @@ export function resetSeed(): void {
 }
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export const el = (n: string, a: Record<string, any> = {}, p?: Element | null) => {
-  const e = document.createElementNS(NS, n);
-  for (const k in a) e.setAttribute(k, String(a[k]));
-  if (p) p.appendChild(e);
-  return e;
+/**
+ * Nó de uma árvore SVG descrita como dado. Os desenhistas abaixo montam esta árvore (na mesma ordem em que antes
+ * criavam elementos do DOM, o que importa para o sorteio determinístico das rachaduras) e o React a desenha.
+ */
+export interface SvgNode {
+  tag: string;
+  attrs: Record<string, string | number>;
+  children: Array<SvgNode | string>;
+  /** Ouvintes nativos (`pointerenter`, `click`), ligados ao elemento quando ele entra no DOM. */
+  on?: Partial<Record<'pointerenter' | 'click', (e: Event) => void>>;
+}
+
+export const el = (n: string, a: Record<string, any> = {}, p?: SvgNode | null): SvgNode => {
+  const node: SvgNode = { tag: n, attrs: {}, children: [] };
+  for (const k in a) node.attrs[k] = typeof a[k] === 'number' ? a[k] : String(a[k]);
+  if (p) p.children.push(node);
+  return node;
 };
+
+/** Move `child` para o fim dos filhos de `parent` (como `appendChild` de um nó que já está lá). */
+export function appendLast(parent: SvgNode, child: SvgNode): void {
+  const i = parent.children.indexOf(child);
+  if (i >= 0) parent.children.splice(i, 1);
+  parent.children.push(child);
+}
 
 export const pt = (r: number, a: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
 export const P = (a: [number, number][]) => a.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
-export const poly = (a: [number, number][], f: string, p?: Element | null, ln?: number | boolean) =>
+export const poly = (a: [number, number][], f: string, p?: SvgNode | null, ln?: number | boolean) =>
   el('polygon', {
     points: P(a),
     fill: f,
@@ -40,7 +59,7 @@ export const poly = (a: [number, number][], f: string, p?: Element | null, ln?: 
     'stroke-linejoin': 'round'
   }, p);
 
-export const line = (a: [number, number][], c: string, w: number, p?: Element | null) =>
+export const line = (a: [number, number][], c: string, w: number, p?: SvgNode | null) =>
   el('polygon', {
     points: P(a),
     fill: 'none',
@@ -49,10 +68,10 @@ export const line = (a: [number, number][], c: string, w: number, p?: Element | 
     'stroke-linejoin': 'round'
   }, p);
 
-export const hex = (x: number, y: number, r: number, p?: Element | null) =>
+export const hex = (x: number, y: number, r: number, p?: SvgNode | null) =>
   poly(Array.from({ length: 6 }, (_, i) => [x + Math.cos(i * TAU / 6) * r, y + Math.sin(i * TAU / 6) * r]), K.m, p, 1);
 
-export function txt(x: number, y: number, s: string | number, sz: number, f: string, p?: Element | null) {
+export function txt(x: number, y: number, s: string | number, sz: number, f: string, p?: SvgNode | null) {
   const t = el('text', {
     x, y,
     'text-anchor': 'middle',
@@ -62,10 +81,10 @@ export function txt(x: number, y: number, s: string | number, sz: number, f: str
     'font-family': "'Lilita One', 'Arial Black', sans-serif",
     style: `paint-order:stroke;stroke:${OL};stroke-width:${sz * 0.4};stroke-linejoin:round`
   }, p);
-  t.textContent = String(s);
+  t.children.push(String(s));
 }
 
-export function icon(nm: string, x: number, y: number, s: number, p?: Element | null) {
+export function icon(nm: string, x: number, y: number, s: number, p?: SvgNode | null) {
   const mir = nm === 'arrr' || nm === 'jibr';
   const L = IC[nm === 'arrr' ? 'arrl' : nm === 'jibr' ? 'jib' : nm] || IC.center;
   [1, 0].forEach(sh => {
@@ -82,7 +101,7 @@ export function icon(nm: string, x: number, y: number, s: number, p?: Element | 
   });
 }
 
-export function edge(ri: number, ro: number, a1: number, a2: number, c: string, w: number, p?: Element | null, M = 2) {
+export function edge(ri: number, ro: number, a1: number, a2: number, c: string, w: number, p?: SvgNode | null, M = 2) {
   const o: [number, number][] = [], q: [number, number][] = [];
   for (let i = 0; i <= M; i++) {
     const a = a1 + (a2 - a1) * i / M;
@@ -92,14 +111,14 @@ export function edge(ri: number, ro: number, a1: number, a2: number, c: string, 
   line([...o, ...q], c, w, p);
 }
 
-export function wedge(ri: number, ro: number, a1: number, a2: number, cl: string[], p?: Element | null, M = 2) {
+export function wedge(ri: number, ro: number, a1: number, a2: number, cl: string[], p?: SvgNode | null, M = 2) {
   for (let i = 0; i < M; i++) {
     const u = a1 + (a2 - a1) * i / M, v = a1 + (a2 - a1) * (i + 1) / M;
     poly([pt(ro, u), pt(ro, v), pt(ri, v), pt(ri, u)], cl[i % 2], p);
   }
 }
 
-export function fan(ri: number, ro: number, a0: number, a1: number, n: number, cl: string[], p?: Element | null) {
+export function fan(ri: number, ro: number, a0: number, a1: number, n: number, cl: string[], p?: SvgNode | null) {
   for (let i = 0; i < n; i++) {
     const u = a0 + (a1 - a0) * i / n, v = a0 + (a1 - a0) * (i + 1) / n;
     poly([pt(ro, u), pt(ro, v), pt(ri, v), pt(ri, u)], cl[i % cl.length], p);
@@ -120,7 +139,7 @@ export const wrap = (s: string) => {
 
 export const nm = (x: string) => x.replace(/^\d+\. /, '');
 
-export function crack(c: number, ro: number, p?: Element | null) {
+export function crack(c: number, ro: number, p?: SvgNode | null) {
   let r = ro - 14, a = c + (rnd() - 0.5) * 0.25;
   const pts: [number, number][] = [];
   for (let i = 0; i < 4; i++) {

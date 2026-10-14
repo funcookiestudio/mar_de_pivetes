@@ -3,18 +3,41 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RadialMenuOverlay } from '../src/components/RadialMenuOverlay';
-import { getRadialView, setRadialOpen, setRadialTitle, subscribeRadial } from '../src/ui/radial/radialStore';
+import { getRadialView, setRadialOpen, setRadialScene, setRadialTitle, subscribeRadial } from '../src/ui/radial/radialStore';
 
 const html = () => renderToStaticMarkup(React.createElement(RadialMenuOverlay));
 
 afterEach(() => {
   setRadialOpen(false);
-  setRadialTitle('ORDENS DO CAPITÃO');
+  setRadialScene({ title: 'ORDENS DO CAPITÃO', nodes: [], desc: 'Selecione uma ordem com o cursor ou joystick.' });
 });
 
 describe('radialStore', () => {
-  it('começa fechado, com o título padrão', () => {
-    expect(getRadialView()).toEqual({ open: false, title: 'ORDENS DO CAPITÃO' });
+  it('começa fechado, com o título e o banner padrão e sem fatias', () => {
+    expect(getRadialView()).toEqual({
+      open: false,
+      title: 'ORDENS DO CAPITÃO',
+      nodes: [],
+      desc: 'Selecione uma ordem com o cursor ou joystick.',
+    });
+  });
+
+  it('uma nova cena troca título, árvore e banner; desc nulo mantém o banner', () => {
+    const nodes = [{ tag: 'g', attrs: {}, children: [] }];
+    setRadialScene({ title: 'INVENTÁRIO', nodes, desc: 'Mochila: Selecione um peixe.' });
+    expect(getRadialView()).toMatchObject({ title: 'INVENTÁRIO', nodes, desc: 'Mochila: Selecione um peixe.' });
+    setRadialScene({ title: 'X', nodes: [], desc: null });
+    expect(getRadialView().desc).toBe('Mochila: Selecione um peixe.');
+    expect(getRadialView().nodes).toEqual([]);
+  });
+
+  it('cada cena é uma publicação nova, mesmo com o mesmo título (a árvore sempre muda)', () => {
+    let calls = 0;
+    const off = subscribeRadial(() => calls++);
+    setRadialScene({ title: 'A', nodes: [], desc: 'd' });
+    setRadialScene({ title: 'A', nodes: [], desc: 'd' });
+    expect(calls).toBe(2);
+    off();
   });
 
   it('avisa só quando algo muda e para de avisar após cancelar a inscrição', () => {

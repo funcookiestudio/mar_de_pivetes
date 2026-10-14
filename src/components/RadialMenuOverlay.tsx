@@ -1,13 +1,14 @@
 import React, { useSyncExternalStore } from 'react';
 import { getRadialView, subscribeRadial } from '../ui/radial/radialStore';
+import { RadialScene } from './RadialScene';
 
 /**
- * Casca do menu radial: título, roda, centros, descrição e joystick. O desenho das fatias e a seleção ainda são
- * imperativos (`ui/radial/*`) e procuram estes elementos pelo id, por isso o overlay fica sempre montado e só
- * muda o `display`.
+ * Menu radial: título, roda (fatias desenhadas por `RadialScene`), centros, descrição e joystick. A seleção por
+ * ponteiro e os centros ainda são imperativos (`ui/radial/setup.ts`, `selection.ts`) e procuram estes elementos
+ * pelo id, por isso o overlay fica sempre montado e só muda o `display`.
  */
 export const RadialMenuOverlay: React.FC = () => {
-  const { open, title } = useSyncExternalStore(subscribeRadial, getRadialView, getRadialView);
+  const { open, title, nodes, desc } = useSyncExternalStore(subscribeRadial, getRadialView, getRadialView);
 
   return (
     <div
@@ -27,7 +28,9 @@ export const RadialMenuOverlay: React.FC = () => {
           viewBox="-205 -205 410 410"
           className="w-[min(78vmin,580px)] h-[min(78vmin,580px)] overflow-visible touch-none"
         >
-          <g id="gta-slices-group"></g>
+          <g id="gta-slices-group">
+            <RadialScene nodes={nodes} />
+          </g>
         </svg>
 
         {/* Centro Dividido (Menu Principal) - IDs mantidos para retrocompatibilidade */}
@@ -63,9 +66,7 @@ export const RadialMenuOverlay: React.FC = () => {
 
       {/* Banner Descritivo da Seleção Atual */}
       <div className="radial-plank">
-        <div id="radial-hub-desc">
-          Selecione uma ordem com o cursor ou joystick.
-        </div>
+        <div id="radial-hub-desc">{desc}</div>
       </div>
 
       {/* Joystick Virtual para Dispositivos de Toque */}
