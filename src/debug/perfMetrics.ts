@@ -1,0 +1,351 @@
+import * as THREE from 'three';
+
+export interface PerfOverlayOptions {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  getExtra: () => Record<string, number>;
+}
+
+interface FrameRecord {
+  t: number;
+  dtMs: number;
+}
+
+const CSV_HEADER = 't,fps,pior_int,pior_total,hitch33,upd_ms,ren_ms,calls,tris,geos,orfas,texs,objs,pr,chunks,edits,parts,balls,hm,ch_add,ch_del,mods';
+const MAX_CSV_LINES = 80;
+
+let activeOpts: PerfOverlayOptions | null = null;
+
+let totalTime = 0;
+let timer025 = 0;
+let timer05 = 0;
+let timer2s = 0;
+let timer15s = 0;
+
+let frameCount025 = 0;
+let currentFpsInt = 60;
+
+let frameCount05 = 0;
+let dtSum05 = 0;
+let currentAvgMs = 16.6;
+
+// Métricas de quadros e hitches
+let worstIntervalMs = 0;
+let worstTotalMs = 0;
+let hitch33Count = 0;
+
+// Tempos de CPU
+let tBegin = 0;
+let tBeforeRender = 0;
+let accUpdMs = 0;
+let accRenMs = 0;
+let countCpuFrames = 0;
+
+// Geometrias órfãs e contagem de cena
+let sceneObjectCount = 0;
+let orphanGeosCount = 0;
+
+// Contadores de atividade
+const activityCounts: Record<string, number> = {
+  hm: 0,
+  ch_add: 0,
+  ch_del: 0,
+  mods: 0
+};
+
+const recentFrames: FrameRecord[] = [];
+let csvLines: string[] = [CSV_HEADER];
+
+export function perfCount(nome: string, n = 1): void {
+  activityCounts[nome] = (activityCounts[nome] || 0) + n;
+}
+
+export function perfBeginFrame(): void {
+  tBegin = performance.now();
+}
+
+export function perfBeforeRender(): void {
+  tBeforeRender = performance.now();
+}
+
+export interface PerfSnapshot {
+  fps: number;
+  avgMs: number;
+  worstIntervalMs: number;
+  worstTotalMs: number;
+  hitches: number;
+  avgUpdMs: number;
+  avgRenMs: number;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  orphanGeometries: number;
+  textures: number;
+  programs: number;
+  sceneObjects: number;
+  pixelRatio: number;
+  activity: { hm: number; ch_add: number; ch_del: number; mods: number };
+  extras: Record<string, number>;
+  csvLines: number;
+  csvMax: number;
+}
+
+let snapshot: PerfSnapshot | null = null;
+const listeners = new Set<() => void>();
+
+function buildSnapshot(): PerfSnapshot | null {
+  if (!activeOpts) return null;
+  const info = activeOpts.renderer.info;
+  return {
+    fps: currentFpsInt,
+    avgMs: currentAvgMs,
+    worstIntervalMs,
+    worstTotalMs,
+    hitches: hitch33Count,
+    avgUpdMs: countCpuFrames > 0 ? accUpdMs / countCpuFrames : 0,
+    avgRenMs: countCpuFrames > 0 ? accRenMs / countCpuFrames : 0,
+    drawCalls: info.render.calls,
+    triangles: info.render.triangles,
+    geometries: info.memory.geometries,
+    orphanGeometries: orphanGeosCount,
+    textures: info.memory.textures,
+    programs: info.programs ? info.programs.length : 0,
+    sceneObjects: sceneObjectCount,
+    pixelRatio: activeOpts.renderer.getPixelRatio(),
+    activity: { hm: activityCounts.hm, ch_add: activityCounts.ch_add, ch_del: activityCounts.ch_del, mods: activityCounts.mods },
+    extras: activeOpts.getExtra ? activeOpts.getExtra() : {},
+    csvLines: csvLines.length,
+    csvMax: MAX_CSV_LINES,
+  };
+}
+
+function notify(): void {
+  snapshot = buildSnapshot();
+  listeners.forEach((fn) => fn());
+}
+
+/** Estado atual para a interface; `null` até a coleta ser ligada. O objeto só muda quando há novidade. */
+export function getPerfSnapshot(): PerfSnapshot | null {
+  return snapshot;
+}
+
+export function subscribePerf(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+function trimCsv(): void {
+  while (csvLines.length > MAX_CSV_LINES) {
+    csvLines.splice(1, 1);
+  }
+}
+
+function resetInterval(): void {
+  worstIntervalMs = 0;
+  hitch33Count = 0;
+  accUpdMs = 0;
+  accRenMs = 0;
+  countCpuFrames = 0;
+  activityCounts.hm = 0;
+  activityCounts.ch_add = 0;
+  activityCounts.ch_del = 0;
+  activityCounts.mods = 0;
+}
+
+function updateSceneObjectCount(): void {
+  if (!activeOpts?.scene) return;
+  let count = 0;
+  activeOpts.scene.traverse(() => {
+    count++;
+  });
+  sceneObjectCount = count;
+}
+
+function recordHistory(): void {
+  if (!activeOpts) return;
+
+  const extras = activeOpts.getExtra ? activeOpts.getExtra() : {};
+  const chunks = extras.chunks ?? 0;
+  const edits = extras.edits ?? 0;
+  const parts = extras.parts ?? (extras as Record<string, number>).tParticles ?? 0;
+  const balls = extras.balls ?? 0;
+
+  // Analisa objetos e geometrias órfãs
+  const geoCounts = new Map<string, number>();
+  const parentCounts = new Map<string, number>();
+  const uniqueGeos = new Set<THREE.BufferGeometry>();
+
+  activeOpts.scene.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.geometry) {
+      uniqueGeos.add(mesh.geometry);
+      const geoType = mesh.geometry.type || 'BufferGeometry';
+      const key = `${obj.type}:${geoType}`;
+      geoCounts.set(key, (geoCounts.get(key) || 0) + 1);
+    } else {
+      const key = `${obj.type}:none`;
+      geoCounts.set(key, (geoCounts.get(key) || 0) + 1);
+    }
+
+    if (obj.parent) {
+      const p = obj.parent;
+      const parentLabel = p.name ? `${p.type}(${p.name})` : p.type;
+      parentCounts.set(parentLabel, (parentCounts.get(parentLabel) || 0) + 1);
+    }
+  });
+
+  const totalGeos = activeOpts.renderer.info.memory.geometries ?? 0;
+  orphanGeosCount = Math.max(0, totalGeos - uniqueGeos.size);
+
+  const t = Math.round(totalTime * 10) / 10;
+  const fps = currentFpsInt;
+  const pior_int = worstIntervalMs.toFixed(1);
+  const pior_total = worstTotalMs.toFixed(1);
+  const hitch33 = hitch33Count;
+  const upd_ms = (countCpuFrames > 0 ? accUpdMs / countCpuFrames : 0).toFixed(1);
+  const ren_ms = (countCpuFrames > 0 ? accRenMs / countCpuFrames : 0).toFixed(1);
+  const calls = activeOpts.renderer.info.render.calls;
+  const tris = activeOpts.renderer.info.render.triangles;
+  const geos = totalGeos;
+  const orfas = orphanGeosCount;
+  const texs = activeOpts.renderer.info.memory.textures;
+  const objs = sceneObjectCount;
+  const pr = Number(activeOpts.renderer.getPixelRatio().toFixed(2));
+
+  const hm = activityCounts.hm || 0;
+  const ch_add = activityCounts.ch_add || 0;
+  const ch_del = activityCounts.ch_del || 0;
+  const mods = activityCounts.mods || 0;
+
+  const row = `${t},${fps},${pior_int},${pior_total},${hitch33},${upd_ms},${ren_ms},${calls},${tris},${geos},${orfas},${texs},${objs},${pr},${chunks},${edits},${parts},${balls},${hm},${ch_add},${ch_del},${mods}`;
+  csvLines.push(row);
+
+  // Top 8 grupos por tipo:geometria
+  const sortedGeos = Array.from(geoCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(', ');
+
+  // Top 8 pais com mais de 30 filhos
+  const sortedParents = Array.from(parentCounts.entries())
+    .filter(([_, count]) => count > 30)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([k, v]) => `pai ${k}=${v}`)
+    .join(', ');
+
+  const topLine = sortedParents.length > 0
+    ? `#top ${sortedGeos} | ${sortedParents}`
+    : `#top ${sortedGeos} | pai (nenhum >30)`;
+
+  csvLines.push(topLine);
+
+  trimCsv();
+  resetInterval();
+
+  notify();
+}
+
+/** Relatório CSV acumulado (cabeçalho, linhas de 15 s e marcas), pronto para copiar. */
+export function getPerfReport(): string {
+  return csvLines.join('\n');
+}
+
+/** Insere uma marca no relatório, para separar trechos de uma sessão de teste. */
+export function markPerf(): void {
+  csvLines.push(`# marca em t=${Math.round(totalTime)} s`);
+  trimCsv();
+  notify();
+}
+
+/** Zera o relatório e os acumuladores de intervalo. */
+export function clearPerf(): void {
+  csvLines = [CSV_HEADER];
+  resetInterval();
+  worstTotalMs = 0;
+  notify();
+}
+
+/** Recontagem dos objetos da cena; chamada ao abrir o painel para ele não mostrar um número velho. */
+export function refreshPerfSceneCount(): void {
+  updateSceneObjectCount();
+  notify();
+}
+
+/** Liga a coleta ao renderizador e à cena atuais. Pode ser chamada de novo quando a cena é recriada. */
+export function setupPerfMetrics(opts: PerfOverlayOptions): void {
+  activeOpts = opts;
+  updateSceneObjectCount();
+  notify();
+}
+
+export function perfFrame(dt: number): void {
+  if (!activeOpts) return;
+
+  const tEnd = performance.now();
+  const dtMs = dt * 1000;
+  totalTime += dt;
+
+  // Cálculo de CPU timings
+  const updMs = tBeforeRender > tBegin ? tBeforeRender - tBegin : 0;
+  const renMs = tEnd > tBeforeRender ? tEnd - tBeforeRender : 0;
+  accUpdMs += updMs;
+  accRenMs += renMs;
+  countCpuFrames++;
+
+  // Pior quadro do intervalo e total
+  if (dtMs > worstIntervalMs) worstIntervalMs = dtMs;
+  if (dtMs > worstTotalMs) worstTotalMs = dtMs;
+  if (dtMs > 33.3) hitch33Count++;
+
+  recentFrames.push({ t: totalTime, dtMs });
+  const cutoff5s = totalTime - 5.0;
+  while (recentFrames.length > 0 && recentFrames[0].t < cutoff5s) {
+    recentFrames.shift();
+  }
+
+  // Acumuladores
+  frameCount025++;
+  frameCount05++;
+  dtSum05 += dtMs;
+  timer025 += dt;
+  timer05 += dt;
+  timer2s += dt;
+  timer15s += dt;
+
+  let notifyFrame = false;
+
+  // FPS a cada 0,25 s
+  if (timer025 >= 0.25) {
+    currentFpsInt = Math.round(frameCount025 / timer025);
+    timer025 = 0;
+    frameCount025 = 0;
+    notifyFrame = true;
+  }
+
+  // Atualização a cada 2 s: contagem de objetos
+  if (timer2s >= 2.0) {
+    timer2s = 0;
+    updateSceneObjectCount();
+  }
+
+  // Atualização de métricas a cada 0,5 s no painel
+  if (timer05 >= 0.5) {
+    currentAvgMs = dtSum05 / frameCount05;
+    timer05 = 0;
+    frameCount05 = 0;
+    dtSum05 = 0;
+    notifyFrame = true;
+  }
+
+  // Registro CSV a cada 15 s
+  if (timer15s >= 15.0) {
+    timer15s = 0;
+    recordHistory();
+  }
+
+  if (notifyFrame) notify();
+}

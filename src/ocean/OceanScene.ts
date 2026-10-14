@@ -29,7 +29,7 @@ import { AimGuide } from '../combat/cannon/aimGuide';
 import { resetGameServices } from '../core/services';
 import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
 import { SCENE_SYSTEMS, type FrameState, type SceneRuntime } from './systems';
-import { setupPerfOverlay, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfOverlay';
+import { setupPerfMetrics, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfMetrics';
 
 export interface NavTelemetry {
   speedKnots: number;
@@ -161,7 +161,7 @@ export class OceanScene implements SceneRuntime {
     const fog = new THREE.FogExp2(0xffffff, getFogDensity(GRAPHICS.renderDistance));
     this.scene.fog = fog;
 
-    setupPerfOverlay({
+    setupPerfMetrics({
       renderer: this.renderer,
       scene: this.scene,
       getExtra: () => ({
