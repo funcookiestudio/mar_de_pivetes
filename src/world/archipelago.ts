@@ -3,6 +3,7 @@ import { clamp } from '../core/math';
 import { Audio } from '../core/audio';
 import { perfCount } from '../debug/perfOverlay';
 import { shadeColor, tmpColor } from './terrain/terrainColor';
+import { TerrainEffects } from './terrain/terrainEffects';
 
 const T = THREE;
 
@@ -42,12 +43,6 @@ export interface ChunkData {
   mesh: THREE.Mesh;
 }
 
-export interface TerrainParticle {
-  mesh: THREE.Mesh;
-  v: THREE.Vector3;
-  life: number;
-}
-
 /**
  * Gerenciador de Terreno Procedural Infinito com Deformação em Tempo Real
  */
@@ -57,14 +52,8 @@ export class ArchipelagoTerrainManager {
   public chunks: Map<string, ChunkData> = new Map();
 
   private terrainMaterial: THREE.MeshLambertMaterial;
-  private particleGroup: THREE.Group = new THREE.Group();
-  private particles: TerrainParticle[] = [];
-
-  // Shockwave mesh para explosões
-  private shockwaveMesh: THREE.Mesh;
-  private shockwaveTime = 0;
-  private shockwaveRadius = 1;
-  public cameraShake = 0;
+  // Partículas, onda de choque e tremor de câmera
+  private effects = new TerrainEffects();
 
   // Ferramentas ativas de deformação
   public toolMode: 'none' | 'dig' | 'fill' | 'boom' = 'none';
@@ -79,27 +68,17 @@ export class ArchipelagoTerrainManager {
   private raycaster = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
 
-  // Materiais para partículas de impacto
-  private matSand = new T.MeshLambertMaterial({ color: 0xbfa86a });
-  private matRock = new T.MeshLambertMaterial({ color: 0x656a72 });
-  private matDirt = new T.MeshLambertMaterial({ color: 0x7b5031 });
-  private matDark = new T.MeshLambertMaterial({ color: 0x2e2724 });
-  private tetraGeo = new T.TetrahedronGeometry(0.6);
-
   constructor() {
     this.terrainMaterial = new T.MeshLambertMaterial({
       vertexColors: true,
       reflectivity: 0.2
     });
 
-    this.shockwaveMesh = new T.Mesh(
-      new T.IcosahedronGeometry(1, 1),
-      new T.MeshBasicMaterial({ color: 0xffa640, transparent: true, opacity: 0.9 })
-    );
-    this.shockwaveMesh.visible = false;
+    this.group.add(this.effects.group);
+  }
 
-    this.group.add(this.particleGroup);
-    this.group.add(this.shockwaveMesh);
+  public get cameraShake(): number {
+    return this.effects.cameraShake;
   }
 
   public getMaterial(): THREE.Material {
@@ -426,14 +405,7 @@ export class ArchipelagoTerrainManager {
       e[1] = Math.min(1, e[1] + Math.max(0, 1.3 - r));  // Terra exposta
     });
 
-    this.spawnParticles(x, y, z, 26, 14, this.matDark);
-    this.spawnParticles(x, y, z, 14, 10, this.getDirtMaterial(x, z));
-
-    this.shockwaveMesh.position.set(x, y + 1, z);
-    this.shockwaveRadius = radius;
-    this.shockwaveTime = 0.45;
-    this.shockwaveMesh.visible = true;
-    this.cameraShake = 1.0;
+    this.effects.explosion(x, y, z, radius, baseH(x, z));
   }
 
   /**
@@ -444,7 +416,7 @@ export class ArchipelagoTerrainManager {
     if (mode === 'dig') {
       const r = radius !== undefined ? radius : this.shovelRadius; // 50 cm
       this.carve(x, z, r, 2.0, true);
-      this.spawnParticles(x, y, z, 7, 5, this.getDirtMaterial(x, z));
+      this.effects.emitDirt(x, y, z, 7, 5, baseH(x, z));
       Audio.play('dig');
       return true;
     } else if (mode === 'fill') {
@@ -537,68 +509,17 @@ export class ArchipelagoTerrainManager {
     return this.applyToolAt(hit.point.x, hit.point.y, hit.point.z);
   }
 
-  private getDirtMaterial(x: number, z: number): THREE.MeshLambertMaterial {
-    const b = baseH(x, z);
-    if (b < 2.5) return this.matSand;
-    if (b > 14) return this.matRock;
-    return this.matDirt;
-  }
-
-  private spawnParticles(x: number, y: number, z: number, count: number, speed: number, material: THREE.MeshLambertMaterial): void {
-    for (let k = 0; k < count; k++) {
-      const pMesh = new T.Mesh(this.tetraGeo, material);
-      pMesh.position.set(x, y + 0.5, z);
-      pMesh.scale.setScalar(0.6 + Math.random() * 1.3);
-      const vel = new T.Vector3(
-        (Math.random() - 0.5) * speed,
-        (0.5 + Math.random()) * speed * 0.8,
-        (Math.random() - 0.5) * speed
-      );
-      this.particleGroup.add(pMesh);
-      this.particles.push({ mesh: pMesh, v: vel, life: 1.5 });
-    }
-  }
-
   public emitDirt(x: number, y: number, z: number, count: number, speed: number): void {
-    this.spawnParticles(x, y, z, count, speed, this.getDirtMaterial(x, z));
+    this.effects.emitDirt(x, y, z, count, speed, baseH(x, z));
   }
 
   public getParticleCount(): number {
-    return this.particles.length;
+    return this.effects.particleCount;
   }
 
-
-  /**
-   * Atualiza física das partículas de deformação e efeito de onda de choque
-   */
+  /** Atualiza física das partículas de deformação e efeito de onda de choque. */
   public updateEffects(dt: number): void {
-    this.cameraShake = Math.max(0, this.cameraShake - dt * 2.2);
-
-    for (let k = this.particles.length - 1; k >= 0; k--) {
-      const p = this.particles[k];
-      p.v.y -= 26 * dt;
-      p.mesh.position.addScaledVector(p.v, dt);
-      p.mesh.rotation.x += dt * 6;
-      p.mesh.rotation.z += dt * 4;
-      p.life -= dt;
-
-      const groundY = Math.max(0, this.getHeight(p.mesh.position.x, p.mesh.position.z));
-      if (p.life <= 0 || p.mesh.position.y < groundY - 0.3) {
-        this.particleGroup.remove(p.mesh);
-        this.particles.splice(k, 1);
-      }
-    }
-
-    if (this.shockwaveTime > 0) {
-      this.shockwaveTime -= dt;
-      const k = 1 - Math.max(this.shockwaveTime, 0) / 0.45;
-      this.shockwaveMesh.scale.setScalar(this.shockwaveRadius * (0.2 + 0.8 * k));
-      const mat = this.shockwaveMesh.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.9 * (1 - k);
-      if (this.shockwaveTime <= 0) {
-        this.shockwaveMesh.visible = false;
-      }
-    }
+    this.effects.update(dt, (x, z) => this.getHeight(x, z));
   }
 
   /**
@@ -657,24 +578,14 @@ export class ArchipelagoTerrainManager {
     }
     this.chunks.clear();
 
-    for (const p of this.particles) {
-      this.particleGroup.remove(p.mesh);
-    }
-    this.particles = [];
-    this.shockwaveMesh.visible = false;
+    this.effects.clear();
   }
 
   public dispose(): void {
     this.clearAll();
     this.edits.clear();
     this.terrainMaterial.dispose();
-    this.tetraGeo.dispose();
-    this.matSand.dispose();
-    this.matRock.dispose();
-    this.matDirt.dispose();
-    this.matDark.dispose();
-    this.shockwaveMesh.geometry.dispose();
-    (this.shockwaveMesh.material as THREE.Material).dispose();
+    this.effects.dispose();
   }
 }
 

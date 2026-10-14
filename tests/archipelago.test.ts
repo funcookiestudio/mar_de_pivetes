@@ -86,4 +86,16 @@ describe('world/archipelago ArchipelagoTerrainManager', () => {
     a.dispose();
     b.dispose();
   });
+
+  it('boom cria partículas e tremor que se dissipam com updateEffects', () => {
+    const t = new ArchipelagoTerrainManager();
+    t.stream(0, 0, true);
+    t.boom(2, 1, 2);
+    expect(t.cameraShake).toBe(1);
+    expect(t.getParticleCount()).toBe(40);
+    for (let k = 0; k < 120; k++) t.updateEffects(1 / 30);
+    expect(t.cameraShake).toBe(0);
+    expect(t.getParticleCount()).toBe(0);
+    t.dispose();
+  });
 });
