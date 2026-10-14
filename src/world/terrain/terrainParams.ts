@@ -1,12 +1,21 @@
 export const TP = {
-  warpAmp: 40.0, warpFreq: 0.004,
+  warpAmp: 15.0, warpFreq: 0.004,
   shelfSlope: 0.15, shelfRange: 9.0,
   seaSlope: 0.35, seaRange: 10.0,
   detailStart: 3.0, detailFull: 16.0,
-  // Relevo base (compartilhado entre CPU e GLSL)
-  baseFreq: 0.0045, baseAmp: 120.0, baseOctaves: 5,
-  farStart: 500.0, farEnd: 2500.0, farFreqCut: 0.8,
   lagoonFreq: 0.01,
   detailFreq: 0.03, detailAmp: 35.0,
-  pitFreq: 0.05, pitDepth: 12.0
+  pitFreq: 0.05, pitDepth: 12.0,
+  // Arquipélago: no máximo uma ilha por célula de grade, com centro afastado das bordas.
+  // Com o centro em [jitter, 1 - jitter] da célula, duas ilhas vizinhas ficam a pelo menos
+  // (1 - 2 * jitter) * islandCell uma da outra; raio máximo x distorção da costa deixa canais.
+  islandCell: 700.0, islandJitter: 0.32,
+  // Aglomerados: a chance de haver ilha na célula varia suavemente (grupos de ilhas e mar vazio)
+  clusterScale: 0.35, clusterGain: 2.6, clusterBias: -0.55, chanceMax: 1.0,
+  islandRadiusMin: 40.0, islandRadiusMax: 145.0, islandAspectMin: 0.35,
+  islandPeakMin: 12.0, islandPeakMax: 42.0,
+  coastFreq: 0.015, coastWobble: 0.6,
+  // Mar: profundidade máxima e quão rápido o fundo desce a partir da praia
+  seaDepth: 24.0, seaGradient: 25.0,
+  openSea: -10.0
 };

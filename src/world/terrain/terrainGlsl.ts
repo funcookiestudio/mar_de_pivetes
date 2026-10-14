@@ -26,15 +26,49 @@ float tFbm(float x, float z, int oct) {
   }
   return s / n;
 }
+// Campo de ilhas: espelha islandField de heightField.ts (mesmos hashes e parâmetros)
+float islandT(float wx, float wz, out float bestPeak) {
+  int cx = int(floor(wx / ${g(TP.islandCell)}));
+  int cz = int(floor(wz / ${g(TP.islandCell)}));
+  float wobble = 1.0 + (tFbm(wx * ${g(TP.coastFreq)} + 91.7, wz * ${g(TP.coastFreq)} - 47.3, 3) - 0.5) * ${g(TP.coastWobble)};
+  float bestT = ${g(TP.openSea)};
+  bestPeak = 0.0;
+  float span = ${g(1 - 2 * TP.islandJitter)};
+  for (int dz = -1; dz <= 1; dz++) {
+    for (int dx = -1; dx <= 1; dx++) {
+      int ix = cx + dx;
+      int iz = cz + dz;
+      float cluster = tNoise(float(ix) * ${g(TP.clusterScale)} + 3.1, float(iz) * ${g(TP.clusterScale)} - 8.7);
+      float chance = min(${g(TP.chanceMax)}, max(0.0, cluster * ${g(TP.clusterGain)} + ${g(TP.clusterBias)}));
+      if (tHash(ix * 3 + 1, iz * 7 + 2) >= chance) continue;
+      float px = (float(ix) + ${g(TP.islandJitter)} + span * tHash(ix * 5 + 3, iz * 11 + 4)) * ${g(TP.islandCell)};
+      float pz = (float(iz) + ${g(TP.islandJitter)} + span * tHash(ix * 13 + 5, iz * 17 + 6)) * ${g(TP.islandCell)};
+      float radius = ${g(TP.islandRadiusMin)} + ${g(TP.islandRadiusMax - TP.islandRadiusMin)} * sqrt(tHash(ix * 19 + 7, iz * 23 + 8));
+      float ang = 6.2831853 * tHash(ix * 29 + 9, iz * 31 + 10);
+      float aspect = ${g(TP.islandAspectMin)} + ${g(1 - TP.islandAspectMin)} * tHash(ix * 37 + 11, iz * 41 + 12);
+      float ddx = wx - px;
+      float ddz = wz - pz;
+      float c = cos(ang);
+      float s = sin(ang);
+      float u = ddx * c + ddz * s;
+      float v = (-ddx * s + ddz * c) / aspect;
+      float t = 1.0 - (sqrt(u * u + v * v) / radius) * wobble;
+      if (t > bestT) {
+        bestT = t;
+        bestPeak = ${g(TP.islandPeakMin)} + ${g(TP.islandPeakMax - TP.islandPeakMin)} * tHash(ix * 43 + 13, iz * 47 + 14);
+      }
+    }
+  }
+  return bestT;
+}
 float terrainBaseH(vec2 p, vec2 seed) {
   float wx = p.x + seed.x; float wz = p.y + seed.y;
   float qx = tNoise(wx * ${g(TP.warpFreq)} + 11.7, wz * ${g(TP.warpFreq)} - 5.3) - 0.5;
   float qz = tNoise(wx * ${g(TP.warpFreq)} - 31.1, wz * ${g(TP.warpFreq)} + 17.9) - 0.5;
   wx += qx * 2.0 * ${g(TP.warpAmp)}; wz += qz * 2.0 * ${g(TP.warpAmp)};
-  float dist = length(vec2(wx, wz));
-  float farFactor = smoothstep(${g(TP.farStart)}, ${g(TP.farEnd)}, dist);
-  float freqMul = 1.0 - farFactor * ${g(TP.farFreqCut)};
-  float h0 = (tFbm(wx * ${g(TP.baseFreq)} * freqMul, wz * ${g(TP.baseFreq)} * freqMul, ${TP.baseOctaves}) - 0.5) * ${g(TP.baseAmp)};
+  float peak;
+  float it = islandT(wx, wz, peak);
+  float h0 = it >= 0.0 ? peak * it : it * ${g(TP.seaGradient)};
   float h;
   if (h0 >= 0.0) {
     h = h0 * (${g(TP.shelfSlope)} + (1.0 - ${g(TP.shelfSlope)}) * smoothstep(${g(TP.shelfRange)}, ${g(3 * TP.shelfRange)}, h0));
@@ -45,7 +79,7 @@ float terrainBaseH(vec2 p, vec2 seed) {
   } else {
     float m = -h0;
     float m2 = m * (${g(TP.seaSlope)} + (1.0 - ${g(TP.seaSlope)}) * smoothstep(${g(TP.seaRange)}, ${g(3 * TP.seaRange)}, m));
-    h = -16.0 * (1.0 - exp(-m2 / 9.0));
+    h = -${g(TP.seaDepth)} * (1.0 - exp(-m2 / 9.0));
   }
   float w = smoothstep(${g(TP.detailStart)}, ${g(TP.detailFull)}, h);
   h += (tFbm(wx * ${g(TP.detailFreq)} + 300.0, wz * ${g(TP.detailFreq)} - 300.0, 4) - 0.5) * ${g(TP.detailAmp)} * w;

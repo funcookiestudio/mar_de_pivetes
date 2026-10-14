@@ -27,6 +27,10 @@ export interface SettingsModalProps {
   onWindAutoChange: (auto: boolean) => void;
   onWindGustinessChange?: (gust: number) => void;
   onResetTerrainWorld: () => void;
+  /** Salva o mundo (seed e deformações); devolve false se não foi possível. */
+  onSaveTerrainWorld?: () => boolean;
+  /** Carrega o mundo salvo; devolve false se não há mundo salvo ou ele é inválido. */
+  onLoadTerrainWorld?: () => boolean;
   terrainStats: { chunks: number; edits: number };
   currentWindTelemetry?: {
     speed: number;

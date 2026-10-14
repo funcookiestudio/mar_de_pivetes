@@ -109,3 +109,17 @@ describe('world/archipelago ArchipelagoTerrainManager', () => {
     t.dispose();
   });
 });
+
+describe('world/terrain/worldState parseTerrainWorld', () => {
+  it('aceita o que exportState gera e recusa JSON malformado', async () => {
+    const { parseTerrainWorld } = await import('../src/world/terrain/worldState');
+    const t = new ArchipelagoTerrainManager();
+    t.carve(4, 4, 2.0, 1.0, true);
+    const json = JSON.stringify(t.exportState());
+    expect(parseTerrainWorld(json)).toEqual(t.exportState());
+    expect(parseTerrainWorld('não é json')).toBeNull();
+    expect(parseTerrainWorld('{"seedX":1,"seedZ":2,"edits":[[1,2,3]]}')).toBeNull();
+    expect(parseTerrainWorld('{"seedX":"a","seedZ":2,"edits":[]}')).toBeNull();
+    t.dispose();
+  });
+});

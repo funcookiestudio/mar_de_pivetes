@@ -21,6 +21,7 @@ import { ProceduralLensFlare } from './LensFlare';
 import { Audio } from '../core/audio';
 import { TerrainHeightmap } from './TerrainHeightmap';
 import { FarTerrain } from '../world/terrain';
+import { parseTerrainWorld } from '../world/terrain/worldState';
 import { applyWetSand } from '../world/terrain/wetSand';
 import { buildShipCannons } from '../ship/model/cannons';
 import { setupCannonHud } from '../ui/cannonHud';
@@ -623,6 +624,21 @@ export class OceanScene implements SceneRuntime {
     shipState.pz = land.z + 80;
     archipelagoTerrain.stream(shipState.px, shipState.pz, true);
     this.terrainHeightmap.update(shipState.px, shipState.pz, true);
+  }
+
+  /** Serializa seed e deformações do terreno (JSON). */
+  public exportTerrainWorld(): string {
+    return JSON.stringify(archipelagoTerrain.exportState());
+  }
+
+  /** Restaura um mundo salvo; devolve false se o JSON é inválido. */
+  public importTerrainWorld(json: string): boolean {
+    const state = parseTerrainWorld(json);
+    if (!state) return false;
+    archipelagoTerrain.importState(state);
+    archipelagoTerrain.stream(shipState.px, shipState.pz, true);
+    this.terrainHeightmap.update(shipState.px, shipState.pz, true);
+    return true;
   }
 
   public getTerrainStats(): { chunks: number; edits: number } {

@@ -58,6 +58,49 @@ export function terrainFbm(x: number, z: number, octaves: number): number {
   return s / n;
 }
 
+// Ilha mais próxima de um ponto: t = 1 - distância normalizada (>0 em terra) e altura de pico
+const ISLAND = { t: TP.openSea, peak: 0 };
+
+/**
+ * Campo de ilhas: no máximo uma ilha por célula de grade (centro, raio, elipse e pico vindos de
+ * hash inteiro), costa distorcida por ruído. Só as 9 células vizinhas contam; o máximo de t é
+ * contínuo entre células e ilhas vizinhas não se tocam, deixando canais navegáveis.
+ */
+function islandField(wx: number, wz: number): void {
+  const cx = Math.floor(wx / TP.islandCell);
+  const cz = Math.floor(wz / TP.islandCell);
+  const wobble = 1 + (terrainFbm(wx * TP.coastFreq + 91.7, wz * TP.coastFreq - 47.3, 3) - 0.5) * TP.coastWobble;
+  let bestT = TP.openSea;
+  let bestPeak = 0;
+  for (let iz = cz - 1; iz <= cz + 1; iz++) {
+    for (let ix = cx - 1; ix <= cx + 1; ix++) {
+      const cluster = terrainNoise(ix * TP.clusterScale + 3.1, iz * TP.clusterScale - 8.7);
+      const chance = Math.min(TP.chanceMax, Math.max(0, cluster * TP.clusterGain + TP.clusterBias));
+      if (terrainHash(ix * 3 + 1, iz * 7 + 2) >= chance) continue;
+      const span = 1 - 2 * TP.islandJitter;
+      const px = (ix + TP.islandJitter + span * terrainHash(ix * 5 + 3, iz * 11 + 4)) * TP.islandCell;
+      const pz = (iz + TP.islandJitter + span * terrainHash(ix * 13 + 5, iz * 17 + 6)) * TP.islandCell;
+      const rh = terrainHash(ix * 19 + 7, iz * 23 + 8);
+      const radius = TP.islandRadiusMin + (TP.islandRadiusMax - TP.islandRadiusMin) * Math.sqrt(rh);
+      const ang = 6.2831853 * terrainHash(ix * 29 + 9, iz * 31 + 10);
+      const aspect = TP.islandAspectMin + (1 - TP.islandAspectMin) * terrainHash(ix * 37 + 11, iz * 41 + 12);
+      const dx = wx - px;
+      const dz = wz - pz;
+      const c = Math.cos(ang);
+      const s = Math.sin(ang);
+      const u = dx * c + dz * s;
+      const v = (-dx * s + dz * c) / aspect;
+      const t = 1 - (Math.sqrt(u * u + v * v) / radius) * wobble;
+      if (t > bestT) {
+        bestT = t;
+        bestPeak = TP.islandPeakMin + (TP.islandPeakMax - TP.islandPeakMin) * terrainHash(ix * 43 + 13, iz * 47 + 14);
+      }
+    }
+  }
+  ISLAND.t = bestT;
+  ISLAND.peak = bestPeak;
+}
+
 /**
  * Função de altura base procedural: pura e determinística em (x, z).
  */
@@ -66,15 +109,13 @@ export function baseH(x: number, z: number): number {
   const qx = terrainNoise(wx * TP.warpFreq + 11.7, wz * TP.warpFreq - 5.3) - 0.5;
   const qz = terrainNoise(wx * TP.warpFreq - 31.1, wz * TP.warpFreq + 17.9) - 0.5;
   wx += qx * 2 * TP.warpAmp; wz += qz * 2 * TP.warpAmp;
-  const dist = Math.sqrt(wx * wx + wz * wz);
-  const farFactor = sstep(TP.farStart, TP.farEnd, dist);
-  const freqMul = 1.0 - farFactor * TP.farFreqCut;
-  const h0 = (terrainFbm(wx * TP.baseFreq * freqMul, wz * TP.baseFreq * freqMul, TP.baseOctaves) - 0.5) * TP.baseAmp;
+  islandField(wx, wz);
+  const h0 = ISLAND.t >= 0 ? ISLAND.peak * ISLAND.t : ISLAND.t * TP.seaGradient;
   let h: number;
   if (h0 >= 0) {
-    // Sharp peaks
+    // Praia larga: inclinação suave perto da costa, íngreme só no interior
     h = h0 * (TP.shelfSlope + (1 - TP.shelfSlope) * sstep(TP.shelfRange, 3 * TP.shelfRange, h0));
-    // Lagoon effect: lower terrain in specific valleys
+    // Lagoa: rebaixa o terreno em vales específicos
     const lagoonNoise = terrainFbm(wx * TP.lagoonFreq, wz * TP.lagoonFreq, 2);
     if (h0 > 5 && h0 < 20 && lagoonNoise < 0.4) {
       h -= (0.4 - lagoonNoise) * 15;
@@ -82,7 +123,7 @@ export function baseH(x: number, z: number): number {
   } else {
     const m = -h0;
     const m2 = m * (TP.seaSlope + (1 - TP.seaSlope) * sstep(TP.seaRange, 3 * TP.seaRange, m));
-    h = -16 * (1 - Math.exp(-m2 / 9));
+    h = -TP.seaDepth * (1 - Math.exp(-m2 / 9));
   }
   const w = sstep(TP.detailStart, TP.detailFull, h);
   h += (terrainFbm(wx * TP.detailFreq + 300, wz * TP.detailFreq - 300, 4) - 0.5) * TP.detailAmp * w;

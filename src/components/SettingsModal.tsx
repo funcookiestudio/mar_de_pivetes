@@ -48,6 +48,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onWindAutoChange,
   onWindGustinessChange,
   onResetTerrainWorld,
+  onSaveTerrainWorld,
+  onLoadTerrainWorld,
   terrainStats,
   currentWindTelemetry
 }) => {
@@ -296,7 +298,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* ========================================================================= */}
             {/* ABA: TERRAIN / ILHAS                                                      */}
             {/* ========================================================================= */}
-            {activeTab === 'terrain' && <TerrainTab onResetTerrainWorld={onResetTerrainWorld} terrainStats={terrainStats} showToast={showToast} />}
+            {activeTab === 'terrain' && <TerrainTab onResetTerrainWorld={onResetTerrainWorld} onSaveTerrainWorld={onSaveTerrainWorld} onLoadTerrainWorld={onLoadTerrainWorld} terrainStats={terrainStats} showToast={showToast} />}
           </div>
 
           {/* Toast Notification */}

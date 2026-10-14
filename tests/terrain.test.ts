@@ -61,16 +61,103 @@ describe('world/terrain/heightField', () => {
 });
 
 describe('world/terrain/terrainGlsl', () => {
-  it('o GLSL usa os mesmos parâmetros e oitavas que baseH', async () => {
+  it('o GLSL usa os mesmos parâmetros e hashes de ilha que baseH', async () => {
     const { TERRAIN_GLSL } = await import('../src/world/terrain/terrainGlsl');
     const { TP } = await import('../src/world/terrain/terrainParams');
     for (const v of [
-      TP.baseFreq, TP.baseAmp, TP.farStart, TP.farEnd, TP.farFreqCut,
+      TP.warpAmp, TP.islandCell, TP.islandJitter, TP.clusterScale, TP.clusterGain, TP.chanceMax, TP.islandRadiusMin, TP.islandAspectMin,
+      TP.islandPeakMin, TP.coastFreq, TP.coastWobble, TP.seaDepth, TP.seaGradient, TP.openSea,
       TP.lagoonFreq, TP.detailFreq, TP.detailAmp, TP.pitFreq, TP.pitDepth,
     ]) {
       expect(TERRAIN_GLSL).toContain(v.toFixed(5));
     }
-    expect(TERRAIN_GLSL).toContain(`, ${TP.baseOctaves}) - 0.5)`);
-    expect(TERRAIN_GLSL).toContain('k < 5');
+    expect(TERRAIN_GLSL).toContain('tNoise(float(ix) *');
+    expect(TERRAIN_GLSL).toContain('tHash(ix * 3 + 1, iz * 7 + 2)');
+    expect(TERRAIN_GLSL).toContain('tHash(ix * 43 + 13, iz * 47 + 14)');
+  });
+});
+
+describe('world/terrain arquipélago', () => {
+  afterEach(() => setTerrainSeedOffset(0, 0));
+
+  const SIZE = 4000;
+  const STEP = 25;
+  const N = SIZE / STEP;
+
+  /** Amostra uma janela do mundo e devolve alturas em grade. */
+  function sample(seedX: number, seedZ: number): Float32Array {
+    setTerrainSeedOffset(seedX, seedZ);
+    const g = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) {
+      for (let i = 0; i < N; i++) g[j * N + i] = baseH(-SIZE / 2 + i * STEP, -SIZE / 2 + j * STEP);
+    }
+    return g;
+  }
+
+  /** Maior componente conectada de água navegável (calado do navio ~0.85 m, folga até -2 m). */
+  function navigableStats(g: Float32Array): { total: number; largest: number } {
+    const water = (k: number) => g[k] < -2;
+    const seen = new Uint8Array(N * N);
+    let total = 0;
+    let largest = 0;
+    for (let k0 = 0; k0 < N * N; k0++) {
+      if (water(k0)) total++;
+      if (seen[k0] || !water(k0)) continue;
+      let size = 0;
+      const stack = [k0];
+      seen[k0] = 1;
+      while (stack.length) {
+        const k = stack.pop()!;
+        size++;
+        const i = k % N;
+        const j = (k / N) | 0;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ni = i + di;
+          const nj = j + dj;
+          if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
+          const nk = nj * N + ni;
+          if (!seen[nk] && water(nk)) {
+            seen[nk] = 1;
+            stack.push(nk);
+          }
+        }
+      }
+      largest = Math.max(largest, size);
+    }
+    return { total, largest };
+  }
+
+  it('as ilhas não se fundem: o mar navegável forma uma só massa em várias seeds', () => {
+    for (const [sx, sz] of [[0, 0], [1234, -5678], [-9000, 4321]]) {
+      const { total, largest } = navigableStats(sample(sx, sz));
+      expect(largest / total).toBeGreaterThan(0.97);
+    }
+  });
+
+  it('há ilhas, mas o mar domina (arquipélago, não continente)', () => {
+    for (const [sx, sz] of [[0, 0], [1234, -5678], [-9000, 4321]]) {
+      const g = sample(sx, sz);
+      let land = 0;
+      for (const h of g) if (h > 0) land++;
+      const frac = land / g.length;
+      expect(frac).toBeGreaterThan(0.03);
+      expect(frac).toBeLessThan(0.3);
+    }
+  });
+
+  it('o oceano aberto é fundo e a praia é larga', () => {
+    const g = sample(0, 0);
+    let min = 0;
+    for (const h of g) min = Math.min(min, h);
+    expect(min).toBeLessThan(-18);
+    expect(min).toBeGreaterThanOrEqual(-24);
+    // faixa de areia: células com 0 < h < 1.5 são uma fração relevante da terra
+    let land = 0;
+    let sand = 0;
+    for (const h of g) {
+      if (h > 0) land++;
+      if (h > 0 && h < 1.5) sand++;
+    }
+    expect(sand / land).toBeGreaterThan(0.25);
   });
 });
