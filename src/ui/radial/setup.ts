@@ -1,10 +1,7 @@
 import { GAME } from '../../core/state';
 import { radial } from './state';
 import { registerRadialHelpers, showOrderToast } from './actions';
-import { resolveStickSelection } from './geometry';
-import { closeRadialMenu, openRadialMenu, renderRadialMenu } from './menuView';
-import { MENUS } from './menus';
-import { hideRightJoycon, showRightJoycon, updateRightJoyconKnob } from './needle';
+import { closeRadialMenu, openRadialMenu } from './menuView';
 import { executeSelectedRadialAction, updateRadialSelectionByDirection } from './selection';
 
 export function setupRadialMenu(helpers?: any): () => void {
@@ -36,114 +33,6 @@ export function setupRadialMenu(helpers?: any): () => void {
     }
   };
   if (invBtn) invBtn.addEventListener('click', invHandler);
-
-  const overlay = document.getElementById('radial-orders-overlay');
-  const handlePointerAction = (clientX: number, clientY: number) => {
-    const wheel = document.getElementById('radial-wheel');
-    if (wheel) {
-      const rect = wheel.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      updateRadialSelectionByDirection(clientX - centerX, clientY - centerY);
-    }
-  };
-
-  const applyStickTouchSelection = () => {
-    const menu = MENUS[radial.activeMenu] || MENUS.main;
-    const items = typeof menu.items === 'function' ? menu.items() : menu.items;
-    if (!items || !items.length) return;
-
-    const res = resolveStickSelection(radial.rjoy.dx, radial.rjoy.dy, items, {
-      index: radial.selectedIndex,
-      sub: radial.selectedSubIndex,
-      ring: radial.isSubRingActive
-    });
-
-    radial.isSubRingActive = res.ring;
-    radial.selectedCenterActive = false;
-    radial.selectedCenterHalf = null;
-
-    if (res.index !== radial.selectedIndex || res.sub !== radial.selectedSubIndex) {
-      radial.selectedIndex = res.index;
-      radial.selectedSubIndex = res.sub;
-      renderRadialMenu();
-    }
-  };
-
-  const pointerDown = (e: PointerEvent) => {
-    if (!radial.isOpen) return;
-    radial.activePointerId = e.pointerId;
-    try { overlay?.setPointerCapture(e.pointerId); } catch (_) {}
-    showRightJoycon(e.clientX, e.clientY);
-    if (e.pointerType === 'touch') {
-      radial.selectedIndex = -1;
-      radial.selectedSubIndex = -1;
-      radial.isSubRingActive = false;
-      radial.selectedCenterActive = false;
-      radial.selectedCenterHalf = null;
-      renderRadialMenu();
-    } else {
-      handlePointerAction(e.clientX, e.clientY);
-    }
-  };
-
-  const pointerMove = (e: PointerEvent) => {
-    if (!radial.isOpen) return;
-    if (e.pointerId === radial.activePointerId || (e.pointerType === 'mouse' && radial.activePointerId < 0)) {
-      if (e.pointerType === 'touch') {
-        if (radial.activePointerId >= 0) {
-          updateRightJoyconKnob(e.clientX, e.clientY);
-          applyStickTouchSelection();
-        }
-      } else {
-        if (radial.activePointerId >= 0) {
-          updateRightJoyconKnob(e.clientX, e.clientY);
-        }
-        handlePointerAction(e.clientX, e.clientY);
-      }
-    }
-  };
-
-  const pointerUp = (e: PointerEvent) => {
-    if (!radial.isOpen) return;
-    if (e.pointerId === radial.activePointerId) {
-      try { overlay?.releasePointerCapture(e.pointerId); } catch (_) {}
-      radial.activePointerId = -1;
-      hideRightJoycon();
-      radial.justExecutedOnRelease = Date.now();
-      executeSelectedRadialAction();
-    }
-  };
-
-  const pointerCancel = (e: PointerEvent) => {
-    if (e.pointerId === radial.activePointerId) {
-      try { overlay?.releasePointerCapture(e.pointerId); } catch (_) {}
-      radial.activePointerId = -1;
-      hideRightJoycon();
-      radial.selectedIndex = -1;
-      radial.selectedSubIndex = -1;
-      radial.isSubRingActive = false;
-      renderRadialMenu();
-    }
-  };
-
-  const overlayClick = (e: MouseEvent) => {
-    if (Date.now() - radial.justExecutedOnRelease < 400) {
-      e.stopPropagation();
-      return;
-    }
-    if (e.target === overlay) {
-      closeRadialMenu();
-    }
-  };
-
-  if (overlay) {
-    overlay.addEventListener('pointerdown', pointerDown as EventListener);
-    overlay.addEventListener('pointermove', pointerMove as EventListener);
-    overlay.addEventListener('pointerup', pointerUp as EventListener);
-    overlay.addEventListener('pointercancel', pointerCancel as EventListener);
-    overlay.addEventListener('click', overlayClick as EventListener);
-  }
 
   const toastListener = ((e: CustomEvent) => {
     if (e && e.detail) showOrderToast(e.detail);
@@ -231,13 +120,6 @@ export function setupRadialMenu(helpers?: any): () => void {
   const dispose = () => {
     if (triggerBtn) triggerBtn.removeEventListener('click', triggerHandler);
     if (invBtn) invBtn.removeEventListener('click', invHandler);
-    if (overlay) {
-      overlay.removeEventListener('pointerdown', pointerDown as EventListener);
-      overlay.removeEventListener('pointermove', pointerMove as EventListener);
-      overlay.removeEventListener('pointerup', pointerUp as EventListener);
-      overlay.removeEventListener('pointercancel', pointerCancel as EventListener);
-      overlay.removeEventListener('click', overlayClick as EventListener);
-    }
     window.removeEventListener('spots-order-toast', toastListener);
     window.removeEventListener('keydown', keydownListener);
     window.removeEventListener('keyup', keyupListener);

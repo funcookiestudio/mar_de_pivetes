@@ -6,7 +6,7 @@ import { setRadialOpen, setRadialScene } from './radialStore';
 import { buildRadialScene } from './radialScene';
 import { IC } from './icons';
 import { MENUS } from './menus';
-import { hideRightJoycon } from './needle';
+import { hideRightJoycon } from './joystick';
 
 export function isRadialMenuOpen() {
   return radial.isOpen;

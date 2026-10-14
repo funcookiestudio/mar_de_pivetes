@@ -40,3 +40,32 @@ export function subscribeRadial(fn: () => void): () => void {
     listeners.delete(fn);
   };
 }
+
+/** Joystick virtual (toque): onde a base foi posta e quanto o botão se afastou do centro dela. */
+export interface RadialJoystick {
+  visible: boolean;
+  /** Posição da base na tela; `null` enquanto o joystick nunca foi mostrado. */
+  x: number | null;
+  y: number | null;
+  kx: number;
+  ky: number;
+}
+
+let joystick: RadialJoystick = { visible: false, x: null, y: null, kx: 0, ky: 0 };
+const joystickListeners = new Set<() => void>();
+
+export function setJoystick(next: Partial<RadialJoystick>): void {
+  const merged = { ...joystick, ...next };
+  if (merged.visible === joystick.visible && merged.x === joystick.x && merged.y === joystick.y && merged.kx === joystick.kx && merged.ky === joystick.ky) return;
+  joystick = merged;
+  joystickListeners.forEach((fn) => fn());
+}
+
+export const getRadialJoystick = (): RadialJoystick => joystick;
+
+export function subscribeRadialJoystick(fn: () => void): () => void {
+  joystickListeners.add(fn);
+  return () => {
+    joystickListeners.delete(fn);
+  };
+}
