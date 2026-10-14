@@ -5,6 +5,7 @@ import { resolveGrounding, GroundingResult } from './physics/grounding';
 import { shipModel } from './ship';
 import { Audio } from '../core/audio';
 import { spawnSplash, spawnRipple } from '../world/weather';
+import { pointOfSail, sailPowerFactor } from '../world/wind';
 
 // Matrizes de características e posições das velas
 const SP: Record<string, [number, number, number]> = {
@@ -183,9 +184,11 @@ export function updShipPhysics(
 
   // Movimento orbital de partículas de Gerstner sob o casco
   const dispNow = getWaveDisplacement(shipState.px, shipState.pz);
-  const dispPrev = getWaveDisplacement(shipState.px, shipState.pz, SEAS.wt - Math.max(dt, 0.016));
-  const orbVx = (dispNow.x - dispPrev.x) / Math.max(dt, 0.001);
-  const orbVz = (dispNow.z - dispPrev.z) / Math.max(dt, 0.001);
+  // Janela de derivada e divisor precisam ser o mesmo valor, senão a força muda com a taxa de quadros
+  const orbDt = Math.max(dt, 0.016);
+  const dispPrev = getWaveDisplacement(shipState.px, shipState.pz, SEAS.wt - orbDt);
+  const orbVx = (dispNow.x - dispPrev.x) / orbDt;
+  const orbVz = (dispNow.z - dispPrev.z) / orbDt;
   const orbSurge = orbVx * sh + orbVz * ch;
   const orbSway = orbVx * ch - orbVz * sh;
 
@@ -313,7 +316,9 @@ export function updShipPhysics(
 
   // Impulso suave apenas quando as velas estão abertas (sem impulso forçado fantasma)
   const baseArcadeThrust = avgHoist > 0.05 ? 0.05 * avgHoist : 0;
-  const forwardThrust = (AT > 0.1 ? (kF * Fz * eff) / AT : 0) + baseArcadeThrust;
+  // Zona morta: contra o vento as velas não impulsionam (antes o navio andava mais rápido de proa que de popa)
+  const sailPower = sailPowerFactor(pointOfSail(shipState.hd, wang).twa);
+  const forwardThrust = (AT > 0.1 ? (kF * Fz * eff * sailPower) / AT : 0) + baseArcadeThrust * sailPower;
   const acc = forwardThrust - hullDrag - Fk * Math.sin(al) * Math.sign(shipState.v) - waveResist + shipState.surge * 0.50;
 
   let newV = shipState.v + (acc + shipState.sw * shipState.r) * dt;
@@ -388,8 +393,10 @@ export function updShipPhysics(
   if (gr.contact) {
     shipState.px = gr.px; shipState.pz = gr.pz; shipState.v = gr.v; shipState.sw = gr.sw;
     shipState.r += gr.rDelta; shipState.hr += gr.hrDelta;
-    shipState.svx = (shipState.px - ox) / dt;
-    shipState.svz = (shipState.pz - oz) / dt;
+    if (dt > 1e-4) {
+      shipState.svx = (shipState.px - ox) / dt;
+      shipState.svz = (shipState.pz - oz) / dt;
+    }
   }
 
   // Cabo e raio da âncora fundeada

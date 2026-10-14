@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
-import { anchorState, resetGameWorld, shipState, windState } from '../src/core/state';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { anchorState, resetGameWorld, SEAS, shipState, windState } from '../src/core/state';
+import { archipelagoTerrain } from '../src/world/archipelago';
 import { shipModel } from '../src/ship/ship';
 import { updShipPhysics } from '../src/ship/updShipPhysics';
 
@@ -72,5 +73,56 @@ describe('ship/updShipPhysics (caracterização)', () => {
     anchorState.t = 0;
     run(4);
     expect(anchorState.d).toBe(0);
+  });
+
+  describe('integração vento x ondas', () => {
+    /** Navio com o rumo travado, sem terreno e sem ondas; vento soprando para +Z. */
+    function speedWithHeading(hd: number, seconds: number) {
+      vi.spyOn(archipelagoTerrain, 'getHeight').mockReturnValue(-50);
+      SEAS.amp = 0;
+      shipState.hd = hd;
+      for (let i = 0; i < seconds / DT; i++) {
+        SEAS.wt += DT;
+        updShipPhysics(DT, 0.4, 1, WIND.ang, WIND.vx, WIND.vz);
+        shipState.hd = hd;
+        shipState.r = 0;
+      }
+      vi.restoreAllMocks();
+      return shipState.v;
+    }
+
+    it('contra o vento (zona morta) o navio não anda mais rápido que com vento de popa', () => {
+      // hd = π: proa para -Z, de frente para o vento que sopra para +Z
+      const upwind = speedWithHeading(Math.PI, 20);
+      resetShip();
+      const downwind = speedWithHeading(0, 20);
+      expect(upwind).toBeLessThan(1);
+      expect(downwind).toBeGreaterThan(upwind + 2);
+    });
+
+    it('a força das ondas sobre o casco não depende da taxa de quadros', () => {
+      const meanWaveForce = (dt: number) => {
+        resetShip();
+        for (const s of shipModel.sails) {
+          s.t = 0;
+          s.d = 0;
+        }
+        SEAS.amp = 1;
+        SEAS.wt = 3;
+        let sum = 0;
+        let n = 0;
+        for (let i = 0; i < 20 / dt; i++) {
+          SEAS.wt += dt;
+          updShipPhysics(dt, 0.4, 1, 0, 0, 0);
+          sum += Math.abs(shipState.surge) + Math.abs(shipState.sway);
+          n++;
+        }
+        return sum / n;
+      };
+      const at60 = meanWaveForce(1 / 60);
+      const at144 = meanWaveForce(1 / 144);
+      expect(at144 / at60).toBeGreaterThan(0.85);
+      expect(at144 / at60).toBeLessThan(1.15);
+    });
   });
 });
