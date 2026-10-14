@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { rnd } from '../core/math';
-import { sc } from '../core/renderer';
-import { H } from './ocean';
-import { ST } from '../core/state';
+import { worldScene } from '../core/renderer';
+import { waveHeightAt } from './ocean';
+import { shipState } from '../core/state';
 import { spawnSplash, spawnRipple } from './weather';
 
 const T = THREE;
@@ -447,7 +447,7 @@ export class FishWorldManager {
   constructor() {
     this.container = new T.Group();
     this.container.name = 'fish_world_container';
-    sc.add(this.container);
+    worldScene.add(this.container);
   }
 
   getSpeciesForLocation(wx: number, wz: number): string {
@@ -495,7 +495,7 @@ export class FishWorldManager {
 
     const baseDepth = getSpeciesBaseDepth(speciesId);
 
-    const waterY = H(wx, wz);
+    const waterY = waveHeightAt(wx, wz);
     articulated.group.position.set(wx, waterY - baseDepth, wz);
 
     const fishData: FishEntity = {
@@ -546,7 +546,7 @@ export class FishWorldManager {
       // 1. Manutenção de distância do jogador
       const distToPlayer = Math.hypot(f.wx - playerX, f.wz - playerZ);
       if (distToPlayer > 175) {
-        const reAngle = ST.hd + rnd(-1.4, 1.4);
+        const reAngle = shipState.hd + rnd(-1.4, 1.4);
         const reDist = rnd(45, 120);
         f.wx = playerX + Math.sin(reAngle) * reDist;
         f.wz = playerZ + Math.cos(reAngle) * reDist;
@@ -592,7 +592,7 @@ export class FishWorldManager {
           const prevJumpY = f.jumpY;
           f.jumpVy -= 16.0 * dt;
           f.jumpY += f.jumpVy * dt;
-          const waterY = H(f.wx, f.wz);
+          const waterY = waveHeightAt(f.wx, f.wz);
 
           // Quebra da superfície ao subir
           if (prevJumpY < 0 && f.jumpY >= 0) {
@@ -629,15 +629,15 @@ export class FishWorldManager {
 
       // 4. Dinâmica no mar: navegação orgânica submersa
       if (!f.isFlying) {
-        const waterY = H(f.wx, f.wz);
+        const waterY = waveHeightAt(f.wx, f.wz);
         const subtleBob = Math.sin(timeSec * 0.9 + f.animPhase) * 0.35;
         const targetY = waterY - f.baseDepth + subtleBob;
         group.position.y = targetY;
 
         // Amostragem de altura nas proximidades para calcular inclinação da onda
         const sampleDist = 0.7;
-        const hFwd = H(f.wx + Math.sin(f.heading) * sampleDist, f.wz + Math.cos(f.heading) * sampleDist);
-        const hRight = H(f.wx + Math.cos(f.heading) * sampleDist, f.wz - Math.sin(f.heading) * sampleDist);
+        const hFwd = waveHeightAt(f.wx + Math.sin(f.heading) * sampleDist, f.wz + Math.cos(f.heading) * sampleDist);
+        const hRight = waveHeightAt(f.wx + Math.cos(f.heading) * sampleDist, f.wz - Math.sin(f.heading) * sampleDist);
         const wavePitch = Math.atan2(hFwd - waterY, sampleDist);
         const waveRoll = Math.atan2(hRight - waterY, sampleDist);
 

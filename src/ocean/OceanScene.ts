@@ -5,33 +5,29 @@ import { createSkyDome } from './SkyDome';
 import { createClouds } from './Clouds';
 import { DayNightCycle } from './DayNightCycle';
 import { CameraController } from './CameraController';
-import { SH } from '../ship/ship';
-import { updShipPhysics } from '../ship/updShipPhysics';
-import { ILHAS, archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
-import { SEAS, ST, WI, CAM, fp, keys, joy, camJoy, INT, AN, PL, HM } from '../core/state';
+import { shipModel } from '../ship/ship';
+import { archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
+import { shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState, resetGameWorld } from '../core/state';
 import { CONTROLS } from '../core/controlSettings';
-import { H } from '../world/ocean';
-import { setCanvas, sc, cam } from '../core/renderer';
-import { updFPV, updGlow, setFpv } from '../player/playerController';
+import { waveHeightAt } from '../world/ocean';
+import { setCanvas, worldScene, cam } from '../core/renderer';
+import { setFpv } from '../player/playerController';
 import { fishManager } from '../world/fish';
-import { updateWeatherFx, getRipplesCount, getSplashesCount } from '../world/weather';
-import { debugProfiler, DEBUG_FLAGS, IS_DEBUG } from '../core/debugProfiler';
+import { getRipplesCount, getSplashesCount } from '../world/weather';
+import { debugProfiler, IS_DEBUG } from '../core/debugProfiler';
 import { fishingSystem } from '../world/fishing';
-import { updWind, WIND, WIND_CFG, setWind, pointOfSail } from '../world/wind';
-import { updWindFx } from '../world/windFx';
+import { WIND_CFG, pointOfSail } from '../world/wind';
 import { playerEquipment } from '../ship/playerEquipment';
-import { applyRimLightingToHierarchy } from './RimLighting';
 import { ProceduralLensFlare } from './LensFlare';
 import { Audio } from '../core/audio';
 import { TerrainHeightmap } from './TerrainHeightmap';
 import { terrainLOD, FarTerrain } from '../world/terrain';
 import { applyWetSand } from '../world/terrain/wetSand';
-import { onShipGrounding } from '../world/terrain/tools/shipImpact';
 import { buildShipCannons } from '../ship/model/cannons';
-import { setupCannonHud, updateCannonHud } from '../ui/cannonHud';
-import { adjustAim, isAimActive } from '../combat/cannon/cannonAim';
+import { setupCannonHud } from '../ui/cannonHud';
 import { AimGuide } from '../combat/cannon/aimGuide';
 import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
+import { SCENE_SYSTEMS, type FrameState, type SceneRuntime } from './systems';
 import { setupPerfOverlay, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfOverlay';
 
 export interface NavTelemetry {
@@ -69,7 +65,7 @@ export interface OceanSceneOptions {
   onFpvChange?: (isFpv: boolean) => void;
 }
 
-export class OceanScene {
+export class OceanScene implements SceneRuntime {
   private container: HTMLElement;
   public renderer: THREE.WebGLRenderer;
   public scene: THREE.Scene;
@@ -78,13 +74,14 @@ export class OceanScene {
   public terrainHeightmap: TerrainHeightmap;
 
   private oceanMesh: THREE.Mesh;
-  private skyMesh: THREE.Mesh;
-  private cloudMesh: THREE.Mesh;
+  public skyMesh: THREE.Mesh;
+  public cloudMesh: THREE.Mesh;
 
   public dayNightCycle: DayNightCycle;
   public cameraController: CameraController;
 
   private clock = new THREE.Clock();
+  private frame: FrameState = { dt: 0, vwx: 0, vwz: 0, wang: 0 };
   private animationFrameId: number | null = null;
   private isDestroyed = false;
 
@@ -94,17 +91,17 @@ export class OceanScene {
   private frameAccumulator = 0;
   private frameCounter = 0;
   private terrainCounter = 0;
-  private telemetryTimer = 0;
-  private cameraWorldPos = new THREE.Vector3();
-  private cameraWorldDir = new THREE.Vector3();
+  public telemetryTimer = 0;
+  public cameraWorldPos = new THREE.Vector3();
+  public cameraWorldDir = new THREE.Vector3();
   private wakeTimer = 0;
-  private lensFlare: ProceduralLensFlare;
-  private farTerrain: FarTerrain;
-  private occluderObjects: THREE.Object3D[] = [];
-  private currentExposure = 1.0;
-  private shipCannons?: ReturnType<typeof buildShipCannons>;
-  private aimGuide?: AimGuide;
-  private shipVel = new THREE.Vector3();
+  public lensFlare: ProceduralLensFlare;
+  public farTerrain: FarTerrain;
+  public occluderObjects: THREE.Object3D[] = [];
+  public currentExposure = 1.0;
+  public shipCannons?: ReturnType<typeof buildShipCannons>;
+  public aimGuide?: AimGuide;
+  public shipVel = new THREE.Vector3();
 
   public onTimeUpdate?: (hour: number, formattedTime: string) => void;
   public onNavUpdate?: (telemetry: NavTelemetry) => void;
@@ -112,6 +109,7 @@ export class OceanScene {
   public onFpvChange?: (isFpv: boolean) => void;
 
   private onResizeBound: () => void;
+  private unsubscribeGraphics?: () => void;
 
   constructor(container: HTMLElement, options: OceanSceneOptions = {}) {
     this.container = container;
@@ -155,7 +153,7 @@ export class OceanScene {
 
     // 2. Inicializar Cena, Câmera e Nevoeiro
     this.scene = new THREE.Scene();
-    this.scene.add(sc);
+    this.scene.add(worldScene);
     this.camera = cam;
     const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
     const fog = new THREE.FogExp2(0xffffff, getFogDensity(GRAPHICS.renderDistance));
@@ -207,6 +205,8 @@ export class OceanScene {
       uMoonDiskC: { value: new THREE.Color('#a8c0ff') },
       uMoonPhase: { value: 0.55 },
       uGreenFlash: { value: 0.0 },
+      uFogActive: { value: 1.0 },
+      uFogDensity: { value: fog.density * fog.density },
       uTerrainHeightmap: this.terrainHeightmap.uniforms.uTerrainHeightmap,
       uTerrainBounds: this.terrainHeightmap.uniforms.uTerrainBounds,
       uTerrainHeightRange: this.terrainHeightmap.uniforms.uTerrainHeightRange,
@@ -251,15 +251,15 @@ export class OceanScene {
     this.scene.add(playerEquipment.thrownBombsGroup);
 
     // Assegura que o navio inicie em águas navegáveis
-    if (archipelagoTerrain.getHeight(ST.px, ST.pz) > -2.0) {
+    if (archipelagoTerrain.getHeight(shipState.px, shipState.pz) > -2.0) {
       for (let r = 30; r < 600; r += 20) {
         let found = false;
         for (let a = 0; a < 8; a++) {
           const tx = Math.cos(a * Math.PI / 4) * r;
           const tz = Math.sin(a * Math.PI / 4) * r;
           if (archipelagoTerrain.getHeight(tx, tz) < -4.0) {
-            ST.px = tx;
-            ST.pz = tz;
+            shipState.px = tx;
+            shipState.pz = tz;
             found = true;
             break;
           }
@@ -267,18 +267,18 @@ export class OceanScene {
         if (found) break;
       }
     }
-    archipelagoTerrain.stream(ST.px, ST.pz, true);
-    this.farTerrain.update(ST.px, ST.pz);
+    archipelagoTerrain.stream(shipState.px, shipState.pz, true);
+    this.farTerrain.update(shipState.px, shipState.pz);
 
     // Adiciona o navio pirata à cena
-    ST.y = H(ST.px, ST.pz) + 0.15;
-    this.scene.add(SH.ship);
-    this.shipCannons = buildShipCannons(SH.ship, this.scene, SH.walk.ob, SH.inter);
+    shipState.y = waveHeightAt(shipState.px, shipState.pz) + 0.15;
+    this.scene.add(shipModel.ship);
+    this.shipCannons = buildShipCannons(shipModel.ship, this.scene, shipModel.walk.ob, shipModel.inter);
     this.aimGuide = new AimGuide(this.scene);
     setupCannonHud(() => this.shipCannons, () => this.shipVel);
 
     // Inicia com as velas abertas (60%) prontas para navegar estilo arcade
-    for (const s of SH.sails) {
+    for (const s of shipModel.sails) {
       if (s.t === 0) {
         s.t = 0.65;
         s.d = 0.65;
@@ -286,7 +286,7 @@ export class OceanScene {
     }
 
     // Oclusor para o teste de oclusão do Lens Flare (navio e montanhas do terreno)
-    this.occluderObjects = [SH.ship, archipelagoTerrain.group];
+    this.occluderObjects = [shipModel.ship, archipelagoTerrain.group];
 
     // Inicializa sistema de Lens Flare procedural na câmera
     this.lensFlare = new ProceduralLensFlare();
@@ -294,7 +294,7 @@ export class OceanScene {
     this.camera.add(this.lensFlare.group);
     this.scene.add(this.camera);
 
-    subscribeGraphicsSettings((g) => {
+    this.unsubscribeGraphics = subscribeGraphicsSettings((g) => {
       this.pixelRatio = g.pixelRatio;
       this.renderer.setPixelRatio(this.pixelRatio);
       this.renderer.shadowMap.enabled = g.shadowQuality !== 'low';
@@ -313,7 +313,7 @@ export class OceanScene {
     }
 
     // Inicializa o ecossistema marinho procedural com as 15 espécies
-    fishManager.spawnEcosystem(ST.px, ST.pz);
+    fishManager.spawnEcosystem(shipState.px, shipState.pz);
 
     // 6. Gerenciador de Ciclo Dia/Noite
     this.dayNightCycle = new DayNightCycle(
@@ -355,14 +355,14 @@ export class OceanScene {
       if (e.code === 'KeyV') {
         this.toggleFpv();
       } else if (e.code === 'Space') {
-        if (!CAM.fpv) {
+        if (!cameraState.fpv) {
           // Alterna âncora rapidamente em 3ª pessoa (Anchor Turn / Fundeio estilo Sea of Thieves)
           this.toggleAnchor();
-        } else if (INT.grab && INT.grab.t === 'anchor') {
+        } else if (interactionState.grab && interactionState.grab.t === 'anchor') {
           // Alterna âncora no cabrestante em 1ª pessoa
           this.toggleAnchor();
-        } else if (INT.grab && INT.grab.t === 'cannon') {
-          this.shipCannons?.fireSide(INT.grab.side, this.shipVel);
+        } else if (interactionState.grab && interactionState.grab.t === 'cannon') {
+          this.shipCannons?.fireSide(interactionState.grab.side, this.shipVel);
         }
       }
     };
@@ -370,19 +370,19 @@ export class OceanScene {
       keys[e.code] = 0;
     };
     this.onMouseMoveBound = (e: MouseEvent) => {
-      if (CAM.fpv && document.pointerLockElement) {
+      if (cameraState.fpv && document.pointerLockElement) {
         const profile = CONTROLS.fpv.right;
         const yDir = profile.invertY ? -1 : 1;
-        fp.yaw -= e.movementX * 0.0024 * profile.sensX;
-        fp.pit = Math.max(-1.4, Math.min(1.4, fp.pit - e.movementY * 0.0024 * profile.sensY * yDir));
-        INT.pX += e.movementX;
-        INT.pY += e.movementY;
+        fpvView.yaw -= e.movementX * 0.0024 * profile.sensX;
+        fpvView.pit = Math.max(-1.4, Math.min(1.4, fpvView.pit - e.movementY * 0.0024 * profile.sensY * yDir));
+        interactionState.pX += e.movementX;
+        interactionState.pY += e.movementY;
       }
     };
     this.onPointerDownBound = (e: PointerEvent) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
       this.lastFpvDragPos = { x: e.clientX, y: e.clientY };
-      if (CAM.fpv && document.pointerLockElement) {
+      if (cameraState.fpv && document.pointerLockElement) {
         if (playerEquipment.currentTool === 'shovel') {
           playerEquipment.triggerShovelAction(this.camera);
         } else if (playerEquipment.currentTool === 'bomb') {
@@ -391,17 +391,17 @@ export class OceanScene {
       }
     };
     this.onPointerMoveBound = (e: PointerEvent) => {
-      if (CAM.fpv && this.lastFpvDragPos && !document.pointerLockElement) {
+      if (cameraState.fpv && this.lastFpvDragPos && !document.pointerLockElement) {
         const dx = e.clientX - this.lastFpvDragPos.x;
         const dy = e.clientY - this.lastFpvDragPos.y;
         this.lastFpvDragPos = { x: e.clientX, y: e.clientY };
         if (Math.abs(dx) < 180 && Math.abs(dy) < 180) {
           const profile = CONTROLS.fpv.right;
           const yDir = profile.invertY ? -1 : 1;
-          fp.yaw -= dx * 0.0035 * profile.sensX;
-          fp.pit = Math.max(-1.4, Math.min(1.4, fp.pit - dy * 0.003 * profile.sensY * yDir));
-          INT.pX += dx;
-          INT.pY += dy;
+          fpvView.yaw -= dx * 0.0035 * profile.sensX;
+          fpvView.pit = Math.max(-1.4, Math.min(1.4, fpvView.pit - dy * 0.003 * profile.sensY * yDir));
+          interactionState.pX += dx;
+          interactionState.pY += dy;
         }
       }
     };
@@ -431,9 +431,9 @@ export class OceanScene {
   }
 
   public toggleFpv(): void {
-    setFpv(!CAM.fpv, this.camera, this.renderer.domElement);
+    setFpv(!cameraState.fpv, this.camera, this.renderer.domElement);
     if (this.onFpvChange) {
-      this.onFpvChange(CAM.fpv);
+      this.onFpvChange(cameraState.fpv);
     }
   }
 
@@ -452,225 +452,8 @@ export class OceanScene {
       perfBeginFrame();
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
-
-      // Atualiza tempo de animação das ondas
-      this.uniforms.uT.value += dt;
-      SEAS.wt = this.uniforms.uT.value;
-      SEAS.amp = this.uniforms.uH.value;
-      SEAS.chop = this.uniforms.uC.value;
-
-      // 1. Atualiza dinâmica física do vento e rajadas no ponto do navio
-      const { vwx, vwz, wang } = updWind(dt, ST.px, ST.pz);
-      WI.s = WIND.speed;
-      WI.d = WIND.ang;
-      WI.vx = vwx;
-      WI.vz = vwz;
-
-      // Controle direto de navegação arcade em 3ª pessoa
-      if (!CAM.fpv && isAimActive()) {
-        const az = Math.max(-1, Math.min(1, (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.dx));
-        const el = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.dy));
-        adjustAim(dt, az, el);
-        HM.t += (0 - HM.t) * Math.min(1, dt * 3.8);
-      } else if (!CAM.fpv) {
-        // Leme: D/A ou Setas ou Analógico Esquerdo joy.dx (Direita = Estibordo +, Esquerda = Bombordo -)
-        const keySteer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-        if (keySteer !== 0) {
-          HM.t = Math.max(-1, Math.min(1, HM.t + keySteer * dt * 2.8));
-        } else if (Math.abs(joy.dx) > 0.03) {
-          // Analógico Dinâmico do Leme: segue diretamente a inclinação do joystick com interpolação suave
-          HM.t += (joy.dx - HM.t) * Math.min(1, dt * 7.5);
-        } else {
-          HM.t += (0 - HM.t) * Math.min(1, dt * 3.8);
-        }
-
-
-      }
-
-      // 2. Atualiza hidrodinâmica e aerodinâmica do navio com vetor dinâmico de vento
-      const phys = updShipPhysics(dt, 0.4, 1.0, wang, vwx, vwz);
-      if (phys.ground) onShipGrounding(phys.ground, dt);
-
-      // Atualiza rotação e posição do casco do navio com base na hidrostática e ondas
-      const sdt = Math.min(dt, 0.05);
-      const kA = 3.5, cA = 1.8;
-      const targetPitch = -Math.atan2(phys.hb - phys.hs, 10.4);
-      ST.ptv += (kA * (targetPitch - ST.pt) - cA * ST.ptv) * sdt;
-      ST.pt = THREE.MathUtils.clamp(ST.pt + ST.ptv * sdt, -0.20, 0.20);
-      const targetWaveRoll = Math.atan2(phys.hp - phys.ht, 4.4);
-      ST.wrv += (kA * (targetWaveRoll - ST.wr) - cA * ST.wrv) * sdt;
-      ST.wr = THREE.MathUtils.clamp(ST.wr + ST.wrv * sdt, -0.15, 0.15);
-      // Inclinação combinada (vento + ondas) limitada para nunca deitar no mar
-      const targetRoll = THREE.MathUtils.clamp(ST.heel + ST.wr, -0.25, 0.25);
-
-      SH.ship.position.set(ST.px, ST.y, ST.pz);
-      SH.ship.rotation.set(ST.pt, ST.hd, -targetRoll, 'YXZ');
-
-      this.shipVel.set(ST.svx, 0, ST.svz);
-      this.shipCannons?.update(dt, this.shipVel);
-      if (this.shipCannons) this.aimGuide?.update(dt, this.shipCannons.entries, this.shipVel);
-      updateCannonHud();
-
-      // Atualiza uniforms do navio no shader do oceano
-      this.uniforms.uShipPos.value.set(ST.px, ST.y, ST.pz);
-      this.uniforms.uShipHeading.value = ST.hd;
-      this.uniforms.uShipPitch.value = ST.pt;
-      this.uniforms.uShipRoll.value = -targetRoll;
-      this.uniforms.uShipSpeed.value = Math.max(0, ST.v);
-
-      // Atualiza posição da câmera: órbita ao redor do navio ou controle FPV
-      if (!CAM.fpv) {
-        // Analógico / Arraste da câmera controla a órbita
-        if (Math.abs(camJoy.dx) > 0.02 || Math.abs(camJoy.dy) > 0.02) {
-          this.cameraController.applyOrbit(camJoy.dx, camJoy.dy, dt);
-          camJoy.dx *= 0.25;
-          camJoy.dy *= 0.25;
-        }
-        this.cameraController.target.set(ST.px, ST.y + 2.5, ST.pz);
-        this.cameraController.update(dt);
-      } else {
-        // Em FPV: Analógico Direito controla a rotação da visão/cabeça do jogador
-        if (Math.abs(camJoy.dx) > 0.02 || Math.abs(camJoy.dy) > 0.02) {
-          const profile = CONTROLS.fpv.right;
-          const yDir = profile.invertY ? -1 : 1;
-          fp.yaw -= camJoy.dx * dt * 2.4 * profile.sensX;
-          fp.pit = Math.max(-1.4, Math.min(1.4, fp.pit - camJoy.dy * dt * 1.9 * profile.sensY * yDir));
-          INT.pX += camJoy.dx * 16;
-          INT.pY += camJoy.dy * 16;
-        }
-        updFPV(dt, this.camera, this.scene);
-      }
-
-      // Atualiza uniforms do jogador nadando no mar
-      const isSwimmingInSea = (PL.m === 'swim' || PL.wet) && ILHAS.tH(PL.wx, PL.wz) < -0.2;
-      this.uniforms.uPlayerPos.value.set(PL.wx, PL.y, PL.wz);
-      this.uniforms.uPlayerSpeed.value = isSwimmingInSea ? (PL.speed || 0) : 0;
-      this.uniforms.uPlayerYaw.value = fp.yaw;
-      this.uniforms.uPlayerInWater.value = isSwimmingInSea ? 1.0 : 0.0;
-
-      // Obtém a posição mundial real da câmera (funciona em FPV, livre ou natação)
-      this.camera.updateMatrixWorld(true);
-      this.camera.getWorldPosition(this.cameraWorldPos);
-
-      // Atualiza ciclo de luz solar/lunar centrado na posição mundial do jogador
-      this.dayNightCycle.update(dt, this.cameraWorldPos);
-
-      // Atualiza telemetria de navegação e relógio em taxa estável (~10 Hz)
-      this.telemetryTimer += dt;
-      if (this.telemetryTimer >= 0.1) {
-        this.telemetryTimer = 0;
-        if (this.onTimeUpdate) {
-          this.onTimeUpdate(this.dayNightCycle.hour, this.dayNightCycle.getFormattedTime());
-        }
-
-        if (this.onNavUpdate) {
-          const sail = pointOfSail(ST.hd, WIND.ang);
-          let totalHoist = 0;
-          for (const s of SH.sails) totalHoist += s.d;
-          const avgHoist = SH.sails.length > 0 ? totalHoist / SH.sails.length : 0;
-          const sailsPercent = Math.round(avgHoist * 100);
-
-          this.onNavUpdate({
-            speedKnots: Math.max(0, ST.v),
-            headingDeg: Math.round(((ST.hd * 180) / Math.PI + 360) % 360),
-            windSpeed: WI.s,
-            windDirDeg: Math.round(((WI.d * 180) / Math.PI + 360) % 360),
-            beaufort: WIND.beaufort,
-            pointOfSail: sail.name,
-            anchorDown: AN.d > 0.05 || AN.t > 0.5,
-            anchorSet: !!AN.set,
-            playerMode: PL.m,
-            sailsPercent,
-            isFpv: CAM.fpv
-          });
-        }
-      }
-
-      updGlow(dt, performance.now());
-
-      // Atualiza cardumes e física de natação dos peixes
-      if (DEBUG_FLAGS.fish) {
-        const t0Fish = performance.now();
-        fishManager.update(dt, performance.now(), ST.px, ST.pz);
-        debugProfiler.recordTime('fish', performance.now() - t0Fish);
-      }
-
-      // Clima e ondulações
-      if (DEBUG_FLAGS.weatherRipples) {
-        const t0Weather = performance.now();
-        updateWeatherFx(dt);
-        updWindFx(dt, this.cameraWorldPos.x, this.cameraWorldPos.z);
-        debugProfiler.recordTime('weather', performance.now() - t0Weather);
-      }
-
-      // Atualiza mecânica e dinâmica física da vara de pesca
-      fishingSystem.update(dt, performance.now());
-
-      // Desloca o mar procedural infinito para acompanhar a câmera
-      this.uniforms.uMeshOffset.value.set(this.cameraWorldPos.x, this.cameraWorldPos.z);
-
-      // Posiciona cúpula celeste e nuvens centradas na posição mundial da câmera
-      this.skyMesh.position.copy(this.cameraWorldPos);
-      this.cloudMesh.position.set(this.cameraWorldPos.x, 0, this.cameraWorldPos.z);
-
-      // Rotação suave das nuvens
-      this.cloudMesh.rotation.y += dt * 0.004;
-
-      // Atualiza direção da câmera para os halos reativos do céu
-      this.camera.getWorldDirection(this.cameraWorldDir);
-      this.uniforms.uCamDir.value.copy(this.cameraWorldDir);
-
-      // Atualiza sistema de Lens Flare procedural com teste de oclusão por raycast
-      if (DEBUG_FLAGS.lensFlare) {
-        const t0LensFlare = performance.now();
-        this.lensFlare.update(
-          this.camera,
-          this.uniforms.uSunD.value,
-          this.uniforms.uSunC.value,
-          this.occluderObjects,
-          dt
-        );
-        debugProfiler.recordTime('lensFlare', performance.now() - t0LensFlare);
-      } else if (this.lensFlare.group.visible) {
-        this.lensFlare.group.visible = false;
-      }
-
-      // Adaptação visual fisiológica sutil ao olhar para o sol sem sobreexpor o navio
-      const sunDotCam = this.cameraWorldDir.dot(this.uniforms.uSunD.value);
-      const sunElev = this.uniforms.uSunD.value.y;
-      const lookingAtSun = sunDotCam > 0.88 && sunElev > -0.02;
-
-      let targetExposure = 1.0;
-      if (lookingAtSun) {
-        const alignFactor = THREE.MathUtils.smoothstep(0.88, 0.995, sunDotCam);
-        targetExposure = 1.0 + alignFactor * 0.12;
-      }
-
-      // Interpolação assimétrica: ofuscamento rápido (~0.6s) e recuperação suave (~1.6s)
-      const adaptSpeed = targetExposure > this.currentExposure ? 3.8 : 1.35;
-      this.currentExposure = THREE.MathUtils.lerp(this.currentExposure, targetExposure, Math.min(1.0, dt * adaptSpeed));
-      this.renderer.toneMappingExposure = this.currentExposure;
-
-      // Streaming contínuo dos chunks de ilhas ao redor do foco ativo e física de efeitos
-      const followPlayer = CAM.fpv && PL.m === 'swim';
-      const focusX = followPlayer ? PL.wx : ST.px;
-      const focusZ = followPlayer ? PL.wz : ST.pz;
-      const t0Terrain = performance.now();
-      archipelagoTerrain.stream(focusX, focusZ);
-      this.farTerrain.update(focusX, focusZ);
-      this.terrainHeightmap.update(focusX, focusZ);
-      terrainLOD.updateFocus(focusX, focusZ);
-      archipelagoTerrain.updateEffects(dt);
-      debugProfiler.recordTime('terrain', performance.now() - t0Terrain);
-      playerEquipment.update(dt, this.scene);
-
-      // Trepidação de impacto sísmico/explosão (Camera Shake)
-      if (archipelagoTerrain.cameraShake > 0) {
-        const shake = archipelagoTerrain.cameraShake * 0.45;
-        this.camera.position.x += (Math.random() - 0.5) * shake;
-        this.camera.position.y += (Math.random() - 0.5) * shake;
-        this.camera.position.z += (Math.random() - 0.5) * shake;
-      }
+      this.frame.dt = dt;
+      for (const system of SCENE_SYSTEMS) system.update(this, this.frame);
 
       // Renderiza frame
       const t0Render = performance.now();
@@ -784,8 +567,8 @@ export class OceanScene {
 
   // Métodos de Controle do Navio e Câmera
   public toggleAnchor(): void {
-    AN.t = AN.t > 0.5 ? 0 : 1;
-    if (AN.t > 0.5) {
+    anchorState.t = anchorState.t > 0.5 ? 0 : 1;
+    if (anchorState.t > 0.5) {
       Audio.play('anchor_drop');
     } else {
       Audio.play('anchor_raise');
@@ -793,26 +576,26 @@ export class OceanScene {
   }
 
   public centerHelm(): void {
-    HM.t = 0;
+    helmState.t = 0;
   }
 
   public setAllSails(target: number): void {
-    for (const s of SH.sails) {
+    for (const s of shipModel.sails) {
       s.t = Math.max(0, Math.min(1, target));
     }
   }
 
   public resetCameraBehindShip(): void {
-    if (CAM.fpv) {
-      fp.pit = 0;
-      fp.yaw = Math.PI;
+    if (cameraState.fpv) {
+      fpvView.pit = 0;
+      fpvView.yaw = Math.PI;
     } else {
-      this.cameraController.resetBehindTarget(ST.hd);
+      this.cameraController.resetBehindTarget(shipState.hd);
     }
   }
 
   public zoomCamera(factor: number): void {
-    if (!CAM.fpv) {
+    if (!cameraState.fpv) {
       this.cameraController.adjustRadius(factor);
     }
   }
@@ -834,12 +617,12 @@ export class OceanScene {
   }
 
   public resetTerrainWorld(seedX?: number, seedZ?: number): void {
-    const land = archipelagoTerrain.resetWorld(seedX, seedZ, ST.px, ST.pz);
-    ST.px = land.x + 80;
-    ST.pz = land.z + 80;
-    archipelagoTerrain.stream(ST.px, ST.pz, true);
-    this.terrainHeightmap.update(ST.px, ST.pz, true);
-    terrainLOD.updateFocus(ST.px, ST.pz, true);
+    const land = archipelagoTerrain.resetWorld(seedX, seedZ, shipState.px, shipState.pz);
+    shipState.px = land.x + 80;
+    shipState.pz = land.z + 80;
+    archipelagoTerrain.stream(shipState.px, shipState.pz, true);
+    this.terrainHeightmap.update(shipState.px, shipState.pz, true);
+    terrainLOD.updateFocus(shipState.px, shipState.pz, true);
   }
 
   public getTerrainStats(): { chunks: number; edits: number } {
@@ -856,6 +639,9 @@ export class OceanScene {
     }
 
     window.removeEventListener('resize', this.onResizeBound);
+    this.unsubscribeGraphics?.();
+    if (this.onPointerMoveBound) window.removeEventListener('pointermove', this.onPointerMoveBound);
+    if (this.onPointerUpBound) window.removeEventListener('pointercancel', this.onPointerUpBound);
     if (this.onKeyDownBound) window.removeEventListener('keydown', this.onKeyDownBound);
     if (this.onKeyUpBound) window.removeEventListener('keyup', this.onKeyUpBound);
     if (this.onMouseMoveBound) window.removeEventListener('mousemove', this.onMouseMoveBound);
@@ -884,7 +670,7 @@ export class OceanScene {
     this.terrainHeightmap.dispose();
     terrainLOD.clear();
     archipelagoTerrain.dispose();
-    this.scene.remove(createArchipelagoMesh());
+    this.scene.remove(archipelagoTerrain.group);
     this.farTerrain.dispose();
     this.scene.remove(this.farTerrain.group);
 
@@ -893,6 +679,9 @@ export class OceanScene {
     this.lensFlare.dispose();
 
     // Desalocar geometrias e materiais
+    // Devolve o estado da partida ao inicial para a próxima cena não herdar posição, vida ou teclas
+    resetGameWorld();
+
     this.oceanMesh.geometry.dispose();
     (this.oceanMesh.material as THREE.Material).dispose();
 

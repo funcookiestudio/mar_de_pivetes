@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CannonRig } from './rig';
 import { CANNON_CTRL } from './cannonState';
-import { INT, CAM } from '../../core/state';
+import { interactionState, cameraState } from '../../core/state';
 
 export interface GuideTarget { rig: CannonRig; side: 1 | -1; }
 const MAX_PTS = 200;
@@ -26,14 +26,14 @@ export class AimGuide {
 
   /** Quais bordos mostram o arco: o canhão agarrado, ou o(s) bordo(s) escolhido(s) no radial. */
   private sidesToShow(): Array<1 | -1> {
-    if (INT.grab && INT.grab.t === 'cannon') return [INT.grab.side as 1 | -1];
+    if (interactionState.grab && interactionState.grab.t === 'cannon') return [interactionState.grab.side as 1 | -1];
     if (CANNON_CTRL.battery === 'port') return [1];
     if (CANNON_CTRL.battery === 'starboard') return [-1];
     return [1, -1];
   }
 
   update(dt: number, targets: GuideTarget[], shipVel: THREE.Vector3): void {
-    const showGuide = (!CAM.fpv && CANNON_CTRL.active) || (!!INT.grab && INT.grab.t === 'cannon');
+    const showGuide = (!cameraState.fpv && CANNON_CTRL.active) || (!!interactionState.grab && interactionState.grab.t === 'cannon');
     if (!showGuide) {
       for (const g of this.guides) { g.line.visible = false; g.ring.visible = false; }
       return;

@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { WIND_CFG, idealYardAngle, pointOfSail, setWind } from '../src/world/wind';
+
+const deg = (d: number) => (d * Math.PI) / 180;
+
+describe('world/wind', () => {
+  describe('pointOfSail', () => {
+    // Convenção: windAng = para onde o vento sopra; hd = rumo do navio.
+    // Vento soprando contra a proa (oposto ao rumo) = zona morta.
+    it('classifica vento de proa como zona morta', () => {
+      const r = pointOfSail(0, Math.PI);
+      expect(r.twa).toBeCloseTo(0, 5);
+      expect(r.name).toBe('Zona morta (contra o vento)');
+    });
+
+    it('classifica vento de popa como Popa', () => {
+      const r = pointOfSail(0, 0);
+      expect(r.twa).toBeCloseTo(180, 5);
+      expect(r.name).toBe('Popa');
+    });
+
+    it('classifica as faixas intermediárias', () => {
+      expect(pointOfSail(0, deg(180 - 60)).name).toBe('Bolina');
+      expect(pointOfSail(0, deg(180 - 90)).name).toBe('Través');
+      expect(pointOfSail(0, deg(180 - 130)).name).toBe('Largo');
+    });
+
+    it('é simétrico entre bombordo e estibordo', () => {
+      expect(pointOfSail(0, deg(100)).twa).toBeCloseTo(pointOfSail(0, deg(-100)).twa, 8);
+    });
+  });
+
+  describe('idealYardAngle', () => {
+    it('é zero quando o vento sopra reto para frente (+Z)', () => {
+      expect(idealYardAngle(0, 0, 5)).toBeCloseTo(0, 8);
+    });
+
+    it('respeita o limite máximo da verga', () => {
+      expect(idealYardAngle(0, 5, 0.001, 1.2)).toBeLessThanOrEqual(1.2);
+      expect(idealYardAngle(0, -5, 0.001, 1.2)).toBeGreaterThanOrEqual(-1.2);
+    });
+  });
+
+  describe('setWind', () => {
+    it('limita a velocidade entre mínimo e máximo e normaliza a direção', () => {
+      setWind(Math.PI * 3, 999);
+      expect(WIND_CFG.speed).toBe(WIND_CFG.maxSpeed);
+      expect(WIND_CFG.dir).toBeCloseTo(Math.PI, 8);
+      setWind(0, -10);
+      expect(WIND_CFG.speed).toBe(WIND_CFG.minSpeed);
+    });
+  });
+});

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SH } from '../ship/ship';
-import { ST } from '../core/state';
+import { shipModel } from '../ship/ship';
+import { shipState } from '../core/state';
 import { CannonRig } from '../combat/cannon/rig';
 import { createGameBallisticsEnv } from '../combat/cannonEnv';
 import { CANNON_SCALE } from '../ship/model/cannons';
@@ -29,7 +29,7 @@ export class PirateShip {
     this.group.rotation.y = Math.random() * Math.PI * 2;
     
     // Add visual model (using base ship mesh for now as placeholder)
-    const visual = SH.ship.clone(true);
+    const visual = shipModel.ship.clone(true);
     this.group.add(visual);
     this.world.add(this.group);
 

@@ -61,7 +61,7 @@ export function subscribeGraphicsSettings(listener: GraphicsListener): () => voi
 
 export function saveGraphicsSettings(newSettings: GraphicsSettings): void {
   // Aplicar lógica de presets
-  let preset = newSettings.preset;
+  const preset = newSettings.preset;
   if (preset !== 'custom') {
     // Verificar se corresponde a algum preset padrão
   }

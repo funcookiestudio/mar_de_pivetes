@@ -1,5 +1,5 @@
 import { CANNON_CTRL, ELEV_MIN, ELEV_MAX, AZ_LIMIT, AZ_RATE, ELEV_RATE } from './cannonState';
-import { CAM, INT } from '../../core/state';
+import { cameraState, interactionState } from '../../core/state';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -15,7 +15,7 @@ export function adjustAim(dt: number, azIn: number, elevIn: number, dAzDeg = 0, 
 
 /** True quando o jogador está mirando: câmera livre com MIRA ligada, ou canhão agarrado em FPV. */
 export function isAimActive(): boolean {
-  return (!CAM.fpv && CANNON_CTRL.active && CANNON_CTRL.aimMode) || (!!INT.grab && INT.grab.t === 'cannon');
+  return (!cameraState.fpv && CANNON_CTRL.active && CANNON_CTRL.aimMode) || (!!interactionState.grab && interactionState.grab.t === 'cannon');
 }
 
 /** Azimute de UI (positivo = proa) para o azimute do rig (o bordo -X é girado em π, então espelha). */

@@ -563,25 +563,6 @@ export class ArchipelagoTerrainManager {
     return this.applyToolAt(hit.point.x, hit.point.y, hit.point.z);
   }
 
-  private addFlora(ch: ChunkData): void {
-    const x0 = ch.cx * CS;
-    const z0 = ch.cz * CS;
-    for (let k = 0; k < 3; k++) {
-      const i = Math.floor(Math.random() * CS);
-      const j = Math.floor(Math.random() * CS);
-      const x = (x0 + i) * CELL;
-      const z = (z0 + j) * CELL;
-      const h = ch.hh[j * W + i];
-      
-      // Check for beach condition: altitude near sea level
-      if (h > 0.5 && h < 2.0) {
-        const tree = createPalmTree();
-        tree.position.set(x, h, z);
-        ch.mesh.add(tree);
-      }
-    }
-  }
-
   private getDirtMaterial(x: number, z: number): THREE.MeshLambertMaterial {
     const b = baseH(x, z);
     if (b < 2.5) return this.matSand;
