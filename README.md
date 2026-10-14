@@ -30,7 +30,8 @@ desenvolvimento, reinicie o servidor para atualizá-lo depois de novos commits.
 | `bun run lint:eslint`| ESLint                                         |
 | `bun run test`       | Testes (Vitest)                                |
 | `bun run format`     | Formata com Prettier                           |
-| `bun run check`      | Tipos + ESLint + testes + build (igual ao CI)  |
+| `bun run check:bundle`| Confere os tetos de tamanho do build (rode depois do `build`) |
+| `bun run check`      | Tipos + ESLint + testes + build + tetos (igual ao CI) |
 
 ## Estrutura
 
@@ -49,3 +50,13 @@ docs/       planos e decisões de arquitetura
 ```
 
 Veja `docs/REFACTOR_PLAN.md` para o plano de modularização e `CONTRIBUTING.md` para as regras de contribuição.
+
+## Tamanho do build
+
+O build gera arquivos separados: `index-*.js` (código do jogo, ~330 kB), `vendor-three-*.js` (~720 kB),
+`vendor-react-*.js` (~215 kB) e `SettingsModal-*.js` (~38 kB, painel de ajustes, baixado em segundo plano). As bibliotecas
+quase nunca mudam, então o navegador as mantém em cache entre as atualizações do jogo e só rebaixa o código do jogo
+(~110 kB comprimido, contra ~375 kB quando era um arquivo só). `scripts/checkBundleSize.mjs` falha o CI se algum arquivo
+passar do teto; ao crescer de propósito, ajuste os tetos no script e explique na PR.
+
+`SINGLE_FILE=1 bun run build` junta tudo em um único JS (útil para embutir o jogo numa página só).

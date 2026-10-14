@@ -29,4 +29,10 @@ export default tseslint.config(
     files: ['*.config.{ts,js}'],
     languageOptions: { globals: { ...globals.node } },
   },
+  {
+    // Scripts de linha de comando (rodam no Node e escrevem no terminal de propósito).
+    files: ['scripts/**/*.{js,mjs}'],
+    languageOptions: { globals: { ...globals.node } },
+    rules: { 'no-console': 'off' },
+  },
 );

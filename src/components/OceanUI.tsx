@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { initHudEventListeners } from '../player/playerController';
 import { NavTelemetry } from '../ocean/OceanScene';
 import { fishingSystem } from '../world/fishing';
@@ -9,7 +9,11 @@ import { bestiaryModal } from '../ui/BestiaryModal';
 import { ShipStatusPanel } from './ShipStatusPanel';
 import { icSvg } from '../ui/svgIcons';
 import { VirtualAnalogs } from './VirtualAnalogs';
-import { SettingsModal } from './SettingsModal';
+
+// O painel de ajustes (modal + 5 abas) só é necessário depois do primeiro F2: fica em um arquivo à parte, que o
+// navegador baixa em segundo plano quando está ocioso, sem atrasar o início do jogo.
+const loadSettingsModal = () => import('./SettingsModal').then((m) => ({ default: m.SettingsModal }));
+const SettingsModal = lazy(loadSettingsModal);
 import { WindCompassHUD } from './WindCompassHUD';
 import { keys, interactionState, GAME } from '../core/state';
 
@@ -105,6 +109,9 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   onZoomCamera
 }) => {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  // O modal é montado assim que termina de baixar em segundo plano (ou na primeira abertura, o que vier antes) e continua montado.
+  const [settingsMounted, setSettingsMounted] = useState(false);
+  if (showSettingsModal && !settingsMounted) setSettingsMounted(true);
   const [settingsInitialTab, setSettingsInitialTab] = useState<'controls' | 'wind' | 'environment' | 'terrain'>('controls');
 
   const [currentTool, setCurrentTool] = useState(playerEquipment.currentTool);
@@ -125,6 +132,18 @@ export const OceanUI: React.FC<OceanUIProps> = ({
     bestiaryModal.init();
     updateRadialOrdersVisibility();
 
+    let disposed = false;
+    // Baixa o painel de ajustes em segundo plano. O jogo desenha quadros sem parar e quase não deixa o navegador
+    // ocioso, então há um prazo máximo (3 s) para o `requestIdleCallback` não ficar sem vez.
+    // Quando termina de baixar, o painel é montado fechado: o F2 só vira `isOpen`, sem esperar renderização extra.
+    const preload = () => {
+      void loadSettingsModal().then(() => {
+        if (!disposed) setSettingsMounted(true);
+      });
+    };
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(preload, { timeout: 3000 });
+    else window.setTimeout(preload, 1500);
+
     const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
     if (isTouch) {
       document.body.classList.add('touch');
@@ -137,6 +156,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      disposed = true;
       window.removeEventListener('keydown', handleKeyDown);
       fishingSystem.disposeInputs();
     };
@@ -353,47 +373,51 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       </div>
 
       {/* Painel Completo de Ajustes & Controles (Mobile-Friendly com Abas) */}
-      <SettingsModal
-        isOpen={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
-        initialTab={settingsInitialTab}
-        hour={hour}
-        autoTime={autoTime}
-        dayDuration={dayDuration}
-        waveHeight={waveHeight}
-        choppiness={choppiness}
-        foam={foam}
-        autoCamera={autoCamera}
-        windSpeed={windSpeed}
-        windDirDeg={windDirDeg}
-        windAuto={windAuto}
-        windGustiness={windGustiness}
-        onHourChange={onHourChange}
-        onAutoTimeChange={onAutoTimeChange}
-        onDayDurationChange={onDayDurationChange}
-        onWaveHeightChange={onWaveHeightChange}
-        onChoppinessChange={onChoppinessChange}
-        onFoamChange={onFoamChange}
-        onAutoCameraChange={onAutoCameraChange}
-        onWindSpeedChange={onWindSpeedChange}
-        onWindDirChange={onWindDirChange}
-        onWindAutoChange={onWindAutoChange}
-        onWindGustinessChange={onWindGustinessChange}
-        onResetTerrainWorld={onResetTerrainWorld}
-        onSaveTerrainWorld={onSaveTerrainWorld}
-        onLoadTerrainWorld={onLoadTerrainWorld}
-        terrainStats={terrainStats}
-        currentWindTelemetry={
-          navTelemetry
-            ? {
-                speed: navTelemetry.windSpeed,
-                dirDeg: navTelemetry.windDirDeg,
-                beaufort: navTelemetry.beaufort,
-                pointOfSail: navTelemetry.pointOfSail
-              }
-            : undefined
-        }
-      />
+      {settingsMounted && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={showSettingsModal}
+            onClose={() => setShowSettingsModal(false)}
+            initialTab={settingsInitialTab}
+            hour={hour}
+            autoTime={autoTime}
+            dayDuration={dayDuration}
+            waveHeight={waveHeight}
+            choppiness={choppiness}
+            foam={foam}
+            autoCamera={autoCamera}
+            windSpeed={windSpeed}
+            windDirDeg={windDirDeg}
+            windAuto={windAuto}
+            windGustiness={windGustiness}
+            onHourChange={onHourChange}
+            onAutoTimeChange={onAutoTimeChange}
+            onDayDurationChange={onDayDurationChange}
+            onWaveHeightChange={onWaveHeightChange}
+            onChoppinessChange={onChoppinessChange}
+            onFoamChange={onFoamChange}
+            onAutoCameraChange={onAutoCameraChange}
+            onWindSpeedChange={onWindSpeedChange}
+            onWindDirChange={onWindDirChange}
+            onWindAutoChange={onWindAutoChange}
+            onWindGustinessChange={onWindGustinessChange}
+            onResetTerrainWorld={onResetTerrainWorld}
+            onSaveTerrainWorld={onSaveTerrainWorld}
+            onLoadTerrainWorld={onLoadTerrainWorld}
+            terrainStats={terrainStats}
+            currentWindTelemetry={
+              navTelemetry
+                ? {
+                    speed: navTelemetry.windSpeed,
+                    dirDeg: navTelemetry.windDirDeg,
+                    beaufort: navTelemetry.beaufort,
+                    pointOfSail: navTelemetry.pointOfSail
+                  }
+                : undefined
+            }
+          />
+        </Suspense>
+      )}
 
       {/* HUD de Pesca Low-Poly */}
       <div id="fishing-hud" style={{ display: 'none' }}>

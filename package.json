@@ -14,13 +14,12 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "tsc --noEmit && eslint . && vitest run && vite build"
+    "check": "tsc --noEmit && eslint . && vitest run && vite build && node scripts/checkBundleSize.mjs",
+    "check:bundle": "node scripts/checkBundleSize.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
-    "lucide-react": "^0.546.0",
-    "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "three": "^0.186.1",

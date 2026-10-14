@@ -1,0 +1,48 @@
+// Falha se algum arquivo do build passar do teto. Rode depois de `vite build` (veja `bun run check:bundle`).
+// Os tetos ficam ~15% acima do tamanho atual: pegam um salto grande sem barrar crescimento normal.
+// Ao mudar de propósito, ajuste aqui e explique na PR.
+import { readdirSync, readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { join } from 'node:path';
+
+const KB = 1024;
+// Prefixo do arquivo -> teto em bytes (sem comprimir).
+const BUDGETS = [
+  { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 400 * KB },
+  { prefix: 'vendor-three-', ext: '.js', label: 'three', maxBytes: 820 * KB },
+  { prefix: 'vendor-react-', ext: '.js', label: 'react', maxBytes: 250 * KB },
+  { prefix: 'SettingsModal-', ext: '.js', label: 'painel de ajustes (sob demanda)', maxBytes: 55 * KB },
+  { prefix: 'index-', ext: '.css', label: 'estilos', maxBytes: 65 * KB },
+];
+const TOTAL_JS_MAX = 1500 * KB;
+
+const dir = process.argv[2] ?? 'dist/assets';
+const files = readdirSync(dir);
+const kb = (n) => `${(n / KB).toFixed(1)} kB`;
+let failed = false;
+let totalJs = 0;
+
+for (const f of files.filter((f) => f.endsWith('.js'))) totalJs += readFileSync(join(dir, f)).length;
+
+for (const b of BUDGETS) {
+  const matches = files.filter((f) => f.startsWith(b.prefix) && f.endsWith(b.ext));
+  if (matches.length === 0) {
+    console.error(`FALTA   ${b.label}: nenhum arquivo ${b.prefix}*${b.ext} em ${dir}`);
+    failed = true;
+    continue;
+  }
+  for (const f of matches) {
+    const buf = readFileSync(join(dir, f));
+    const ok = buf.length <= b.maxBytes;
+    if (!ok) failed = true;
+    console.log(`${ok ? 'ok     ' : 'ESTOUROU'} ${f.padEnd(34)} ${kb(buf.length).padStart(10)} (gzip ${kb(gzipSync(buf).length)}) teto ${kb(b.maxBytes)}  ${b.label}`);
+  }
+}
+const totalOk = totalJs <= TOTAL_JS_MAX;
+if (!totalOk) failed = true;
+console.log(`${totalOk ? 'ok     ' : 'ESTOUROU'} total de JS ${kb(totalJs)} teto ${kb(TOTAL_JS_MAX)}`);
+
+if (failed) {
+  console.error('\nAlgum arquivo passou do teto. Se foi de propósito, ajuste scripts/checkBundleSize.mjs.');
+  process.exit(1);
+}
