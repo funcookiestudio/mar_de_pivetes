@@ -14,7 +14,7 @@ Adicione `?debug=1` à URL para abrir o profiler de desempenho.
 
 ## Número da build
 
-O canto inferior direito do jogo mostra `B.<n>` (por exemplo `B.26`). `n` é a contagem de commits do histórico (`git rev-list
+O centro da base do jogo mostra `B.<n>` (por exemplo `B.26`). `n` é a contagem de commits do histórico (`git rev-list
 --count HEAD`), então sobe sozinho a cada atualização, sem ninguém precisar editar nada. Um `*` ao lado (`B.26*`) indica
 que há alterações ainda não commitadas; `B.dev` aparece quando o git não está disponível. Passe o mouse sobre o selo para
 ver o hash do commit e a data. O número é calculado quando o Vite inicia ou faz o build (`buildInfo.config.ts`); em
