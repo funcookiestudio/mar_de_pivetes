@@ -8,7 +8,7 @@ ESLint, testes e build verdes.
 | 1 | ESLint, Prettier, Vitest, CI, README, CONTRIBUTING; remover lixo do repositório | feito |
 | 2 | `strict` e nomes legíveis para os globais | feito (campos internos ainda curtos) |
 | 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
-| 4 | Loop dividido em sistemas (feito); `GameWorld` no lugar dos singletons (pendente) | em andamento |
+| 4 | Loop dividido em sistemas e `GameWorld` com reset (feito); instanciar o mundo em vez de singletons (pendente) | parcial |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | pendente |
 | 6 | Interface toda em React; divisão do bundle | pendente |
 
@@ -54,3 +54,13 @@ de `SCENE_SYSTEMS`: `seaClock → wind → helm → ship → camera → lighting
 exposure → terrain → cameraShake`. Um sistema recebe `SceneRuntime` (a própria cena) e `FrameState` (`dt` e o vento do
 quadro). A ordem importa: `wind` publica `vwx/vwz/wang` que `ship` consome; `lighting` roda antes de `telemetry`.
 Para adicionar uma etapa, crie `xxxSystem.ts` e registre no `index.ts`. Renderização e resolução dinâmica seguem na cena.
+
+## GameWorld (fase 4B)
+
+`gameWorld` (em `core/state.ts`) agrupa as fatias de estado de uma partida e `resetGameWorld()` as restaura in-place a
+partir de um instantâneo do carregamento. `OceanScene.dispose()` chama o reset, então recriar a cena não herda posição,
+vida, inventário ou teclas. Os testes usam o mesmo reset.
+
+**Ainda singletons (próximo passo):** `shipModel` (malha e velas), `WIND`/`WIND_CFG`, `fishManager`, `fishingSystem`,
+`archipelagoTerrain`, `playerEquipment`, `Audio`. Eles guardam recursos de GPU/DOM e precisam virar instâncias criadas e
+destruídas pelo `GameWorld`. Só depois disso dá para ter mais de um navio (inimigos) ou duas cenas na mesma página.

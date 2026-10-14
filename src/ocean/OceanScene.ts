@@ -7,7 +7,7 @@ import { DayNightCycle } from './DayNightCycle';
 import { CameraController } from './CameraController';
 import { shipModel } from '../ship/ship';
 import { archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
-import { shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState } from '../core/state';
+import { shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState, resetGameWorld } from '../core/state';
 import { CONTROLS } from '../core/controlSettings';
 import { waveHeightAt } from '../world/ocean';
 import { setCanvas, worldScene, cam } from '../core/renderer';
@@ -679,6 +679,9 @@ export class OceanScene implements SceneRuntime {
     this.lensFlare.dispose();
 
     // Desalocar geometrias e materiais
+    // Devolve o estado da partida ao inicial para a próxima cena não herdar posição, vida ou teclas
+    resetGameWorld();
+
     this.oceanMesh.geometry.dispose();
     (this.oceanMesh.material as THREE.Material).dispose();
 

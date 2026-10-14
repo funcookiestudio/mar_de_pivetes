@@ -205,3 +205,48 @@ export const GC: Record<string, THREE.Color> = {
   r: new THREE.Color('#ff6a55'), // Rotação de vergas e escotas (coral / avermelhado)
   s: new THREE.Color('#f0e4c6')  // Velas (tecido)
 };
+
+/**
+ * GameWorld: agrupa todo o estado mutável de uma partida.
+ *
+ * As fatias continuam sendo os mesmos objetos exportados acima (as referências importadas pelos módulos seguem
+ * válidas); `resetGameWorld()` as devolve ao estado inicial in-place. Uma cena recém-criada ou destruída deve
+ * chamar o reset para não herdar posição, vida, inventário ou entradas de teclado da partida anterior.
+ */
+export const gameWorld = {
+  seas: SEAS,
+  ship: shipState,
+  wind: windState,
+  helm: helmState,
+  anchor: anchorState,
+  ladder: ladderState,
+  player: playerState,
+  fpv: fpvView,
+  camera: cameraState,
+  interaction: interactionState,
+  origin: originRef,
+  game: GAME,
+  keys,
+  joy,
+  camJoy,
+  lk,
+};
+
+export type GameWorld = typeof gameWorld;
+
+type Slice = Record<string, unknown>;
+
+// Instantâneo do estado inicial, tirado no carregamento do módulo (antes de qualquer mutação).
+const INITIAL_WORLD: Record<string, Slice> = {};
+for (const [name, slice] of Object.entries(gameWorld)) INITIAL_WORLD[name] = structuredClone(slice) as Slice;
+
+/** Restaura todas as fatias do GameWorld ao estado inicial, preservando a identidade dos objetos. */
+export function resetGameWorld(): void {
+  for (const [name, slice] of Object.entries(gameWorld) as [string, Slice][]) {
+    const initial = INITIAL_WORLD[name];
+    for (const key of Object.keys(slice)) {
+      if (!(key in initial)) delete slice[key];
+    }
+    Object.assign(slice, structuredClone(initial));
+  }
+}

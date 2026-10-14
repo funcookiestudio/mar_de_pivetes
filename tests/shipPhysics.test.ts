@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { anchorState, helmState, shipState, windState } from '../src/core/state';
+import { anchorState, resetGameWorld, shipState, windState } from '../src/core/state';
 import { shipModel } from '../src/ship/ship';
 import { updShipPhysics } from '../src/ship/updShipPhysics';
 
@@ -10,10 +10,7 @@ const DT = 1 / 60;
 const WIND = { ang: 0, vx: 0, vz: 10 };
 
 function resetShip() {
-  Object.assign(shipState, { px: 0, pz: 0, v: 0, sw: 0, hd: 0, r: 0, heel: 0, hr: 0, y: 0, vy: 0 });
-  Object.assign(anchorState, { d: 0, t: 0, set: 0 });
-  helmState.a = 0;
-  helmState.t = 0;
+  resetGameWorld();
   windState.s = 10;
   windState.vx = WIND.vx;
   windState.vz = WIND.vz;
