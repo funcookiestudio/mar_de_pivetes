@@ -7,7 +7,7 @@ ESLint, testes e build verdes.
 | ---- | ------- | ------ |
 | 1 | ESLint, Prettier, Vitest, CI, README, CONTRIBUTING; remover lixo do repositório | feito |
 | 2 | `strict` por pasta e nomes legíveis para os globais (`ST`, `WI`, `PL`, `SH`…) | pendente |
-| 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura | pendente |
+| 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura, encalhe | feito (49 testes) |
 | 4 | `GameWorld` no lugar dos singletons; loop dividido em sistemas com `update(dt)` | pendente |
 | 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | pendente |
 | 6 | Interface toda em React; divisão do bundle | pendente |
@@ -24,3 +24,10 @@ ESLint, testes e build verdes.
 - TypeScript fixado em 6.x porque o `typescript-eslint` ainda não suporta o TypeScript 7. Reavaliar quando suportar.
 - Prettier está configurado, mas o código existente ainda não foi reformatado em massa, para não poluir o histórico.
   Formatar por pasta, junto com cada fase.
+
+## Testes (fase 3)
+
+- `tests/*.test.ts`, executados com Vitest. Arquivos que tocam DOM usam `// @vitest-environment happy-dom`.
+- São testes de **caracterização**: fixam o comportamento atual para que as fases 4 e 5 provem que não o alteraram.
+- `updShipPhysics` e `resolveStickSelection` ainda são testados pelos singletons globais e pelo módulo inteiro
+  (`radialOrders` importa DOM). Na fase 4/5, extrair a lógica pura para módulos próprios e testar sem happy-dom.
