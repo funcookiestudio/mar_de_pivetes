@@ -1,5 +1,5 @@
 import { archipelagoTerrain, CELL } from '../../world/archipelago';
-import { GAME } from '../../core/state';
+import { GAME, SEAS } from '../../core/state';
 
 const KEEL_B = [-0.8, -1.1, -1.3, -1.35, -1.35, -1.3, -1.2, -1.0, -0.7, -0.3, 0.1];
 const DRAFT_SCALE = 0.7;
@@ -86,7 +86,7 @@ export function resolveGrounding(s: GroundingInput): GroundingResult {
   out.px = s.px + nx * push; out.pz = s.pz + nz * push;
   out.v = vx * sh + vz * ch; out.sw = vx * ch - vz * sh;
   out.rDelta = Math.max(-0.5, Math.min(0.5, 0.012 * impact * (rz * nx - rx * nz)));
-  out.hrDelta = Math.sin(performance.now() * 0.02) * 0.04 * Math.min(impact, 6);
+  out.hrDelta = Math.sin(SEAS.wt * 20) * 0.04 * Math.min(impact, 6);
   out.contact = true; out.stuck = stuck; out.impactSpeed = impact; out.scrapeSpeed = scrape;
   out.x = cx; out.z = cz; out.nx = nx; out.nz = nz; out.keelY = ky / wSum;
   return out;
