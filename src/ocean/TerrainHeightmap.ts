@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { archipelagoTerrain, MIN_HEIGHT, MAX_HEIGHT, CELL } from '../world/archipelago';
+import { perfCount } from '../debug/perfOverlay';
 
 export interface TerrainHeightmapOptions {
   resolution?: number;              // Resolução da textura (ex: 256x256)
@@ -219,6 +220,7 @@ export class TerrainHeightmap {
 
         this.isReady = true;
         this.rebuildInProgress = false;
+        perfCount('hm');
         return true;
       }
     }

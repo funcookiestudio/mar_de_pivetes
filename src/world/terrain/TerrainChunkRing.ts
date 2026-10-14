@@ -21,23 +21,23 @@ export const DEFAULT_LOD_RINGS: LODRingConfig[] = [
     ringIndex: 1,
     name: 'Mid (Ilhas Próximas / Silhueta Média)',
     innerRadius: 128,
-    outerRadius: 288,
-    cellSize: 4.0,
+    outerRadius: 400,
+    cellSize: 3.0,
     cellsPerChunk: 16,
-    chunkWorldSize: 64, // 16 * 4m = 64m
-    maxActiveChunks: 48,
+    chunkWorldSize: 48, // 16 * 3.0m = 48m
+    maxActiveChunks: 64,
     priority: 2,
     skirtHeight: 3.0
   },
   {
     ringIndex: 2,
     name: 'Far (Horizonte / Topografia Distante)',
-    innerRadius: 288,
-    outerRadius: 720,
-    cellSize: 8.0,
+    innerRadius: 384,
+    outerRadius: 1000,
+    cellSize: 6.0,
     cellsPerChunk: 16,
-    chunkWorldSize: 128, // 16 * 8m = 128m
-    maxActiveChunks: 36,
+    chunkWorldSize: 96, // 16 * 6.0m = 96m
+    maxActiveChunks: 48,
     priority: 3,
     skirtHeight: 6.0
   }

@@ -4,6 +4,7 @@ import { NavTelemetry } from '../ocean/OceanScene';
 interface WindCompassHUDProps {
   navTelemetry?: NavTelemetry;
   hullIntegrity: number;
+  wood: number;
   windSpeed: number;
   windDirDeg: number;
   onClick?: () => void;
@@ -60,6 +61,7 @@ function useSmoothRotation(targetAngle: number): React.RefObject<HTMLDivElement 
 export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   navTelemetry,
   hullIntegrity,
+  wood,
   windSpeed,
   windDirDeg,
   onClick
@@ -85,6 +87,9 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
       }}
     >
       {/* Mostrador Redondo da Bússola */}
+      <div className="absolute top-0 right-0 p-2 bg-[#150b06] border border-[#ffc247] rounded-md text-[10px] text-white">
+        Wood: {Math.floor(wood)}
+      </div>
       <div
         className="relative rounded-full shadow-2xl flex items-center justify-center transition-all group-hover:scale-105"
         style={{
