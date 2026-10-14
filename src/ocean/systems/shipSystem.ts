@@ -3,7 +3,7 @@ import { shipModel } from '../../ship/ship';
 import { updShipPhysics } from '../../ship/updShipPhysics';
 import { shipState } from '../../core/state';
 import { onShipGrounding } from '../../world/terrain/tools/shipImpact';
-import { updateCannonHud } from '../../ui/cannonHud';
+import { CANNON_CTRL } from '../../combat/cannon/cannonState';
 import type { SceneSystem } from './types';
 
 /** Navio: física, orientação do casco, canhões e uniforms do shader do oceano. */
@@ -34,7 +34,8 @@ export const shipSystem: SceneSystem = {
     rt.shipVel.set(shipState.svx, 0, shipState.svz);
     rt.shipCannons?.update(dt, rt.shipVel);
     if (rt.shipCannons) rt.aimGuide?.update(dt, rt.shipCannons.entries, rt.shipVel);
-    updateCannonHud();
+    // Sem canhões ativos não há o que mirar: a mira volta ao leme.
+    if (!CANNON_CTRL.active) CANNON_CTRL.aimMode = false;
 
     // Atualiza uniforms do navio no shader do oceano
     rt.uniforms.uShipPos.value.set(shipState.px, shipState.y, shipState.pz);

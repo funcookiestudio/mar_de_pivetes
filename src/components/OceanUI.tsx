@@ -6,6 +6,7 @@ import { playerEquipment } from '../ship/playerEquipment';
 import { setupRadialMenu, updateRadialOrdersVisibility } from '../ui/radialOrders';
 import { setupCannonMenu } from '../ui/radial/cannonMenu';
 import { BestiaryModal } from './BestiaryModal';
+import { CannonHud } from './CannonHud';
 import { ShipStatusPanel } from './ShipStatusPanel';
 import { icSvg } from '../ui/svgIcons';
 import { VirtualAnalogs } from './VirtualAnalogs';
@@ -232,15 +233,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         </button>
       </div>
 
-      {/* HUD de Disparo dos Canhões */}
-      <div id="cannon-hud">
-        <div id="cannon-angles">ELEV 12° · AZIM 0°</div>
-        <div id="cannon-row">
-          <button id="cannon-fire-port" className="pn cn-btn"><b>BB</b><span className="cn-stage"></span><i className="cn-bar"><u></u></i></button>
-          <button id="cannon-aim-toggle" className="pn cn-aim"><b>MIRA</b><span className="cn-aim-sub">LEME</span></button>
-          <button id="cannon-fire-star" className="pn cn-btn"><b>EB</b><span className="cn-stage"></span><i className="cn-bar"><u></u></i></button>
-        </div>
-      </div>
+      <CannonHud />
 
       {/* Mira Central em Losango (Modo Primeira Pessoa) */}
       <div id="xh" style={{ display: isFpv ? 'block' : 'none' }} />
