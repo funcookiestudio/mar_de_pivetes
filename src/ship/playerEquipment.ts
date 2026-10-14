@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cam } from '../core/renderer';
+import { disposeObject3D } from '../core/disposeObject';
 import { archipelagoTerrain } from '../world/archipelago';
 import { Audio } from '../core/audio';
 
@@ -527,8 +528,30 @@ class PlayerEquipmentManager {
       this.thrownBombsGroup.remove(b.mesh);
     }
     this.thrownBombs = [];
+
+    // Itens pendurados na câmera global: sem isso, uma nova instância empilharia outra lanterna, pá e bomba.
+    cam.remove(this.shovelGroup, this.bombGroup);
+    disposeObject3D(this.shovelGroup);
+    disposeObject3D(this.bombGroup);
+    if (this.lanternLight) {
+      cam.remove(this.lanternLight);
+      this.lanternLight.dispose();
+      this.lanternLight = null;
+    }
+    if (this.spyglassActive) {
+      this.spyglassActive = false;
+      cam.fov = this.defaultFov;
+      cam.updateProjectionMatrix();
+    }
   }
 }
 
-export const playerEquipment = new PlayerEquipmentManager();
+/** Instância atual (ligação viva do ES; troca depois de `recreatePlayerEquipment()`). */
+export let playerEquipment = new PlayerEquipmentManager();
 
+/** Descarta a instância atual (tirando seus itens da câmera) e cria uma nova. */
+export function recreatePlayerEquipment(): PlayerEquipmentManager {
+  playerEquipment.dispose();
+  playerEquipment = new PlayerEquipmentManager();
+  return playerEquipment;
+}

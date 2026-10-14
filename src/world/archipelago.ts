@@ -540,14 +540,22 @@ export class ArchipelagoTerrainManager {
 
   public dispose(): void {
     this.clearAll();
+    this.group.removeFromParent();
     this.edits.clear();
     this.terrainMaterial.dispose();
     this.effects.dispose();
   }
 }
 
-// Instância singleton do gerenciador de terreno do arquipélago
-export const archipelagoTerrain = new ArchipelagoTerrainManager();
+/** Instância atual do terreno (ligação viva do ES; troca depois de `recreateArchipelagoTerrain()`). */
+export let archipelagoTerrain = new ArchipelagoTerrainManager();
+
+/** Descarta a instância atual (chunks, materiais e edições) e cria um terreno novo e vazio. */
+export function recreateArchipelagoTerrain(): ArchipelagoTerrainManager {
+  archipelagoTerrain.dispose();
+  archipelagoTerrain = new ArchipelagoTerrainManager();
+  return archipelagoTerrain;
+}
 
 /**
  * Interface de consulta física e colisão do arquipélago
