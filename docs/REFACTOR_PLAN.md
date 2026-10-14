@@ -15,8 +15,9 @@ ESLint, testes e build verdes.
 ## Dívida técnica registrada pelo ESLint (avisos)
 
 - `no-explicit-any`: ~90 usos; tipar `INT`, `PL.ladder`, `SailObject`.
-- `no-dupe-else-if` em `src/world/fishing.ts` (molinete): o ramo `else if (S.q && S.r)` nunca executa, pois está dentro de
-  `if (S.r)`. Provável intenção: desenhar o carretel das varas com `q` e sem molinete. Corrigir junto com a fase 5.
+- ~~`no-dupe-else-if` em `fishing`~~: corrigido. O ramo `else if (S.q && S.r)` nunca executava (estava dentro de `if (S.r)`); agora é
+  `else if (S.q)` e dá um nó de linha às varas com guias e sem molinete (Bambu das Índias e Freixo emendado). Coberto por
+  `tests/fishingRod.test.ts`.
 - `no-empty`, `no-useless-assignment`, `no-useless-escape` e `react-hooks/set-state-in-effect`: corrigir por área.
 
 ## Decisões
