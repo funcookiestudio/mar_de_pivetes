@@ -9,6 +9,7 @@ import { shipModel } from '../src/ship/ship';
 import { archipelagoTerrain } from '../src/world/archipelago';
 import { fishManager } from '../src/world/fish';
 import { fishingSystem } from '../src/world/fishing';
+import { setWaveHeading, waveHeightAt } from '../src/world/ocean';
 import { terrainLOD } from '../src/world/terrain/TerrainLOD';
 
 const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, cancelable: true }));
@@ -58,6 +59,15 @@ describe('core/services: ciclo de vida dos serviços', () => {
     expect(oldShip.parent).toBeNull();
     expect(shipModel.sails).toHaveLength(5);
     expect(shipModel.ship).not.toBe(oldShip);
+  });
+
+  it('a direção das ondas (que segue o vento e vive fora do GameWorld) volta ao zero', () => {
+    setWaveHeading(0);
+    const baseline = waveHeightAt(37, 91, 1.3);
+    setWaveHeading(Math.PI / 2);
+    expect(waveHeightAt(37, 91, 1.3)).not.toBeCloseTo(baseline, 3); // girar de fato muda o mar
+    resetGameServices();
+    expect(waveHeightAt(37, 91, 1.3)).toBeCloseTo(baseline, 10);
   });
 
   it('o estado da partida também volta ao inicial', () => {

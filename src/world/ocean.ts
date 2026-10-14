@@ -25,6 +25,16 @@ const waveCache: WaveCache[] = DEFAULT_WAVE_PARAMS.map(({ angle, length, amplitu
   };
 });
 
+const baseAngles = DEFAULT_WAVE_PARAMS.map(w => w.angle);
+
+/** Gira todas as ondas (CPU) por `offset` rad em relação aos ângulos de DEFAULT_WAVE_PARAMS. */
+export function setWaveHeading(offset: number): void {
+  for (let i = 0; i < waveCache.length; i++) {
+    waveCache[i].dx = Math.cos(baseAngles[i] + offset);
+    waveCache[i].dy = Math.sin(baseAngles[i] + offset);
+  }
+}
+
 /**
  * Calcula a altura da água H(x, z) no mundo no instante atual de SEAS.wt.
  * Avalia analiticamente a mesma soma de ondas de Gerstner calculada na GPU pelo wavesShader.
@@ -46,8 +56,10 @@ export function waveHeightAt(x: number, z: number, t: number = SEAS.wt): number 
  * Retorna a altura e o deslocamento horizontal completo das ondas de Gerstner.
  */
 export function getWaveDisplacement(x: number, z: number, t: number = SEAS.wt): { x: number; y: number; z: number } {
-  const ampScale = SEAS.amp * shoalFactor(x, z);
-  const chopScale = SEAS.chop * Math.min(ampScale, 1.0);
+  const shoal = shoalFactor(x, z);
+  const ampScale = SEAS.amp * shoal;
+  // Igual à GPU: o deslocamento horizontal é multiplicado pelo raso e o chop usa min(uH, 1) sem o raso
+  const chopScale = SEAS.chop * Math.min(SEAS.amp, 1.0) * shoal;
   let dx = 0;
   let dy = 0;
   let dz = 0;

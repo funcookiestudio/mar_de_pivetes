@@ -26,7 +26,7 @@ export const shipSystem: SceneSystem = {
     shipState.wrv += (kA * (targetWaveRoll - shipState.wr) - cA * shipState.wrv) * sdt;
     shipState.wr = THREE.MathUtils.clamp(shipState.wr + shipState.wrv * sdt, -0.15, 0.15);
     // Inclinação combinada (vento + ondas) limitada para nunca deitar no mar
-    const targetRoll = THREE.MathUtils.clamp(shipState.heel + shipState.wr, -0.25, 0.25);
+    const targetRoll = THREE.MathUtils.clamp(shipState.heel + shipState.wr, -0.45, 0.45);
 
     shipModel.ship.position.set(shipState.px, shipState.y, shipState.pz);
     shipModel.ship.rotation.set(shipState.pt, shipState.hd, -targetRoll, 'YXZ');

@@ -1,5 +1,6 @@
 import { recreateAudio } from './audio';
 import { resetGameWorld } from './state';
+import { setWaveHeading } from '../world/ocean';
 import { recreateShipModel } from '../ship/ship';
 import { recreatePlayerEquipment } from '../ship/playerEquipment';
 import { recreateArchipelagoTerrain } from '../world/archipelago';
@@ -25,4 +26,5 @@ export function resetGameServices(): void {
   recreateShipModel();
   recreateAudio();
   resetGameWorld();
+  setWaveHeading(0); // a direção das ondas segue o vento e vive fora do GameWorld
 }
