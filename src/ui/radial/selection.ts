@@ -6,7 +6,6 @@ import { setRigRotation, setSailHoist, showOrderToast } from './actions';
 import { TAU, angDiff, getSubTabAngles, hasSubs } from './geometry';
 import { closeRadialMenu, renderRadialMenu } from './menuView';
 import { MENUS } from './menus';
-import { updateNeedleVisual } from './needle';
 
 export function executeItem(item: any, subIndex = -1) {
   if (item.disabled) {
@@ -176,7 +175,6 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
       radial.selectedSubIndex = -1;
       radial.selectedCenterActive = false;
       radial.selectedCenterHalf = null;
-      updateNeedleVisual(0, 50, false);
       renderRadialMenu();
     }
     return;
@@ -190,7 +188,6 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
         radial.selectedSubIndex = -1;
         radial.selectedCenterActive = false;
         radial.selectedCenterHalf = targetHalf;
-        updateNeedleVisual(targetHalf === 'top' ? 0 : 180, 48, true);
         renderRadialMenu();
       }
     } else {
@@ -199,7 +196,6 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
         radial.selectedSubIndex = -1;
         radial.selectedCenterActive = true;
         radial.selectedCenterHalf = null;
-        updateNeedleVisual(0, 48, true);
         renderRadialMenu();
       }
     }
@@ -237,18 +233,6 @@ export function updateRadialSelectionByDirection(dx: number, dy: number) {
   }
 
   radial.isSubRingActive = isOuter;
-
-  // Atualiza agulha da bússola apontando com precisão náutica para o setor ou aba selecionada
-  if (activeItem && bestSubIndex >= 0 && hasSubs(activeItem)) {
-    const subAngles = getSubTabAngles(bestIndex, total, activeItem);
-    const subAng = subAngles[bestSubIndex] ?? (bestIndex * step);
-    const needleDeg = (subAng * 180) / Math.PI;
-    updateNeedleVisual(needleDeg, 167, true);
-  } else {
-    const itemAng = bestIndex * step;
-    const needleDeg = (itemAng * 180) / Math.PI;
-    updateNeedleVisual(needleDeg, 124, true);
-  }
 
   if (bestIndex !== radial.selectedIndex || bestSubIndex !== radial.selectedSubIndex) {
     radial.selectedIndex = bestIndex;

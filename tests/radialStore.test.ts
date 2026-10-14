@@ -67,7 +67,7 @@ describe('RadialMenuOverlay', () => {
     const out = html();
     expect(out).toContain('id="radial-orders-overlay"');
     expect(out).toContain('display:none');
-    for (const id of ['radial-title', 'radial-wheel', 'gta-slices-group', 'radial-hub-top', 'radial-hub-bottom', 'radial-hub-center', 'radial-hub-desc', 'joy-right-base', 'joy-right-knob']) {
+    for (const id of ['radial-title', 'radial-wheel', 'gta-slices-group', 'radial-hub-desc', 'joy-right-base', 'joy-right-knob']) {
       expect(out, id).toContain(`id="${id}"`);
     }
   });

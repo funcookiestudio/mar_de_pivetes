@@ -32,36 +32,6 @@ export const RadialMenuOverlay: React.FC = () => {
             <RadialScene nodes={nodes} />
           </g>
         </svg>
-
-        {/* Centro Dividido (Menu Principal) - IDs mantidos para retrocompatibilidade */}
-        <div
-          id="radial-hub-split"
-          className="gta-center-hub-split hidden absolute pointer-events-none"
-          style={{ display: 'none' }}
-        >
-          <button
-            id="radial-hub-top"
-            className="gta-center-hub-button hidden"
-          >
-            <span>MENU</span>
-          </button>
-          <button
-            id="radial-hub-bottom"
-            className="gta-center-hub-button hidden"
-          >
-            <span>FECHAR</span>
-          </button>
-        </div>
-
-        {/* Centro Único (Submenus / Inventário) - IDs mantidos para retrocompatibilidade */}
-        <button
-          id="radial-hub-center"
-          className="gta-center-hub-button hidden absolute pointer-events-none"
-          style={{ display: 'none' }}
-        >
-          <span id="radial-hub-icon" className="hidden">↩</span>
-          <span id="radial-hub-label" className="hidden">VOLTAR</span>
-        </button>
       </div>
 
       {/* Banner Descritivo da Seleção Atual */}

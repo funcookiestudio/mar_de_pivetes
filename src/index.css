@@ -728,7 +728,6 @@ body.fishing-equipped #gb,
   cursor: pointer;
 }
 
-.gta-center-hub-split,
 .gta-center-hub-button {
   pointer-events: none;
 }
