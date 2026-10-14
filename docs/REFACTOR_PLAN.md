@@ -1,0 +1,26 @@
+# Plano de refatoração
+
+Objetivo: projeto modular, tipado e testado, sem reescrever o que já funciona. Cada fase é uma PR pequena, com `tsc`,
+ESLint, testes e build verdes.
+
+| Fase | Entrega | Estado |
+| ---- | ------- | ------ |
+| 1 | ESLint, Prettier, Vitest, CI, README, CONTRIBUTING; remover lixo do repositório | feito |
+| 2 | `strict` por pasta e nomes legíveis para os globais (`ST`, `WI`, `PL`, `SH`…) | pendente |
+| 3 | Testes de caracterização: balística, física do navio, vento, menu radial, mapa de altura | pendente |
+| 4 | `GameWorld` no lugar dos singletons; loop dividido em sistemas com `update(dt)` | pendente |
+| 5 | Dividir `radialOrders`, `fishing`, `ship`, `SettingsModal` | pendente |
+| 6 | Interface toda em React; divisão do bundle | pendente |
+
+## Dívida técnica registrada pelo ESLint (avisos)
+
+- `no-explicit-any`: ~90 usos; tipar `INT`, `PL.ladder`, `SailObject`.
+- `no-dupe-else-if` em `src/world/fishing.ts` (molinete): o ramo `else if (S.q && S.r)` nunca executa, pois está dentro de
+  `if (S.r)`. Provável intenção: desenhar o carretel das varas com `q` e sem molinete. Corrigir junto com a fase 5.
+- `no-empty`, `no-useless-assignment`, `no-useless-escape` e `react-hooks/set-state-in-effect`: corrigir por área.
+
+## Decisões
+
+- TypeScript fixado em 6.x porque o `typescript-eslint` ainda não suporta o TypeScript 7. Reavaliar quando suportar.
+- Prettier está configurado, mas o código existente ainda não foi reformatado em massa, para não poluir o histórico.
+  Formatar por pasta, junto com cada fase.

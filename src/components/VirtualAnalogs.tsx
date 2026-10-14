@@ -70,7 +70,7 @@ export const VirtualAnalogs: React.FC<DynamicJoystickProps> = ({ isFpv = false }
   const handleLeftMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (leftPointerIdRef.current !== e.pointerId) return;
 
-    let base = leftBasePosRef.current;
+    const base = leftBasePosRef.current;
     let dx = e.clientX - base.x;
     let dy = e.clientY - base.y;
     let dist = Math.hypot(dx, dy);

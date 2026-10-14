@@ -1,6 +1,0 @@
-{
-  "summary": "Plan for adding procedural ambient wind and ocean sounds.\n\n1.  **Audio Engine Enhancement (`src/core/audio.ts`)**:\n    *   Add `AmbientAudioManager` capabilities to the existing `AudioManager`.\n    *   Implement procedural generation of continuous wind noise (bandpass filtered white noise) and ocean noise (lowpass filtered white noise).\n    *   Add methods to dynamically adjust these sounds based on `windSpeed` and `oceanIntensity`.\n    *   Add state and methods for volume control and toggling.\n\n2.  **UI Updates (`src/components/SettingsModal.tsx`)**:\n    *   Add an \"Audio\" tab to the settings modal.\n    *   Add toggle for ambient sounds and volume slider for ambient audio.\n\n3.  **Integration (`src/App.tsx`)**:\n    *   Use `useEffect` hooks in `App.tsx` to call `Audio.updateAmbient(windSpeed, oceanIntensity)` when relevant state changes.\n    *   Use `useEffect` to manage start/stop of ambient audio based on the toggle state in settings.",
-  "updatedAt": "2026-10-13T17:37:38.374584590Z",
-  "requestFeedback": true,
-  "userFacing": true
-}

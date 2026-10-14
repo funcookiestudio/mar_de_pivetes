@@ -1,6 +1,0 @@
-{
-  "summary": "Plan to implement color-coded health bar with low-health blinking effect. The health bar will turn yellow below 30% and red below 15%, with a pulse animation below 15%.",
-  "updatedAt": "2026-10-13T16:55:32.844583717Z",
-  "requestFeedback": true,
-  "userFacing": true
-}

@@ -220,7 +220,7 @@ export function updShipPhysics(
     const a = x.rg.a;
     const Ar = x.ar * x.d;
 
-    let nx: number, nz: number, fx: number, fz: number;
+    let nx: number, nz: number;
     const ux = wx / W;
     const uz = wz / W; // Vetor unitário do vento aparente
     let thrustEfficiency = 0;
@@ -265,8 +265,8 @@ export function updShipPhysics(
 
     // Força para frente (fz) e lateral (fx) calibradas para escala náutica realista
     const dynPressure = W * W;
-    fz = dynPressure * thrustEfficiency * 0.42;
-    fx = dynPressure * lateralFactor * 0.20;
+    const fz = dynPressure * thrustEfficiency * 0.42;
+    const fx = dynPressure * lateralFactor * 0.20;
 
     x.pt = clamp(pressure, -1, 1);
     const windAlignmentFactor = x.sq ? ux * nx + uz * nz : 0;
@@ -372,8 +372,8 @@ export function updShipPhysics(
   // Deslocamento no mundo
   const sx = ST.v * sh + ST.sw * ch;
   const sz = ST.v * ch - ST.sw * sh;
-  let vx = sx;
-  let vz = sz;
+  const vx = sx;
+  const vz = sz;
   const ox = ST.px;
   const oz = ST.pz;
   const driftDamp = AN.set ? 0.05 : AN.d > 0.9 ? 0.25 : 1.0;
