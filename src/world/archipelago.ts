@@ -120,6 +120,11 @@ export class ArchipelagoTerrainManager {
     return this.cachedBaseH(k, i, j) + (e ? e[0] : 0);
   }
 
+  /** Altura base procedural no vértice (gi, gj) da grade de 2 m (a dos chunks e do mapa de altura), via cache. */
+  public baseHeightAtGrid(gi: number, gj: number): number {
+    return this.cachedBaseH(EK(gi, gj), gi, gj);
+  }
+
   /** baseH é cara (vários FBM); cache limitado, invalidado quando a seed muda. */
   private cachedBaseH(k: number, i: number, j: number): number {
     const seed = getTerrainSeedOffset();

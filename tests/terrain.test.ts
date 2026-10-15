@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   baseH,
@@ -60,23 +61,109 @@ describe('world/terrain/heightField', () => {
   });
 });
 
-describe('world/terrain/terrainGlsl', () => {
-  it('o GLSL usa os mesmos parâmetros e hashes de ilha que baseH', async () => {
-    const { TERRAIN_GLSL } = await import('../src/world/terrain/terrainGlsl');
-    const { TP } = await import('../src/world/terrain/terrainParams');
-    for (const v of [
-      TP.warpAmp, TP.islandCell, TP.islandJitter, TP.clusterScale, TP.clusterGain, TP.chanceMax, TP.islandRadiusMin, TP.islandAspectMin,
-      TP.islandPeakMin, TP.coastFreq, TP.coastWobble, TP.seaDepth, TP.seaGradient, TP.openSea,
-      TP.isletDistMin, TP.isletRadiusMin, TP.isletPeakMin,
-      TP.lagoonFreq, TP.detailFreq, TP.detailAmp, TP.pitFreq, TP.pitDepth,
-    ]) {
-      expect(TERRAIN_GLSL).toContain(v.toFixed(5));
+describe('world/terrain/FarTerrain', () => {
+  afterEach(() => setTerrainSeedOffset(0, 0));
+
+  /** Altura e inclinação esperadas de um vértice, calculadas direto com baseH (passo = célula, diferença central). */
+  const expected = (x: number, z: number, cell: number) => {
+    const h = baseH(x, z);
+    const gx = (baseH(x + cell, z) - baseH(x - cell, z)) / (2 * cell);
+    const gz = (baseH(x, z + cell) - baseH(x, z - cell)) / (2 * cell);
+    return { h, slope: Math.hypot(gx, gz) };
+  };
+
+  const check = async (focusX: number, focusZ: number) => {
+    const { FarTerrain } = await import('../src/world/terrain/farTerrain');
+    const far = new FarTerrain();
+    far.update(focusX, focusZ);
+    for (const [level, cell] of [[1, 4], [2, 8]] as const) {
+      const attr = far.levelAttribute(level);
+      const mesh = far.group.children[level - 1] as THREE.Mesh;
+      const pos = mesh.geometry.getAttribute('position');
+      // amostra vértices espalhados (a malha inteira seria lenta aqui)
+      for (let v = 0; v < attr.count; v += 397) {
+        const x = pos.getX(v) + mesh.position.x;
+        const z = pos.getZ(v) + mesh.position.z;
+        const e = expected(x, z, cell);
+        expect(attr.getX(v), `nível ${level} altura v=${v}`).toBeCloseTo(e.h, 3);
+        expect(attr.getY(v), `nível ${level} inclinação v=${v}`).toBeCloseTo(e.slope, 3);
+      }
     }
-    expect(TERRAIN_GLSL).toContain('tNoise(float(ix) *');
-    expect(TERRAIN_GLSL).toContain('tHash(ix * 3 + 1, iz * 7 + 2)');
-    expect(TERRAIN_GLSL).toContain('tHash(ix * 43 + 13, iz * 47 + 14)');
-    expect(TERRAIN_GLSL).toContain('tHash(hk + 3, iz * 71 + 19)');
-    expect(TERRAIN_GLSL).toContain(`k < ${TP.isletCount}`);
+    return far;
+  };
+
+  it('altura e inclinação por vértice batem com baseH, na grade fixa do mundo', async () => {
+    await check(7, -11);
+    await check(320, -320); // perto de uma ilha
+  });
+
+  it('deslizar a janela (andar) dá exatamente o mesmo que recalcular tudo', async () => {
+    const { FarTerrain } = await import('../src/world/terrain/farTerrain');
+    const walked = new FarTerrain();
+    walked.update(300, -300);
+    for (let k = 1; k <= 30; k++) walked.update(300 + k * 1.7, -300 + k * 0.9); // passos curtos, várias células
+    walked.update(1500, 900); // salto longe: recalcula tudo
+    walked.update(1500 + 13, 900 - 21);
+    walked.flush();
+    expect(walked.pendingCells).toBe(0);
+    const fresh = new FarTerrain();
+    fresh.update(1500 + 13, 900 - 21);
+    for (const level of [1, 2] as const) {
+      expect(Array.from(walked.levelAttribute(level).array)).toEqual(Array.from(fresh.levelAttribute(level).array));
+    }
+  });
+
+  it('andar uma célula calcula poucas alturas por quadro; o resto fica provisório e termina em fatias', async () => {
+    const { FarTerrain } = await import('../src/world/terrain/farTerrain');
+    const { archipelagoTerrain } = await import('../src/world/archipelago');
+    const far = new FarTerrain();
+    far.refineBudgetMs = 0; // só o mínimo (8 células por nível) a cada quadro
+    far.update(300, -300); // primeira vez: calcula tudo
+    expect(far.pendingCells).toBe(0);
+    let calls = 0;
+    const orig = archipelagoTerrain.baseHeightAtGrid.bind(archipelagoTerrain);
+    archipelagoTerrain.baseHeightAtGrid = (i: number, j: number) => (calls++, orig(i, j));
+    try {
+      far.update(300 + 8, -300); // anda 2 células do nível 1 e 1 do nível 2
+      expect(calls).toBeLessThanOrEqual(16);
+      expect(far.pendingCells).toBeGreaterThan(100);
+      let frames = 0;
+      while (far.pendingCells > 0 && frames++ < 100000) far.update(300 + 8, -300);
+      expect(far.pendingCells).toBe(0);
+    } finally {
+      archipelagoTerrain.baseHeightAtGrid = orig;
+    }
+    // terminado, é idêntico a calcular tudo de uma vez naquela posição
+    const fresh = new FarTerrain();
+    fresh.update(300 + 8, -300);
+    for (const level of [1, 2] as const) {
+      expect(Array.from(far.levelAttribute(level).array)).toEqual(Array.from(fresh.levelAttribute(level).array));
+    }
+  });
+
+  it('um salto grande (teleporte) é calculado na hora, sem células provisórias', async () => {
+    const { FarTerrain } = await import('../src/world/terrain/farTerrain');
+    const far = new FarTerrain();
+    far.refineBudgetMs = 0;
+    far.update(0, 0);
+    far.update(220, 90); // 55 células do nível 1: acima do limite de passo fatiado
+    expect(far.pendingCells).toBe(0);
+    const fresh = new FarTerrain();
+    fresh.update(220, 90);
+    for (const level of [1, 2] as const) {
+      expect(Array.from(far.levelAttribute(level).array)).toEqual(Array.from(fresh.levelAttribute(level).array));
+    }
+  });
+
+  it('trocar a seed do mundo recalcula as alturas', async () => {
+    const { FarTerrain } = await import('../src/world/terrain/farTerrain');
+    const far = new FarTerrain();
+    far.update(0, 0);
+    const before = Array.from(far.levelAttribute(1).array);
+    setTerrainSeedOffset(1234, 5678);
+    far.update(0, 0);
+    expect(Array.from(far.levelAttribute(1).array)).not.toEqual(before);
+    await check(0, 0);
   });
 });
 
