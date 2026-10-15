@@ -887,3 +887,38 @@ body.fishing-equipped #gb,
 @media (orientation: portrait) and (pointer: coarse) {
   #rotate-notice { display: flex; }
 }
+
+/* Menu radial em telas baixas (celular em paisagem): título e descrição vão para as laterais e a roda
+   usa quase toda a altura, em vez de ficar espremida entre as duas tábuas. */
+@media (max-height: 520px) {
+  #radial-orders-overlay {
+    flex-direction: row !important;
+    gap: 10px;
+    padding: max(8px, env(safe-area-inset-top, 8px)) max(12px, env(safe-area-inset-right, 12px)) max(8px, env(safe-area-inset-bottom, 8px)) max(12px, env(safe-area-inset-left, 12px));
+  }
+  #radial-orders-overlay > .radial-plank {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 26vw;
+    padding: 6px 18px;
+  }
+  #radial-orders-overlay > .radial-plank:before,
+  #radial-orders-overlay > .radial-plank:after {
+    display: none;
+  }
+  #radial-orders-overlay > div:nth-child(2) {
+    flex: 0 0 auto;
+  }
+  #radial-wheel {
+    width: min(calc(100vh - 16px), 580px) !important;
+    height: min(calc(100vh - 16px), 580px) !important;
+  }
+  #radial-title {
+    font-size: clamp(16px, 5vh, 24px);
+    -webkit-text-stroke-width: 4px;
+  }
+  #radial-hub-desc {
+    font-size: 12px;
+    max-width: none;
+  }
+}
