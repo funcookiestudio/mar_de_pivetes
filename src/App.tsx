@@ -7,6 +7,7 @@ import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
 import { RotateNotice } from './components/RotateNotice';
+import { START } from './core/startConditions';
 
 const WORLD_STORAGE_KEY = 'mar-de-pivetes:world';
 
@@ -18,11 +19,11 @@ export default function App() {
   const [hour, setHour] = useState<number>(6.0);
   const [autoTime, setAutoTime] = useState<boolean>(true);
   const [dayDuration, setDayDuration] = useState<number>(300);
-  const [waveHeight, setWaveHeight] = useState<number>(1.0);
-  const [choppiness, setChoppiness] = useState<number>(0.85);
+  const [waveHeight, setWaveHeight] = useState<number>(START.waveHeight);
+  const [choppiness, setChoppiness] = useState<number>(START.choppiness);
   const [foam, setFoam] = useState<number>(1.0);
   const [autoCamera, setAutoCamera] = useState<boolean>(true);
-  const [windSpeed, setWindSpeed] = useState<number>(8.0);
+  const [windSpeed, setWindSpeed] = useState<number>(START.windSpeed);
   const [windDirDeg, setWindDirDeg] = useState<number>(0);
   const [windAuto, setWindAuto] = useState<boolean>(false);
   const [windGustiness, setWindGustiness] = useState<number>(0.5);
@@ -80,8 +81,9 @@ export default function App() {
 
     const scene = new OceanScene(containerRef.current, {
       initialHour: 6.0,
-      waveHeight: 1.0,
-      choppiness: 0.85,
+      waveHeight: START.waveHeight,
+      choppiness: START.choppiness,
+      initialWindSpeed: START.windSpeed,
       foam: 1.0,
       dayDurationSec: 300,
       autoCamera: true,
