@@ -17,8 +17,12 @@ describe('core/buildInfo: formatação', () => {
     expect(formatBuildLabel({ ...sample, dirty: true })).toBe('B.27*');
   });
 
-  it('mostra B.dev quando o número é desconhecido (sem git)', () => {
-    expect(formatBuildLabel({ ...sample, number: 0 })).toBe('B.dev');
+  it('usa o commit quando o número é desconhecido mas o commit é conhecido', () => {
+    expect(formatBuildLabel({ ...sample, number: 0 })).toBe(`B.${sample.sha}`);
+  });
+
+  it('mostra B.dev só quando nem número nem commit são conhecidos', () => {
+    expect(formatBuildLabel({ ...sample, number: 0, sha: 'dev' })).toBe('B.dev');
   });
 
   it('o tooltip traz número, hash e data', () => {

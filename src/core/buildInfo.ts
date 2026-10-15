@@ -13,9 +13,13 @@ export const BUILD: BuildData = {
   dirty: typeof __BUILD_DIRTY__ === 'boolean' ? __BUILD_DIRTY__ : false,
 };
 
-/** Texto do selo: `B.27`, com `*` se houver alterações não commitadas, ou `B.dev` se o número for desconhecido. */
+/**
+ * Texto do selo: `B.27`, com `*` se houver alterações não commitadas.
+ * Sem número, usa o commit (`B.a1fedb3`); só mostra `B.dev` se nem o commit for conhecido.
+ */
 export function formatBuildLabel(build: BuildData = BUILD): string {
-  const id = build.number > 0 ? String(build.number) : 'dev';
+  const knownSha = build.sha && build.sha !== 'dev' ? build.sha : '';
+  const id = build.number > 0 ? String(build.number) : knownSha || 'dev';
   return `B.${id}${build.dirty ? '*' : ''}`;
 }
 
