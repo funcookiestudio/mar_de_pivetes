@@ -250,8 +250,12 @@ export class ArchipelagoTerrainManager {
 
   /** Altura base procedural de uma linha de vértices do chunk (a parte cara da criação). */
   private baseRow(base: Float32Array, cx: number, cz: number, j: number): void {
+    const gj = cz * CS + j;
     for (let i = 0; i < W; i++) {
-      base[j * W + i] = baseH((cx * CS + i) * CELL, (cz * CS + j) * CELL);
+      // Mesma grade de vértices que o mapa de altura do oceano usa: o cache evita calcular `baseH` duas vezes
+      // (e, nas bordas, uma vez por chunk vizinho). O valor é idêntico a `baseH(gi * CELL, gj * CELL)`.
+      const gi = cx * CS + i;
+      base[j * W + i] = this.cachedBaseH(EK(gi, gj), gi, gj);
     }
   }
 
