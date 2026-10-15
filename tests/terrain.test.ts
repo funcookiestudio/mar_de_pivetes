@@ -67,6 +67,7 @@ describe('world/terrain/terrainGlsl', () => {
     for (const v of [
       TP.warpAmp, TP.islandCell, TP.islandJitter, TP.clusterScale, TP.clusterGain, TP.chanceMax, TP.islandRadiusMin, TP.islandAspectMin,
       TP.islandPeakMin, TP.coastFreq, TP.coastWobble, TP.seaDepth, TP.seaGradient, TP.openSea,
+      TP.isletDistMin, TP.isletRadiusMin, TP.isletPeakMin,
       TP.lagoonFreq, TP.detailFreq, TP.detailAmp, TP.pitFreq, TP.pitDepth,
     ]) {
       expect(TERRAIN_GLSL).toContain(v.toFixed(5));
@@ -74,6 +75,8 @@ describe('world/terrain/terrainGlsl', () => {
     expect(TERRAIN_GLSL).toContain('tNoise(float(ix) *');
     expect(TERRAIN_GLSL).toContain('tHash(ix * 3 + 1, iz * 7 + 2)');
     expect(TERRAIN_GLSL).toContain('tHash(ix * 43 + 13, iz * 47 + 14)');
+    expect(TERRAIN_GLSL).toContain('tHash(hk + 3, iz * 71 + 19)');
+    expect(TERRAIN_GLSL).toContain(`k < ${TP.isletCount}`);
   });
 });
 

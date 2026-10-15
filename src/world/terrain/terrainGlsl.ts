@@ -26,6 +26,13 @@ float tFbm(float x, float z, int oct) {
   }
   return s / n;
 }
+float blobT(float dx, float dz, float radius, float ang, float aspect, float wobble) {
+  float c = cos(ang);
+  float s = sin(ang);
+  float u = dx * c + dz * s;
+  float v = (-dx * s + dz * c) / aspect;
+  return 1.0 - (sqrt(u * u + v * v) / radius) * wobble;
+}
 // Campo de ilhas: espelha islandField de heightField.ts (mesmos hashes e parâmetros)
 float islandT(float wx, float wz, out float bestPeak) {
   int cx = int(floor(wx / ${g(TP.islandCell)}));
@@ -46,16 +53,21 @@ float islandT(float wx, float wz, out float bestPeak) {
       float radius = ${g(TP.islandRadiusMin)} + ${g(TP.islandRadiusMax - TP.islandRadiusMin)} * sqrt(tHash(ix * 19 + 7, iz * 23 + 8));
       float ang = 6.2831853 * tHash(ix * 29 + 9, iz * 31 + 10);
       float aspect = ${g(TP.islandAspectMin)} + ${g(1 - TP.islandAspectMin)} * tHash(ix * 37 + 11, iz * 41 + 12);
-      float ddx = wx - px;
-      float ddz = wz - pz;
-      float c = cos(ang);
-      float s = sin(ang);
-      float u = ddx * c + ddz * s;
-      float v = (-ddx * s + ddz * c) / aspect;
-      float t = 1.0 - (sqrt(u * u + v * v) / radius) * wobble;
+      float t = blobT(wx - px, wz - pz, radius, ang, aspect, wobble);
       if (t > bestT) {
         bestT = t;
         bestPeak = ${g(TP.islandPeakMin)} + ${g(TP.islandPeakMax - TP.islandPeakMin)} * tHash(ix * 43 + 13, iz * 47 + 14);
+      }
+      for (int k = 0; k < ${TP.isletCount}; k++) {
+        int hk = ix * 53 + k * 101 + 15;
+        float ia = 6.2831853 * tHash(hk, iz * 59 + 16);
+        float ir = ${g(TP.isletRadiusMin)} + ${g(TP.isletRadiusMax - TP.isletRadiusMin)} * tHash(hk + 1, iz * 61 + 17);
+        float dist = radius * (${g(TP.isletDistMin)} + ${g(TP.isletDistMax - TP.isletDistMin)} * tHash(hk + 2, iz * 67 + 18)) + ir;
+        float it = blobT(wx - px - cos(ia) * dist, wz - pz - sin(ia) * dist, ir, ia, 0.6, wobble);
+        if (it > bestT) {
+          bestT = it;
+          bestPeak = ${g(TP.isletPeakMin)} + ${g(TP.isletPeakMax - TP.isletPeakMin)} * tHash(hk + 3, iz * 71 + 19);
+        }
       }
     }
   }
