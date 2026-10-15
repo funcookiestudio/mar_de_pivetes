@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cam, worldScene } from '../../core/renderer';
 import { windState, cameraState, GAME } from '../../core/state';
+import { saveDiscoveredSpecies } from '../../core/discoveredSpecies';
 import { spawnSplash, spawnRipple } from '../weather';
 import { SPC, buildFish } from '../fish';
 import { Audio } from '../../core/audio';
@@ -468,6 +469,7 @@ export class FishingSystem {
     
     if (!GAME.discoveredSpecies.includes(item.speciesId)) {
       GAME.discoveredSpecies.push(item.speciesId);
+      saveDiscoveredSpecies(GAME.discoveredSpecies);
       this.say(`✨ NOVO REGISTRO: ${item.name}!`, 3.5);
     } else {
       this.say(`${item.name} (${fmtWeight(item.weight)}) guardado!`, 2.5);

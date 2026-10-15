@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadDiscoveredSpecies } from './discoveredSpecies';
 
 /**
  * Estado dinâmico do mar e ondulações sincronizados com o shader
@@ -193,7 +194,7 @@ export const GAME = {
   state: 'PLAY',
   canControl: true,
   backpack: [] as InventoryFishItem[],
-  discoveredSpecies: [] as number[],
+  discoveredSpecies: loadDiscoveredSpecies(),
   hp: 100,
   wood: 50,
   isRepairing: false
