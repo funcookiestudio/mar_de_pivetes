@@ -30,6 +30,25 @@ export const RODS: RodDef[] = [
   { n: 'Vara do capitão', N: 10, L: 0.2, b: 0.02, w: [0x5b1f17, 0x3a1612, 0x6b2a1f], g: 3, r: 5, q: 5, gm: 2, f: 3, bn: 1, k: 2, fl: 1 }
 ];
 
+/**
+ * Varas sem molinete (`r = 0`) têm linha fixa: a boia cai pouco além da ponta e o peixe não leva linha embora.
+ * Distâncias horizontais a partir do ponto sob a ponta da vara (~2,2 m à frente da câmera em todas as varas).
+ */
+export const POLE = {
+  /** Distância da câmera até o ponto sob a ponta da vara. */
+  tip: 2.2,
+  /** Quanto a boia cai além da ponta: lançamento fraco … forte. */
+  reachMin: 1.5,
+  reachMax: 3.0,
+  /** Folga da linha: o peixe pode se afastar até a distância do lançamento + isto, e aí a linha estica. */
+  slack: 0.8,
+  /** O peixe cansado é erguido quando chega a esta distância do ponto sob a ponta. */
+  land: 0.9,
+  /** Sem peixe, a isca só sai da água bem sob a ponta, recolhida devagar: um toque curto apenas a aproxima. */
+  emptyLand: 0.3,
+  emptySpeed: 1.5,
+};
+
 export const CAP = [1.5, 4, 8, 15, 30, 60, 120, 250, 500, 1000];
 
 // Tabela de pesca: [índice_espécie, peso_probabilidade, peso_min_kg, peso_max_kg, forca_luta]
