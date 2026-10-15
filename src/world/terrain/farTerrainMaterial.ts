@@ -1,11 +1,8 @@
 import * as THREE from 'three';
-import { TERRAIN_GLSL } from './terrainGlsl';
 
 export interface FarTerrainUniforms {
-  uSeed: THREE.IUniform<THREE.Vector2>;
   uFocus: THREE.IUniform<THREE.Vector2>;
   uInner: THREE.IUniform<number>;
-  uCellSize: THREE.IUniform<number>;
 }
 
 export interface FarTerrainMaterialResult {
@@ -15,10 +12,8 @@ export interface FarTerrainMaterialResult {
 
 export function createFarTerrainMaterial(cellSize: number, innerRadius: number): FarTerrainMaterialResult {
   const uniforms: FarTerrainUniforms = {
-    uSeed: { value: new THREE.Vector2(0, 0) },
     uFocus: { value: new THREE.Vector2(0, 0) },
-    uInner: { value: innerRadius },
-    uCellSize: { value: cellSize }
+    uInner: { value: innerRadius }
   };
 
   const mat = new THREE.MeshLambertMaterial({
@@ -30,21 +25,17 @@ export function createFarTerrainMaterial(cellSize: number, innerRadius: number):
   mat.customProgramCacheKey = () => `FarTerrain_${cellSize}_${innerRadius}`;
 
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uSeed = uniforms.uSeed;
     shader.uniforms.uFocus = uniforms.uFocus;
     shader.uniforms.uInner = uniforms.uInner;
-    shader.uniforms.uCellSize = uniforms.uCellSize;
 
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       /* glsl */ `
       #include <common>
       varying vec2 vFarWorldXZ;
-      uniform vec2 uSeed;
+      attribute vec2 aFar; // x = altura base do vértice, y = inclinação (vêm da CPU: ver farTerrain.ts)
       uniform vec2 uFocus;
       uniform float uInner;
-      uniform float uCellSize;
-      ${TERRAIN_GLSL}
       `
     );
 
@@ -56,7 +47,7 @@ export function createFarTerrainMaterial(cellSize: number, innerRadius: number):
       vec2 cXz = cWorldPos.xz;
       vFarWorldXZ = cXz;
 
-      float cH = terrainBaseH(cXz, uSeed);
+      float cH = aFar.x;
       float cDFocus = length(cXz - uFocus);
       if (uInner < 150.0) {
         if (cDFocus >= 100.0 && cDFocus <= 150.0) {
@@ -68,13 +59,7 @@ export function createFarTerrainMaterial(cellSize: number, innerRadius: number):
         }
       }
 
-      float eps = uCellSize;
-      float hR = terrainBaseH(cXz + vec2(eps, 0.0), uSeed);
-      float hL = terrainBaseH(cXz - vec2(eps, 0.0), uSeed);
-      float hU = terrainBaseH(cXz + vec2(0.0, eps), uSeed);
-      float hD = terrainBaseH(cXz - vec2(0.0, eps), uSeed);
-      vec2 grad = vec2((hR - hL) / (2.0 * eps), (hU - hD) / (2.0 * eps));
-      float slope = length(grad);
+      float slope = aFar.y;
 
       vec3 cSand = vec3(0.8863, 0.8118, 0.5569);
       vec3 cDeep = vec3(0.3725, 0.5255, 0.5137);
@@ -107,7 +92,7 @@ export function createFarTerrainMaterial(cellSize: number, innerRadius: number):
       #include <begin_vertex>
       vec4 vWorldPos = modelMatrix * vec4(position, 1.0);
       vec2 xz = vWorldPos.xz;
-      float h = terrainBaseH(xz, uSeed);
+      float h = aFar.x;
       float dFocus = length(xz - uFocus);
       if (uInner < 150.0) {
         if (dFocus >= 100.0 && dFocus <= 150.0) {
