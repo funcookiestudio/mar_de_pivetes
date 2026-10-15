@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { cam, worldScene } from '../../core/renderer';
-import { windState, cameraState, GAME } from '../../core/state';
+import { windState, cameraState, GAME, shipState } from '../../core/state';
 import { saveDiscoveredSpecies } from '../../core/discoveredSpecies';
 import { spawnSplash, spawnRipple } from '../weather';
 import { SPC, buildFish } from '../fish';
@@ -127,6 +127,10 @@ export class FishingSystem {
   public bestName = '';
   public statusMsg = '';
   public statusTimer = 0;
+
+  /** Posição do navio no quadro anterior, para a isca acompanhar o casco (ver `followShip`). */
+  private lastShipX = NaN;
+  private lastShipZ = NaN;
 
   public btnLeftHold = false;
   public btnRightHold = false;
@@ -482,6 +486,24 @@ export class FishingSystem {
     this.state = 'idle';
   }
 
+  /**
+   * A isca acompanha o navio (pesca de corrico): boia, peixe e pontos do lançamento andam junto com o casco.
+   * Sem isso a isca ficava parada no mundo e, com o navio andando, saía do alcance e não dava para recolher.
+   * Só a translação conta; a rotação do casco é lenta e não muda a briga.
+   */
+  public followShip(dx: number, dz: number): void {
+    this.to.x += dx;
+    this.to.z += dz;
+    this.fishPos.x += dx;
+    this.fishPos.z += dz;
+    this.from.x += dx;
+    this.from.z += dz;
+    if (this.catchFrom) {
+      this.catchFrom.x += dx;
+      this.catchFrom.z += dz;
+    }
+  }
+
   public say(msg: string, dur = 2): void {
     this.statusMsg = msg;
     this.statusTimer = dur;
@@ -573,7 +595,13 @@ export class FishingSystem {
   }
 
   public update(dt: number, t: number): void {
+    const shipDx = shipState.px - this.lastShipX;
+    const shipDz = shipState.pz - this.lastShipZ;
+    this.lastShipX = shipState.px;
+    this.lastShipZ = shipState.pz;
     if (!this.equipped) return;
+    // Ignora o primeiro quadro (NaN) e saltos de teletransporte (reinício do mundo).
+    if (Math.hypot(shipDx, shipDz) < 5) this.followShip(shipDx, shipDz);
 
     const S = RODS[this.currentRodIdx];
     const ld = this.fish ? this.fish.w / CAP[this.currentRodIdx] : 0;
