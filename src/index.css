@@ -923,31 +923,32 @@ body.fishing-equipped #gb,
   }
 }
 
-/* Bestiário em telas baixas (celular em paisagem): gaveta lateral à direita, como os Ajustes, com cartas
-   compactas; o cabeçalho de duas linhas deixava só ~1 fileira de cartas visível. */
+/* Bestiário em telas baixas (celular em paisagem): tela cheia, com cabeçalho e cartas compactos; o modal
+   central deixava só ~1 fileira de cartas visível. */
 @keyframes bestiaryDrawerIn {
-  from { transform: translateX(24px); opacity: 0; }
-  to { transform: none; opacity: 1; }
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
 @media (max-height: 520px) {
   #bestiary-modal {
     grid-template-rows: 100%;
-    place-items: stretch end;
-    background: rgba(8, 18, 24, 0.5);
+    place-items: stretch;
+    background: #1a0e07;
+    backdrop-filter: none;
   }
   #bp {
-    width: min(580px, 70vw);
+    width: 100%;
     max-height: none;
     min-height: 0;
     box-sizing: border-box;
-    padding: 8px max(14px, env(safe-area-inset-right, 14px)) 8px 16px;
-    animation: bestiaryDrawerIn 0.22s ease-out;
+    padding: max(8px, env(safe-area-inset-top, 8px)) max(14px, env(safe-area-inset-right, 14px)) max(8px, env(safe-area-inset-bottom, 8px)) max(14px, env(safe-area-inset-left, 14px));
+    animation: bestiaryDrawerIn 0.2s ease-out;
   }
   #bp .hd { gap: 10px; }
   #bp .hd h1 { font-size: 20px; -webkit-text-stroke-width: 3px; }
   #bp .hd small { font-size: 11px; }
   #bestiary-list {
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
     gap: 8px;
     padding: 6px 4px 8px;
     margin-top: 4px;
