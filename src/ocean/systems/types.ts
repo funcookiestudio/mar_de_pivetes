@@ -29,6 +29,7 @@ export interface SceneRuntime {
   readonly terrainHeightmap: TerrainHeightmap;
   readonly dayNightCycle: DayNightCycle;
   readonly cameraController: CameraController;
+  readonly oceanMesh: THREE.Mesh;
   readonly skyMesh: THREE.Mesh;
   readonly cloudMesh: THREE.Mesh;
   readonly lensFlare: ProceduralLensFlare;
