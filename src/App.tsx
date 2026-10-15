@@ -6,6 +6,7 @@ import { BuildBadge } from './components/BuildBadge';
 import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
+import { RotateNotice } from './components/RotateNotice';
 
 const WORLD_STORAGE_KEY = 'mar-de-pivetes:world';
 
@@ -231,6 +232,7 @@ export default function App() {
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#050b1c] select-none">
       <div ref={containerRef} className="absolute inset-0 w-full h-full" />
+      <RotateNotice />
       <OceanUI
         timeStr={timeStr}
         hour={hour}

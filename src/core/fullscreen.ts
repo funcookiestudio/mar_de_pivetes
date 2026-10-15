@@ -12,6 +12,21 @@ export function isFullscreen(): boolean {
   );
 }
 
+/**
+ * Trava a tela em paisagem (o jogo só é jogável assim). O Chrome do Android só aceita o bloqueio em tela cheia;
+ * onde não houver suporte ou a trava for recusada, o aviso "Gire o aparelho" (RotateNotice) cobre o retrato.
+ */
+export function lockLandscape(): void {
+  const orientation = (screen as any).orientation;
+  if (!orientation || typeof orientation.lock !== 'function') return;
+  try {
+    const res = orientation.lock('landscape');
+    if (res && typeof res.catch === 'function') res.catch(() => {});
+  } catch {
+    // Sem suporte ou fora de tela cheia: o aviso de rotação cobre.
+  }
+}
+
 let lastFullscreenAttempt = 0;
 let hasAttemptedOrDeclined = false;
 
@@ -33,6 +48,7 @@ export function forceFullscreen(): Promise<void> | void {
   if (typeof requestFn === 'function') {
     try {
       const res = requestFn.call(docEl);
+      if (res && typeof res.then === 'function') res.then(lockLandscape, () => {});
       if (res && typeof res.catch === 'function') {
         res.catch(() => {
           // Bloqueado por política de iframe ou rejeitado pelo usuário; evita insistir para não piscar a tela
@@ -60,6 +76,7 @@ export function initForceFullscreenOnTouch(): () => void {
     if (!isFullscreen() && !hasAttemptedOrDeclined) {
       forceFullscreen();
     }
+    lockLandscape();
   };
 
   const opts: AddEventListenerOptions = { capture: false, passive: true };
