@@ -194,8 +194,12 @@ function placePanel(panel: HTMLElement, btn: HTMLElement): void {
   let top = r.bottom + 6;
   let left = r.left;
   if (left + PANEL_W > window.innerWidth - 8) left = Math.max(8, window.innerWidth - (PANEL_W + 8));
+  // Nunca maior que a tela: o excesso rola dentro do painel. Só captura toques quando há o que rolar,
+  // para o painel pequeno continuar deixando passar os toques para o jogo.
+  panel.style.maxHeight = `${Math.max(120, window.innerHeight - 16)}px`;
   const h = panel.offsetHeight || PANEL_H;
   if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - (h + 8));
+  panel.style.pointerEvents = panel.scrollHeight > panel.clientHeight + 1 ? 'auto' : 'none';
   panel.style.left = `${Math.round(left)}px`;
   panel.style.top = `${Math.round(top)}px`;
 }
@@ -322,6 +326,9 @@ export const PerfOverlay: React.FC = () => {
             boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
             minWidth: 230,
             maxWidth: 310,
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            boxSizing: 'border-box',
             userSelect: 'none',
           }}
         >
