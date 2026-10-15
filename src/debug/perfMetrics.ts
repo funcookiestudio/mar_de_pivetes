@@ -255,8 +255,8 @@ export function getPerfReport(): string {
 }
 
 /** Insere uma marca no relatório, para separar trechos de uma sessão de teste. */
-export function markPerf(): void {
-  csvLines.push(`# marca em t=${Math.round(totalTime)} s`);
+export function markPerf(label?: string): void {
+  csvLines.push(`# marca em t=${Math.round(totalTime)} s${label ? ` ${label}` : ''}`);
   trimCsv();
   notify();
 }

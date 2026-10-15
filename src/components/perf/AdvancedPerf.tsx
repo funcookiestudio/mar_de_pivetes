@@ -86,16 +86,16 @@ export const AdvancedStats: React.FC<{ s: DebugSnapshot }> = ({ s }) => (
       )}
     </Section>
     <div style={{ fontSize: 9, color: '#94a3b8', wordBreak: 'break-all' }}>
-      Log 30 s ({s.logLines}/60): {s.lastLine || 'gravando a cada 30 segundos...'}
+      Log 10 s ({s.logLines}/120): {s.lastLine || 'gravando a cada 10 segundos...'}
     </div>
   </div>
 );
 
-/** Parte "Avançado" do painel de FPS: chaves liga/desliga para isolar custos, medições extras e o log de 30 s. */
+/** Parte "Avançado" do painel de FPS: chaves liga/desliga para isolar custos, medições extras e o log de 10 s. */
 export const AdvancedPerf: React.FC<{ onFallback: (text: string) => void }> = ({ onFallback }) => {
   const snap = useSyncExternalStore(subscribeDebug, getDebugSnapshot, getDebugSnapshot);
   const [, force] = useState(0);
-  const [copyLabel, setCopyLabel] = useState('Copiar log 30 s');
+  const [copyLabel, setCopyLabel] = useState('Copiar log (10 s)');
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -104,7 +104,7 @@ export const AdvancedPerf: React.FC<{ onFallback: (text: string) => void }> = ({
     const flash = () => {
       setCopyLabel('✓ Copiado!');
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopyLabel('Copiar log 30 s'), 1500);
+      timer.current = window.setTimeout(() => setCopyLabel('Copiar log (10 s)'), 1500);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(flash).catch(() => onFallback(text));
