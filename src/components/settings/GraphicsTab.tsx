@@ -171,15 +171,6 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
               className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
             />
           </label>
-          <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
-            <span className="font-medium text-[#ffd400]">Monitor de Desempenho (FPS / FPS Overlay)</span>
-            <input
-              type="checkbox"
-              checked={!!graphics.showPerfMonitor}
-              onChange={(e) => updateGraphicsSetting('showPerfMonitor', e.target.checked)}
-              className="w-4 h-4 rounded accent-[#ffd400] cursor-pointer"
-            />
-          </label>
         </div>
       </div>
 

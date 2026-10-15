@@ -14,7 +14,7 @@ import { setCanvas, worldScene, cam } from '../core/renderer';
 import { setFpv } from '../player/playerController';
 import { fishManager } from '../world/fish';
 import { getRipplesCount, getSplashesCount } from '../world/weather';
-import { debugProfiler, IS_DEBUG } from '../core/debugProfiler';
+import { debugProfiler, IS_DEBUG, isAdvancedDebug } from '../core/debugProfiler';
 import { WIND_CFG, pointOfSail } from '../world/wind';
 import { playerEquipment } from '../ship/playerEquipment';
 import { ProceduralLensFlare } from './LensFlare';
@@ -475,7 +475,7 @@ export class OceanScene implements SceneRuntime {
       perfFrame(dt);
       debugProfiler.recordTime('render', performance.now() - t0Render);
 
-      if (IS_DEBUG) {
+      if (isAdvancedDebug()) {
         debugProfiler.tickFrame(this.renderer, this.scene, () => ({
           ripples: getRipplesCount(),
           splashes: getSplashesCount(),

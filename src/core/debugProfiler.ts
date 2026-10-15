@@ -1,14 +1,24 @@
 import * as THREE from 'three';
 
+/**
+ * `?debug=1` no endereço: além das medições do modo avançado, instala a contagem de rAF/timers/listeners (que precisa
+ * valer desde o início do jogo) e expõe `window.oceanScene`.
+ */
 export const IS_DEBUG = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1';
+
+/** Modo avançado do monitor de desempenho (botão de FPS → Avançado). Começa ligado só com `?debug=1`. */
+let advanced = IS_DEBUG;
+
+export function isAdvancedDebug(): boolean {
+  return advanced;
+}
 
 // Flags de ativação rápida (chaves liga/desliga)
 export const DEBUG_FLAGS = {
   lensFlare: true,
   fish: true,
   weatherRipples: true,
-  audio: true,
-  pixelRatio: 1.0
+  audio: true
 };
 
 export type DebugToggle = 'lensFlare' | 'fish' | 'weatherRipples' | 'audio';
@@ -16,13 +26,6 @@ export type DebugToggle = 'lensFlare' | 'fish' | 'weatherRipples' | 'audio';
 /** Liga ou desliga uma parte do jogo para isolar o custo dela. */
 export function setDebugFlag(key: DebugToggle, value: boolean): void {
   DEBUG_FLAGS[key] = value;
-}
-
-/** Fixa o PixelRatio do renderizador (e guarda a escolha em `DEBUG_FLAGS`). */
-export function setDebugPixelRatio(ratio: number): void {
-  DEBUG_FLAGS.pixelRatio = ratio;
-  const scene = (window as any).oceanScene;
-  if (scene && scene.renderer) scene.renderer.setPixelRatio(ratio);
 }
 
 // Contadores de vozes de áudio
@@ -165,6 +168,8 @@ export interface DebugSnapshot {
   raf: number;
   timers: number;
   listeners: number;
+  /** `true` só com `?debug=1`: sem isso, rAF/timers/listeners não são contados. */
+  instrumented: boolean;
   logLines: number;
   lastLine: string;
 }
@@ -172,9 +177,17 @@ export interface DebugSnapshot {
 let snapshot: DebugSnapshot | null = null;
 const listeners = new Set<() => void>();
 
-/** Última medição (1 Hz); `null` até o primeiro segundo ou fora do modo debug. */
+/** Última medição (1 Hz); `null` até o primeiro segundo do modo avançado. */
 export function getDebugSnapshot(): DebugSnapshot | null {
   return snapshot;
+}
+
+/** Liga ou desliga o modo avançado em tempo de execução (não precisa de `?debug=1`). */
+export function setAdvancedDebug(on: boolean): void {
+  if (advanced === on) return;
+  advanced = on;
+  debugProfiler.resetClock();
+  listeners.forEach((fn) => fn());
 }
 
 export function subscribeDebug(fn: () => void): () => void {
@@ -217,12 +230,19 @@ class DebugProfiler {
     rec.avg = rec.avg === 0 ? ms : rec.avg * 0.9 + ms * 0.1;
   }
 
+  /** Descarta o relógio de quadros: ao ligar o modo avançado, a primeira medição não pode pegar o tempo parado. */
+  public resetClock(): void {
+    this.lastTime = 0;
+    this.frameCount = 0;
+    this.oneSecTimer = 0;
+  }
+
   public tickFrame(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     getExtras: () => ExtraCounters
   ): void {
-    if (!IS_DEBUG) return;
+    if (!advanced) return;
 
     const now = performance.now();
     if (this.lastTime === 0) {
@@ -333,6 +353,7 @@ class DebugProfiler {
       raf: activeRafCount,
       timers: activeTimersCount,
       listeners: activeWindowListenersCount,
+      instrumented: IS_DEBUG,
       logLines: this.circularBuffer.length,
       lastLine: this.circularBuffer.length ? this.circularBuffer[this.circularBuffer.length - 1] : '',
     };
