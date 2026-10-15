@@ -65,6 +65,10 @@ export class ArchipelagoTerrainManager {
   public toolRadius: number = 0.5;
   public onModified?: (x: number, z: number, radius: number) => void;
   private lastStreamKey = '';
+  /** Chunk em construção, calculado em fatias de linhas ao longo de vários quadros (ver `stream`). */
+  private job: { cx: number; cz: number; base: Float32Array; row: number } | null = null;
+  /** Orçamento de CPU por quadro para construir chunks novos, em ms (o cálculo da altura base é o trecho caro). */
+  public streamBudgetMs = 3;
   private baseCache = new Map<number, number>();
   private baseCacheSeedX = NaN;
   private baseCacheSeedZ = NaN;
@@ -237,11 +241,25 @@ export class ArchipelagoTerrainManager {
    * Instancia um novo chunk procedural na coordenada de grade (cx, cz)
    */
   public addChunk(cx: number, cz: number): ChunkData {
+    const base = new Float32Array(W * W);
+    for (let j = 0; j < W; j++) this.baseRow(base, cx, cz, j);
+    return this.buildChunk(cx, cz, base);
+  }
+
+  /** Altura base procedural de uma linha de vértices do chunk (a parte cara da criação). */
+  private baseRow(base: Float32Array, cx: number, cz: number, j: number): void {
+    for (let i = 0; i < W; i++) {
+      base[j * W + i] = baseH((cx * CS + i) * CELL, (cz * CS + j) * CELL);
+    }
+  }
+
+  /** Cria a malha do chunk a partir das alturas base já calculadas. */
+  private buildChunk(cx: number, cz: number, base: Float32Array): ChunkData {
     const n = W * W;
     const ch: ChunkData = {
       cx,
       cz,
-      base: new Float32Array(n),
+      base,
       hh: new Float32Array(n),
       dd: new Float32Array(n),
       bb: new Float32Array(n),
@@ -250,12 +268,6 @@ export class ArchipelagoTerrainManager {
       geo: new T.BufferGeometry(),
       mesh: null as any
     };
-
-    for (let j = 0; j < W; j++) {
-      for (let i = 0; i < W; i++) {
-        ch.base[j * W + i] = baseH((cx * CS + i) * CELL, (cz * CS + j) * CELL);
-      }
-    }
 
     ch.geo.setAttribute('position', new T.BufferAttribute(ch.pos, 3));
     ch.geo.setAttribute('color', new T.BufferAttribute(ch.col, 3));
@@ -309,10 +321,27 @@ export class ArchipelagoTerrainManager {
     // Identifica chunks ativos que ainda não foram instanciados
     const needed = activeSelection.filter(([_, cx, cz]) => !this.chunks.has(`${cx},${cz}`));
 
-    // Carrega em ordem de proximidade (imediato se solicitado ou suavemente a até 3 por frame)
-    const maxToLoad = loadAllImmediately ? needed.length : Math.min(needed.length, 3);
-    for (let n = 0; n < maxToLoad; n++) {
-      this.addChunk(needed[n][1], needed[n][2]);
+    // Carrega em ordem de proximidade. Imediato se solicitado; senão, em fatias dentro de um orçamento de CPU por
+    // quadro (um chunk inteiro custa vários ms e, três por quadro, travava o jogo ao navegar no celular).
+    if (loadAllImmediately) {
+      this.job = null;
+      for (const [, cx, cz] of needed) this.addChunk(cx, cz);
+      return;
+    }
+    const deadline = performance.now() + this.streamBudgetMs;
+    for (const [, cx, cz] of needed) {
+      let job = this.job;
+      if (!job || job.cx !== cx || job.cz !== cz) {
+        job = this.job = { cx, cz, base: new Float32Array(W * W), row: 0 };
+      }
+      while (job.row < W) {
+        this.baseRow(job.base, cx, cz, job.row++);
+        if (performance.now() >= deadline) break;
+      }
+      if (job.row < W) return; // continua no próximo quadro
+      this.job = null;
+      this.buildChunk(cx, cz, job.base);
+      if (performance.now() >= deadline) return;
     }
   }
 
@@ -530,6 +559,7 @@ export class ArchipelagoTerrainManager {
 
   public clearAll(): void {
     this.lastStreamKey = '';
+    this.job = null; // as alturas em cálculo dependem da seed do mundo, que pode ter mudado
     for (const c of this.chunks.values()) {
       this.group.remove(c.mesh);
       c.geo.dispose();
