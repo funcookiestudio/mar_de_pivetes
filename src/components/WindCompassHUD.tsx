@@ -7,7 +7,6 @@ interface WindCompassHUDProps {
   wood: number;
   windSpeed: number;
   windDirDeg: number;
-  onClick?: () => void;
 }
 
 function getCardinalAbbr(deg: number): string {
@@ -63,8 +62,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   hullIntegrity,
   wood,
   windSpeed,
-  windDirDeg,
-  onClick
+  windDirDeg
 }) => {
   const speed = navTelemetry ? navTelemetry.windSpeed : windSpeed;
   const dirDeg = navTelemetry ? navTelemetry.windDirDeg : windDirDeg;
@@ -78,20 +76,16 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   return (
     <div
       id="wind-compass-hud"
-      onClick={onClick}
-      title={`Bússola do Vento: Rumo ${Math.round(dirDeg)}° (${cardinal}), Força ${speed.toFixed(1)} m/s • Clique para ajustar o vento`}
-      className="fixed z-30 flex flex-col items-center cursor-pointer select-none group transition-transform active:scale-95"
+      title={`Bússola do Vento: vem de ${Math.round(dirDeg)}° (${cardinal}), ${speed.toFixed(1)} m/s`}
+      className="fixed z-30 flex flex-col items-center select-none pointer-events-none"
       style={{
         top: 'max(8px, env(safe-area-inset-top, 8px))',
         right: 'max(8px, env(safe-area-inset-right, 8px))'
       }}
     >
       {/* Mostrador Redondo da Bússola */}
-      <div className="absolute top-0 right-0 p-2 bg-[#150b06] border border-[#ffc247] rounded-md text-[10px] text-white">
-        Wood: {Math.floor(wood)}
-      </div>
       <div
-        className="relative rounded-full shadow-2xl flex items-center justify-center transition-all group-hover:scale-105"
+        className="relative rounded-full shadow-2xl flex items-center justify-center"
         style={{
           width: 'clamp(87px, 21vmin, 114px)',
           height: 'clamp(87px, 21vmin, 114px)',
@@ -239,43 +233,40 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
         />
       </div>
 
-      {/* Plaqueta Inferior de Telemetria do Vento */}
+      {/* Plaqueta de telemetria: força do vento, ponto de vela e abertura das velas. A direção já está na agulha, e o
+          casco no anel; a madeira só aparece quando há o que reparar. */}
       <div
-        className="mt-1 px-1.5 py-0.5 rounded-md flex flex-col items-center justify-center shadow-lg transition-colors group-hover:border-[#ffd400]"
+        className="mt-1 px-2 py-1 rounded-md flex flex-col items-center justify-center gap-0.5 shadow-lg"
         style={{
           background: 'linear-gradient(180deg, #26160c 0%, #150b06 100%)',
           border: '1.5px solid #ffc247',
           boxShadow: '0 2px 8px rgba(0,0,0,0.8)'
         }}
       >
-        <div className="flex items-center gap-1 leading-none">
-          <span className="text-[9px] font-black font-mono text-[#ffd400]">
-            {speed.toFixed(1)}<span className="text-[7px] text-white/70 font-normal">m/s</span>
+        <div className="flex items-center gap-1.5 leading-none">
+          <span className="text-[12px] font-black font-mono text-[#ffd400]">
+            {speed.toFixed(1)}<span className="text-[9px] text-white/70 font-normal"> m/s</span>
           </span>
-          <span className="text-[8px] font-bold text-[#7fe3f0] font-mono">
-            {Math.round(dirDeg)}°
-          </span>
-        </div>
-        <div className="flex items-center gap-1 mt-0.5 leading-none">
           <span
-            className="text-[7.5px] font-black uppercase tracking-wider px-1 py-0.2 rounded"
-            style={{
-              backgroundColor: `${sailBadge.color}22`,
-              color: sailBadge.color
-            }}
+            className="text-[10px] font-black uppercase tracking-wider px-1 rounded"
+            style={{ backgroundColor: `${sailBadge.color}22`, color: sailBadge.color }}
           >
             {sailBadge.label}
           </span>
+        </div>
+        <div className="flex items-center gap-1.5 leading-none">
           {navTelemetry?.sailsPercent !== undefined && (
             <span
-              className="text-[7.5px] font-mono font-bold px-1 py-0.2 rounded"
-              style={{
-                backgroundColor: navTelemetry.sailsPercent > 0 ? '#ffd40022' : 'rgba(255,255,255,0.08)',
-                color: navTelemetry.sailsPercent > 0 ? '#ffd400' : 'rgba(255,255,255,0.45)'
-              }}
-              title={`Abertura das Velas: ${navTelemetry.sailsPercent}%`}
+              className="text-[10px] font-mono font-bold"
+              style={{ color: navTelemetry.sailsPercent > 0 ? '#ffd400' : 'rgba(255,255,255,0.45)' }}
+              title={`Abertura das velas: ${navTelemetry.sailsPercent}%`}
             >
               ⛵{navTelemetry.sailsPercent}%
+            </span>
+          )}
+          {hullIntegrity < 100 && (
+            <span className="text-[10px] font-mono font-bold text-white/80" title="Madeira para reparos">
+              🪵{Math.floor(wood)}
             </span>
           )}
         </div>

@@ -25,7 +25,7 @@ const holdProps = (down: () => void, up: () => void) => {
   };
 };
 
-/** HUD da pesca: barras de arrancada e tensão, botões de resistir (toque) e o botão de ação. */
+/** HUD da pesca: duas barras finas de arrancada e tensão, botões de resistir (toque) e o botão de ação. */
 export const FishingHud: React.FC = () => {
   const v = useFrameSnapshot(read, sameFishingHud);
   if (!v) return null;
@@ -43,26 +43,19 @@ export const FishingHud: React.FC = () => {
 
   return (
     <div id="fishing-hud" style={{ display: 'flex' }}>
-      <div id="fishing-box-lateral" className="pn iron bx" style={{ display: v.fight ? 'block' : 'none' }}>
-        <small>ARRANCADA DO PEIXE</small>
-        <div id="fishing-pwb" className="bar" style={{ opacity: v.fight ? 1 : 0 }}>
-          <u></u>
-          <i id="fishing-pwf" style={{ left: `${v.pull.left}%`, width: `${v.pull.width}%` }}></i>
-        </div>
-      </div>
-
-      <div id="fishing-box-tension" className="pn iron bx" style={{ display: v.fight ? 'block' : 'none' }}>
-        <small>
-          <span>TENSÃO DA LINHA</span>
-          <b id="fishing-tn-val" style={{ color: v.tension.textColor }}>{v.tension.text}</b>
-        </small>
-        <div id="fishing-tnb" className="bar" style={{ opacity: v.fight ? 1 : 0 }}>
-          <i id="fishing-tnf" style={{ width: `${v.tension.width}%`, background: v.tension.color }}></i>
-        </div>
-      </div>
-
-      <div id="fishing-fight-controls">
+      {/* Briga: uma placa fina com duas barras (arrancada em cima, tensão embaixo) entre os botões de resistir.
+          Sem títulos nem números: a posição da faixa e a cor da tensão já dizem tudo. */}
+      <div id="fishing-fight" style={{ display: v.fight ? 'flex' : 'none' }}>
         {lateral(-1, v.left)}
+        <div id="fishing-meters" className="pn iron" role="group" aria-label="Briga com o peixe">
+          <div id="fishing-pwb" className="bar" title="Arrancada do peixe">
+            <u></u>
+            <i id="fishing-pwf" style={{ left: `${v.pull.left}%`, width: `${v.pull.width}%` }}></i>
+          </div>
+          <div id="fishing-tnb" className={`bar${v.tension.hot ? ' hot' : ''}`} title="Tensão da linha">
+            <i id="fishing-tnf" style={{ width: `${v.tension.width}%`, background: v.tension.color }}></i>
+          </div>
+        </div>
         {lateral(1, v.right)}
       </div>
 

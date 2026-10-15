@@ -11,7 +11,6 @@ import { OrderToast } from './OrderToast';
 import { useRadialKeyboard } from './useRadialKeyboard';
 import { CannonHud } from './CannonHud';
 import { FishingHud } from './FishingHud';
-import { ShipStatusPanel } from './ShipStatusPanel';
 import { icSvg } from '../ui/svgIcons';
 import { VirtualAnalogs } from './VirtualAnalogs';
 
@@ -39,8 +38,6 @@ interface OceanUIProps {
   navTelemetry?: NavTelemetry;
   hullIntegrity: number;
   wood: number;
-  showShipPanel: boolean;
-  onToggleShipPanel: () => void;
   terrainTool: 'none' | 'dig' | 'fill' | 'boom';
   terrainRadius: number;
   terrainStats: { chunks: number; edits: number };
@@ -85,8 +82,6 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   navTelemetry,
   hullIntegrity,
   wood,
-  showShipPanel,
-  onToggleShipPanel,
   terrainTool,
   terrainRadius,
   terrainStats,
@@ -178,21 +173,13 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       {/* Elemento oculto para retrocompatibilidade com playerController */}
       <span id="hint" style={{ display: 'none' }} />
 
-      {/* Bússola Náutica do Vento (Canto Superior Direito) */}
+      {/* Bússola Náutica do Vento (Canto Superior Direito); o casco aparece no anel, sem painel à parte */}
       <WindCompassHUD
         navTelemetry={navTelemetry}
         hullIntegrity={hullIntegrity}
         wood={wood}
         windSpeed={windSpeed}
         windDirDeg={windDirDeg}
-        onClick={onToggleShipPanel}
-      />
-      <ShipStatusPanel
-        isOpen={showShipPanel}
-        onClose={onToggleShipPanel}
-        hullIntegrity={hullIntegrity}
-        wood={wood}
-        isRepairing={GAME.isRepairing}
       />
 
       {/* Botões de Ação Empilhados no Canto Superior Esquerdo (Ajustes no topo, depois Ordens, Inventário, Canhões) */}

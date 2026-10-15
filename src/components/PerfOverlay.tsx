@@ -281,7 +281,7 @@ export const PerfOverlay: React.FC = () => {
           width: BTN,
           height: BTN,
           opacity: 0.8,
-          zIndex: 60,
+          zIndex: 45,
           pointerEvents: 'auto',
           display: 'flex',
           alignItems: 'center',
@@ -309,7 +309,7 @@ export const PerfOverlay: React.FC = () => {
           ref={panelRef}
           style={{
             position: 'fixed',
-            zIndex: 60,
+            zIndex: 45,
             pointerEvents: 'none',
             fontFamily: MONO,
             fontSize: 11,

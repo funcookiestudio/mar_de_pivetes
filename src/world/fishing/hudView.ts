@@ -5,7 +5,8 @@ export interface FishingHudView {
   fight: boolean;
   /** Arrancada do peixe: deslocamento da faixa a partir do centro, em %. */
   pull: { left: number; width: number };
-  tension: { width: number; color: string; text: string; textColor: string };
+  /** Tensão da linha: largura da barra em % e cor; `hot` acima de 80% (a cor já avisa, não há número). */
+  tension: { width: number; color: string; hot: boolean };
   action: { icon: string; label: string; bite: boolean; held: boolean };
   left: { visible: boolean; pulse: boolean; held: boolean };
   right: { visible: boolean; pulse: boolean; held: boolean };
@@ -52,8 +53,7 @@ export function readFishingHud(sys: FishingSystem): FishingHudView | null {
     tension: {
       width: sys.tension * 100,
       color: hot ? '#e0553a' : 'linear-gradient(#ffd86e 0 50%, #e0a02a 50%)',
-      text: fight ? Math.round(sys.tension * 100) + '%' : '0%',
-      textColor: hot ? '#e0553a' : 'var(--cr)',
+      hot,
     },
     action: { ...stage, bite: sys.state === 'bite', held: sys.btnActionHold },
     left: { visible: showLeft, pulse: showLeft && !sys.btnLeftHold, held: sys.btnLeftHold },
@@ -69,8 +69,7 @@ export function sameFishingHud(a: FishingHudView | null, b: FishingHudView | nul
     a.pull.width === b.pull.width &&
     a.tension.width === b.tension.width &&
     a.tension.color === b.tension.color &&
-    a.tension.text === b.tension.text &&
-    a.tension.textColor === b.tension.textColor &&
+    a.tension.hot === b.tension.hot &&
     a.action.icon === b.action.icon &&
     a.action.label === b.action.label &&
     a.action.bite === b.action.bite &&
