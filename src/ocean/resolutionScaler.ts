@@ -6,6 +6,8 @@
  *    controlador muda pouco: média de vários segundos, tempo mínimo entre trocas e poucos níveis fixos.
  * 2. Nunca oscila: se subir derruba o FPS logo em seguida, a próxima tentativa de subir espera cada vez mais.
  * 3. O que o jogador escolheu nos Ajustes é o teto; o controlador só desce abaixo dele e volta a subir até ele.
+ * 4. Baixar a resolução só vale se o FPS melhora. Se o gargalo é a CPU (muitas chamadas de desenho), menos pixels não
+ *    ajudam e só deixam a imagem borrada: o controlador volta ao nível anterior e não desce de novo por um tempo.
  *
  * É uma classe pura: recebe o tempo de cada quadro e devolve a nova resolução quando é para trocar. Não toca o
  * renderizador, o que permite testar com FPS simulado.
@@ -34,6 +36,11 @@ export const SCALER = {
   maxHoldSec: 300,
   /** Quadro mais longo que isto (aba em segundo plano, congelamento) não conta e zera a janela. */
   gapSec: 0.5,
+  /** Para valer a pena ter descido, o tempo médio do quadro precisa cair pelo menos esta fração. */
+  minGain: 0.05,
+  /** Depois de uma descida sem ganho, não desce daquele nível por este tempo (em segundos)... */
+  noGainHoldSec: 60,
+  /** ...multiplicado por `backoffFactor` a cada nova descida sem ganho, até `maxHoldSec`. */
   minRatio: 0.75,
   /** Níveis candidatos; os acima do teto são descartados e o próprio teto entra como último nível. */
   steps: [0.75, 1.0, 1.25, 1.5, 1.75, 2.0],
@@ -64,6 +71,12 @@ export class ResolutionScaler {
   private goodSince: number | null = null;
   private lastRaise: number | null = null;
   private raiseHold: number = SCALER.raiseHoldSec;
+  /** Descida em avaliação: nível de onde saiu e tempo médio do quadro antes dela. */
+  private probe: { from: number; frameSec: number } | null = null;
+  /** Nível abaixo do qual não desce até `floorUntil` (descida anterior não trouxe ganho). */
+  private floorIndex = 0;
+  private floorUntil = 0;
+  private noGainHold: number = SCALER.noGainHoldSec;
 
   constructor(cfg: ScalerConfig) {
     this.levels = buildLevels(cfg.cap);
@@ -107,6 +120,9 @@ export class ResolutionScaler {
     this.index = this.levels.length - 1;
     this.raiseHold = SCALER.raiseHoldSec;
     this.lastRaise = null;
+    this.probe = null;
+    this.floorIndex = 0;
+    this.noGainHold = SCALER.noGainHoldSec;
     this.changed();
     return this.ratio;
   }
@@ -146,16 +162,33 @@ export class ResolutionScaler {
     }
 
     const fps = this.samples.length / this.sum;
+
+    // Avalia a última descida: se o quadro não ficou mais rápido, o gargalo não são os pixels. Volta e segura.
+    if (this.probe) {
+      const { from, frameSec } = this.probe;
+      this.probe = null;
+      if (this.sum / this.samples.length > frameSec * (1 - SCALER.minGain)) {
+        this.index = from;
+        this.floorIndex = from;
+        this.floorUntil = this.time + this.noGainHold;
+        this.noGainHold = Math.min(this.noGainHold * SCALER.backoffFactor, SCALER.maxHoldSec);
+        this.lastRaise = null;
+        return this.changed();
+      }
+    }
+    if (this.time >= this.floorUntil) this.floorIndex = 0;
+
     const coolingDown = this.time - this.lastChange < SCALER.cooldownSec;
 
     if (fps < SCALER.downFps) {
       this.goodSince = null;
-      if (this.index > 0 && !coolingDown) {
+      if (this.index > this.floorIndex && !coolingDown) {
         if (this.lastRaise !== null && this.time - this.lastRaise < SCALER.failWindowSec) {
           // Subir derrubou o FPS: da próxima vez, espera mais.
           this.raiseHold = Math.min(this.raiseHold * SCALER.backoffFactor, SCALER.maxHoldSec);
         }
         this.lastRaise = null;
+        this.probe = { from: this.index, frameSec: this.sum / this.samples.length };
         this.index--;
         return this.changed();
       }

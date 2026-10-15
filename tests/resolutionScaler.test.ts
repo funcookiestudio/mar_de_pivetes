@@ -99,10 +99,44 @@ describe('ResolutionScaler: comportamento básico', () => {
 
   it('com FPS baixo desce um nível de cada vez, com espaço entre as trocas, até o mínimo, e para', () => {
     const sc = new ResolutionScaler({ cap: 1.5 });
-    const changes = runScaler(sc, 120, () => 1000 / 30);
+    // gargalo de GPU: cada nível abaixo realmente deixa o quadro mais rápido, mas segue abaixo de 48 FPS
+    const changes = runScaler(sc, 120, (r) => 22 + 8 * r * r);
     expect(changes.map((c) => c.ratio)).toEqual([1.25, 1, 0.75]);
     for (let i = 1; i < changes.length; i++) expect(changes[i].t - changes[i - 1].t).toBeGreaterThanOrEqual(SCALER.cooldownSec);
     expect(sc.ratio).toBe(0.75);
+  });
+
+  it('gargalo de CPU: baixar a resolução não ajuda, então volta ao nível anterior e não insiste', () => {
+    const sc = new ResolutionScaler({ cap: 1.5, start: 1 });
+    const cpuBound = () => 1000 / 30; // o quadro leva 33 ms com qualquer resolução
+    const first = runScaler(sc, 50, cpuBound);
+    expect(first.map((c) => c.ratio)).toEqual([0.75, 1]); // desceu, mediu, não melhorou, voltou
+    expect(sc.ratio).toBe(1);
+    // dentro do tempo de espera não tenta de novo
+    expect(runScaler(sc, 15, cpuBound)).toEqual([]);
+  });
+
+  it('gargalo de CPU: as novas tentativas de descer ficam cada vez mais raras', () => {
+    const sc = new ResolutionScaler({ cap: 1.5, start: 1 });
+    const changes = runScaler(sc, 600, () => 1000 / 30);
+    // 600 s de FPS ruim imutável: no máximo ~5 tentativas (2 trocas cada), antes eram ~60 trocas por oscilação
+    expect(changes.length).toBeLessThanOrEqual(10);
+    expect(changes.length).toBeGreaterThanOrEqual(2);
+    expect(sc.ratio).toBe(1);
+  });
+
+  it('se a descida ajuda só um pouco mas ajuda, continua descendo', () => {
+    const sc = new ResolutionScaler({ cap: 1.5 });
+    const changes = runScaler(sc, 60, (r) => 25 + 20 * r * r);
+    expect(changes[0].ratio).toBe(1.25);
+    expect(changes.some((c) => c.ratio < 1.25)).toBe(true);
+  });
+
+  it('setCap esquece o piso e a espera de uma descida sem ganho', () => {
+    const sc = new ResolutionScaler({ cap: 1.5, start: 1 });
+    runScaler(sc, 50, () => 1000 / 30);
+    expect(sc.setCap(1.5)).toBe(1.5);
+    expect(runScaler(sc, 20, () => 1000 / 30)[0]?.ratio).toBe(1.25);
   });
 
   it('na faixa morta (entre os limites) não troca nunca', () => {
