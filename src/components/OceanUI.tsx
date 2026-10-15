@@ -190,11 +190,11 @@ export const OceanUI: React.FC<OceanUIProps> = ({
             setSettingsInitialTab('controls');
             setShowSettingsModal(true);
           }}
-          className="pn ab flex flex-col items-center justify-center !text-[#231009] !border-2 !border-[#231009] shadow-lg"
+          className="pn ab flex flex-col items-center justify-center"
           title="Ajustes de Controles, Joysticks & Jogo (⚙️ / F2)"
         >
           <span className="text-xl leading-none select-none">⚙️</span>
-          <kbd className="!bg-[#231009] !text-[#ffd400]">F2</kbd>
+          <kbd>F2</kbd>
         </button>
         <button
           id="btn-radial-orders"
