@@ -176,29 +176,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     >
       {/* Right-Side Sliding Drawer */}
       <div
-        className="absolute inset-y-0 right-0 w-full max-w-[680px] shadow-2xl flex flex-col md:flex-row text-[#f3eedd] overflow-hidden border-l-2 border-[#ffc247]/50 animate-in slide-in-from-right duration-300"
+        className="absolute inset-y-0 right-0 w-full max-w-[680px] shadow-2xl flex flex-col wide:flex-row text-[#f3eedd] overflow-hidden border-l-2 border-[#ffc247]/50 animate-in slide-in-from-right duration-300"
         style={{
           background: 'radial-gradient(ellipse at top right, #26170e 0%, #150a04 100%)',
           boxShadow: '-20px 0 50px rgba(0,0,0,0.85), 0 0 30px rgba(255, 194, 71, 0.2)'
         }}
       >
         {/* Left Vertical Sidebar (Desktop) / Horizontal Top Bar (Mobile) */}
-        <div className="w-full md:w-52 bg-black/50 border-b md:border-b-0 md:border-r border-[#ffc247]/20 flex flex-col justify-between shrink-0">
+        <div className="w-full wide:w-52 short:w-40 bg-black/50 border-b wide:border-b-0 wide:border-r border-[#ffc247]/20 flex flex-col justify-between shrink-0">
           <div>
             {/* Header / Brand */}
-            <div className="p-4 border-b border-[#ffc247]/20 flex items-center justify-between">
+            <div className="p-4 short:p-2 border-b border-[#ffc247]/20 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-xl">⚙️</span>
                 <div>
                   <h2 className="text-sm font-black tracking-wider text-[#ffd400] font-pirata uppercase">
                     Ajustes
                   </h2>
-                  <p className="text-[9px] text-white/50 -mt-0.5">Tempo Real</p>
+                  <p className="text-[9px] text-white/50 -mt-0.5 short:hidden">Tempo Real</p>
                 </div>
               </div>
               <button
                 onClick={onClose}
-                className="md:hidden w-7 h-7 rounded-full flex items-center justify-center bg-white/10 hover:bg-[#ffc247] hover:text-[#201109] text-white/80 font-black text-xs transition-colors cursor-pointer"
+                className="wide:hidden w-7 h-7 rounded-full flex items-center justify-center bg-white/10 hover:bg-[#ffc247] hover:text-[#201109] text-white/80 font-black text-xs transition-colors cursor-pointer"
                 title="Fechar"
               >
                 ✕
@@ -206,7 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             {/* Vertical Tabs */}
-            <div className="flex md:flex-col p-2 gap-1.5 overflow-x-auto md:overflow-visible">
+            <div className="flex wide:flex-col p-2 short:p-1.5 gap-1.5 short:gap-1 overflow-x-auto wide:overflow-y-auto">
               {[
                 { id: 'controls', label: 'Controles', icon: '🎮' },
                 { id: 'graphics', label: 'Gráficos', icon: '🖥️' },
@@ -219,14 +219,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id as any)}
-                    className={`flex-1 md:flex-none py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-2.5 cursor-pointer text-left ${
+                    className={`flex-1 wide:flex-none py-2.5 short:py-1.5 px-1.5 wide:px-3 rounded-xl text-xs font-bold transition-all flex flex-col wide:flex-row items-center justify-center wide:justify-start gap-0.5 wide:gap-2.5 cursor-pointer wide:text-left ${
                       isActive
                         ? 'bg-gradient-to-r from-[#ffc247] to-[#e0a838] text-[#231009] shadow-lg font-black scale-[1.02]'
                         : 'text-white/75 hover:bg-white/5 hover:text-white'
                     }`}
                   >
-                    <span className="text-base">{tab.icon}</span>
-                    <span className="hidden md:inline truncate">{tab.label}</span>
+                    <span className="text-base short:text-sm leading-none">{tab.icon}</span>
+                    <span className="text-[10px] wide:text-xs truncate">{tab.label}</span>
                   </button>
                 );
               })}
@@ -234,7 +234,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Desktop Footer Action */}
-          <div className="hidden md:block p-3 border-t border-white/10 text-center">
+          <div className="hidden wide:block short:hidden p-3 border-t border-white/10 text-center">
             <button
               onClick={onClose}
               className="w-full py-2 rounded-xl bg-white/10 hover:bg-[#ffc247] hover:text-[#231009] text-white/90 font-bold text-xs transition-all cursor-pointer shadow"
@@ -247,7 +247,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Right Main Content Area */}
         <div className="flex-1 flex flex-col h-full overflow-hidden">
           {/* Top Header Bar for Content */}
-          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-[#ffc247]/20 bg-black/20 shrink-0">
+          <div className="hidden wide:flex items-center justify-between px-6 py-4 short:px-4 short:py-2 border-b border-[#ffc247]/20 bg-black/20 shrink-0">
             <div>
               <h3 className="text-base font-black text-[#ffd400] uppercase tracking-wide flex items-center gap-2">
                 {activeTab === 'controls' && '🎮 Controles & Joysticks'}
@@ -256,7 +256,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {activeTab === 'environment' && '🌊 Ambiente Náutico & Céu'}
                 {activeTab === 'terrain' && '🗺️ Arquipélago & Geração de Ilhas'}
               </h3>
-              <p className="text-[11px] text-white/60">
+              <p className="text-[11px] text-white/60 short:hidden">
                 {activeTab === 'controls' && 'Ajuste zonas mortas, sensibilidade e comportamento dos analógicos em tempo real.'}
                 {activeTab === 'graphics' && 'Selecione presets de desempenho, distância de renderização e efeitos visuais.'}
                 {activeTab === 'wind' && 'Configure força, direção exata e turbulência do vento na simulação.'}
@@ -274,7 +274,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Scrollable Settings Content (Instant Real-time Updates) */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 wide:p-6 short:p-3 space-y-4">
             {/* ========================================================================= */}
             {/* ABA: GRÁFICOS                                                             */}
             {/* ========================================================================= */}
@@ -309,7 +309,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           )}
 
           {/* Drawer Footer (Mobile) */}
-          <div className="md:hidden p-3 bg-black/40 border-t border-white/10 flex items-center justify-between shrink-0">
+          <div className="wide:hidden p-3 bg-black/40 border-t border-white/10 flex items-center justify-between shrink-0">
             <span className="text-[10px] text-white/50">Modo Painel Lateral</span>
             <button
               onClick={onClose}
