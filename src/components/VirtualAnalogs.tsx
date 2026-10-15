@@ -244,7 +244,7 @@ export const VirtualAnalogs: React.FC<DynamicJoystickProps> = ({ isFpv = false }
   }, []);
 
   return (
-    <div className="fixed inset-0 pointer-events-none select-none z-30 overflow-hidden touch-none">
+    <div className="fixed inset-0 pointer-events-none select-none z-[var(--z-analog)] overflow-hidden touch-none">
       {/* ========================================================================= */}
       {/* ZONA DE MOVIMENTO (METADE ESQUERDA DA TELA)                                */}
       {/* ========================================================================= */}
@@ -254,7 +254,7 @@ export const VirtualAnalogs: React.FC<DynamicJoystickProps> = ({ isFpv = false }
         onPointerMove={handleLeftMove}
         onPointerUp={handleLeftUp}
         onPointerCancel={handleLeftUp}
-        className="absolute left-0 top-[60px] w-[50vw] bottom-0 pointer-events-auto touch-none z-20 cursor-grab active:cursor-grabbing"
+        className="absolute left-0 top-[60px] w-[50vw] bottom-0 pointer-events-auto touch-none z-[var(--z-touch)] cursor-grab active:cursor-grabbing"
         style={{ touchAction: 'none' }}
       />
 
@@ -267,7 +267,7 @@ export const VirtualAnalogs: React.FC<DynamicJoystickProps> = ({ isFpv = false }
         onPointerMove={handleRightMove}
         onPointerUp={handleRightUp}
         onPointerCancel={handleRightUp}
-        className="absolute right-0 top-[60px] w-[50vw] bottom-0 pointer-events-auto touch-none z-20 cursor-grab active:cursor-grabbing"
+        className="absolute right-0 top-[60px] w-[50vw] bottom-0 pointer-events-auto touch-none z-[var(--z-touch)] cursor-grab active:cursor-grabbing"
         style={{ touchAction: 'none' }}
       />
 
@@ -278,7 +278,7 @@ export const VirtualAnalogs: React.FC<DynamicJoystickProps> = ({ isFpv = false }
         ref={leftBaseRef}
         className="pointer-events-none fixed top-0 left-0 transition-opacity"
         style={{
-          zIndex: 32,
+          zIndex: 'var(--z-analog-knob)',
           opacity: 0,
           willChange: 'transform, opacity'
         }}

@@ -4,6 +4,30 @@
 @custom-variant wide (@media (min-width: 640px));
 @custom-variant short (@media (max-height: 520px));
 
+/*
+ * Escala única de camadas (z-index) e margens de área segura. Use sempre estas variáveis, nunca números soltos:
+ * a ordem das camadas fica num lugar só. Camadas com o mesmo valor se ordenam pela ordem no DOM.
+ * `--sa-*` é a área segura do aparelho (notch, barra de gestos); `max(Npx, var(--sa-*))` dá a margem mínima N.
+ */
+:root {
+  --z-behind: -1;        /* detalhes atrás do próprio elemento (.pn:after) */
+  --z-world: 10;         /* marcadores sobre a cena (.act) */
+  --z-touch: 20;         /* zonas de toque dos analógicos, mira e medidor de ação */
+  --z-analog: 30;        /* camada dos analógicos virtuais */
+  --z-analog-knob: 32;   /* botão que acompanha o dedo no analógico */
+  --z-hud: 35;           /* botões da esquerda, bússola, prompt [E] */
+  --z-controls: 40;      /* botões de ação (pulo, pesca, canhões), menu radial, selo da build */
+  --z-perf: 45;          /* botão e painel de FPS */
+  --z-modal: 50;         /* Ajustes, Bestiário */
+  --z-toast: 99;         /* avisos de ordem */
+  --z-rotate: 1000;      /* aviso "Gire o aparelho" */
+  --z-top: 100000;       /* relatório CSV de reserva */
+  --sa-top: env(safe-area-inset-top, 0px);
+  --sa-right: env(safe-area-inset-right, 0px);
+  --sa-bottom: env(safe-area-inset-bottom, 0px);
+  --sa-left: env(safe-area-inset-left, 0px);
+}
+
 /* Estilos de Combate e HUD da Pesca */
 #fishing-hud {
   display: none;
@@ -87,7 +111,7 @@ body {
   content: "";
   position: absolute;
   pointer-events: none;
-  z-index: -1;
+  z-index: var(--z-behind);
 }
 
 .pn:before {
@@ -148,7 +172,7 @@ body {
 #pr {
   position: fixed;
   left: 50%;
-  top: max(12px, env(safe-area-inset-top, 12px));
+  top: max(12px, var(--sa-top));
   transform: translateX(-50%);
   padding: 6px 22px;
   font-size: 16px;
@@ -156,7 +180,7 @@ body {
   --c: 10px;
   white-space: nowrap;
   pointer-events: none;
-  z-index: 35;
+  z-index: var(--z-hud);
   display: none;
   text-align: center;
   box-shadow: 0 4px 12px rgba(35, 16, 9, 0.45);
@@ -170,19 +194,19 @@ body {
   #pr {
     font-size: 14px;
     padding: 5px 16px;
-    top: max(10px, env(safe-area-inset-top, 10px));
+    top: max(10px, var(--sa-top));
   }
 }
 
 /* Botões de Ação no Topo Esquerdo Empilhados (Ajustes, Ordens, Inventário, Canhões) */
 #acts {
   position: fixed;
-  left: max(8px, env(safe-area-inset-left, 8px));
-  top: max(8px, env(safe-area-inset-top, 8px));
+  left: max(8px, var(--sa-left));
+  top: max(8px, var(--sa-top));
   display: flex;
   flex-direction: column;
   gap: 8px;
-  z-index: 35;
+  z-index: var(--z-hud);
   pointer-events: auto;
 }
 
@@ -191,7 +215,7 @@ body {
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
-  z-index: 35;
+  z-index: var(--z-hud);
 }
 
 @media (max-width: 640px) {
@@ -226,8 +250,8 @@ body {
 @media (max-width: 768px) {
   #acts {
     gap: 6px;
-    left: max(6px, env(safe-area-inset-left, 6px));
-    top: max(6px, env(safe-area-inset-top, 6px));
+    left: max(6px, var(--sa-left));
+    top: max(6px, var(--sa-top));
   }
   .ab {
     width: 44px;
@@ -243,8 +267,8 @@ body {
 @media (max-width: 480px) {
   #acts {
     gap: 5px;
-    left: max(4px, env(safe-area-inset-left, 4px));
-    top: max(4px, env(safe-area-inset-top, 4px));
+    left: max(4px, var(--sa-left));
+    top: max(4px, var(--sa-top));
   }
   .ab {
     width: 38px;
@@ -314,7 +338,7 @@ body.touch .btn-icon-mobile {
   border: 2px solid var(--ol);
   transform: rotate(45deg);
   pointer-events: none;
-  z-index: 20;
+  z-index: var(--z-touch);
 }
 
 /* Medidor #gg (leme, velas): uma placa fina, sem número grande. */
@@ -328,7 +352,7 @@ body.touch .btn-icon-mobile {
   padding: 5px 12px 8px;
   --c: 8px;
   pointer-events: none;
-  z-index: 20;
+  z-index: var(--z-touch);
   display: none;
 }
 
@@ -390,7 +414,7 @@ body.touch .btn-icon-mobile {
   /* entre a coluna de botões e a bússola, mesmo no celular em pé: quebra em duas linhas em vez de cobrir os botões */
   max-width: calc(100vw - 2 * 76px);
   --c: 9px;
-  z-index: 99;
+  z-index: var(--z-toast);
   pointer-events: none;
   color: var(--cr);
   -webkit-text-stroke: 3px var(--ol);
@@ -411,9 +435,9 @@ body.touch .btn-icon-mobile {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  padding-bottom: max(14px, var(--sa-bottom));
   pointer-events: none;
-  z-index: 40;
+  z-index: var(--z-controls);
 }
 
 #fishing-fight {
@@ -484,7 +508,7 @@ body.touch .btn-icon-mobile {
   align-content: center;
   text-align: center;
   position: relative;
-  z-index: 10;
+  z-index: var(--z-world);
 }
 
 .act em {
@@ -528,13 +552,13 @@ body.touch .rb,
 /* Grupo de interação (#tc) */
 #tc {
   position: fixed;
-  right: max(14px, env(safe-area-inset-right, 14px));
-  bottom: calc(max(24px, env(safe-area-inset-bottom, 24px)) + 76px);
+  right: max(14px, var(--sa-right));
+  bottom: calc(max(24px, var(--sa-bottom)) + 76px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
-  z-index: 40;
+  z-index: var(--z-controls);
   pointer-events: none;
 }
 #tc .pn { pointer-events: auto; touch-action: none; }
@@ -590,7 +614,7 @@ body.fishing-equipped #gb,
   background: rgba(8, 18, 24, 0.62);
   display: grid;
   place-items: center;
-  z-index: 50;
+  z-index: var(--z-modal);
   backdrop-filter: blur(4px);
 }
 
@@ -782,12 +806,12 @@ body.fishing-equipped #gb,
   position: fixed !important;
   left: auto !important;
   top: auto !important;
-  right: max(14px, env(safe-area-inset-right, 14px)) !important;
-  bottom: max(24px, env(safe-area-inset-bottom, 24px)) !important;
-  z-index: 40;
+  right: max(14px, var(--sa-right)) !important;
+  bottom: max(24px, var(--sa-bottom)) !important;
+  z-index: var(--z-controls);
 }
 
-#cannon-hud { position: fixed; inset: 0; display: none; z-index: 40; pointer-events: none; }
+#cannon-hud { position: fixed; inset: 0; display: none; z-index: var(--z-controls); pointer-events: none; }
 #cannon-hud.on { display: block; }
 .cn-btn { position: relative; width: 84px; height: 84px; display: grid; place-items: center; align-content: center; --c: 14px; cursor: pointer; pointer-events: auto; touch-action: none; user-select: none; color: var(--ol); text-shadow: none; }
 .cn-btn b { font-size: 22px; line-height: 1; }
@@ -800,8 +824,8 @@ body.fishing-equipped #gb,
 .fishing-action-btn,
 #fishing-btn-action {
   position: fixed !important;
-  right: max(14px, env(safe-area-inset-right, 14px)) !important;
-  bottom: calc(max(24px, env(safe-area-inset-bottom, 24px)) + 76px) !important;
+  right: max(14px, var(--sa-right)) !important;
+  bottom: calc(max(24px, var(--sa-bottom)) + 76px) !important;
   left: auto !important;
   top: auto !important;
   width: 62px !important;
@@ -817,7 +841,7 @@ body.fishing-equipped #gb,
   color: var(--ol);
   text-shadow: none;
   --bg: linear-gradient(#ffe066 0 34%, #ffc247 34% 67%, #e09a1c 67%);
-  z-index: 40;
+  z-index: var(--z-controls);
 }
 .fishing-action-btn .fishing-btn-icon { font-size: 24px; line-height: 1; }
 #fishing-btn-action #fishing-btn-label { display: block !important; font-size: 10px; line-height: 1; letter-spacing: 0.5px; font-weight: bold; margin-top: 2px; }
@@ -826,7 +850,7 @@ body.fishing-equipped #gb,
 #cannon-row {
   position: fixed;
   left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  bottom: max(16px, var(--sa-bottom));
   transform: translateX(-50%);
   display: flex;
   gap: 14px;
@@ -835,7 +859,7 @@ body.fishing-equipped #gb,
 }
 #cannon-angles {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top, 14px));
+  top: max(14px, var(--sa-top));
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
@@ -855,12 +879,12 @@ body.fishing-equipped #gb,
 .cn-aim .cn-aim-sub { font-size: 9px; opacity: 0.8; }
 .cn-aim.on { --bg: linear-gradient(#9fe3ff 0 34%, #5fb9e6 34% 67%, #3b8fc0 67%); }
 
-/* Aviso "Gire o aparelho": só em telas de toque em retrato. Fica acima de tudo (modais z-50, FPS z-45). */
+/* Aviso "Gire o aparelho": só em telas de toque em retrato. Fica acima de tudo (acima dos modais e do FPS). */
 #rotate-notice {
   display: none;
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--z-rotate);
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -894,7 +918,7 @@ body.fishing-equipped #gb,
   #radial-orders-overlay {
     flex-direction: row !important;
     gap: 10px;
-    padding: max(8px, env(safe-area-inset-top, 8px)) max(12px, env(safe-area-inset-right, 12px)) max(8px, env(safe-area-inset-bottom, 8px)) max(12px, env(safe-area-inset-left, 12px));
+    padding: max(8px, var(--sa-top)) max(12px, var(--sa-right)) max(8px, var(--sa-bottom)) max(12px, var(--sa-left));
   }
   #radial-orders-overlay > .radial-plank {
     flex: 1 1 0;
@@ -941,7 +965,7 @@ body.fishing-equipped #gb,
     max-height: none;
     min-height: 0;
     box-sizing: border-box;
-    padding: max(8px, env(safe-area-inset-top, 8px)) max(14px, env(safe-area-inset-right, 14px)) max(8px, env(safe-area-inset-bottom, 8px)) max(14px, env(safe-area-inset-left, 14px));
+    padding: max(8px, var(--sa-top)) max(14px, var(--sa-right)) max(8px, var(--sa-bottom)) max(14px, var(--sa-left));
     animation: bestiaryDrawerIn 0.2s ease-out;
   }
   #bp .hd { gap: 10px; }

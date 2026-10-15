@@ -11,7 +11,7 @@ describe('BuildBadge', () => {
     const out = html();
     expect(out).toContain('left:50%');
     expect(out).toContain('transform:translateX(-50%)');
-    expect(out).toContain('bottom:max(4px, env(safe-area-inset-bottom, 0px))');
+    expect(out).toContain('bottom:max(4px, var(--sa-bottom))');
     expect(out).not.toMatch(/(^|[;"])right:/);
   });
 

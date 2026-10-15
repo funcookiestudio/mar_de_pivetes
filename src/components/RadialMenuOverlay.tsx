@@ -9,7 +9,7 @@ const RadialJoystickView: React.FC = () => {
   return (
     <div
       id="joy-right-base"
-      className="fixed w-24 h-24 rounded-full border-2 border-white/30 bg-black/40 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-50"
+      className="fixed w-24 h-24 rounded-full border-2 border-white/30 bg-black/40 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[var(--z-modal)]"
       style={{ display: j.visible ? 'block' : 'none', left: j.x === null ? undefined : `${j.x}px`, top: j.y === null ? undefined : `${j.y}px` }}
     >
       <div
@@ -32,7 +32,7 @@ export const RadialMenuOverlay: React.FC = () => {
   return (
     <div
       id="radial-orders-overlay"
-      className="fixed inset-0 z-40 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center select-none gap-3 touch-none"
+      className="fixed inset-0 z-[var(--z-controls)] bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center select-none gap-3 touch-none"
       style={{ display: open ? 'flex' : 'none' }}
       onPointerDown={radialPointerDown}
       onPointerMove={radialPointerMove}

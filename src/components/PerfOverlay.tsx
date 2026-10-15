@@ -126,7 +126,7 @@ const FallbackModal: React.FC<{ text: string; onClose: () => void }> = ({ text, 
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 100000,
+        zIndex: 'var(--z-top)',
         backgroundColor: 'rgba(0, 0, 0, 0.94)',
         display: 'flex',
         flexDirection: 'column',
@@ -184,8 +184,8 @@ function placeButton(btn: HTMLElement): void {
     btn.style.left = `${Math.round(left)}px`;
     btn.style.top = `${Math.round(top)}px`;
   } else {
-    btn.style.left = 'max(8px, env(safe-area-inset-left, 8px))';
-    btn.style.top = 'max(8px, env(safe-area-inset-top, 8px))';
+    btn.style.left = 'max(8px, var(--sa-left))';
+    btn.style.top = 'max(8px, var(--sa-top))';
   }
 }
 
@@ -285,7 +285,7 @@ export const PerfOverlay: React.FC = () => {
           width: BTN,
           height: BTN,
           opacity: 0.8,
-          zIndex: 45,
+          zIndex: 'var(--z-perf)',
           pointerEvents: 'auto',
           display: 'flex',
           alignItems: 'center',
@@ -313,7 +313,7 @@ export const PerfOverlay: React.FC = () => {
           ref={panelRef}
           style={{
             position: 'fixed',
-            zIndex: 45,
+            zIndex: 'var(--z-perf)',
             pointerEvents: 'none',
             fontFamily: MONO,
             fontSize: 11,

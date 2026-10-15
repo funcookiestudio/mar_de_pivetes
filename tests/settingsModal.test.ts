@@ -41,11 +41,11 @@ const props = {
  * divisão não alterou a interface. Ao mudar uma aba de propósito, atualize o hash correspondente.
  */
 const HASHES: Record<string, string> = {
-  controls: '0fa21a910bd41714f52b31092ebcc538e21ab9fc',
-  graphics: '57dde5fcad0ddf201b0a1fef5bd24e6eba7b54b2',
-  wind: '2a263656fbb4928a20860c02520b35c427d84241',
-  environment: '36445fd839cf2f1940bb833ea366cb2875188c30',
-  terrain: '74ba16ea8cd1efd373936e97e646003982c2dd83'
+  controls: '7529a8271c43ee792daefb7efd0b4740a467414b',
+  graphics: '7bd0b75638228c64fabbff4a18d569f79993922b',
+  wind: 'd94996ce45ef34c8047e93a5625a0bb0df30a197',
+  environment: 'aa049b114a0d2a57278af791f854f02a22330af9',
+  terrain: 'c1478f76ccfcf39c1448b23d5e610dd29999cfc3'
 };
 
 const sha1 = (s: string) => createHash('sha1').update(s, 'utf8').digest('hex');

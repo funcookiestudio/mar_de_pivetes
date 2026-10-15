@@ -77,10 +77,10 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
     <div
       id="wind-compass-hud"
       title={`Bússola do Vento: vem de ${Math.round(dirDeg)}° (${cardinal}), ${speed.toFixed(1)} m/s`}
-      className="fixed z-30 flex flex-col items-center select-none pointer-events-none"
+      className="fixed z-[var(--z-hud)] flex flex-col items-center select-none pointer-events-none"
       style={{
-        top: 'max(8px, env(safe-area-inset-top, 8px))',
-        right: 'max(8px, env(safe-area-inset-right, 8px))'
+        top: 'max(8px, var(--sa-top))',
+        right: 'max(8px, var(--sa-right))'
       }}
     >
       {/* Mostrador Redondo da Bússola */}
