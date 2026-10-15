@@ -11,7 +11,7 @@ import { T } from './materials';
 import { updateReel } from './reelState';
 import { buildRod, buildBobber } from './rodModel';
 import { updateRodPose } from './rodPose';
-import { RODS, CAP, FS, TIER, fmtWeight } from './rods';
+import { RODS, CAP, FS, TIER, POLE, fmtWeight } from './rods';
 import { updateIdle, updateCharge, updateCast, updateWait, updateApproach, updateBite, updateBitePause, updateSuspicious, updateEscape, updateCatch, type FrameCtx } from './states';
 
 export class FishingSystem {
@@ -323,8 +323,8 @@ export class FishingSystem {
     if (S.r) {
       this.castDist = 10 + this.power * 24;
     } else {
-      const rodLen = S.N * S.L * 3.4;
-      this.castDist = Math.max(5.0, Math.min(7.8, rodLen * 0.95 + this.power * 2.0));
+      // Linha fixa: a boia cai logo além da ponta da vara (antes ia até 7,8 m, como se houvesse molinete).
+      this.castDist = POLE.tip + POLE.reachMin + this.power * (POLE.reachMax - POLE.reachMin);
     }
     this.castDuration = 0.5 + this.castDist * 0.02;
     this.flick = 1.2;
@@ -363,6 +363,21 @@ export class FishingSystem {
     } else {
       this.timer = 2 + Math.random() * 4;
     }
+  }
+
+  /**
+   * Soltou o botão recolhendo a linha sem peixe: a isca fica onde parou e volta a esperar mordida.
+   * Antes o estado ficava "recolhendo" até trazer a linha toda, e nenhum peixe vinha.
+   */
+  public resumeWaiting(): void {
+    Audio.reelStop(false);
+    this.to.set(this.fishPos.x, 0, this.fishPos.z);
+    cam.getWorldPosition(this.camWorldPos);
+    this.castDist = Math.hypot(this.to.x - this.camWorldPos.x, this.to.z - this.camWorldPos.z);
+    this.tension = 0;
+    this.state = 'wait';
+    this.timer = 2.5 + Math.random() * 3;
+    this.say('Isca no lugar. Aguarde a mordida...', 2.0);
   }
 
   public escape(): void {

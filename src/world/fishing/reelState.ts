@@ -4,7 +4,7 @@ import { spawnSplash, spawnRipple, spawnLineWake } from '../weather';
 import { Audio } from '../../core/audio';
 import type { FishingSystem } from './FishingSystem';
 import { rnd } from './materials';
-import { CAP } from './rods';
+import { CAP, POLE } from './rods';
 import { type FrameCtx } from './states';
 
 /** Luta e recolhimento do peixe. */
@@ -187,18 +187,30 @@ export function updateReel(sys: FishingSystem, c: FrameCtx): void {
   } else {
     sys.counterControl = 0;
     if (sys.hold) {
-      sys.fishPos.x -= dirToFishX * 6.5 * dt;
-      sys.fishPos.z -= dirToFishZ * 6.5 * dt;
+      // Linha fixa é curta: recolhe devagar, para um toque rápido só aproximar a isca em vez de tirá-la da água.
+      const emptySpeed = S.r ? 6.5 : POLE.emptySpeed;
+      sys.fishPos.x -= dirToFishX * emptySpeed * dt;
+      sys.fishPos.z -= dirToFishZ * emptySpeed * dt;
       sys.tension += (0.18 - sys.tension) * Math.min(1, dt * 5);
     } else {
-      sys.tension += (0.02 - sys.tension) * Math.min(1, dt * 4);
-
-      sys.fishPos.x += Math.sin(sys.animProg * 0.2) * 0.15 * dt;
-      sys.fishPos.z += Math.cos(sys.animProg * 0.2) * 0.15 * dt;
+      // Soltou no meio do caminho: a isca fica ali e os peixes voltam a vir.
+      sys.resumeWaiting();
+      return;
     }
   }
 
-  const currentDist = Math.hypot(sys.fishPos.x - targetBoatX, sys.fishPos.z - targetBoatZ);
+  // Vara sem molinete: a linha não estica além do lançamento + folga. O peixe fica preso nesse raio e a linha
+  // estica (arrebenta se o jogador segurar com força); antes ele "fugia" levando linha que essa vara não tem.
+  let currentDist = Math.hypot(sys.fishPos.x - targetBoatX, sys.fishPos.z - targetBoatZ);
+  const poleMax = Math.max(POLE.reachMin, sys.castDist - POLE.tip) + POLE.slack;
+  if (!S.r && f && currentDist > poleMax) {
+    const k = poleMax / currentDist;
+    sys.fishPos.x = targetBoatX + (sys.fishPos.x - targetBoatX) * k;
+    sys.fishPos.z = targetBoatZ + (sys.fishPos.z - targetBoatZ) * k;
+    currentDist = poleMax;
+    sys.tension += (0.95 - sys.tension) * Math.min(1, dt * 6);
+  }
+
   sys.progress = clamp(1 - (currentDist - 2.2) / Math.max(1, sys.castDist - 2.2), 0, 1);
 
   const overload = Math.max(0, ldLocal - 1);
@@ -220,10 +232,10 @@ export function updateReel(sys: FishingSystem, c: FrameCtx): void {
     Audio.reelSpeed(0);
   }
 
-  const maxReach = S.r ? 48 : (sys.castDist + 3.8);
+  const landDist = S.r ? 2.3 : f ? POLE.land : POLE.emptyLand;
   if (sys.snap > 1.1) {
     sys.lose();
-  } else if (currentDist <= 2.3) {
+  } else if (currentDist <= landDist) {
     if (!f || f.sta <= 0.22) {
       sys.finish();
     } else {
@@ -231,7 +243,8 @@ export function updateReel(sys: FishingSystem, c: FrameCtx): void {
       f.tm = 1.4 + Math.random() * 1.2;
       f.fd = Math.random() < 0.5 ? -1 : 1;
     }
-  } else if (currentDist > maxReach) {
+  } else if (S.r && currentDist > 48) {
+    // Só com molinete o peixe pode levar a linha toda embora.
     sys.escape();
   }
 }
