@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { ArchipelagoTerrainManager, CELL, CS, CW, TARGET_ACTIVE_CHUNKS } from '../src/world/archipelago';
+import { ArchipelagoTerrainManager, CELL, CS, CW, TARGET_ACTIVE_CHUNKS, W } from '../src/world/archipelago';
 import { baseH, setTerrainSeedOffset } from '../src/world/terrain/heightField';
 
 describe('world/archipelago ArchipelagoTerrainManager', () => {
@@ -118,6 +118,17 @@ describe('world/archipelago ArchipelagoTerrainManager', () => {
     t.dispose();
     ref.setSeed(0, 0); // a seed é global: devolve ao padrão para os outros testes
     ref.dispose();
+  });
+
+  it('o base do chunk (via cache compartilhado) é idêntico a baseH calculado direto, também com cache já preenchido', () => {
+    const t = new ArchipelagoTerrainManager();
+    // Pré-aquece o cache como o mapa de altura do oceano faz: lê alturas da mesma grade de vértices
+    for (let j = -4; j <= 20; j++) for (let i = -4; i <= 40; i++) t.getHeight(i * CELL, j * CELL);
+    const ch = t.addChunk(1, 0);
+    for (let j = 0; j < W; j++) {
+      for (let i = 0; i < W; i++) expect(ch.base[j * W + i]).toBe(Math.fround(baseH((CS + i) * CELL, j * CELL)));
+    }
+    t.dispose();
   });
 
   it('modifyArea altera a altura e preserva o delta ao recarregar o chunk', () => {
