@@ -30,7 +30,6 @@ import { resetGameServices } from '../core/services';
 import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
 import { SCENE_SYSTEMS, type FrameState, type SceneRuntime } from './systems';
 import { setupPerfMetrics, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfMetrics';
-import { ResolutionScaler } from './resolutionScaler';
 
 export interface NavTelemetry {
   speedKnots: number;
@@ -88,9 +87,7 @@ export class OceanScene implements SceneRuntime {
   private isDestroyed = false;
 
   private maxPixelRatio = 2;
-  private isMobile = false;
-  private resolutionScaler!: ResolutionScaler;
-  /** Resolução decidida no fim de um quadro; só é aplicada no início do próximo, antes do render. */
+  /** Nova resolução escolhida nos Ajustes; só é aplicada no início do próximo quadro, antes do render. */
   private pendingPixelRatio: number | null = null;
   private terrainCounter = 0;
   public telemetryTimer = 0;
@@ -139,13 +136,9 @@ export class OceanScene implements SceneRuntime {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
-    this.isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
-    this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2);
-    // A resolução escolhida nos Ajustes é o teto. Em celular o jogo começa um nível abaixo e só sobe se sobrar FPS,
-    // em vez de começar no máximo e descer aos trancos.
-    const cap = Math.min(GRAPHICS.pixelRatio, this.maxPixelRatio);
-    this.resolutionScaler = new ResolutionScaler({ cap, start: this.isMobile ? Math.min(cap, 1.0) : cap });
-    this.renderer.setPixelRatio(this.resolutionScaler.ratio);
+    // A resolução é fixa: a que o jogador escolheu nos Ajustes, limitada pelo aparelho. O jogo nunca a reduz sozinho.
+    this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, /Android|iPhone|iPad/i.test(navigator.userAgent) ? 1.5 : 2);
+    this.renderer.setPixelRatio(Math.min(GRAPHICS.pixelRatio, this.maxPixelRatio));
 
     this.renderer.domElement.style.position = 'fixed';
     this.renderer.domElement.style.inset = '0';
@@ -301,8 +294,8 @@ export class OceanScene implements SceneRuntime {
     this.scene.add(this.camera);
 
     this.unsubscribeGraphics = subscribeGraphicsSettings((g) => {
-      // Nova escolha de resolução: vira o teto e é aplicada no início do próximo quadro (sem quadro vazio).
-      this.pendingPixelRatio = this.resolutionScaler.setCap(Math.min(g.pixelRatio, this.maxPixelRatio));
+      // Nova escolha de resolução: aplicada no início do próximo quadro (sem quadro vazio).
+      this.pendingPixelRatio = Math.min(g.pixelRatio, this.maxPixelRatio);
       this.renderer.shadowMap.enabled = g.shadowQuality !== 'low';
       if (this.scene.fog) {
         const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
@@ -456,15 +449,14 @@ export class OceanScene implements SceneRuntime {
       if (this.isDestroyed) return;
       perfBeginFrame();
 
-      // Troca de resolução decidida no quadro anterior: aplicada aqui, antes de qualquer desenho, para o buffer novo
+      // Troca de resolução pedida nos Ajustes: aplicada aqui, antes de qualquer desenho, para o buffer novo
       // ser pintado neste mesmo quadro (trocar depois do render mostraria um quadro vazio).
       if (this.pendingPixelRatio !== null) {
         this.renderer.setPixelRatio(this.pendingPixelRatio);
         this.pendingPixelRatio = null;
       }
 
-      const realDt = this.clock.getDelta();
-      const dt = Math.min(realDt, 0.05);
+      const dt = Math.min(this.clock.getDelta(), 0.05);
       this.frame.dt = dt;
       for (const system of SCENE_SYSTEMS) system.update(this, this.frame);
 
@@ -492,11 +484,6 @@ export class OceanScene implements SceneRuntime {
       if (++this.terrainCounter % 30 === 0 && this.onTerrainUpdate) {
         this.onTerrainUpdate(this.getTerrainStats());
       }
-
-      // Resolução dinâmica: mede com o tempo real do quadro (não o limitado a 50 ms) e só decide aqui;
-      // a troca é aplicada no início do próximo quadro.
-      const next = this.resolutionScaler.sample(realDt);
-      if (next !== null) this.pendingPixelRatio = next;
 
       this.animationFrameId = requestAnimationFrame(loop);
     };
