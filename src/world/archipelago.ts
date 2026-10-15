@@ -16,6 +16,8 @@ export const CS = 16;               // Quantidade de células por lado do chunk 
 export const W = CS + 1;            // Vértices por lado (17x17 = 289 vértices)
 export const CW = CS * CELL;        // Largura total de um chunk no mundo (32 metros)
 export const VR = 4;                // Raio de varredura em chunks (stream radius)
+/** Distância² (em chunks) até onde o chão é criado na hora: 2 = o anel de 3x3 ao redor do foco. */
+export const NEAR_RING_D2 = 2;
 export const TARGET_ACTIVE_CHUNKS = 64; // 64 chunks x 512 triângulos = exatamente 32.768 triângulos (idêntico à malha do oceano)
 export { MIN_HEIGHT, MAX_HEIGHT } from './terrain/terrainBounds';
 import { MIN_HEIGHT, MAX_HEIGHT } from './terrain/terrainBounds';
@@ -328,8 +330,17 @@ export class ArchipelagoTerrainManager {
       for (const [, cx, cz] of needed) this.addChunk(cx, cz);
       return;
     }
+    // O chão ao redor do navio (anel de 3x3 chunks) não pode esperar: com FPS muito baixo o orçamento por quadro não
+    // acompanharia o navio e abriria buracos no terreno. Só entra aqui quando o carregamento em fatias ficou para trás.
+    const pending: typeof needed = [];
+    for (const entry of needed) {
+      if (entry[0] <= NEAR_RING_D2) {
+        if (this.job && this.job.cx === entry[1] && this.job.cz === entry[2]) this.job = null;
+        this.addChunk(entry[1], entry[2]);
+      } else pending.push(entry);
+    }
     const deadline = performance.now() + this.streamBudgetMs;
-    for (const [, cx, cz] of needed) {
+    for (const [, cx, cz] of pending) {
       let job = this.job;
       if (!job || job.cx !== cx || job.cz !== cz) {
         job = this.job = { cx, cz, base: new Float32Array(W * W), row: 0 };

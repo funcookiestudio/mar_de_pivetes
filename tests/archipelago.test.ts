@@ -66,17 +66,41 @@ describe('world/archipelago ArchipelagoTerrainManager', () => {
     b.dispose();
   });
 
-  it('stream em fatias: nenhum quadro constrói mais de um chunk com orçamento mínimo', () => {
+  it('stream em fatias: andando, nenhum quadro constrói mais de um chunk com orçamento mínimo', () => {
     const t = new ArchipelagoTerrainManager();
+    t.stream(0, 0, true);
     t.streamBudgetMs = 0;
+    t.stream(CW * 1.5, 0, false); // um chunk adiante: as novas fileiras ficam na borda, longe do anel de 3x3
     let worst = 0;
     for (let k = 0; k < 400; k++) {
       const before = t.chunks.size;
-      t.stream(0, 0, false);
+      t.stream(CW * 1.5, 0, false);
       worst = Math.max(worst, t.chunks.size - before);
     }
-    expect(worst).toBe(1);
+    expect(worst).toBeLessThanOrEqual(1);
+    expect(t.chunks.size).toBe(TARGET_ACTIVE_CHUNKS);
     t.dispose();
+  });
+
+  it('stream em fatias: o anel de 3x3 ao redor do foco é criado na hora, mesmo sem orçamento', () => {
+    const t = new ArchipelagoTerrainManager();
+    t.streamBudgetMs = 0;
+    t.stream(CW * 20 + 5, 5, false); // salto longe (ou FPS tão baixo que o carregamento não acompanhou)
+    const cx = Math.floor((CW * 20 + 5) / CW);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) expect(t.chunks.has(`${cx + dx},${dz}`)).toBe(true);
+    expect(t.chunks.size).toBeLessThan(TARGET_ACTIVE_CHUNKS); // o resto continua em fatias
+    t.dispose();
+  });
+
+  it('o anel criado na hora tem as mesmas alturas que o carregamento imediato', () => {
+    const a = new ArchipelagoTerrainManager();
+    a.stream(CW * 7, 0, true);
+    const b = new ArchipelagoTerrainManager();
+    b.streamBudgetMs = 0;
+    b.stream(CW * 7, 0, false);
+    for (const [key, cb] of b.chunks) expect(Array.from(cb.base)).toEqual(Array.from(a.chunks.get(key)!.base));
+    a.dispose();
+    b.dispose();
   });
 
   it('trocar a seed no meio de um chunk em construção descarta o trabalho antigo', () => {
