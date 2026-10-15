@@ -29,7 +29,6 @@ export default function App() {
   const [navTelemetry, setNavTelemetry] = useState<NavTelemetry | undefined>(undefined);
   const [hullIntegrity, setHullIntegrity] = useState<number>(100);
   const [wood, setWood] = useState<number>(GAME.wood);
-  const [showShipPanel, setShowShipPanel] = useState<boolean>(false);
 
   // Estado das ferramentas de relevo e deformação
   const [terrainTool, setTerrainTool] = useState<'none' | 'dig' | 'fill' | 'boom'>('none');
@@ -249,8 +248,6 @@ export default function App() {
         navTelemetry={navTelemetry}
         hullIntegrity={hullIntegrity}
         wood={wood}
-        showShipPanel={showShipPanel}
-        onToggleShipPanel={() => setShowShipPanel(!showShipPanel)}
         terrainTool={terrainTool}
         terrainRadius={terrainRadius}
         terrainStats={terrainStats}

@@ -48,7 +48,7 @@ describe('readFishingHud', () => {
     const v = readFishingHud(fakeSys())!;
     expect(v.fight).toBe(false);
     expect(v.action).toMatchObject({ icon: '🎣', label: 'LANÇAR', bite: false });
-    expect(v.tension).toMatchObject({ width: 0, text: '0%', textColor: 'var(--cr)' });
+    expect(v.tension).toMatchObject({ width: 0, hot: false });
     expect(v.pull).toEqual({ left: 50, width: 0 });
     expect(v.left.visible || v.right.visible).toBe(false);
   });
@@ -59,12 +59,12 @@ describe('readFishingHud', () => {
     expect(readFishingHud(fakeSys({ state: 'qualquer-outra' }))!.action.label).toBe('LANÇAR');
   });
 
-  it('brigando: tensão em %, vermelha acima de 80%', () => {
+  it('brigando: a barra de tensão fica vermelha acima de 80%', () => {
     const calm = readFishingHud(fakeSys({ state: 'reel', fish: { ph: 1, fd: 0 }, tension: 0.5 }))!;
     expect(calm.fight).toBe(true);
-    expect(calm.tension).toMatchObject({ width: 50, text: '50%', textColor: 'var(--cr)' });
+    expect(calm.tension).toMatchObject({ width: 50, hot: false });
     const hot = readFishingHud(fakeSys({ state: 'reel', fish: { ph: 1, fd: 0 }, tension: 0.9 }))!;
-    expect(hot.tension).toMatchObject({ text: '90%', color: '#e0553a', textColor: '#e0553a' });
+    expect(hot.tension).toMatchObject({ width: 90, color: '#e0553a', hot: true });
   });
 
   it('arrancada: a faixa cresce do centro para o lado da força', () => {
