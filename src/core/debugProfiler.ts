@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import { markPerf } from '../debug/perfMetrics';
 
 /**
  * `?debug=1` no endereço: além das medições do modo avançado, instala a contagem de rAF/timers/listeners (que precisa
  * valer desde o início do jogo) e expõe `window.oceanScene`.
  */
+/** Intervalo entre linhas do log, em segundos. */
+export const LOG_EVERY_SEC = 10;
+
 export const IS_DEBUG = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1';
 
 /** Modo avançado do monitor de desempenho (botão de FPS → Avançado). Começa ligado só com `?debug=1`. */
@@ -32,7 +36,19 @@ export type DebugToggle = 'lensFlare' | 'fish' | 'weatherRipples' | 'audio' | 'o
 
 /** Liga ou desliga uma parte do jogo para isolar o custo dela. */
 export function setDebugFlag(key: DebugToggle, value: boolean): void {
+  if (DEBUG_FLAGS[key] === value) return;
   DEBUG_FLAGS[key] = value;
+  // Deixa o momento da troca nos dois relatórios (CSV de 15 s e log de 10 s): sem isso não dá para saber, depois, com
+  // quais chaves ligadas cada linha foi medida.
+  const label = `${key}=${value ? 'ON' : 'OFF'}`;
+  markPerf(label);
+  debugProfiler.noteEvent(label);
+}
+
+/** Chaves desligadas no momento, para o log (ex.: `OFF[ocean,farTerrain]`, ou `todas ON`). */
+export function describeDebugFlags(): string {
+  const off = (Object.keys(DEBUG_FLAGS) as DebugToggle[]).filter((k) => !DEBUG_FLAGS[k]);
+  return off.length ? `OFF[${off.join(',')}]` : 'todas ON';
 }
 
 // Contadores de vozes de áudio
@@ -224,9 +240,9 @@ class DebugProfiler {
   private totalFramesSampled = 0;
   private totalTimeSampled = 0;
 
-  // Buffer circular de 60 linhas (30 minutos a 1 linha a cada 30s)
+  // Buffer circular: 1 linha a cada 10 s, 120 linhas (20 minutos)
   private circularBuffer: string[] = [];
-  private readonly MAX_LOG_LINES = 60;
+  private readonly MAX_LOG_LINES = 120;
 
   public recordTime(system: SystemName, ms: number): void {
     const rec = this.systemTimes[system];
@@ -290,8 +306,8 @@ class DebugProfiler {
       this.oneSecTimer = 0;
     }
 
-    // Gravação no buffer circular a cada 30 segundos
-    if (this.thirtySecTimer >= 30.0) {
+    // Gravação no buffer circular a cada LOG_EVERY_SEC segundos
+    if (this.thirtySecTimer >= LOG_EVERY_SEC) {
       this.thirtySecTimer = 0;
       this.recordCircularSnapshot(renderer, getExtras);
     }
@@ -307,7 +323,7 @@ class DebugProfiler {
       ? `${Math.round((performance as any).memory.usedJSHeapSize / 1048576)}MB`
       : 'N/A';
 
-    const line = `[${mm}:${ss}] FPS:${this.currentFps}(avg:${this.avgFps},min:${this.minFps}) Heap:${mem} Calls:${info.render.calls} Tris:${info.render.triangles} Geos:${info.memory.geometries} Texs:${info.memory.textures} DOM:${document.querySelectorAll('*').length} Aud:${audioVoicesStarted}/${audioVoicesEnded} ms[LF:${this.systemTimes.lensFlare.avg.toFixed(1)},Fk:${this.systemTimes.fish.avg.toFixed(1)},Cl:${this.systemTimes.weather.avg.toFixed(1)},Tr:${this.systemTimes.terrain.avg.toFixed(1)},Rd:${this.systemTimes.render.avg.toFixed(1)}] Extra[Rip:${extras.ripples},Spl:${extras.splashes},Spk:${extras.sparks},Bal:${extras.balas},Fum:${extras.fumaca},Pxi:${extras.peixes},Ptc:${extras.particulas},Ed:${extras.edits}]`;
+    const line = `[${mm}:${ss}] FPS:${this.currentFps}(avg:${this.avgFps},min:${this.minFps}) Heap:${mem} Calls:${info.render.calls} Tris:${info.render.triangles} Geos:${info.memory.geometries} Texs:${info.memory.textures} DOM:${document.querySelectorAll('*').length} Aud:${audioVoicesStarted}/${audioVoicesEnded} ms[LF:${this.systemTimes.lensFlare.avg.toFixed(1)},Fk:${this.systemTimes.fish.avg.toFixed(1)},Cl:${this.systemTimes.weather.avg.toFixed(1)},Tr:${this.systemTimes.terrain.avg.toFixed(1)},Rd:${this.systemTimes.render.avg.toFixed(1)}] Extra[Rip:${extras.ripples},Spl:${extras.splashes},Spk:${extras.sparks},Bal:${extras.balas},Fum:${extras.fumaca},Pxi:${extras.peixes},Ptc:${extras.particulas},Ed:${extras.edits}] Flags[${describeDebugFlags()}]`;
 
     this.circularBuffer.push(line);
     if (this.circularBuffer.length > this.MAX_LOG_LINES) {
@@ -367,7 +383,17 @@ class DebugProfiler {
     listeners.forEach((fn) => fn());
   }
 
-  /** Buffer circular (uma linha a cada 30 s), pronto para copiar. */
+  /** Anota um evento (troca de chave) no log, com o tempo de jogo. */
+  public noteEvent(text: string): void {
+    const elapsedSec = Math.round(this.totalTimeSampled);
+    const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+    const ss = String(elapsedSec % 60).padStart(2, '0');
+    this.circularBuffer.push(`[${mm}:${ss}] >> ${text}`);
+    if (this.circularBuffer.length > this.MAX_LOG_LINES) this.circularBuffer.shift();
+    listeners.forEach((fn) => fn());
+  }
+
+  /** Buffer circular (uma linha a cada 10 s), pronto para copiar. */
   public getLog(): string {
     return this.circularBuffer.join('\n');
   }

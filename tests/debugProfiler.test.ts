@@ -89,7 +89,7 @@ describe('debugProfiler fora do modo debug', () => {
     expect(html).toContain('perf-overlay-advanced');
     expect(html).toContain('Flare: ON');
     expect(html).toContain('Tempo por sistema');
-    expect(html).toContain('Copiar log 30 s');
+    expect(html).toContain('Copiar log (10 s)');
     expect(html).toContain('só com ?debug=1');
   });
 });
@@ -122,17 +122,37 @@ describe('debugProfiler com ?debug=1', () => {
     expect(mod.getDebugSnapshot()!.times.fish).toEqual({ current: 1, max: 5 });
   });
 
-  it('grava uma linha no buffer circular a cada 30 s', () => {
-    run(32);
+  it('grava uma linha no buffer circular a cada 10 s, já com o estado das chaves', () => {
+    run(12);
     const log = mod.debugProfiler.getLog().split('\n');
     expect(log).toHaveLength(1);
-    expect(log[0]).toMatch(/^\[00:3\d\] FPS:50\(avg:50,min:50\) /);
+    expect(log[0]).toMatch(/^\[00:1\d\] FPS:50\(avg:50,min:50\) /);
+    expect(log[0]).toContain('Flags[todas ON]');
     expect(mod.getDebugSnapshot()).toMatchObject({ logLines: 1, lastLine: log[0] });
   });
 
-  it('o buffer guarda no máximo 60 linhas', () => {
-    run(30 * 62 + 1);
-    expect(mod.debugProfiler.getLog().split('\n')).toHaveLength(60);
+  it('trocar uma chave deixa uma anotação no log e nas marcas do CSV, e as linhas seguintes dizem o que está desligado', async () => {
+    const perf = await import('../src/debug/perfMetrics');
+    run(3);
+    mod.setDebugFlag('farTerrain', false);
+    mod.setDebugFlag('farTerrain', false); // repetir o mesmo valor não anota de novo
+    mod.setDebugFlag('ship', false);
+    run(12);
+    const log = mod.debugProfiler.getLog().split('\n');
+    expect(log.filter((l) => l.includes('>> farTerrain=OFF'))).toHaveLength(1);
+    expect(log.some((l) => l.includes('>> ship=OFF'))).toBe(true);
+    expect(log[log.length - 1]).toContain('Flags[OFF[farTerrain,ship]]');
+    expect(mod.describeDebugFlags()).toBe('OFF[farTerrain,ship]');
+    const marks = perf.getPerfReport().split('\n').filter((l) => l.startsWith('# marca'));
+    expect(marks.some((l) => l.endsWith('farTerrain=OFF'))).toBe(true);
+    mod.setDebugFlag('farTerrain', true);
+    mod.setDebugFlag('ship', true);
+    expect(mod.describeDebugFlags()).toBe('todas ON');
+  });
+
+  it('o buffer guarda no máximo 120 linhas', () => {
+    run(10 * 122 + 1);
+    expect(mod.debugProfiler.getLog().split('\n')).toHaveLength(120);
   });
 
   it('as chaves mudam em DEBUG_FLAGS', () => {
