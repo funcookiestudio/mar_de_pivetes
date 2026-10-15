@@ -169,7 +169,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 select-none animate-in fade-in duration-200"
+      className="fixed inset-0 z-[var(--z-modal)] bg-black/50 select-none animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -303,7 +303,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Toast Notification */}
           {toastMessage && (
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-[#ffd400] text-[#231009] font-black text-xs shadow-2xl animate-in fade-in slide-in-from-bottom-2 duration-150 flex items-center gap-2 z-50">
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-[#ffd400] text-[#231009] font-black text-xs shadow-2xl animate-in fade-in slide-in-from-bottom-2 duration-150 flex items-center gap-2 z-[var(--z-modal)]">
               <span>✓</span> {toastMessage}
             </div>
           )}

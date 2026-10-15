@@ -264,10 +264,10 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       {isFpv && currentTool === 'shovel' && (
         <div
           id="shovel-mode-buttons"
-          className="fixed z-40 pointer-events-auto flex flex-col gap-2 select-none"
+          className="fixed z-[var(--z-controls)] pointer-events-auto flex flex-col gap-2 select-none"
           style={{
-            right: 'max(14px, env(safe-area-inset-right, 14px))',
-            bottom: 'calc(max(24px, env(safe-area-inset-bottom, 24px)) + clamp(56px, 13vmin, 72px) + 10px)',
+            right: 'max(14px, var(--sa-right))',
+            bottom: 'calc(max(24px, var(--sa-bottom)) + clamp(56px, 13vmin, 72px) + 10px)',
             touchAction: 'none'
           }}
           onPointerDown={(e) => e.stopPropagation()}
@@ -343,7 +343,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
             interactionState.tJump = false;
             keys.Space = 0;
           }}
-          className="pn fixed z-40 pointer-events-auto rounded-full flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 bg-[#ffc247] select-none shadow-2xl"
+          className="pn fixed z-[var(--z-controls)] pointer-events-auto rounded-full flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 bg-[#ffc247] select-none shadow-2xl"
           title="Pular / Subir (Espaço)"
           style={{
             width: 'clamp(56px, 13vmin, 72px)',
