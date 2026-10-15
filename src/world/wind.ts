@@ -136,10 +136,15 @@ export function updWind(dt: number, shipX: number, shipZ: number) {
   WIND.beaufort = clamp(Math.round(Math.pow(_s.speed / 0.836, 2 / 3)), 0, 12);
 
   // 3. Mar acompanha o vento com inércia (~8 s)
-  const seaTarget = clamp(0.35 + 0.075 * WIND.baseSpeed, 0.25, 2.0);
+  const seaTarget = seaAmpForWind(WIND.baseSpeed);
   WIND.seaAmp += (seaTarget - WIND.seaAmp) * (1 - Math.exp(-dt / 8));
 
   return { vwx: WIND.vx, vwz: WIND.vz, wang: WIND.ang };
+}
+
+/** Altura de mar que o vento sustenta (para onde `WIND.seaAmp` tende com o tempo). */
+export function seaAmpForWind(speed: number): number {
+  return clamp(0.35 + 0.075 * speed, 0.25, 2.0);
 }
 
 /** Multiplicador da altura de onda pedida pelo jogador: mar mais alto com vento forte, mais baixo na calmaria. */

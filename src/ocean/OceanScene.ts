@@ -7,7 +7,8 @@ import { DayNightCycle } from './DayNightCycle';
 import { CameraController } from './CameraController';
 import { shipModel } from '../ship/ship';
 import { archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
-import { SEAS, shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState } from '../core/state';
+import { SEAS, shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState, ladderState } from '../core/state';
+import { START } from '../core/startConditions';
 import { CONTROLS } from '../core/controlSettings';
 import { waveHeightAt } from '../world/ocean';
 import { setCanvas, worldScene, cam } from '../core/renderer';
@@ -15,7 +16,7 @@ import { setFpv } from '../player/playerController';
 import { fishManager } from '../world/fish';
 import { getRipplesCount, getSplashesCount } from '../world/weather';
 import { debugProfiler, IS_DEBUG, isAdvancedDebug } from '../core/debugProfiler';
-import { WIND_CFG, pointOfSail } from '../world/wind';
+import { WIND, WIND_CFG, pointOfSail, seaAmpForWind } from '../world/wind';
 import { playerEquipment } from '../ship/playerEquipment';
 import { ProceduralLensFlare } from './LensFlare';
 import { Audio } from '../core/audio';
@@ -122,6 +123,8 @@ export class OceanScene implements SceneRuntime {
     if (options.initialWindSpeed !== undefined) {
       WIND_CFG.speed = Math.max(WIND_CFG.minSpeed, Math.min(WIND_CFG.maxSpeed, options.initialWindSpeed));
     }
+    // O mar já começa na altura que esse vento sustenta (senão desceria aos poucos de um mar padrão nos primeiros segundos).
+    WIND.seaAmp = seaAmpForWind(WIND_CFG.speed);
     if (options.initialWindDirDeg !== undefined) {
       const rad = (options.initialWindDirDeg * Math.PI) / 180;
       WIND_CFG.dir = Math.atan2(Math.sin(rad), Math.cos(rad));
@@ -276,12 +279,18 @@ export class OceanScene implements SceneRuntime {
     this.aimGuide = new AimGuide(this.scene);
     setupCannonInput(() => this.shipCannons, () => this.shipVel);
 
-    // Inicia com as velas abertas (60%) prontas para navegar estilo arcade
+    // Começo calmo: velas arriadas e navio fundeado (START em core/startConditions.ts)
     for (const s of shipModel.sails) {
-      if (s.t === 0) {
-        s.t = 0.65;
-        s.d = 0.65;
-      }
+      s.t = START.sailHoist;
+      s.d = START.sailHoist;
+    }
+    if (START.anchored) {
+      // Já no fundo, sem a animação de lançar nem o som de "fundeou"; o ferro fica à frente da proa, como em updShipPhysics.
+      anchorState.t = anchorState.d = 1;
+      anchorState.set = 1;
+      anchorState.ax = shipState.px + Math.sin(shipState.hd) * 4.8;
+      anchorState.az = shipState.pz + Math.cos(shipState.hd) * 4.8;
+      ladderState.t = ladderState.d = 1;
     }
 
     // Oclusor para o teste de oclusão do Lens Flare (navio e montanhas do terreno)
