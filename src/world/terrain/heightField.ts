@@ -61,6 +61,15 @@ export function terrainFbm(x: number, z: number, octaves: number): number {
 // Ilha mais próxima de um ponto: t = 1 - distância normalizada (>0 em terra) e altura de pico
 const ISLAND = { t: TP.openSea, peak: 0 };
 
+/** t = 1 - distância normalizada ao centro de uma elipse rotacionada (>0 em terra). */
+function blobT(dx: number, dz: number, radius: number, ang: number, aspect: number, wobble: number): number {
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  const u = dx * c + dz * s;
+  const v = (-dx * s + dz * c) / aspect;
+  return 1 - (Math.sqrt(u * u + v * v) / radius) * wobble;
+}
+
 /**
  * Campo de ilhas: no máximo uma ilha por célula de grade (centro, raio, elipse e pico vindos de
  * hash inteiro), costa distorcida por ruído. Só as 9 células vizinhas contam; o máximo de t é
@@ -84,16 +93,22 @@ function islandField(wx: number, wz: number): void {
       const radius = TP.islandRadiusMin + (TP.islandRadiusMax - TP.islandRadiusMin) * Math.sqrt(rh);
       const ang = 6.2831853 * terrainHash(ix * 29 + 9, iz * 31 + 10);
       const aspect = TP.islandAspectMin + (1 - TP.islandAspectMin) * terrainHash(ix * 37 + 11, iz * 41 + 12);
-      const dx = wx - px;
-      const dz = wz - pz;
-      const c = Math.cos(ang);
-      const s = Math.sin(ang);
-      const u = dx * c + dz * s;
-      const v = (-dx * s + dz * c) / aspect;
-      const t = 1 - (Math.sqrt(u * u + v * v) / radius) * wobble;
+      const t = blobT(wx - px, wz - pz, radius, ang, aspect, wobble);
       if (t > bestT) {
         bestT = t;
         bestPeak = TP.islandPeakMin + (TP.islandPeakMax - TP.islandPeakMin) * terrainHash(ix * 43 + 13, iz * 47 + 14);
+      }
+      // Ilhotas satélites ao redor da ilha principal
+      for (let k = 0; k < TP.isletCount; k++) {
+        const hk = (ix * 53 + k * 101 + 15) | 0;
+        const ia = 6.2831853 * terrainHash(hk, iz * 59 + 16);
+        const ir = TP.isletRadiusMin + (TP.isletRadiusMax - TP.isletRadiusMin) * terrainHash(hk + 1, iz * 61 + 17);
+        const dist = radius * (TP.isletDistMin + (TP.isletDistMax - TP.isletDistMin) * terrainHash(hk + 2, iz * 67 + 18)) + ir;
+        const it = blobT(wx - px - Math.cos(ia) * dist, wz - pz - Math.sin(ia) * dist, ir, ia, 0.6, wobble);
+        if (it > bestT) {
+          bestT = it;
+          bestPeak = TP.isletPeakMin + (TP.isletPeakMax - TP.isletPeakMin) * terrainHash(hk + 3, iz * 71 + 19);
+        }
       }
     }
   }
