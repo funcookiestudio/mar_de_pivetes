@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { buildDefines, readBuildInfo } from '../buildInfo.config';
+import { buildDefines, commitCountFromGitHub, readBuildInfo } from '../buildInfo.config';
 import { BuildBadge } from '../src/components/BuildBadge';
 import { BUILD, formatBuildDetails, formatBuildLabel } from '../src/core/buildInfo';
 
@@ -49,6 +49,22 @@ describe('buildInfo.config: leitura do git', () => {
   it('os valores embutidos nos testes vêm do git (o Vite os definiu)', () => {
     expect(BUILD.number).toBe(readBuildInfo().number);
     expect(BUILD.sha).toBe(readBuildInfo().sha);
+  });
+});
+
+describe('buildInfo.config: hospedagem sem .git (Railway)', () => {
+  const env = { RAILWAY_GIT_REPO_OWNER: 'o', RAILWAY_GIT_REPO_NAME: 'r', RAILWAY_GIT_COMMIT_SHA: 'abc1234def' };
+
+  it('lê a última página do cabeçalho Link como contagem de commits', () => {
+    const headers = 'HTTP/2 200\r\nlink: <https://api.github.com/repositories/1/commits?sha=abc&per_page=1&page=2>; rel="next", <https://api.github.com/repositories/1/commits?sha=abc&per_page=1&page=61>; rel="last"\r\n';
+    expect(commitCountFromGitHub(env, () => headers)).toBe(61);
+  });
+
+  it('sem paginação o histórico tem 1 commit; erro ou variáveis ausentes dão null', () => {
+    expect(commitCountFromGitHub(env, () => 'HTTP/2 200\r\n')).toBe(1);
+    expect(commitCountFromGitHub(env, () => 'HTTP/2 404\r\n')).toBeNull();
+    expect(commitCountFromGitHub(env, () => { throw new Error('sem rede'); })).toBeNull();
+    expect(commitCountFromGitHub({}, () => 'HTTP/2 200\r\n')).toBeNull();
   });
 });
 

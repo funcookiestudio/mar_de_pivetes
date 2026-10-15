@@ -20,6 +20,10 @@ que há alterações ainda não commitadas; `B.dev` aparece quando o git não es
 ver o hash do commit e a data. O número é calculado quando o Vite inicia ou faz o build (`buildInfo.config.ts`); em
 desenvolvimento, reinicie o servidor para atualizá-lo depois de novos commits.
 
+Em hospedagens que não enviam a pasta `.git` (como a Railway), o número vem da API do GitHub, usando as variáveis
+`RAILWAY_GIT_REPO_OWNER`, `RAILWAY_GIT_REPO_NAME` e `RAILWAY_GIT_COMMIT_SHA` que a própria Railway define. Em repositório
+privado, defina `GITHUB_TOKEN` (somente leitura) no serviço. Para fixar o número à mão, defina `BUILD_NUMBER`.
+
 ## Scripts
 
 | Comando              | O que faz                                      |
