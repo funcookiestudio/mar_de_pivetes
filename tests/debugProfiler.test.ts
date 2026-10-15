@@ -55,10 +55,42 @@ describe('debugProfiler fora do modo debug', () => {
     expect(mod.getDebugSnapshot()).toBeNull();
   });
 
-  it('o painel não renderiza', async () => {
-    await load('');
-    const { DebugProfilerPanel } = await import('../src/components/DebugProfilerPanel');
-    expect(renderToStaticMarkup(React.createElement(DebugProfilerPanel))).toBe('');
+  it('o modo avançado liga e desliga em tempo de execução, sem ?debug=1', () => {
+    expect(mod.isAdvancedDebug()).toBe(false);
+    let notified = 0;
+    mod.subscribeDebug(() => notified++);
+    mod.setAdvancedDebug(true);
+    expect(mod.isAdvancedDebug()).toBe(true);
+    expect(notified).toBe(1);
+    mod.setAdvancedDebug(true); // repetir não notifica de novo
+    expect(notified).toBe(1);
+    run(1.05);
+    const s = mod.getDebugSnapshot()!;
+    expect(s.fps).toBe(50);
+    expect(s.instrumented).toBe(false); // sem ?debug=1 não conta rAF/timers/listeners
+    mod.setAdvancedDebug(false);
+    const frozen = mod.getDebugSnapshot();
+    run(2);
+    expect(mod.getDebugSnapshot()).toBe(frozen); // desligado: não publica mais
+  });
+
+  it('ao ligar depois de um tempo parado, a primeira medição não pega o intervalo parado', () => {
+    run(5); // avançado desligado: o relógio do jogo passa
+    mod.setAdvancedDebug(true);
+    run(1.05);
+    expect(mod.getDebugSnapshot()!.fps).toBe(50);
+  });
+
+  it('o bloco avançado do painel renderiza chaves, medições e o botão de copiar', async () => {
+    mod.setAdvancedDebug(true);
+    run(1.05);
+    const { AdvancedPerf } = await import('../src/components/perf/AdvancedPerf');
+    const html = renderToStaticMarkup(React.createElement(AdvancedPerf, { onFallback: () => {} }));
+    expect(html).toContain('perf-overlay-advanced');
+    expect(html).toContain('Flare: ON');
+    expect(html).toContain('Tempo por sistema');
+    expect(html).toContain('Copiar log 30 s');
+    expect(html).toContain('só com ?debug=1');
   });
 });
 
@@ -103,26 +135,16 @@ describe('debugProfiler com ?debug=1', () => {
     expect(mod.debugProfiler.getLog().split('\n')).toHaveLength(60);
   });
 
-  it('as chaves e o PixelRatio mudam em DEBUG_FLAGS', () => {
+  it('as chaves mudam em DEBUG_FLAGS', () => {
     mod.setDebugFlag('fish', false);
     expect(mod.DEBUG_FLAGS.fish).toBe(false);
     mod.setDebugFlag('fish', true);
-    const setPixelRatio = vi.fn();
-    (window as unknown as Record<string, unknown>).oceanScene = { renderer: { setPixelRatio } };
-    mod.setDebugPixelRatio(0.75);
-    expect(mod.DEBUG_FLAGS.pixelRatio).toBe(0.75);
-    expect(setPixelRatio).toHaveBeenCalledWith(0.75);
-    delete (window as unknown as Record<string, unknown>).oceanScene;
-    expect(() => mod.setDebugPixelRatio(1)).not.toThrow();
+    expect(mod.DEBUG_FLAGS.fish).toBe(true);
   });
 
-  it('o painel renderiza com os controles', async () => {
+  it('com ?debug=1 o modo avançado já começa ligado e conta rAF/timers/listeners', () => {
+    expect(mod.isAdvancedDebug()).toBe(true);
     run(1.05);
-    const { DebugProfilerPanel } = await import('../src/components/DebugProfilerPanel');
-    const html = renderToStaticMarkup(React.createElement(DebugProfilerPanel));
-    expect(html).toContain('ai-debug-profiler-panel');
-    expect(html).toContain('Flare: ON');
-    expect(html).toContain('Copiar Buffer');
-    expect(html).toContain('FPS:');
+    expect(mod.getDebugSnapshot()!.instrumented).toBe(true);
   });
 });

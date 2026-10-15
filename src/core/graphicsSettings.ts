@@ -6,7 +6,6 @@ export interface GraphicsSettings {
   antialias: boolean;        // Suavização de serrilhado (Antialiasing)
   cloudsAndSky: boolean;     // Nuvens volumétricas e céu dinâmico
   lensFlare: boolean;        // Efeito de brilho solar na lente
-  showPerfMonitor: boolean;  // Monitor de FPS, CPU, GPU e RAM na tela
   fogEnabled: boolean;       // Ativar/desativar neblina de distância
   fogDensity: number;        // Densidade da neblina de distância
   shadowQuality: 'low' | 'medium' | 'high'; // Qualidade das sombras
@@ -22,7 +21,6 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   antialias: true,
   cloudsAndSky: true,
   lensFlare: true,
-  showPerfMonitor: false,
   fogEnabled: false,
   fogDensity: 0.000018,
   shadowQuality: 'medium',
@@ -76,7 +74,6 @@ export function saveGraphicsSettings(newSettings: GraphicsSettings): void {
 }
 
 export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): GraphicsSettings {
-  const currentShowPerf = GRAPHICS.showPerfMonitor;
   let settings: GraphicsSettings;
   switch (presetName) {
     case 'low':
@@ -88,7 +85,6 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         antialias: false,
         cloudsAndSky: false,
         lensFlare: false,
-        showPerfMonitor: currentShowPerf,
         fogEnabled: true,
         fogDensity: 0.00003,
         shadowQuality: 'low',
@@ -105,7 +101,6 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         antialias: true,
         cloudsAndSky: true,
         lensFlare: false,
-        showPerfMonitor: currentShowPerf,
         fogEnabled: true,
         fogDensity: 0.000018,
         shadowQuality: 'medium',
@@ -122,7 +117,6 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         antialias: true,
         cloudsAndSky: true,
         lensFlare: true,
-        showPerfMonitor: currentShowPerf,
         fogEnabled: false,
         fogDensity: 0.00001,
         shadowQuality: 'high',
@@ -139,7 +133,6 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         antialias: true,
         cloudsAndSky: true,
         lensFlare: true,
-        showPerfMonitor: currentShowPerf,
         fogEnabled: false,
         fogDensity: 0.000005,
         shadowQuality: 'high',

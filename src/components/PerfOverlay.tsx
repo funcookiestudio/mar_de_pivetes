@@ -8,11 +8,13 @@ import {
   subscribePerf,
   type PerfSnapshot,
 } from '../debug/perfMetrics';
+import { isAdvancedDebug, setAdvancedDebug, subscribeDebug } from '../core/debugProfiler';
+import { AdvancedPerf } from './perf/AdvancedPerf';
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 const BTN = 44;
 const PANEL_W = 280;
-const PANEL_H = 360;
+const PANEL_H = 360; // altura estimada até o painel ser medido
 
 const fpsColor = (fps: number) => (fps >= 55 ? '#4ade80' : fps >= 35 ? '#facc15' : '#f87171');
 
@@ -193,15 +195,20 @@ function placePanel(panel: HTMLElement, btn: HTMLElement): void {
   let top = r.bottom + 6;
   let left = r.left;
   if (left + PANEL_W > window.innerWidth - 8) left = Math.max(8, window.innerWidth - (PANEL_W + 8));
-  if (top + PANEL_H > window.innerHeight - 8) top = Math.max(8, window.innerHeight - (PANEL_H + 8));
+  const h = panel.offsetHeight || PANEL_H;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - (h + 8));
   panel.style.left = `${Math.round(left)}px`;
   panel.style.top = `${Math.round(top)}px`;
 }
 
-/** Monitor de desempenho: botão de FPS sempre visível; clique ou F3 abre o painel com as métricas e o relatório CSV. */
+/**
+ * Monitor de desempenho: botão de FPS sempre visível; toque (ou F3) abre o painel com as métricas e o relatório CSV.
+ * O botão "Avançado" do painel liga as medições extras (tempo por sistema, cena, memória) e as chaves de isolamento.
+ */
 export const PerfOverlay: React.FC = () => {
   const snap = useSyncExternalStore(subscribePerf, getPerfSnapshot, getPerfSnapshot);
   const [open, setOpen] = useState(false);
+  const advanced = useSyncExternalStore(subscribeDebug, isAdvancedDebug, isAdvancedDebug);
   const [fallback, setFallback] = useState<string | null>(null);
   const [copyLabel, flashCopy] = useFlash('Copiar');
   const [markLabel, flashMark] = useFlash('Marcar');
@@ -246,7 +253,7 @@ export const PerfOverlay: React.FC = () => {
 
   useLayoutEffect(() => {
     if (open) layout();
-  }, [open, layout]);
+  }, [open, advanced, layout]);
 
   const copy = () => {
     const text = getPerfReport();
@@ -352,6 +359,23 @@ export const PerfOverlay: React.FC = () => {
               {clearLabel}
             </button>
           </div>
+          <div style={{ marginTop: 6, display: 'flex' }}>
+            <button
+              id="perf-overlay-advanced-btn"
+              style={ACTION_STYLE(
+                advanced ? 'rgba(34, 197, 94, 0.3)' : 'rgba(148, 163, 184, 0.2)',
+                advanced ? 'rgba(34, 197, 94, 0.7)' : 'rgba(148, 163, 184, 0.5)',
+                advanced ? '#4ade80' : '#cbd5e1',
+              )}
+              onClick={(e) => {
+                e.stopPropagation();
+                setAdvancedDebug(!advanced);
+              }}
+            >
+              Avançado: {advanced ? 'ON' : 'OFF'}
+            </button>
+          </div>
+          {advanced && <AdvancedPerf onFallback={setFallback} />}
         </div>
       )}
 

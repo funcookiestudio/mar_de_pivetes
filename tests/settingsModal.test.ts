@@ -42,7 +42,7 @@ const props = {
  */
 const HASHES: Record<string, string> = {
   controls: '51c3ead17db3a76314e55afd3c666a5d85a4223f',
-  graphics: 'f3acb34f4fbbca3b26239f95c3225ee368359420',
+  graphics: '8d849af6b613cd2cc51d7fe5281d3a84d323020f',
   wind: 'd269b0b74a09da71af60bfc063098c2bc919d6da',
   environment: 'e3751ca33543410d0c95197d8023f996cd080e85',
   terrain: 'd80271d295e901563e5ec3b21bc7e1f4650c4ccb'
