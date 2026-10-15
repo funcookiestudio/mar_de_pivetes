@@ -30,6 +30,7 @@ import { resetGameServices } from '../core/services';
 import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
 import { SCENE_SYSTEMS, type FrameState, type SceneRuntime } from './systems';
 import { setupPerfMetrics, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfMetrics';
+import { ResolutionScaler } from './resolutionScaler';
 
 export interface NavTelemetry {
   speedKnots: number;
@@ -86,11 +87,11 @@ export class OceanScene implements SceneRuntime {
   private animationFrameId: number | null = null;
   private isDestroyed = false;
 
-  private pixelRatio: number;
   private maxPixelRatio = 2;
-  private goodSeconds = 0;
-  private frameAccumulator = 0;
-  private frameCounter = 0;
+  private isMobile = false;
+  private resolutionScaler!: ResolutionScaler;
+  /** Resolução decidida no fim de um quadro; só é aplicada no início do próximo, antes do render. */
+  private pendingPixelRatio: number | null = null;
   private terrainCounter = 0;
   public telemetryTimer = 0;
   public cameraWorldPos = new THREE.Vector3();
@@ -138,10 +139,13 @@ export class OceanScene implements SceneRuntime {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
-    const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
-    this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
-    this.pixelRatio = Math.min(GRAPHICS.pixelRatio, this.maxPixelRatio);
-    this.renderer.setPixelRatio(this.pixelRatio);
+    this.isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+    this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2);
+    // A resolução escolhida nos Ajustes é o teto. Em celular o jogo começa um nível abaixo e só sobe se sobrar FPS,
+    // em vez de começar no máximo e descer aos trancos.
+    const cap = Math.min(GRAPHICS.pixelRatio, this.maxPixelRatio);
+    this.resolutionScaler = new ResolutionScaler({ cap, start: this.isMobile ? Math.min(cap, 1.0) : cap });
+    this.renderer.setPixelRatio(this.resolutionScaler.ratio);
 
     this.renderer.domElement.style.position = 'fixed';
     this.renderer.domElement.style.inset = '0';
@@ -297,10 +301,9 @@ export class OceanScene implements SceneRuntime {
     this.scene.add(this.camera);
 
     this.unsubscribeGraphics = subscribeGraphicsSettings((g) => {
-      this.pixelRatio = g.pixelRatio;
-      this.renderer.setPixelRatio(this.pixelRatio);
+      // Nova escolha de resolução: vira o teto e é aplicada no início do próximo quadro (sem quadro vazio).
+      this.pendingPixelRatio = this.resolutionScaler.setCap(Math.min(g.pixelRatio, this.maxPixelRatio));
       this.renderer.shadowMap.enabled = g.shadowQuality !== 'low';
-      this.handleResize();
       if (this.scene.fog) {
         const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
         (this.scene.fog as THREE.FogExp2).density = getFogDensity(g.renderDistance);
@@ -453,7 +456,15 @@ export class OceanScene implements SceneRuntime {
       if (this.isDestroyed) return;
       perfBeginFrame();
 
-      const dt = Math.min(this.clock.getDelta(), 0.05);
+      // Troca de resolução decidida no quadro anterior: aplicada aqui, antes de qualquer desenho, para o buffer novo
+      // ser pintado neste mesmo quadro (trocar depois do render mostraria um quadro vazio).
+      if (this.pendingPixelRatio !== null) {
+        this.renderer.setPixelRatio(this.pendingPixelRatio);
+        this.pendingPixelRatio = null;
+      }
+
+      const realDt = this.clock.getDelta();
+      const dt = Math.min(realDt, 0.05);
       this.frame.dt = dt;
       for (const system of SCENE_SYSTEMS) system.update(this, this.frame);
 
@@ -482,21 +493,10 @@ export class OceanScene implements SceneRuntime {
         this.onTerrainUpdate(this.getTerrainStats());
       }
 
-      if (dt < 0.2) { this.frameAccumulator += dt; this.frameCounter++; }   // ignora travadas de aba/troca de janela
-      if (this.frameAccumulator >= 1.0) {
-        const fps = this.frameCounter / this.frameAccumulator;
-        this.frameAccumulator = 0; this.frameCounter = 0;
-        if (fps < 45 && this.pixelRatio > 0.75) {
-          this.goodSeconds = 0; this.pixelRatio = Math.max(0.75, this.pixelRatio - 0.15);
-          this.renderer.setPixelRatio(this.pixelRatio); this.handleResize();
-        } else if (fps >= 56) {
-          this.goodSeconds++;
-          if (this.goodSeconds >= 4 && this.pixelRatio < this.maxPixelRatio) {
-            this.goodSeconds = 0; this.pixelRatio = Math.min(this.maxPixelRatio, this.pixelRatio + 0.1);
-            this.renderer.setPixelRatio(this.pixelRatio); this.handleResize();
-          }
-        } else { this.goodSeconds = 0; }
-      }
+      // Resolução dinâmica: mede com o tempo real do quadro (não o limitado a 50 ms) e só decide aqui;
+      // a troca é aplicada no início do próximo quadro.
+      const next = this.resolutionScaler.sample(realDt);
+      if (next !== null) this.pendingPixelRatio = next;
 
       this.animationFrameId = requestAnimationFrame(loop);
     };
