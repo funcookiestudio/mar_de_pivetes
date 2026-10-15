@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Gaveta de Ajustes: layout lateral a partir de 640px de largura; compacto em telas baixas (celular em paisagem). */
+@custom-variant wide (@media (min-width: 640px));
+@custom-variant short (@media (max-height: 520px));
+
 /* Estilos de Combate e HUD da Pesca */
 #fishing-hud {
   display: none;
