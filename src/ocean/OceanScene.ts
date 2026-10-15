@@ -74,7 +74,7 @@ export class OceanScene implements SceneRuntime {
   public uniforms: OceanUniforms;
   public terrainHeightmap: TerrainHeightmap;
 
-  private oceanMesh: THREE.Mesh;
+  readonly oceanMesh: THREE.Mesh;
   public skyMesh: THREE.Mesh;
   public cloudMesh: THREE.Mesh;
 

@@ -11,6 +11,7 @@ import { lensFlareSystem } from './lensFlareSystem';
 import { exposureSystem } from './exposureSystem';
 import { terrainSystem } from './terrainSystem';
 import { cameraShakeSystem } from './cameraShakeSystem';
+import { debugFlagsSystem } from './debugFlagsSystem';
 
 export type { FrameState, SceneRuntime, SceneSystem } from './types';
 
@@ -29,4 +30,5 @@ export const SCENE_SYSTEMS = [
   exposureSystem,
   terrainSystem,
   cameraShakeSystem,
+  debugFlagsSystem,
 ] as const;

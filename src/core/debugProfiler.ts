@@ -18,10 +18,17 @@ export const DEBUG_FLAGS = {
   lensFlare: true,
   fish: true,
   weatherRipples: true,
-  audio: true
+  audio: true,
+  // Isolamento de custo de desenho (botões "Avançado" do painel de FPS): desligam uma parte da cena para ver quanto o FPS muda.
+  ocean: true,
+  farTerrain: true,
+  nearTerrain: true,
+  ship: true,
+  shadows: true,
+  wetSand: true
 };
 
-export type DebugToggle = 'lensFlare' | 'fish' | 'weatherRipples' | 'audio';
+export type DebugToggle = 'lensFlare' | 'fish' | 'weatherRipples' | 'audio' | 'ocean' | 'farTerrain' | 'nearTerrain' | 'ship' | 'shadows' | 'wetSand';
 
 /** Liga ou desliga uma parte do jogo para isolar o custo dela. */
 export function setDebugFlag(key: DebugToggle, value: boolean): void {

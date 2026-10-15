@@ -23,6 +23,12 @@ const TOGGLES: Array<[DebugToggle, string]> = [
   ['fish', 'Peixes'],
   ['weatherRipples', 'Clima'],
   ['audio', 'Áudio'],
+  ['ocean', 'Oceano'],
+  ['farTerrain', 'Terreno longe'],
+  ['nearTerrain', 'Terreno perto'],
+  ['ship', 'Navio'],
+  ['shadows', 'Sombras'],
+  ['wetSand', 'Areia molhada'],
 ];
 
 const chip = (active: boolean): React.CSSProperties => ({

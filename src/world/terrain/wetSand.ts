@@ -7,6 +7,9 @@ import * as THREE from 'three';
 import { WAVES_GLSL } from '../../ocean/shaders/wavesShader';
 import { WET_SAND_GLSL } from './wetSandGlsl';
 
+/** Liga/desliga o efeito (1 / 0) em todos os materiais de terreno de uma vez; usado só para isolar custo no painel de FPS. */
+export const WET_SAND_ENABLED: THREE.IUniform<number> = { value: 1 };
+
 export function applyWetSand(
   mat: THREE.Material,
   waveUniforms: Record<string, THREE.IUniform>,
@@ -22,6 +25,7 @@ export function applyWetSand(
 
     Object.assign(shader.uniforms, waveUniforms, {
       uWetDry: { value: drySeconds },
+      uWetEnabled: WET_SAND_ENABLED,
     });
 
     shader.vertexShader = `varying vec3 vWetP;\n` + shader.vertexShader;

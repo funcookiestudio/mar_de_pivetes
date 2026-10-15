@@ -4,6 +4,7 @@
 export const WET_SAND_GLSL = /* glsl */ `
 varying vec3 vWetP;
 uniform float uWetDry;
+uniform float uWetEnabled;
 uniform float uT;
 
 float wetHash(vec2 p) {
@@ -24,7 +25,7 @@ float wetNoise(vec2 p) {
 
 float sandWetness(vec3 P) {
   float y = P.y;
-  if (y > 4.0 || y < -0.6) return 0.0;
+  if (uWetEnabled < 0.5 || y > 4.0 || y < -0.6) return 0.0;
   vec3 d; float J;
   float shoal = 0.10 + 0.90 * smoothstep(0.0, 7.0, -y);
   float dry = uWetDry * (0.7 + 0.6 * wetNoise(P.xz * 0.35));
