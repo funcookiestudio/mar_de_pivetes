@@ -20,7 +20,7 @@ export const VR = 4;                // Raio de varredura em chunks (stream radiu
 export const NEAR_RING_D2 = 2;
 export const TARGET_ACTIVE_CHUNKS = 64; // 64 chunks x 512 triângulos = exatamente 32.768 triângulos (idêntico à malha do oceano)
 export { MIN_HEIGHT, MAX_HEIGHT } from './terrain/terrainBounds';
-import { MIN_HEIGHT, MAX_HEIGHT } from './terrain/terrainBounds';
+import { MIN_HEIGHT, MAX_HEIGHT, UNDERWATER_HIDE_Y } from './terrain/terrainBounds';
 
 export {
   baseH,
@@ -187,15 +187,20 @@ export class ArchipelagoTerrainManager {
     const cj1 = cells ? Math.min(CS - 1, cells.j1) : CS - 1;
     if (ci0 > ci1 || cj0 > cj1) return;
 
+    let maxH = -Infinity;
     for (let j = 0; j < W; j++) {
       for (let i = 0; i < W; i++) {
         const k = j * W + i;
         const e = this.edits.get(EK(x0 + i, z0 + j));
-        hh[k] = ch.base[k] + (e ? e[0] : 0);
+        const h = ch.base[k] + (e ? e[0] : 0);
+        hh[k] = h;
+        if (h > maxH) maxH = h;
         dd[k] = e ? e[1] : 0;
         bb[k] = e ? e[2] : 0;
       }
     }
+    // Chunk inteiro abaixo da água: o oceano é opaco, então ninguém o vê. Sem malha desenhada, sem draw call.
+    if (ch.mesh) ch.mesh.visible = maxH >= UNDERWATER_HIDE_Y;
 
     for (let j = cj0; j <= cj1; j++) {
       for (let i = ci0; i <= ci1; i++) {

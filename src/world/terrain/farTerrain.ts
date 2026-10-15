@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { archipelagoTerrain, CELL, getTerrainSeedOffset } from '../archipelago';
 import { createFarTerrainMaterial, FarTerrainUniforms } from './farTerrainMaterial';
+import { OCEAN_COVER_RADIUS, UNDERWATER_HIDE_Y } from './terrainBounds';
 
 /** Maior passo da malha (em células) que ainda é calculado em fatias; acima disso, é calculado na hora. */
 const MAX_SLICED_STEP = 8;
@@ -32,8 +33,14 @@ class FarLevel {
   private pending = 0;
   private dirty = false;
   private touched = false;
+  private indexStale = false;
+  /** Triângulos desenhados no momento (os demais estão submersos e escondidos). */
+  drawnTriangles = 0;
   private readonly vi: Int16Array; // posição (i, j) de cada vértice na malha
   private readonly vj: Int16Array;
+  private readonly covered: Uint8Array; // 1 = vértice dentro do raio em que o oceano cobre a vista
+  private readonly baseIndex: Uint16Array; // índice original da malha (todos os triângulos)
+  private readonly drawIndex: THREE.BufferAttribute; // só os triângulos que podem aparecer
   private readonly vAt: Int32Array; // vértice na posição (i, j) da malha: j * (n + 1) + i
   private ox = NaN; // índice de rede (mundo / cell) do vértice (0, 0)
   private oz = NaN;
@@ -57,6 +64,15 @@ class FarLevel {
       this.vi[v] = Math.round((pos.getX(v) + extent / 2) / cell);
       this.vj[v] = Math.round((pos.getZ(v) + extent / 2) / cell);
     }
+    this.covered = new Uint8Array(count);
+    for (let v = 0; v < count; v++) {
+      this.covered[v] = Math.abs(pos.getX(v)) <= OCEAN_COVER_RADIUS && Math.abs(pos.getZ(v)) <= OCEAN_COVER_RADIUS ? 1 : 0;
+    }
+    this.baseIndex = Uint16Array.from((this.geo.getIndex() as THREE.BufferAttribute).array as ArrayLike<number>);
+    this.drawIndex = new THREE.BufferAttribute(new Uint16Array(this.baseIndex.length), 1);
+    this.drawIndex.setUsage(THREE.DynamicDrawUsage);
+    this.geo.setIndex(this.drawIndex);
+    this.geo.setDrawRange(0, 0);
     this.vAt = new Int32Array(count);
     for (let v = 0; v < count; v++) this.vAt[this.vj[v] * (this.n + 1) + this.vi[v]] = v;
     this.aFar = new THREE.BufferAttribute(new Float32Array(count * 2), 2);
@@ -165,6 +181,7 @@ class FarLevel {
         this.pending--;
         // uma altura nova muda o próprio vértice e os 4 vizinhos (inclinação); se vai haver reescrita total, não precisa
         if (!this.dirty) this.updateAround(ci, cj);
+        this.indexStale = true;
         if (++done >= 8 && performance.now() >= deadline) {
           this.cursor = (k + 1) % total;
           break;
@@ -176,6 +193,8 @@ class FarLevel {
       this.touched = false;
       this.aFar.needsUpdate = true;
     }
+    // Alturas exatas chegaram: refaz a lista de desenho (antes ela usou valores provisórios na borda)
+    if (this.indexStale && this.pending === 0) this.rebuildIndex();
   }
 
   /** Escreve altura e inclinação (diferença central, passo = célula, como no shader antigo) do vértice `v`. */
@@ -195,6 +214,36 @@ class FarLevel {
     const S = this.side;
     for (let v = 0; v < this.vi.length; v++) this.writeVertex(v, (this.vj[v] + 1) * S + (this.vi[v] + 1));
     this.aFar.needsUpdate = true;
+    this.rebuildIndex();
+  }
+
+  /**
+   * Deixa na lista de desenho só os triângulos que podem aparecer: os que têm algum vértice acima da água (ou fora do
+   * alcance do oceano). A altura varia linearmente no triângulo, então "todos os vértices abaixo do limite" é exato.
+   */
+  private rebuildIndex(): void {
+    this.indexStale = false;
+    const h = this.aFar.array as Float32Array;
+    const src = this.baseIndex;
+    const dst = this.drawIndex.array as Uint16Array;
+    let n = 0;
+    for (let t = 0; t < src.length; t += 3) {
+      const a = src[t];
+      const b = src[t + 1];
+      const c = src[t + 2];
+      if (
+        h[a * 2] < UNDERWATER_HIDE_Y && h[b * 2] < UNDERWATER_HIDE_Y && h[c * 2] < UNDERWATER_HIDE_Y &&
+        this.covered[a] && this.covered[b] && this.covered[c]
+      ) {
+        continue;
+      }
+      dst[n++] = a;
+      dst[n++] = b;
+      dst[n++] = c;
+    }
+    this.drawIndex.needsUpdate = true;
+    this.geo.setDrawRange(0, n);
+    this.drawnTriangles = n / 3;
   }
 
   /** Reescreve os vértices que dependem da célula (ci, cj) da janela: ela mesma e as 4 vizinhas. */
@@ -247,6 +296,11 @@ export class FarTerrain {
 
   /** Orçamento de CPU por quadro para calcular alturas novas, em ms (o mínimo de 8 células por chamada sempre roda). */
   public refineBudgetMs = 0.6;
+
+  /** Triângulos desenhados nos dois níveis (os submersos ficam de fora). */
+  public get drawnTriangles(): number {
+    return this.level1.drawnTriangles + this.level2.drawnTriangles;
+  }
 
   /** Células ainda com altura provisória, nos dois níveis. */
   public get pendingCells(): number {

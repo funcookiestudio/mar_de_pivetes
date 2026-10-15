@@ -155,6 +155,52 @@ describe('world/terrain/FarTerrain', () => {
     }
   });
 
+  it('esconde os triângulos submersos: no mar aberto quase nada é desenhado, perto de ilha só o que pode aparecer', async () => {
+    const { FarTerrain } = await import('../src/world/terrain/farTerrain');
+    const { UNDERWATER_HIDE_Y, OCEAN_COVER_RADIUS } = await import('../src/world/terrain/terrainBounds');
+    const total = 2 * 128 * 128 + 2 * 112 * 112;
+
+    const sea = new FarTerrain();
+    sea.update(-1000, 2200);
+    expect(sea.drawnTriangles).toBeLessThan(total * 0.35); // só o anel além do alcance do oceano (nível 2)
+
+    const isle = new FarTerrain();
+    isle.update(320 - 150, -320);
+    expect(isle.drawnTriangles).toBeGreaterThan(0);
+    expect(isle.drawnTriangles).toBeLessThan(total);
+
+    // nenhum triângulo que possa aparecer foi descartado: os que tocam terra, ou ficam fora do alcance do oceano, estão no índice
+    for (const level of [1, 2] as const) {
+      const mesh = isle.group.children[level - 1] as THREE.Mesh;
+      const h = isle.levelAttribute(level).array as Float32Array;
+      const pos = mesh.geometry.getAttribute('position');
+      const drawn = mesh.geometry.drawRange.count / 3;
+      let mustDraw = 0;
+      const index = mesh.geometry.getIndex()!.array as Uint16Array;
+      const seen = new Set<number>();
+      for (let i = 0; i < drawn * 3; i++) seen.add(index[i]);
+      for (let v = 0; v < pos.count; v++) {
+        const covered = Math.abs(pos.getX(v)) <= OCEAN_COVER_RADIUS && Math.abs(pos.getZ(v)) <= OCEAN_COVER_RADIUS;
+        if (h[v * 2] >= UNDERWATER_HIDE_Y || !covered) {
+          mustDraw++;
+          expect(seen.has(v), `nível ${level}: vértice ${v} (altura ${h[v * 2].toFixed(1)}) precisa estar no índice`).toBe(true);
+        }
+      }
+      expect(mustDraw).toBeGreaterThan(0);
+    }
+  });
+
+  it('o índice de desenho acompanha as alturas ao andar (igual a recalcular tudo)', async () => {
+    const { FarTerrain } = await import('../src/world/terrain/farTerrain');
+    const walked = new FarTerrain();
+    walked.update(200, -320);
+    for (let k = 1; k <= 25; k++) walked.update(200 + k * 3.1, -320 + k * 0.4);
+    walked.flush();
+    const fresh = new FarTerrain();
+    fresh.update(200 + 25 * 3.1, -320 + 25 * 0.4);
+    expect(walked.drawnTriangles).toBe(fresh.drawnTriangles);
+  });
+
   it('trocar a seed do mundo recalcula as alturas', async () => {
     const { FarTerrain } = await import('../src/world/terrain/farTerrain');
     const far = new FarTerrain();
@@ -164,6 +210,24 @@ describe('world/terrain/FarTerrain', () => {
     far.update(0, 0);
     expect(Array.from(far.levelAttribute(1).array)).not.toEqual(before);
     await check(0, 0);
+  });
+});
+
+describe('world/terrain: chunks submersos', () => {
+  afterEach(() => setTerrainSeedOffset(0, 0));
+
+  it('um chunk inteiro abaixo da água fica escondido; o de ilha, visível; e voltar a ficar acima da água o mostra', async () => {
+    const { ArchipelagoTerrainManager, CS } = await import('../src/world/archipelago');
+    const t = new ArchipelagoTerrainManager();
+    const deep = t.addChunk(Math.floor(-1000 / (CS * 2)), Math.floor(2200 / (CS * 2)));
+    expect(deep.mesh.visible).toBe(false);
+    const island = t.addChunk(Math.floor(320 / (CS * 2)), Math.floor(-320 / (CS * 2)));
+    expect(island.mesh.visible).toBe(true);
+    // aterro que leva um vértice do chunk fundo acima da água
+    t.getEdit(deep.cx * CS + 3, deep.cz * CS + 3, true)![0] = 40;
+    t.fillChunk(deep);
+    expect(deep.mesh.visible).toBe(true);
+    t.dispose();
   });
 });
 
