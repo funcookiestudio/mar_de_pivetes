@@ -45,6 +45,57 @@ describe('world/archipelago ArchipelagoTerrainManager', () => {
     t.dispose();
   });
 
+  it('stream em fatias entrega os mesmos chunks, com as mesmas alturas, que o carregamento imediato', () => {
+    const a = new ArchipelagoTerrainManager();
+    a.stream(0, 0, true);
+    const b = new ArchipelagoTerrainManager();
+    b.streamBudgetMs = 0; // uma linha de vértices por chamada: o caso mais fatiado possível
+    let calls = 0;
+    while (b.chunks.size < TARGET_ACTIVE_CHUNKS && calls < 100000) {
+      b.stream(0, 0, false);
+      calls++;
+    }
+    expect(b.chunks.size).toBe(TARGET_ACTIVE_CHUNKS);
+    expect(calls).toBeGreaterThan(TARGET_ACTIVE_CHUNKS); // levou vários quadros, não um só
+    for (const [key, ca] of a.chunks) {
+      const cb = b.chunks.get(key)!;
+      expect(Array.from(cb.base)).toEqual(Array.from(ca.base));
+      expect(Array.from(cb.pos)).toEqual(Array.from(ca.pos));
+    }
+    a.dispose();
+    b.dispose();
+  });
+
+  it('stream em fatias: nenhum quadro constrói mais de um chunk com orçamento mínimo', () => {
+    const t = new ArchipelagoTerrainManager();
+    t.streamBudgetMs = 0;
+    let worst = 0;
+    for (let k = 0; k < 400; k++) {
+      const before = t.chunks.size;
+      t.stream(0, 0, false);
+      worst = Math.max(worst, t.chunks.size - before);
+    }
+    expect(worst).toBe(1);
+    t.dispose();
+  });
+
+  it('trocar a seed no meio de um chunk em construção descarta o trabalho antigo', () => {
+    const t = new ArchipelagoTerrainManager();
+    t.streamBudgetMs = 0;
+    t.setSeed(0, 0);
+    t.stream(0, 0, false); // deixa um chunk pela metade
+    t.setSeed(123, 456);
+    const ref = new ArchipelagoTerrainManager();
+    ref.setSeed(123, 456);
+    ref.stream(0, 0, true);
+    let calls = 0;
+    while (t.chunks.size < TARGET_ACTIVE_CHUNKS && calls++ < 100000) t.stream(0, 0, false);
+    for (const [key, c] of ref.chunks) expect(Array.from(t.chunks.get(key)!.base)).toEqual(Array.from(c.base));
+    t.dispose();
+    ref.setSeed(0, 0); // a seed é global: devolve ao padrão para os outros testes
+    ref.dispose();
+  });
+
   it('modifyArea altera a altura e preserva o delta ao recarregar o chunk', () => {
     const t = new ArchipelagoTerrainManager();
     t.stream(0, 0, true);
