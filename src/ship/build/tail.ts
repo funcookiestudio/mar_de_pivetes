@@ -1,3 +1,4 @@
+import { mergeStaticMeshes } from './mergeStatic';
 import { helmState } from '../../core/state';
 import type { buildBase } from './base';
 import type { buildHull } from './hull';
@@ -17,7 +18,7 @@ export function buildTail(c: ReturnType<typeof buildBase> & ReturnType<typeof bu
 
   ship.rotation.order = 'YXZ';
 
-  return {
+  const model = {
     ship,
     fl,
     mats,
@@ -35,4 +36,9 @@ export function buildTail(c: ReturnType<typeof buildBase> & ReturnType<typeof bu
     whg: whm.map((o) => G(o, 'h')),
     lanterns
   };
+
+  // Último passo: tudo que o jogo referencia (model) fica intacto; o resto vira uma malha por material.
+  const { ship: _root, ...refs } = model;
+  mergeStaticMeshes(ship, refs);
+  return model;
 }
