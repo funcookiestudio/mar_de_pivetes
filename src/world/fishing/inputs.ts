@@ -6,6 +6,9 @@ import type { FishingSystem } from './FishingSystem';
 export function setupInputs(sys: FishingSystem): () => void {
   const bag = new ListenerBag();
   const look = (e: MouseEvent | PointerEvent) => {
+    // No toque, a mira e a resistência da vara vêm só dos botões ◀ ▶: arrastar o analógico da câmera (ou qualquer
+    // outro dedo) não pode mexer na vara.
+    if ('pointerType' in e && e.pointerType !== 'mouse') return;
     if (document.pointerLockElement) {
       sys.mx = Math.max(-1, Math.min(1, sys.mx + (e.movementX || 0) * 0.005));
       sys.my = Math.max(-1, Math.min(1, sys.my + (e.movementY || 0) * 0.005));
@@ -31,12 +34,13 @@ export function setupInputs(sys: FishingSystem): () => void {
     sys.hold = sys.pressed = 1;
   });
 
-  bag.on(window, 'pointerup', () => {
-    sys.hold = 0;
-  });
-  bag.on(window, 'pointercancel', () => {
-    sys.hold = 0;
-  });
+  // Só o mouse segura pela janela; no toque quem segura e solta é o próprio botão de ação. Antes, levantar
+  // qualquer dedo (por exemplo o do analógico) soltava o recolher que o outro dedo estava segurando.
+  const release = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') sys.hold = 0;
+  };
+  bag.on(window, 'pointerup', release);
+  bag.on(window, 'pointercancel', release);
   bag.on(window, 'blur', () => {
     sys.hold = 0;
   });

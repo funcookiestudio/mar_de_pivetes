@@ -30,6 +30,7 @@ export const entitiesSystem: SceneSystem = {
     }
 
     // Atualiza mecânica e dinâmica física da vara de pesca
-    fishingSystem.update(dt, performance.now());
+    // A pesca conta o tempo em segundos (som do lançamento, balanço da boia).
+    fishingSystem.update(dt, performance.now() / 1000);
   },
 };
