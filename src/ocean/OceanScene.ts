@@ -9,6 +9,8 @@ import { shipModel } from '../ship/ship';
 import { archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
 import { SEAS, shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState, ladderState } from '../core/state';
 import { START } from '../core/startConditions';
+import { PIRATE_OUTPOST, SPAWN } from '../world/islands/landmarks';
+import { buildPirateDock } from '../world/islands/pirateDock';
 import { CONTROLS } from '../core/controlSettings';
 import { waveHeightAt } from '../world/ocean';
 import { setCanvas, worldScene, cam } from '../core/renderer';
@@ -251,6 +253,14 @@ export class OceanScene implements SceneRuntime {
     this.farTerrain.materials.forEach((m, i) => applyWetSand(m, this.uniforms, 'far' + i));
     this.scene.add(this.farTerrain.group);
     this.scene.add(playerEquipment.thrownBombsGroup);
+
+    // Posto pirata de partida: o píer (o relevo da ilha já vem de baseH) e o navio atracado na vaga, proa para o mar.
+    const dock = buildPirateDock();
+    dock.position.set(PIRATE_OUTPOST.x, 0, PIRATE_OUTPOST.z);
+    this.scene.add(dock);
+    shipState.px = SPAWN.x;
+    shipState.pz = SPAWN.z;
+    shipState.hd = SPAWN.heading;
 
     // Assegura que o navio inicie em águas navegáveis
     if (archipelagoTerrain.getHeight(shipState.px, shipState.pz) > -2.0) {

@@ -1,5 +1,6 @@
 import { clamp } from '../../core/math';
 import { TP } from './terrainParams';
+import { applyLandmarks } from '../islands/landmarks';
 
 export const sstep = (a: number, b: number, x: number): number => {
   const t = clamp((x - a) / (b - a), 0, 1);
@@ -143,5 +144,6 @@ export function baseH(x: number, z: number): number {
   const w = sstep(TP.detailStart, TP.detailFull, h);
   h += (terrainFbm(wx * TP.detailFreq + 300, wz * TP.detailFreq - 300, 4) - 0.5) * TP.detailAmp * w;
   h -= sstep(0.58, 0.7, terrainFbm(wx * TP.pitFreq - 77, wz * TP.pitFreq + 55, 3)) * w * TP.pitDepth;
-  return h;
+  // Ilhas desenhadas (posto pirata de partida etc.) ficam em coordenadas fixas do mundo, independentes da seed.
+  return applyLandmarks(x, z, h);
 }
