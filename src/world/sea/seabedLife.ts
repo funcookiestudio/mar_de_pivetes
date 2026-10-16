@@ -435,7 +435,7 @@ export class SeabedLife {
         }
       }
       // O centro anda até o alvo; foge se o mergulhador chega perto demais
-      let dx = s.tx - s.cx, dy = s.ty - s.cy, dz = s.tz - s.cz;
+      const dx = s.tx - s.cx, dy = s.ty - s.cy, dz = s.tz - s.cz;
       const dl = Math.hypot(dx, dy, dz) || 1;
       let vx = (dx / dl) * s.speed, vy = (dy / dl) * s.speed * 0.5, vz = (dz / dl) * s.speed;
       const ox = s.cx - x, oy = s.cy - y, oz = s.cz - z;
