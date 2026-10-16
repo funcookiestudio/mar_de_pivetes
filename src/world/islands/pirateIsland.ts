@@ -16,14 +16,41 @@ export function pirateHeight(x: number, z: number): number {
   // Praça da vila plana e platô do forte
   h += (1.5 - h) * ss(19, 14, hyp(x, z - 2));
   h += (9.5 - h) * ss(8, 5, hyp(x - 30, z + 22));
+  // Rampa da trilha do forte: sobe por igual do portão dos fundos até a escada do forte
+  const [d, t] = alongPath(FORT_TRAIL, x, z);
+  if (d < 2.8) h += (1.5 + 7.9 * t - h) * ss(2.8, 1.4, d);
   return h;
 }
 
-/** Trilhas da vila (polilinhas do modelo). */
-const PATHS: [number, number][][] = [
-  [[0, 14], [0, 24]], [[6, -9], [14, -13], [22, -17], [30, -22]], [[-14, 3], [-22, 8], [-28, 14]], [[15, 8], [24, 13], [32, 11]],
-  [[-9, -9], [-14, -15], [-12, -16]], [[-14, 3], [-21, -5], [-25, -13]], [[10, -9], [16, -20]], [[10, 14], [18, 20], [22, 20]],
-];
+/** Trilha do forte: do portão dos fundos da paliçada ao pé da escada do portão do forte. */
+export const FORT_TRAIL: [number, number][] = [[9.5, -8.3], [13, -12.5], [18, -16], [21.5, -19.5], [24.6, -22]];
+
+/** Distância até a polilinha e a fração (0..1) do comprimento dela no ponto mais perto. */
+function alongPath(p: [number, number][], x: number, z: number): [number, number] {
+  let best = Infinity;
+  let at = 0;
+  let acc = 0;
+  let total = 0;
+  for (let i = 0; i < p.length - 1; i++) total += hyp(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+  for (let i = 0; i < p.length - 1; i++) {
+    const [a, b] = p[i];
+    const [c, e] = p[i + 1];
+    const vx = c - a;
+    const vz = e - b;
+    const len = hyp(vx, vz);
+    const t = Math.max(0, Math.min(1, ((x - a) * vx + (z - b) * vz) / (len * len)));
+    const d = hyp(x - a - t * vx, z - b - t * vz);
+    if (d < best) {
+      best = d;
+      at = (acc + t * len) / total;
+    }
+    acc += len;
+  }
+  return [best, at];
+}
+
+/** Trilhas: do portão da vila ao píer e a do forte. */
+const PATHS: [number, number][][] = [[[0, 14], [0, 24]], FORT_TRAIL];
 
 /** Distância até a trilha mais próxima (com a borda irregular do modelo). */
 export function pathDistance(x: number, z: number): number {

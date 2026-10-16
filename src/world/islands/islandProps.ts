@@ -4,7 +4,7 @@ import { HAZARDS, moveCollider, WORLD_COLLIDERS, type Collider, type Hazard } fr
 import { CAVEIRA, LUA, PIRATE_OUTPOST, toWorld, VOLCANO, type Landmark } from './landmarks';
 import { buildPirateDetails } from './pirateDetails';
 import { buildPirateDock } from './pirateDock';
-import { animateFire, buildPirateOutpost } from './pirateOutpost';
+import { animateFire, buildPirateOutpost, lightLanterns } from './pirateOutpost';
 import { applyDetail, buildPirateVegetation } from './pirateVegetation';
 
 /** Além disso (m) da câmera as construções da ilha somem (o relevo continua no terreno distante). */
@@ -48,8 +48,8 @@ export interface IslandBuild {
   details: THREE.Group;
   /** Colisores fixos (locais). Os da vegetação ficam em `userData.colliders` de cada malha instanciada. */
   colliders: Collider[];
-  /** Animações (fogo, olhos, urubus...). `t` em segundos. */
-  animate(t: number): void;
+  /** Animações (fogo, olhos, urubus, lanternas...). `t` em segundos; `night` de 0 (dia) a 1 (noite). */
+  animate(t: number, night: number): void;
   /** Zonas de perigo (locais), como o lago de lava. */
   hazards?: Hazard[];
 }
@@ -61,14 +61,17 @@ function buildPirateIsland(): IslandBuild {
   const dock = buildPirateDock();
   const root = new THREE.Group();
   root.name = 'island_pirate';
-  root.add(dock.mesh, outpost.mesh, outpost.fire, vegetation, details.group);
+  root.add(dock.mesh, outpost.mesh, outpost.fire, outpost.lights, vegetation, details.group);
   return {
     landmark: PIRATE_OUTPOST,
     root,
     vegetation,
     details: details.group,
     colliders: [...outpost.colliders, ...dock.colliders, ...details.colliders],
-    animate: (t) => animateFire(outpost.fire, t),
+    animate: (t, night) => {
+      animateFire(outpost.fire, t);
+      lightLanterns(outpost.lights, night);
+    },
   };
 }
 
@@ -202,7 +205,7 @@ export class IslandProps {
   }
 
   /** Anima e esconde o que está longe da câmera. `t` em segundos. */
-  update(camX: number, camZ: number, t: number): void {
+  update(camX: number, camZ: number, t: number, night = 0): void {
     // Chegando perto de uma ilha que ainda não veio: baixa agora
     for (const p of this.pending) {
       if (!p.started && Math.hypot(camX - p.landmark.x, camZ - p.landmark.z) < ISLAND_LOAD_DIST) void this.start(p);
@@ -212,7 +215,7 @@ export class IslandProps {
       isl.root.visible = d < PROPS_VISIBLE_DIST;
       isl.vegetation.visible = d < VEGETATION_VISIBLE_DIST;
       isl.details.visible = d < DETAILS_VISIBLE_DIST && this.level !== 'low';
-      if (isl.root.visible) isl.animate(t);
+      if (isl.root.visible) isl.animate(t, night);
     }
   }
 
