@@ -49,7 +49,7 @@ export interface OceanUniforms {
   uUnder: { value: number };
   /** Cor da água embaixo d'água, já na saída da tela (o shader do mar não passa pelo tone mapping). */
   uUnderC: { value: THREE.Color };
-  /** Cáusticas no fundo do mar (0..1): só mergulhando. */
+  /** Cáusticas no fundo raso do mar (0..1), vistas mergulhando e de fora pela água transparente. */
   uCaustic: { value: number };
   [key: string]: THREE.IUniform;
 }

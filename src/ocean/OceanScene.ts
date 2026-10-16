@@ -214,7 +214,7 @@ export class OceanScene implements SceneRuntime {
       uFogDensity: { value: fog.density * fog.density },
       uUnder: { value: 0 },
       uUnderC: { value: new THREE.Color() },
-      uCaustic: { value: 0 },
+      uCaustic: { value: 1 },
       uTerrainHeightmap: this.terrainHeightmap.uniforms.uTerrainHeightmap,
       uTerrainBounds: this.terrainHeightmap.uniforms.uTerrainBounds,
       uTerrainHeightRange: this.terrainHeightmap.uniforms.uTerrainHeightRange,

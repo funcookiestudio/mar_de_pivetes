@@ -94,7 +94,9 @@ export function createOceanMesh(uniforms: OceanUniforms): THREE.Mesh {
     uniforms,
     vertexShader: oceanVertexShader,
     fragmentShader: oceanFragmentShader,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    // Transparente no raso (o shader decide o quanto pela profundidade)
+    transparent: true
   });
 
   const mesh = new THREE.Mesh(geometry, material);

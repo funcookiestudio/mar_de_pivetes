@@ -149,14 +149,9 @@ function stepBubbles(f: Fx, dt: number, t: number): void {
 
 function setUnder(rt: SceneRuntime, f: Fx, on: boolean): void {
   under = on;
-  // O mar fica transparente na janela de Snell: dá para ver o céu, o navio e as ilhas lá fora
-  const om = rt.oceanMesh.material as THREE.ShaderMaterial;
-  om.transparent = on;
-  om.needsUpdate = true;
   f.backdrop.visible = on;
   f.bubbles.visible = on;
   rt.uniforms.uUnder.value = on ? 1 : 0;
-  rt.uniforms.uCaustic.value = on ? 1 : 0;
   archipelagoTerrain.setShowDeep(on);
   if (!on) f.life.fill(0);
   document.body.classList.toggle('underwater', on);
@@ -173,11 +168,12 @@ export const underwaterSystem: SceneSystem = {
     const hw = waveHeightAt(cam.x, cam.z);
     const on = cameraState.fpv && playerState.m === 'swim' && playerState.dive && cam.y < hw;
     if (!fx) {
-      if (!on) return;
+      if (!cameraState.fpv) return;
       fx = makeFx(rt);
     }
     if (on !== under) setUnder(rt, fx, on);
-    fx.sea.update(on, cam.x, cam.y, cam.z, frame.dt);
+    // A vida do fundo aparece mergulhando e também de fora, pela água transparente (em primeira pessoa, perto do mar)
+    fx.sea.update(cameraState.fpv && cam.y < hw + 12, cam.x, cam.y, cam.z, frame.dt);
     if (!on) return;
 
     const depth = hw - cam.y;
