@@ -153,7 +153,8 @@ export function updateReel(sys: FishingSystem, c: FrameCtx): void {
       }
     } else {
       if (sys.hold && sys.tension < 0.85) {
-        const pullSpeed = (3.8 / (1 + 0.35 * Math.min(1.5, sq))) * (0.3 + 0.7 * (1 - f.sta));
+        // Peixe descansado ainda vem (antes 0,3 da velocidade, ~1 m/s: parecia que nada acontecia).
+        const pullSpeed = (3.8 / (1 + 0.35 * Math.min(1.5, sq))) * (0.5 + 0.5 * (1 - f.sta));
         sys.fishPos.x -= dirToFishX * pullSpeed * dt;
         sys.fishPos.z -= dirToFishZ * pullSpeed * dt;
 

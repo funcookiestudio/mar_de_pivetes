@@ -87,6 +87,18 @@ describe('readFishingHud', () => {
   });
 });
 
+describe('readFishingHud: retorno na briga', () => {
+  it('na arrancada o botão pede SOLTE! e fica vermelho se o jogador segura', () => {
+    const run = (hold: number) => readFishingHud(fakeSys({ state: 'reel', fish: { ph: 2, fd: 1 }, hold }))!.action;
+    expect(run(0)).toMatchObject({ icon: '✋', label: 'SOLTE!', alert: false });
+    expect(run(1)).toMatchObject({ label: 'SOLTE!', alert: true });
+    expect(readFishingHud(fakeSys({ state: 'reel', fish: { ph: 1, fd: 0 }, hold: 1 }))!.action).toMatchObject({ label: 'RECOLHER', alert: false });
+    expect(readFishingHud(fakeSys({ state: 'bite' }))!.action.alert).toBe(true);
+    const a = readFishingHud(fakeSys({ state: 'reel', fish: { ph: 2, fd: 1 }, hold: 0 }));
+    expect(sameFishingHud(a, readFishingHud(fakeSys({ state: 'reel', fish: { ph: 2, fd: 1 }, hold: 1 })))).toBe(false);
+  });
+});
+
 describe('sameFishingHud', () => {
   it('detecta mudanças e ignora leituras iguais', () => {
     const a = readFishingHud(fakeSys({ tension: 0.3 }));

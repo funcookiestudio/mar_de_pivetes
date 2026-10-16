@@ -62,7 +62,7 @@ export const FishingHud: React.FC = () => {
       <button
         id="fishing-btn-action"
         className={`pn ab fishing-action-btn${v.action.held ? ' active' : ''}`}
-        style={v.action.bite ? ({ '--bg': 'linear-gradient(#ff6e6e 0 34%, #e03a3a 34% 67%, #a82020 67%)' } as React.CSSProperties) : undefined}
+        style={v.action.alert ? ({ '--bg': 'linear-gradient(#ff6e6e 0 34%, #e03a3a 34% 67%, #a82020 67%)' } as React.CSSProperties) : undefined}
         aria-label="Ação de pesca"
         title="Lançar / Recolher (Espaço)"
         {...holdProps(() => actionButtonDown(fishingSystem), () => actionButtonUp(fishingSystem))}

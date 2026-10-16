@@ -187,6 +187,9 @@ export interface InventoryFishItem {
   icon: string;
 }
 
+/** Lugares na mochila de peixes. */
+export const BACKPACK_SIZE = 8;
+
 /**
  * Estado geral do jogo
  */
