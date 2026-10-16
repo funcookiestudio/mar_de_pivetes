@@ -29,4 +29,7 @@ export function sideButtonDown(sys: FishingSystem, side: -1 | 1): void {
 export function sideButtonUp(sys: FishingSystem, side: -1 | 1): void {
   if (side === -1) sys.btnLeftHold = false;
   else sys.btnRightHold = false;
+  // Soltou: a resistência para (antes a direção ficava "presa" até outro toque). Se o outro lado ainda está
+  // segurado, vale ele.
+  sys.mx = sys.btnLeftHold ? -1 : sys.btnRightHold ? 1 : 0;
 }

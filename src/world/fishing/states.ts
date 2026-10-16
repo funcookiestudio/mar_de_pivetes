@@ -6,6 +6,7 @@ import { type RodDef } from './rods';
 
 export interface FrameCtx {
   dt: number;
+  /** Relógio em segundos. */
   t: number;
   S: RodDef;
   ld: number;
