@@ -51,6 +51,9 @@ export interface OceanUniforms {
   uUnderC: { value: THREE.Color };
   /** Cáusticas no fundo raso do mar (0..1), vistas mergulhando e de fora pela água transparente. */
   uCaustic: { value: number };
+  /** Absorção por metro e transparência máxima da água vista de cima (ver `waterClarity.ts`). */
+  uWaterK: { value: number };
+  uWaterT: { value: number };
   [key: string]: THREE.IUniform;
 }
 

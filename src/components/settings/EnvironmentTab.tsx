@@ -1,5 +1,47 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { SettingsModalProps } from './types';
+import { getWaterOpacity, setWaterOpacity, WATER_OPACITY_DEFAULT } from '../../ocean/waterClarity';
+
+/** Opacidade da água: mexe direto no shader do mar (não passa pelo App) e fica salva no aparelho. */
+const WaterOpacitySlider: React.FC = () => {
+  const [v, setV] = useState(getWaterOpacity);
+  return (
+    <div className="space-y-1 pt-2 border-t border-white/10">
+      <div className="flex justify-between text-xs">
+        <span className="text-white/80">Opacidade da Água</span>
+        <span className="font-mono font-bold text-[#7fe3f0]">{v}%</span>
+      </div>
+      <input
+        id="water-opacity"
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        value={v}
+        onChange={(e) => {
+          const n = parseInt(e.target.value, 10);
+          setV(n);
+          setWaterOpacity(n);
+        }}
+        className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
+      />
+      <div className="flex justify-between text-[10px] text-white/50">
+        <span>Cristalina</span>
+        <button
+          type="button"
+          className="underline"
+          onClick={() => {
+            setV(WATER_OPACITY_DEFAULT);
+            setWaterOpacity(WATER_OPACITY_DEFAULT);
+          }}
+        >
+          padrão ({WATER_OPACITY_DEFAULT}%)
+        </button>
+        <span>Opaca</span>
+      </div>
+    </div>
+  );
+};
 
 export interface EnvironmentTabProps {
   hour: SettingsModalProps['hour'];
@@ -121,6 +163,8 @@ export const EnvironmentTab: React.FC<EnvironmentTabProps> = ({ hour, autoTime, 
             className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
           />
         </div>
+
+        <WaterOpacitySlider />
       </div>
 
       {/* Auto Camera */}
