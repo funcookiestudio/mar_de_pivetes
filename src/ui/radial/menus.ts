@@ -370,7 +370,10 @@ export const MENUS: Record<string, any> = {
             }
             return 'Ferramentas';
           },
-          icon: 'gear',
+          get icon() {
+            if (playerEquipment?.currentTool === 'bomb') return 'bomb';
+            return 'shovel';
+          },
           get disabled() {
             return off;
           },

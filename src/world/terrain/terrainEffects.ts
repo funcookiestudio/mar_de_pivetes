@@ -23,6 +23,7 @@ export class TerrainEffects {
   private matRock = new T.MeshLambertMaterial({ color: 0x656a72 });
   private matDirt = new T.MeshLambertMaterial({ color: 0x7b5031 });
   private matDark = new T.MeshLambertMaterial({ color: 0x2e2724 });
+  private matFoam = new T.MeshLambertMaterial({ color: 0xeaf6f8 });
   private tetraGeo = new T.TetrahedronGeometry(0.6);
 
   constructor() {
@@ -46,11 +47,12 @@ export class TerrainEffects {
     return this.matDirt;
   }
 
-  private spawn(x: number, y: number, z: number, count: number, speed: number, material: THREE.MeshLambertMaterial): void {
+  /** `size`: escala dos torrões (1 = pedaços de explosão; ~0,15 = terra de uma pá). */
+  private spawn(x: number, y: number, z: number, count: number, speed: number, material: THREE.MeshLambertMaterial, size = 1): void {
     for (let k = 0; k < count; k++) {
       const pMesh = new T.Mesh(this.tetraGeo, material);
-      pMesh.position.set(x, y + 0.5, z);
-      pMesh.scale.setScalar(0.6 + Math.random() * 1.3);
+      pMesh.position.set(x, y + 0.5 * size, z);
+      pMesh.scale.setScalar((0.6 + Math.random() * 1.3) * size);
       const vel = new T.Vector3(
         (Math.random() - 0.5) * speed,
         (0.5 + Math.random()) * speed * 0.8,
@@ -61,8 +63,18 @@ export class TerrainEffects {
     }
   }
 
-  public emitDirt(x: number, y: number, z: number, count: number, speed: number, baseHeight: number): void {
-    this.spawn(x, y, z, count, speed, this.dirtMaterial(baseHeight));
+  public emitDirt(x: number, y: number, z: number, count: number, speed: number, baseHeight: number, size = 1): void {
+    this.spawn(x, y, z, count, speed, this.dirtMaterial(baseHeight), size);
+  }
+
+  /** Estouro na água funda: coluna de espuma e onda de choque, sem terra. */
+  public waterBlast(x: number, z: number): void {
+    this.spawn(x, 0, z, 22, 9, this.matFoam, 0.45);
+    this.shockwaveMesh.position.set(x, 0.4, z);
+    this.shockwaveRadius = 2;
+    this.shockwaveTime = 0.45;
+    this.shockwaveMesh.visible = true;
+    this.cameraShake = 0.6;
   }
 
   public explosion(x: number, y: number, z: number, radius: number, baseHeight: number): void {
@@ -120,6 +132,7 @@ export class TerrainEffects {
     this.matRock.dispose();
     this.matDirt.dispose();
     this.matDark.dispose();
+    this.matFoam.dispose();
     this.shockwaveMesh.geometry.dispose();
     (this.shockwaveMesh.material as THREE.Material).dispose();
   }

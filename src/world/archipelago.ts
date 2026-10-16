@@ -8,7 +8,7 @@ import { GROUND_COLORS } from './islands/palette';
 import type { TerrainWorldState } from './terrain/worldState';
 import { TerrainEffects } from './terrain/terrainEffects';
 import type { TerrainToolMode } from './terrain/tools/toolTypes';
-import { centerToolAt, pointerToolAt } from './terrain/tools/pointerTools';
+import { BOMB, SHOVEL, shovelHeight } from './terrain/tools/toolRules';
 
 const T = THREE;
 
@@ -69,7 +69,7 @@ export class ArchipelagoTerrainManager {
   // Ferramentas ativas de deformação
   public toolMode: TerrainToolMode = 'none';
   public shovelRadius: number = 0.5; // 50 cm para escavar e aterrar
-  public bombRadius: number = 1.5;   // 1.5 m para explosões
+  public bombRadius: number = BOMB.RADIUS;
   public toolRadius: number = 0.5;
   public onModified?: (x: number, z: number, radius: number) => void;
   private lastStreamKey = '';
@@ -80,7 +80,6 @@ export class ArchipelagoTerrainManager {
   private baseCache = new Map<number, number>();
   private baseCacheSeedX = NaN;
   private baseCacheSeedZ = NaN;
-  private raycaster = new THREE.Raycaster();
 
   constructor() {
     this.terrainMaterial = new T.MeshLambertMaterial({
@@ -486,55 +485,48 @@ export class ArchipelagoTerrainManager {
   }
 
   /**
-   * Aplica a ação da ferramenta selecionada (dig: 50cm, fill: 50cm, boom: 1.5m)
+   * Um golpe de pá em (x, z): `dig` tira uma bacia de terra, `fill` põe. Respeita os limites do buraco e do monte em
+   * relação ao chão original. Devolve quanto (0..1 de uma pá cheia) de terra mexeu.
    */
-  public applyToolAt(x: number, y: number, z: number, mode = this.toolMode, radius?: number): boolean {
-    if (mode === 'none') return false;
-    if (mode === 'dig') {
-      const r = radius !== undefined ? radius : this.shovelRadius; // 50 cm
-      this.carve(x, z, r, 2.0, true);
-      this.effects.emitDirt(x, y, z, 7, 5, baseH(x, z));
-      Audio.play('dig');
-      return true;
-    } else if (mode === 'fill') {
-      const r = radius !== undefined ? radius : this.shovelRadius; // 50 cm
-      this.carve(x, z, r, -1.8, false);
-      Audio.play('fill');
-      return true;
-    } else if (mode === 'boom') {
-      const r = radius !== undefined ? radius : this.bombRadius; // 1.5 m
-      this.boom(x, y, z, r);
-      Audio.play('boom');
-      return true;
-    }
-    return false;
+  public shovelAt(x: number, y: number, z: number, mode: 'dig' | 'fill'): number {
+    const sign = mode === 'dig' ? -1 : 1;
+    let moved = 0;
+    let weight = 0;
+    this.modifyArea(x, z, SHOVEL.RADIUS, (i, j, r) => {
+      if (r >= 1) return;
+      const f = Math.pow(1 - r * r, 2);
+      const e = this.getEdit(i, j, true)!;
+      const b = baseH(i * CELL, j * CELL);
+      const cur = b + e[0];
+      const h = shovelHeight(cur, b, sign, f);
+      moved += Math.abs(h - cur);
+      weight += SHOVEL.DEPTH * f;
+      this.setVertexHeight(e, i, j, h);
+      // Cavar expõe terra; aterrar cobre com terra solta também
+      e[1] = Math.min(1, e[1] + f * (mode === 'dig' ? 0.8 : 0.5));
+    });
+    if (moved < 1e-3) return 0;
+    this.effects.emitDirt(x, y, z, mode === 'dig' ? 6 : 3, mode === 'dig' ? 3.2 : 1.6, baseH(x, z), 0.16);
+    Audio.play(mode);
+    return Math.min(1, moved / Math.max(weight, 1e-3));
   }
 
-  /**
-   * Retorna todas as malhas ativas de chunks de terreno
-   */
-  public getChunkMeshes(): THREE.Mesh[] {
-    return Array.from(this.chunks.values()).map(c => c.mesh);
+  /** Explosão da bomba: cratera com borda, terra queimada, partículas e onda de choque. */
+  public explodeAt(x: number, y: number, z: number, radius: number = BOMB.RADIUS): void {
+    this.boom(x, y, z, radius);
+    Audio.play('boom');
   }
 
-  /**
-   * Realiza raycast contra todas as malhas de terreno geradas
-   */
-  public raycastTerrain(ray: THREE.Raycaster): THREE.Intersection | null {
-    const meshes = this.getChunkMeshes();
-    if (meshes.length === 0) return null;
-    const hits = ray.intersectObjects(meshes, false);
-    return hits.length > 0 ? hits[0] : null;
+  /** Estouro sem cratera (sobre ou junto de uma construção). */
+  public blastOnly(x: number, y: number, z: number, radius: number = BOMB.RADIUS): void {
+    this.effects.explosion(x, y, z, radius, baseH(x, z));
+    Audio.play('boom');
   }
 
-  /** Aplica a ferramenta no ponto clicado/tocado da tela. */
-  public actPointer(screenX: number, screenY: number, camera: THREE.Camera, rect: DOMRect): boolean {
-    return pointerToolAt(this, this.raycaster, screenX, screenY, camera, rect);
-  }
-
-  /** Aplica a ferramenta à frente da mira (primeira pessoa). */
-  public actCenter(camera: THREE.Camera, maxDistance: number = 45): boolean {
-    return centerToolAt(this, this.raycaster, camera, maxDistance);
+  /** Bomba que caiu em água funda: só o estouro, sem cratera no leito. */
+  public splashBoom(x: number, z: number): void {
+    this.effects.waterBlast(x, z);
+    Audio.play('boom');
   }
 
   public emitDirt(x: number, y: number, z: number, count: number, speed: number): void {

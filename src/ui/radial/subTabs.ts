@@ -21,7 +21,7 @@ export function getToolsSubTabs() {
       label: 'Pá: Cavar',
       subLabel: 'Escavar',
       fullLabel: 'Pá de Ferro: Modo Cavar (reduz relevo)',
-      icon: 'gear',
+      icon: 'shovel',
       isEquipped: isShovelDig,
       action: () => {
         playerEquipment.equipTool('shovel', 'dig');
@@ -34,7 +34,7 @@ export function getToolsSubTabs() {
       label: 'Pá: Aterrar',
       subLabel: 'Aterro',
       fullLabel: 'Pá de Ferro: Modo Aterrar (eleva relevo)',
-      icon: 'gear',
+      icon: 'shovel',
       isEquipped: isShovelFill,
       action: () => {
         playerEquipment.equipTool('shovel', 'fill');
@@ -47,7 +47,7 @@ export function getToolsSubTabs() {
       label: 'Bomba',
       subLabel: 'Arremesso',
       fullLabel: 'Bomba Naval: Arremessar e Explodir crateras',
-      icon: 'gear',
+      icon: 'bomb',
       isEquipped: isBomb,
       action: () => {
         playerEquipment.equipTool('bomb');

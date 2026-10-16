@@ -1,0 +1,113 @@
+/**
+ * Regras das ferramentas de terreno (pá e bomba), sem cena: alcance, quanto cada golpe tira ou põe, limites do buraco
+ * e do monte, a mira no relevo e o arco da bomba. Testáveis à parte.
+ */
+
+/** Pá: cada golpe mexe numa bacia deste raio (m) e desta profundidade no centro (m). */
+export const SHOVEL = {
+  RADIUS: 1.6,
+  DEPTH: 0.45,
+  /** Distância máxima (m) dos olhos até o ponto do chão. */
+  REACH: 3.2,
+  /** Duração do golpe (s): segurando o botão, um golpe atrás do outro. */
+  SWING: 0.42,
+  /** Mais fundo que isto (m) abaixo do chão original não se cava; mais alto que isto não se aterra. */
+  MAX_DIG: 3,
+  MAX_FILL: 2.5,
+  /** Pás de terra que dá para carregar (cavar enche, aterrar gasta). */
+  DIRT_CAP: 12,
+} as const;
+
+/** Bomba: arremesso, gravidade e raio da cratera (m). */
+export const BOMB = {
+  SPEED: 15,
+  LIFT: 4,
+  GRAVITY: 22,
+  RADIUS: 2.2,
+  /** Tempo entre arremessos (s). */
+  COOLDOWN: 0.6,
+  /** Caiu na água com mais fundo que isto (m): só espirra, sem cratera no leito. */
+  WATER_DEPTH: 1.2,
+} as const;
+
+/** Ponto do relevo atingido pela mira. */
+export interface AimHit {
+  x: number;
+  y: number;
+  z: number;
+  /** Distância (m) da origem até o ponto. */
+  dist: number;
+}
+
+/**
+ * Anda pelo raio (origem `o`, direção unitária `d`) até furar o relevo `heightAt`, em passos curtos, e refina o ponto
+ * por bisseção. Devolve null se não tocar o chão até `maxDist`.
+ */
+export function marchAim(
+  ox: number, oy: number, oz: number,
+  dx: number, dy: number, dz: number,
+  maxDist: number,
+  heightAt: (x: number, z: number) => number,
+  step = 0.2
+): AimHit | null {
+  if (oy < heightAt(ox, oz)) return null;
+  let prev = 0;
+  for (let t = step; t <= maxDist + 1e-6; t += step) {
+    const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
+    if (y <= heightAt(x, z)) {
+      let a = prev, b = t;
+      for (let k = 0; k < 6; k++) {
+        const m = (a + b) / 2;
+        if (oy + dy * m <= heightAt(ox + dx * m, oz + dz * m)) b = m;
+        else a = m;
+      }
+      return { x: ox + dx * b, y: oy + dy * b, z: oz + dz * b, dist: b };
+    }
+    prev = t;
+  }
+  return null;
+}
+
+/** Velocidade de arremesso da bomba para quem olha na direção unitária `d`. */
+export function bombVelocity(dx: number, dy: number, dz: number): { x: number; y: number; z: number } {
+  return { x: dx * BOMB.SPEED, y: dy * BOMB.SPEED + BOMB.LIFT, z: dz * BOMB.SPEED };
+}
+
+/**
+ * Arco da bomba: preenche `out` (x, y, z por ponto) a cada `dt` s até tocar o relevo ou a água (o que estiver mais
+ * alto) e devolve o ponto de impacto e quantos pontos escreveu.
+ */
+export function bombArc(
+  px: number, py: number, pz: number,
+  vx: number, vy: number, vz: number,
+  heightAt: (x: number, z: number) => number,
+  out: Float32Array,
+  dt = 0.05
+): { x: number; y: number; z: number; n: number; water: boolean } {
+  const maxN = Math.floor(out.length / 3);
+  let n = 0;
+  for (let i = 0; i < maxN; i++) {
+    out[n * 3] = px;
+    out[n * 3 + 1] = py;
+    out[n * 3 + 2] = pz;
+    n++;
+    const g = heightAt(px, pz);
+    if (i > 0 && py <= Math.max(g, 0)) return { x: px, y: Math.max(g, 0), z: pz, n, water: g < 0 };
+    vy -= BOMB.GRAVITY * dt;
+    px += vx * dt;
+    py += vy * dt;
+    pz += vz * dt;
+  }
+  const g = heightAt(px, pz);
+  return { x: px, y: Math.max(g, 0), z: pz, n, water: g < 0 };
+}
+
+/**
+ * Nova altura de um vértice depois de um golpe de pá: `sign` −1 cava, +1 aterra, `f` é o peso (0..1) do vértice na
+ * bacia. Respeita os limites em relação ao chão original `base`.
+ */
+export function shovelHeight(cur: number, base: number, sign: number, f: number): number {
+  const target = cur + sign * SHOVEL.DEPTH * f;
+  if (sign < 0) return Math.min(cur, Math.max(target, base - SHOVEL.MAX_DIG));
+  return Math.max(cur, Math.min(target, base + SHOVEL.MAX_FILL));
+}

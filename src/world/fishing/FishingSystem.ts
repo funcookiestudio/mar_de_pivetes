@@ -574,6 +574,7 @@ export class FishingSystem {
     this.bob.visible = true;
 
     document.body.classList.add('fishing-equipped');
+    window.dispatchEvent(new Event('rod-equipped'));
     const gb = document.getElementById('gb');
     if (gb) gb.classList.remove('on');
   }
