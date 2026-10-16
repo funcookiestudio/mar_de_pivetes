@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cameraState, playerState } from '../../core/state';
 import { archipelagoTerrain } from '../../world/archipelago';
+import { SeabedLife } from '../../world/sea/seabedLife';
 import { waveHeightAt } from '../../world/ocean';
 import type { SceneRuntime, SceneSystem } from './types';
 
@@ -59,6 +60,8 @@ interface Fx {
   life: Float32Array;
   next: number;
   puff: number;
+  /** Corais, algas, pedras e cardumes ao redor do mergulhador. */
+  sea: SeabedLife;
 }
 
 let fx: Fx | null = null;
@@ -108,8 +111,9 @@ function makeFx(rt: SceneRuntime): Fx {
   bubbles.name = 'underwater_bubbles';
   bubbles.frustumCulled = false;
   bubbles.visible = false;
-  rt.scene.add(backdrop, bubbles);
-  return { backdrop, bubbles, pos, vel: new Float32Array(BUBBLES * 3), life: new Float32Array(BUBBLES), next: 0, puff: 1.5 };
+  const sea = new SeabedLife((x, z) => archipelagoTerrain.getHeight(x, z), (x, z) => waveHeightAt(x, z));
+  rt.scene.add(backdrop, bubbles, sea.group);
+  return { backdrop, bubbles, pos, vel: new Float32Array(BUBBLES * 3), life: new Float32Array(BUBBLES), next: 0, puff: 1.5, sea };
 }
 
 /** Solta uma bolha perto da boca do mergulhador. */
@@ -173,6 +177,7 @@ export const underwaterSystem: SceneSystem = {
       fx = makeFx(rt);
     }
     if (on !== under) setUnder(rt, fx, on);
+    fx.sea.update(on, cam.x, cam.y, cam.z, frame.dt);
     if (!on) return;
 
     const depth = hw - cam.y;
