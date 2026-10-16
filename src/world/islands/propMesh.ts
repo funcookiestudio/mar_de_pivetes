@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boxCollider, cylCollider, moveCollider, type Collider } from './colliders';
 
 const T = THREE;
 
@@ -9,6 +10,8 @@ const T = THREE;
 export class PropBuilder {
   private pos: number[] = [];
   private col: number[] = [];
+  /** Colisores do que foi montado, nas mesmas coordenadas locais (ver `colliders.ts`). */
+  readonly colliders: Collider[] = [];
   private readonly m = new T.Matrix4();
   private readonly q = new T.Quaternion();
   private readonly e = new T.Euler();
@@ -44,6 +47,30 @@ export class PropBuilder {
     return this.add(new T.CylinderGeometry(rTop, rBot, h, seg), x, y, z, color, 0, ry, 0);
   }
 
+  /** Caixa que também bloqueia o jogador e serve de chão no topo. */
+  solidBox(w: number, h: number, d: number, x: number, y: number, z: number, color: number, ry = 0): this {
+    this.colliders.push(boxCollider(x, z, w, d, ry, y - h / 2, y + h / 2));
+    return this.box(w, h, d, x, y, z, color, ry);
+  }
+
+  /** Cilindro vertical que também bloqueia o jogador. */
+  solidCyl(rTop: number, rBot: number, h: number, seg: number, x: number, y: number, z: number, color: number, ry = 0): this {
+    this.colliders.push(cylCollider(x, z, Math.max(rTop, rBot), y - h / 2, y + h / 2));
+    return this.cyl(rTop, rBot, h, seg, x, y, z, color, ry);
+  }
+
+  /** Só o colisor (caixa), sem malha: para peças cuja forma visível é outra. */
+  collideBox(w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, slope = 0): this {
+    this.colliders.push(boxCollider(x, z, w, d, ry, y - h / 2, y + h / 2, slope));
+    return this;
+  }
+
+  /** Só o colisor (cilindro), sem malha. */
+  collideCyl(r: number, y0: number, y1: number, x: number, z: number): this {
+    this.colliders.push(cylCollider(x, z, r, y0, y1));
+    return this;
+  }
+
   /** Telhado de duas águas: triângulo (largura w, altura rh) extrudado na profundidade d, base em y. */
   roof(w: number, d: number, rh: number, x: number, y: number, z: number, color: number, ry = 0): this {
     const s = new T.Shape();
@@ -65,6 +92,7 @@ export class PropBuilder {
     const a = g.attributes.position.array as ArrayLike<number>;
     for (let i = 0; i < a.length; i++) this.pos.push(a[i]);
     for (let i = 0; i < other.col.length; i++) this.col.push(other.col[i]);
+    for (const k of other.colliders) this.colliders.push(moveCollider(k, x, y, z, ry));
     g.dispose();
     return this;
   }

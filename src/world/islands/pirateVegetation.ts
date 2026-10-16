@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hyp } from './islandMath';
-import { isFree, type Occupied } from './pirateOutpost';
+import { cylCollider, type Collider } from './colliders';
+import { groundY, isFree, type Occupied } from './pirateOutpost';
 import { pirateHeight as H } from './pirateIsland';
 import { propMaterial, PropBuilder } from './propMesh';
 import { seeded } from './seeded';
@@ -88,13 +89,16 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
     const h = H(x, z);
     if (h < sandLine(x, z) + 0.15 || !isFree(occ, x, z, 1.2) || slope(x, z) > 0.9 || rnd() > Math.min(1, 0.3 + h / 7)) continue;
     const s = R(1.5, 2.8) * (h > 6 ? 1.2 : 1);
-    bushes.push({ p: [x, h + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
-    bushes.push({ p: [x + R(-1, 1), h + s * 0.95, z + R(-1, 1)], s: [s * 0.65, s * 0.6, s * 0.65], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
+    const gy = groundY(x, z);
+    bushes.push({ p: [x, gy + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
+    bushes.push({ p: [x + R(-1, 1), gy + s * 0.95, z + R(-1, 1)], s: [s * 0.65, s * 0.6, s * 0.65], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
   }
   const bushMesh = instanced(new T.IcosahedronGeometry(1, 0), plain, bushes, false, 'pirate_bushes');
   bushMesh.userData.step = 2;
   group.add(bushMesh);
 
+  // Troncos das palmeiras e pedras bloqueiam o jogador (colisores na mesma ordem das instâncias, ver `IslandProps`)
+  const palmCol: Collider[] = [];
   const palms: Inst[] = [];
   for (let t = 0; palms.length < VEG_BUDGET.palms && t < 80000; t++) {
     const x = R(-64, 62);
@@ -102,10 +106,15 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
     const h = H(x, z);
     if (h < 0.4 || h > 8 || !isFree(occ, x, z, 0.8) || slope(x, z) > 0.8 || rnd() > (h < sandLine(x, z) + 2.5 ? 0.9 : 0.18)) continue;
     const s = R(0.8, 1.4);
-    palms.push({ p: [x, h - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });
+    const gy = groundY(x, z);
+    palms.push({ p: [x, gy - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });
+    palmCol.push(cylCollider(x, z, 0.28 * s, gy - 0.5, gy + 4.6 * s));
   }
-  group.add(instanced(palmGeometry(), propMaterial(), palms, true, 'pirate_palms'));
+  const palmMesh = instanced(palmGeometry(), propMaterial(), palms, true, 'pirate_palms');
+  palmMesh.userData.colliders = palmCol;
+  group.add(palmMesh);
 
+  const rockCol: Collider[] = [];
   const rocks: Inst[] = [];
   for (let t = 0; rocks.length < VEG_BUDGET.cliffRocks && t < 20000; t++) {
     const x = R(-62, 60);
@@ -113,7 +122,9 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
     const h = H(x, z);
     if (h > 2 && slope(x, z) > 0.6 && isFree(occ, x, z, 0)) {
       const s = R(1.5, 3.5);
-      rocks.push({ p: [x, h, z], s: [s, s * 0.8, s], ry: rnd() * 6, c: jit(0x8d8e86, 0.2) });
+      const gy = groundY(x, z);
+      rocks.push({ p: [x, gy, z], s: [s, s * 0.8, s], ry: rnd() * 6, c: jit(0x8d8e86, 0.2) });
+      rockCol.push(cylCollider(x, z, 0.75 * s, gy - s, gy + 0.65 * s));
     }
   }
   for (let t = 0; rocks.length < VEG_BUDGET.cliffRocks + VEG_BUDGET.shoreRocks && t < 30000; t++) {
@@ -124,8 +135,11 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
     if (h > -1.5 && h < 0.4 && !(z > 21 && x > -17 && x < 20) && (x < 5 || rnd() < 0.3)) {
       const s = R(0.7, 1.9);
       rocks.push({ p: [x, 0.05, z], s: [s, s * 0.6, s], ry: rnd() * 6, c: jit(0x8d8e86, 0.2) });
+      rockCol.push(cylCollider(x, z, 0.75 * s, -3, 0.05 + 0.5 * s));
     }
   }
-  group.add(instanced(new T.DodecahedronGeometry(1, 0), plain, rocks, false, 'pirate_rocks'));
+  const rockMesh = instanced(new T.DodecahedronGeometry(1, 0), plain, rocks, false, 'pirate_rocks');
+  rockMesh.userData.colliders = rockCol;
+  group.add(rockMesh);
   return group;
 }

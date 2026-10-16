@@ -13,9 +13,32 @@ import { playerEquipment } from '../ship/playerEquipment';
 import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
 import { CANNON_CTRL, ELEV_MAX } from '../combat/cannon/cannonState';
 import { adjustAim } from '../combat/cannon/cannonAim';
+import { BODY_HEIGHT, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
 
 const T = THREE;
 const _v = new T.Vector3();
+const _push = { x: 0, z: 0 };
+
+/** Chão sob os pés em (x, z): terreno ou o topo de uma construção alcançável de quem está com os pés em `feet`. */
+function groundAt(x: number, z: number, feet: number): number {
+  return Math.max(ILHAS.tH(x, z), WORLD_COLLIDERS.topAt(x, z, feet + STEP_HEIGHT));
+}
+
+/**
+ * Nadando: topo de uma beirada (píer, degrau, pedra) logo à frente em que dá para subir saindo d'água, ou null.
+ * Só vale se a beirada estiver até ~1,7 m acima da água (alcance dos braços) e houver espaço livre em cima.
+ */
+function ledgeAhead(x: number, z: number, sn: number, cs: number, hw: number): { x: number; z: number; y: number } | null {
+  for (const d of [0.55, 0.85]) {
+    const px = x - sn * d;
+    const pz = z - cs * d;
+    const top = WORLD_COLLIDERS.topAt(px, pz, hw + 1.7);
+    if (top < hw - 0.3) continue;
+    if (WORLD_COLLIDERS.resolve(px, pz, top + STEP_HEIGHT, top + BODY_HEIGHT, PLAYER_RADIUS, _push)) continue;
+    return { x: px, z: pz, y: top };
+  }
+  return null;
+}
 
 // Subscribe to control changes for real-time FPV FOV update
 subscribeControlSettings((settings) => {
@@ -491,6 +514,28 @@ export function goOverboard(wdx: number, wdz: number, camera: THREE.PerspectiveC
   camera.rotation.order = 'YXZ';
 }
 
+/** Do píer (ou da margem) para o convés principal, pelo costado do lado `side`, na altura `lz` do casco. */
+function boardShip(side: number, lz: number, camera: THREE.PerspectiveCamera): void {
+  const W = shipModel.walk;
+  const z = clamp(lz, -1.2, 4.1);
+  let x = side * (W.edge(z, 0.35) - 0.4);
+  // Recua para dentro até achar um lugar livre no convés (cabrestante, mastro...)
+  for (let i = 0; i < 8 && !W.ok(x, z, x, z, 0.35); i++) x -= side * 0.2;
+  playerState.m = 'ship';
+  playerState.wet = false;
+  playerState.onLand = false;
+  playerState.air = false;
+  playerState.vy = 0;
+  fpvView.x = x;
+  fpvView.z = z;
+  fpvView.y = W.g(x, z, 0.35);
+  fpvView.yaw -= shipState.hd;
+  interactionState.grab = null;
+  shipModel.ship.add(camera);
+  camera.rotation.order = 'YXZ';
+  toWorld();
+}
+
 export function startClimb(ladObj: any, fromWater: boolean): void {
   if (ladObj && ladObj.unroll < 0.2 && anchorState.d < 0.1) return;
   const sh = shipModel.ship;
@@ -590,8 +635,9 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     r /= l;
   }
 
-  const terH = ILHAS.tH(playerState.wx, playerState.wz);
+  const terH = groundAt(playerState.wx, playerState.wz, playerState.y);
   const onLand = terH >= ILHAS.SEA - 0.4;
+  playerState.onLand = onLand && playerState.wet;
 
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
   const sp = isSprinting ? (onLand ? 3.8 : 2.8) : onLand ? 2.2 : 1.6;
@@ -620,8 +666,28 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   playerState.wz += (playerState.vz + mvz) * dt;
 
   const hw = waveHeightAt(playerState.wx, playerState.wz);
-  const curTerH = ILHAS.tH(playerState.wx, playerState.wz);
+
+  // Paredes, estacas, troncos...: o corpo (dos pés + degrau até a cabeça) não atravessa. Nadando, só a cabeça fica
+  // fora d'água, então dá para passar por baixo do píer.
+  const headTop = onLand || !playerState.wet ? playerState.y + BODY_HEIGHT : hw + 0.3;
+  if (WORLD_COLLIDERS.resolve(playerState.wx, playerState.wz, playerState.y + STEP_HEIGHT, headTop, PLAYER_RADIUS, _push)) {
+    playerState.wx = _push.x;
+    playerState.wz = _push.z;
+    // Perde a velocidade contra o obstáculo (sem quicar)
+    playerState.vx *= 0.5;
+    playerState.vz *= 0.5;
+  }
+
+  const curTerH = groundAt(playerState.wx, playerState.wz, playerState.y);
   const targetY = onLand ? curTerH : Math.max(curTerH, hw - 1.0);
+
+  // Saiu da beirada (píer, degrau alto, varanda): cai em vez de escorregar para baixo
+  if (playerState.wet && onLand && curTerH < playerState.y - 0.5) {
+    playerState.wet = false;
+    playerState.vy = 0;
+    playerState.vx = mvx * 0.8;
+    playerState.vz = mvz * 0.8;
+  }
 
   if (playerState.wet) {
     playerState.y += (targetY - playerState.y) * Math.min(1, dt * 10);
@@ -645,7 +711,16 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     }
   }
 
-  if (curTerH >= ILHAS.SEA - 0.4 && playerState.wet && (keys.Space || interactionState.tJump)) {
+  const jump = !!(keys.Space || interactionState.tJump);
+  // Nadando junto ao píer (ou a uma pedra, um degrau): pular sobe na beirada
+  const ledge = playerState.wet && !onLand ? ledgeAhead(playerState.wx, playerState.wz, sn, cs, hw) : null;
+  if (ledge && jump) {
+    playerState.wx = ledge.x;
+    playerState.wz = ledge.z;
+    playerState.y = ledge.y;
+    playerState.vx = playerState.vz = playerState.vy = 0;
+    playerState.wet = true;
+  } else if (curTerH >= ILHAS.SEA - 0.4 && playerState.wet && jump) {
     playerState.vy = 4.2;
     playerState.wet = false;
   }
@@ -655,6 +730,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   _v.set(playerState.wx - curRefX, playerState.y + 1.6, playerState.wz - curRefZ);
   sh.worldToLocal(_v);
   const lz = _v.z, ly = _v.y;
+  let boardSide = 0, boardLz = 0, boardNow = false;
   if (lz > -6.4 && lz < 6.1) {
     const yc = clamp(ly, -1.3, WK.rY(lz)), hullEdge = WK.edge(lz, yc);
     let hwd = hullEdge + 0.3;
@@ -671,12 +747,30 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
       }
     }
 
+    if (Math.abs(_v.x) < hwd + 1.6) {
+      // Junto ao costado (a amurada fica ~1,4 m do dedo do píer: o casco é mais largo sob a água), de pé no píer ou
+      // pulando dele, com o convés ao alcance: dá para embarcar
+      const feet = ly - 1.6;
+      if ((onLand || !playerState.wet) && lz > -1.3 && lz < 4.2 && feet > WK.g(0, lz, 0.35) - 1.1) {
+        boardSide = _v.x < 0 ? -1 : 1;
+        boardLz = lz;
+        // Pulou do píer por cima da amurada, indo para o navio: embarca sem precisar do botão (quem acabou de pular
+        // do navio está se afastando dele e não volta)
+        const toward = (shipState.px - playerState.wx) * (playerState.vx + mvx) + (shipState.pz - playerState.wz) * (playerState.vz + mvz);
+        if (toward > 0 && feet > WK.rY(lz) - 0.2 && Math.abs(_v.x) < hwd + 0.05) boardNow = true;
+      }
+    }
     if (Math.abs(_v.x) < hwd) {
       _v.x = (_v.x < 0 ? -1 : 1) * hwd;
       sh.localToWorld(_v);
       playerState.wx = curRefX + _v.x;
       playerState.wz = curRefZ + _v.z;
     }
+  }
+  const ePressed = eEdge();
+  if (boardSide && (boardNow || ePressed)) {
+    boardShip(boardSide, boardLz, camera);
+    return;
   }
 
   const ey = Math.max(playerState.y + 1.65, hw + 0.15);
@@ -694,7 +788,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
       if (dx > -0.3 && dx < 0.8 && dz < 0.5) nearLad = lad;
     }
   }
-  if (eEdge() && nearLad) {
+  if (ePressed && nearLad) {
     startClimb(nearLad, true);
     return;
   }
@@ -745,8 +839,8 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     camera.rotation.set(fpvView.pit, fpvView.yaw, 0, 'YXZ');
   }
 
-  const msg = nearLad ? 'Escada [E]' : curTerH >= ILHAS.SEA ? 'Na ilha' : 'Na água';
-  hudMode(msg, nearLad ? 'Escada' : null);
+  const msg = nearLad ? 'Escada [E]' : boardSide ? 'Embarcar [E]' : ledge ? 'Subir [Pular]' : curTerH >= ILHAS.SEA ? 'Na ilha' : 'Na água';
+  hudMode(msg, nearLad ? 'Escada' : boardSide ? 'Embarcar' : null);
 }
 
 export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE.Scene): void {
