@@ -19,20 +19,19 @@ float computeWaterDepth(vec3 worldPos) {
  * Modula a cor da água com tonalidades tropicais turquesa/esmeralda em regiões costeiras rasas.
  */
 vec3 applyShallowWaterColor(vec3 baseColor, float waterDepth, float lit, float su) {
-  // Transição de profundidade costeira (0m a 6.5m)
-  float shallowFactor = 1.0 - smoothstep(0.1, 6.5, waterDepth);
-  if (shallowFactor <= 0.001) {
+  // Faixas das praias tropicais: cristalina na beira, turquesa viva de 1 a 5 m, azul-celeste até ~12 m e então o
+  // azul do mar aberto (baseColor)
+  float w = 1.0 - smoothstep(8.0, 13.0, waterDepth);
+  if (w <= 0.001) {
     return baseColor;
   }
-
-  // Tonalidades paradisíacas de recife/areia rasa: turquesa vibrante e esmeralda translúcida
-  vec3 reefTurquoise = vec3(0.08, 0.72, 0.65) * (0.65 + 0.45 * lit * su);
-  vec3 shallowsEmerald = vec3(0.12, 0.60, 0.55) * (0.60 + 0.40 * lit);
-
-  vec3 shallowTint = mix(shallowsEmerald, reefTurquoise, shallowFactor * 0.85);
-
-  // Mistura suave conforme a proximidade com o fundo do mar
-  return mix(baseColor, shallowTint, shallowFactor * 0.78);
+  vec3 clearAqua = vec3(0.62, 0.97, 0.92);
+  vec3 turquoise = vec3(0.10, 0.84, 0.82);
+  vec3 azure = vec3(0.07, 0.58, 0.86);
+  vec3 tint = mix(clearAqua, turquoise, smoothstep(0.3, 2.5, waterDepth));
+  tint = mix(tint, azure, smoothstep(3.5, 8.0, waterDepth));
+  tint *= 0.55 + 0.5 * lit * su;
+  return mix(baseColor, tint, w * 0.9);
 }
 
 /**

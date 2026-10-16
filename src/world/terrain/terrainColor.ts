@@ -7,8 +7,9 @@ const T = THREE;
 
 // Paleta de cores do relevo low-poly
 const C = {
-  sand: new T.Color('#e2cf8e'),
-  deep: new T.Color('#5f8683'),
+  // Areia clara de praia tropical; o fundo raso continua claro (é ele que faz a água parecer turquesa)
+  sand: new T.Color('#f0e4c2'),
+  deep: new T.Color('#c4c0a2'),
   grass: new T.Color('#4f9a40'),
   grass2: new T.Color('#86b64e'),
   rock: new T.Color('#8b9099'),
@@ -31,7 +32,7 @@ export function shadeColor(h: number, slope: number, dirt: number, burn: number,
   const rockWeight = sstep(11.0, 15.0, baseAltitude);
 
   if (h < 1.5) {
-    tmpColor.copy(C.sand).lerp(C.deep, clamp(-h / 10, 0, 1));
+    tmpColor.copy(C.sand).lerp(C.deep, clamp(-h / 14, 0, 1));
   } else if (h < 13.0) {
     tmpColor.copy(C.grass).lerp(C.grass2, (h - 1.5) / 11.5);
   } else {

@@ -8,8 +8,9 @@ const PALETTES = {
   uTop: makeColorList(['#050b1c', '#1a2150', '#2b3f7a', '#2d6fba', '#2f78c8', '#2a72c4']),
   uHor: makeColorList(['#0b1530', '#7a5070', '#ff9a60', '#f2d2a8', '#bfe0f0', '#bfe0f0']),
   uSunC: makeColorList(['#220e08', '#ff5a20', '#ff7a35', '#ffb070', '#fff1d0', '#fff6e0']),
-  uDeep: makeColorList(['#02080f', '#05182a', '#07263a', '#0a3f5e', '#0a4d6e', '#0a4d6e']),
-  uShal: makeColorList(['#05182a', '#0f4455', '#1b7f8f', '#2398a8', '#2bb8b4', '#2bb8b4'])
+  // De dia, o mar aberto em azul-marinho e as cristas em azul-celeste (antes, verde-azulado)
+  uDeep: makeColorList(['#02080f', '#05182a', '#072a44', '#0a3f6e', '#0b4a82', '#0b4a82']),
+  uShal: makeColorList(['#05182a', '#0f4455', '#1b7f9a', '#1f95b8', '#24a9c8', '#24a9c8'])
 };
 
 const LIT_LEVELS = [0.15, 0.3, 0.55, 0.8, 1.0, 1.0];
