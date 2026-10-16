@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { getWaterOpacity, setWaterOpacity, WATER_K, WATER_OPACITY_DEFAULT, WATER_T, waterParams } from '../src/ocean/waterClarity';
 
 describe('ocean/waterClarity: opacidade da água', () => {
-  it('o padrão (30%) dá o visual de antes da barra', () => {
-    expect(WATER_OPACITY_DEFAULT).toBe(30);
+  it('o padrão é 55% e a escala da barra não mudou (30% é o visual original da água transparente)', () => {
+    expect(WATER_OPACITY_DEFAULT).toBe(55);
+    expect(getWaterOpacity()).toBe(55);
+    expect(WATER_K.value).toBeCloseTo(waterParams(55).k);
+    expect(WATER_T.value).toBeCloseTo(waterParams(55).t);
     const p = waterParams(30);
     expect(p.k).toBeCloseTo(0.24, 6);
     expect(p.t).toBeCloseTo(0.9, 6);
