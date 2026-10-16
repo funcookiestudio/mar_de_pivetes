@@ -1,4 +1,5 @@
 import { ss as sstep } from './islandMath';
+import { caveiraGround, caveiraHeight, caveiraShoreRadius } from './caveiraIsland';
 import { BERTH, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
 import { GROUND } from './palette';
 
@@ -11,6 +12,8 @@ export interface Landmark {
   /** Origem da ilha no mundo (o local (0, 0)). */
   x: number;
   z: number;
+  /** Giro da ilha em y (mesmo sentido do three.js): o +z local aponta para (sin ry, cos ry) no mundo. */
+  ry: number;
   height: (lx: number, lz: number) => number;
   /** Material do chão (ver `palette.ts`); 0 = cor padrão do jogo. */
   ground: (lx: number, lz: number, h: number, slope: number) => number;
@@ -35,6 +38,7 @@ export const PIRATE_OUTPOST: Landmark = {
   id: 'pirate',
   x: -BERTH.x,
   z: -BERTH.z,
+  ry: 0,
   height: pirateHeight,
   ground: pirateGround,
   shore: pirateShoreRadius,
@@ -43,7 +47,44 @@ export const PIRATE_OUTPOST: Landmark = {
   reach: 54 * 3.4,
 };
 
-export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST];
+/**
+ * Ilha da Caveira: a ~700 m da partida, um pouco à direita da proa (o navio nasce olhando para +z). Girada para a
+ * caveira e a praia ficarem de frente para quem vem do posto pirata.
+ */
+const CAVEIRA_BEARING = 0.44;
+export const CAVEIRA: Landmark = {
+  id: 'caveira',
+  x: Math.round(700 * Math.sin(CAVEIRA_BEARING)),
+  z: Math.round(700 * Math.cos(CAVEIRA_BEARING)),
+  ry: CAVEIRA_BEARING - Math.PI,
+  height: caveiraHeight,
+  ground: caveiraGround,
+  shore: caveiraShoreRadius,
+  blend: [1.8, 2.4],
+  // A elipse da ilha é estreita num eixo: limpa um anel mais largo para nenhuma ilha procedural encostar no atol
+  clear: 4.2,
+  reach: 160,
+};
+
+export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA];
+
+/** Coordenadas locais da ilha `L` para o ponto do mundo (x, z). */
+export function toLocal(L: Landmark, x: number, z: number): [number, number] {
+  const dx = x - L.x;
+  const dz = z - L.z;
+  if (!L.ry) return [dx, dz];
+  const c = Math.cos(L.ry);
+  const s = Math.sin(L.ry);
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
+/** Ponto do mundo para as coordenadas locais (lx, lz) da ilha `L`. */
+export function toWorld(L: Landmark, lx: number, lz: number): [number, number] {
+  if (!L.ry) return [L.x + lx, L.z + lz];
+  const c = Math.cos(L.ry);
+  const s = Math.sin(L.ry);
+  return [L.x + lx * c + lz * s, L.z - lx * s + lz * c];
+}
 
 /** Onde o navio começa: na vaga do píer da ilha pirata, proa para o mar. */
 export const SPAWN = {
@@ -55,9 +96,10 @@ export const SPAWN = {
 /** Material do chão no ponto do mundo (só dentro da ilha propriamente dita, onde ela não se mistura ao mar). */
 export function landmarkGround(x: number, z: number, h: number, slope: number): number {
   for (const L of LANDMARKS) {
-    const lx = x - L.x;
-    const lz = z - L.z;
-    if (lx * lx + lz * lz > L.reach * L.reach) continue;
+    const dx = x - L.x;
+    const dz = z - L.z;
+    if (dx * dx + dz * dz > L.reach * L.reach) continue;
+    const [lx, lz] = toLocal(L, x, z);
     if (L.shore(lx, lz) >= L.blend[0]) continue;
     return L.ground(lx, lz, h, slope);
   }
@@ -67,9 +109,10 @@ export function landmarkGround(x: number, z: number, h: number, slope: number): 
 /** Aplica os marcos sobre a altura procedural `h` no ponto do mundo (x, z). */
 export function applyLandmarks(x: number, z: number, h: number): number {
   for (const L of LANDMARKS) {
-    const lx = x - L.x;
-    const lz = z - L.z;
-    if (lx * lx + lz * lz > L.reach * L.reach) continue;
+    const dx = x - L.x;
+    const dz = z - L.z;
+    if (dx * dx + dz * dz > L.reach * L.reach) continue;
+    const [lx, lz] = toLocal(L, x, z);
     const r = L.shore(lx, lz);
     if (r >= L.clear) continue;
     // Afunda suavemente a terra procedural ao redor, para a ilha ficar cercada de mar navegável.

@@ -34,14 +34,14 @@ export function applyDetail(group: THREE.Object3D, level: IslandDetail): void {
 const slope = (x: number, z: number) => hyp(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2;
 const sandLine = (x: number, z: number) => 1 + 1.8 * Math.min(1, Math.max(0, (x - 14) / 16)) * Math.min(1, Math.max(0, (z + 16) / 10));
 
-interface Inst {
+export interface Inst {
   p: [number, number, number];
   s: [number, number, number];
   ry: number;
   c: number;
 }
 
-function instanced(g: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], shadows: boolean, name: string): THREE.InstancedMesh {
+export function instanced(g: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], shadows: boolean, name: string): THREE.InstancedMesh {
   const im = new T.InstancedMesh(g, mat, list.length);
   const d = new T.Object3D();
   const c = new T.Color();
@@ -62,7 +62,7 @@ function instanced(g: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], s
 }
 
 /** Palmeira do modelo: tronco curvo em 5 gomos, 7 folhas e 3 cocos. */
-function palmGeometry(): THREE.BufferGeometry {
+export function palmGeometry(): THREE.BufferGeometry {
   const b = new PropBuilder();
   for (let i = 0; i < 5; i++) b.cyl(0.26 - 0.025 * i, 0.3 - 0.025 * i, 1, 5, i * i * 0.05, 0.5 + i * 0.95, 0, 0x8b6b3f);
   const m = new T.Matrix4();

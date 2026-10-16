@@ -39,6 +39,34 @@ export class PropBuilder {
     return this;
   }
 
+  /** Adiciona uma geometria que já traz cor por vértice (atributo `color`), deslocada para (x, y, z). */
+  addColored(g: THREE.BufferGeometry, x = 0, y = 0, z = 0): this {
+    const q = g.index ? g.toNonIndexed() : g;
+    const a = q.attributes.position.array as ArrayLike<number>;
+    const c = q.attributes.color.array as ArrayLike<number>;
+    for (let i = 0; i < a.length; i += 3) {
+      this.pos.push(a[i] + x, a[i + 1] + y, a[i + 2] + z);
+      this.col.push(c[i], c[i + 1], c[i + 2]);
+    }
+    if (q !== g) q.dispose();
+    g.dispose();
+    return this;
+  }
+
+  /** Cilindro (ou cone) ligando dois pontos: raio `r1` em a e `r2` em b. */
+  seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r1: number, r2: number, n: number, color: number): this {
+    const d = this.v.set(bx - ax, by - ay, bz - az);
+    const L = d.length();
+    this.q.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
+    this.m.compose(new T.Vector3((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), this.q, this.s.set(1, 1, 1));
+    return this.addMatrix(new T.CylinderGeometry(r2, r1, L, n), this.m, color);
+  }
+
+  /** Posições (x, y, z por vértice, três por triângulo) do que já foi montado. */
+  get positions(): readonly number[] {
+    return this.pos;
+  }
+
   box(w: number, h: number, d: number, x: number, y: number, z: number, color: number, ry = 0, rx = 0, rz = 0): this {
     return this.add(new T.BoxGeometry(w, h, d), x, y, z, color, rx, ry, rz);
   }
