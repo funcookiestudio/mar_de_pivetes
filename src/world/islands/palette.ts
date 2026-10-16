@@ -4,7 +4,22 @@ import * as THREE from 'three';
  * Materiais do chão das ilhas desenhadas (cores dos modelos). O código 0 deixa a cor padrão do jogo. O terreno perto
  * usa a cor exata; o terreno distante (shader) recebe o código por vértice e usa `PALETTE_GLSL`.
  */
-export const GROUND = { none: 0, grass: 1, sand: 2, village: 3, path: 4, rock: 5, grassDark: 6 } as const;
+export const GROUND = {
+  none: 0,
+  grass: 1,
+  sand: 2,
+  village: 3,
+  path: 4,
+  rock: 5,
+  grassDark: 6,
+  // Ilha da Caveira
+  wetSand: 7,
+  swamp: 8,
+  boneRock: 9,
+  cliff: 10,
+  jungle: 11,
+  jungleDark: 12,
+} as const;
 
 export const GROUND_COLORS: Record<number, number> = {
   [GROUND.grass]: 0x56ad3d,
@@ -13,6 +28,12 @@ export const GROUND_COLORS: Record<number, number> = {
   [GROUND.village]: 0xdcc48d,
   [GROUND.path]: 0x9b7b4c,
   [GROUND.rock]: 0x8f9088,
+  [GROUND.wetSand]: 0xc9b27a,
+  [GROUND.swamp]: 0x4f5a34,
+  [GROUND.boneRock]: 0x8a8574,
+  [GROUND.cliff]: 0x7d7868,
+  [GROUND.jungle]: 0x4d9a38,
+  [GROUND.jungleDark]: 0x2a6a28,
 };
 
 const hexToVec3 = (hex: number) => {

@@ -1,4 +1,5 @@
 import { baseH } from '../terrain/heightField';
+import { toWorld, type Landmark } from './landmarks';
 
 /** Lado da célula da malha do terreno perto do jogador (igual a `CELL` em archipelago.ts). */
 const CELL = 2;
@@ -61,4 +62,12 @@ export function footprintRange(meshH: (x: number, z: number) => number, x: numbe
     }
   }
   return [lo, hi];
+}
+
+/** Altura do chão desenhado nas coordenadas locais da ilha `L` (onde as construções e plantas se apoiam). */
+export function landmarkGroundY(L: Landmark): (lx: number, lz: number) => number {
+  return (lx, lz) => {
+    const [x, z] = toWorld(L, lx, lz);
+    return meshHeight(x, z);
+  };
 }
