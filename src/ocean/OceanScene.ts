@@ -353,6 +353,12 @@ export class OceanScene implements SceneRuntime {
 
     this.setupInputListeners();
 
+    // O jogo abre em primeira pessoa, no convés (sem prender o mouse: isso exige um gesto do jogador)
+    if (START.fpv) {
+      setFpv(true, this.camera, this.renderer.domElement, false);
+      this.onFpvChange?.(true);
+    }
+
     // 9. Iniciar Loop de Renderização
     this.startLoop();
   }
