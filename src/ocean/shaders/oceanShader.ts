@@ -176,6 +176,13 @@ void main() {
   float d = distance(cameraPosition, vW);
   c = mix(c, uHor, 1.0 - exp(-d * d * uFogDensity * uFogActive));
 
-  gl_FragColor = vec4(c, 1.0);
+  // Água transparente no raso: vê-se o fundo, a vida e os peixes através dela. Fecha com a profundidade (some a
+  // ~9 m, onde o relevo mais fundo nem é desenhado), com o reflexo de lado (Fresnel), a espuma e a distância.
+  float clarity = exp(-waterDepth * 0.3) * (1.0 - smoothstep(6.5, 9.0, waterDepth));
+  float alpha = 1.0 - clarity * 0.9;
+  alpha = max(alpha, fr * 0.9);
+  alpha = max(alpha, clamp(totalFoam, 0.0, 1.0));
+  alpha = max(alpha, smoothstep(60.0, 140.0, d));
+  gl_FragColor = vec4(c, alpha);
 }
 `;
