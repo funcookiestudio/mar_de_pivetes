@@ -33,7 +33,8 @@ export const cameraSystem: SceneSystem = {
     }
 
     // Atualiza uniforms do jogador nadando no mar
-    const isSwimmingInSea = (playerState.m === 'swim' || playerState.wet) && ILHAS.tH(playerState.wx, playerState.wz) < -0.2;
+    // De pé no píer (ou em outra construção sobre o mar) não conta como nadando
+    const isSwimmingInSea = (playerState.m === 'swim' || playerState.wet) && !playerState.onLand && ILHAS.tH(playerState.wx, playerState.wz) < -0.2;
     rt.uniforms.uPlayerPos.value.set(playerState.wx, playerState.y, playerState.wz);
     rt.uniforms.uPlayerSpeed.value = isSwimmingInSea ? (playerState.speed || 0) : 0;
     rt.uniforms.uPlayerYaw.value = fpvView.yaw;

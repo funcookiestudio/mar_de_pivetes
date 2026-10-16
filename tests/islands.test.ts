@@ -65,7 +65,7 @@ describe('world/islands: construções e vegetação do posto pirata', () => {
     const outpost = buildPirateOutpost();
     const inHull = (x: number, z: number) =>
       Math.abs(x - BERTH.x) < HULL.half + 0.1 && z - BERTH.z > HULL.aft - 0.1 && z - BERTH.z < HULL.fwd + 0.1;
-    for (const mesh of [outpost.mesh, buildPirateDock()]) {
+    for (const mesh of [outpost.mesh, buildPirateDock().mesh]) {
       const a = mesh.geometry.attributes.position.array as Float32Array;
       for (let i = 0; i < a.length; i += 3) if (a[i + 1] > -0.5) expect(inHull(a[i], a[i + 2]), `${mesh.name} (${a[i]}, ${a[i + 2]})`).toBe(false);
     }
@@ -107,7 +107,8 @@ describe('world/islands: enfeites de perto e nível de detalhe', () => {
     const { buildPirateOutpost } = await import('../src/world/islands/pirateOutpost');
     const { buildPirateDetails } = await import('../src/world/islands/pirateDetails');
     const THREE = await import('three');
-    const details = buildPirateDetails(buildPirateOutpost().occupied);
+    const outpost = buildPirateOutpost();
+    const details = buildPirateDetails(outpost.occupied, outpost.fortY).group;
     const inHull = (x: number, z: number) =>
       Math.abs(x - BERTH.x) < HULL.half + 0.1 && z - BERTH.z > HULL.aft - 0.1 && z - BERTH.z < HULL.fwd + 0.1;
     const m = new THREE.Matrix4();
