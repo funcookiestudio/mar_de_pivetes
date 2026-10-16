@@ -90,9 +90,17 @@ export function buildStern(c: ReturnType<typeof buildBase> & ReturnType<typeof b
     box(0.03, 0.12, 0.03, iron, lx, ly + 0.2, wallZ + 0.26, ship); // gancho
     addLantern(lx, ly, wallZ + 0.26, 1, 'Entrada da Cabine', false);
   }
-  // Lanterna do interior da cabine: pendurada no teto (o tombadilho, a y = 2.55) por uma haste
-  cyl(0.015, 0.015, 0.2, 4, iron, 0, 2.45, -3.9, ship);
-  addLantern(0, 2.12, -3.90, 0, 'Interior da Cabine', false);
+  // Lanterna do interior da cabine: arandela na antepara, por dentro, a bombordo da porta (acima da carta),
+  // fora da linha dos olhos
+  {
+    const wallZ = -2.47;
+    const lx = -0.95;
+    const ly = 1.98;
+    box(0.16, 0.3, 0.04, iron, lx, ly + 0.12, wallZ - 0.02, ship);
+    box(0.05, 0.05, 0.24, iron, lx, ly + 0.27, wallZ - 0.14, ship);
+    box(0.03, 0.12, 0.03, iron, lx, ly + 0.2, wallZ - 0.25, ship);
+    addLantern(lx, ly, wallZ - 0.25, 0, 'Interior da Cabine', false);
+  }
 
   return { lanterns };
 }

@@ -5,8 +5,8 @@ import { shipModel } from '../src/ship/ship';
 
 /**
  * Impressão digital do modelo 3D do navio. Foi gerada antes de dividir `ship.ts` em `ship/build/` e prova que a
- * divisão não alterou a geometria. Se você mudar o navio de propósito, atualize os números (última mudança: lanternas
- * presas na amurada e na parede da cabine, turco da âncora por fora do costado, escadas alinhadas à amurada).
+ * divisão não alterou a geometria. Se você mudar o navio de propósito, atualize os números (última mudança: cabine do
+ * capitão com piso rebaixado, degraus e mobília em escala).
  */
 describe('ship/shipModel', () => {
   const stats = { meshes: 0, groups: 0, verts: 0, lights: 0, sumPos: 0, tris: 0, wx: 0, wy: 0, wz: 0, wsq: 0 };
@@ -33,22 +33,22 @@ describe('ship/shipModel', () => {
 
   it('mantém a contagem de malhas, vértices, grupos e luzes', () => {
     // 550 malhas antes de fundir as estáticas por material (mergeStaticMeshes); triângulos e vértices não mudam.
-    expect(stats.meshes).toBe(201);
-    expect(stats.tris).toBe(12802);
-    expect(stats.verts).toBe(18101);
+    expect(stats.meshes).toBe(205);
+    expect(stats.tris).toBe(13386);
+    expect(stats.verts).toBe(19226);
     expect(stats.groups).toBe(9);
     expect(stats.lights).toBe(6);
   });
 
   it('mantém as posições dos objetos restantes (soma ponderada; as malhas fundidas ficam na origem)', () => {
-    expect(stats.sumPos).toBeCloseTo(324.0481, 2);
+    expect(stats.sumPos).toBeCloseTo(286.705, 2);
   });
 
   it('a fusão preserva a geometria em coordenadas de mundo (soma dos vértices igual à do modelo sem fusão)', () => {
-    expect(stats.wx).toBeCloseTo(311.184, 2);
-    expect(stats.wy).toBeCloseTo(37807.259, 1);
-    expect(stats.wz).toBeCloseTo(-23167.283, 1);
-    expect(stats.wsq).toBeCloseTo(384164.81, 0);
+    expect(stats.wx).toBeCloseTo(-989.519, 2);
+    expect(stats.wy).toBeCloseTo(38110.319, 1);
+    expect(stats.wz).toBeCloseTo(-27444.558, 1);
+    expect(stats.wsq).toBeCloseTo(405414.07, 0);
   });
 
   it('expõe as peças interativas e de gameplay', () => {
@@ -91,5 +91,32 @@ describe('ship/shipModel', () => {
     expect(W.ok(0, 4.8, 0, 4.7, 0.35)).toBeTruthy();
     // A âncora e o cabo ficam por fora da amurada
     expect(shipModel.anc.position.x).toBeGreaterThan(W.wr(shipModel.anc.position.z));
+  });
+
+  it('cabine do capitão: desce-se pelos degraus da porta até o piso e os móveis bloqueiam', async () => {
+    const { CABIN, CABIN_FURNITURE } = await import('../src/ship/build/cabin');
+    const { START } = await import('../src/core/startConditions');
+    const W = shipModel.walk;
+    // Do convés (0,35) ao piso (-0,2), passo a passo pela porta, sem degrau acima do que se sobe andando
+    let x = 0;
+    let z = -2.0;
+    let y = 0.35;
+    while (z > -3.6) {
+      const nz = z - 0.05;
+      expect(W.ok(x, nz, x, z, y), `z=${nz.toFixed(2)}`).toBeTruthy();
+      const ny = W.g(x, nz, y);
+      expect(Math.abs(ny - y)).toBeLessThan(0.45);
+      z = nz;
+      y = ny;
+    }
+    expect(y).toBeCloseTo(CABIN.floor);
+    // Pé-direito: do piso ao teto (tombadilho) cabe o jogador (1,75 m) com folga
+    expect(2.55 - CABIN.floor).toBeGreaterThan(2.5);
+    // Móveis bloqueiam; o ponto de partida está livre e sobre o piso
+    for (const f of Object.values(CABIN_FURNITURE)) expect(W.hit(f.x, f.z, CABIN.floor), JSON.stringify(f)).toBe(true);
+    expect(W.hit(START.spawn.x, START.spawn.z, CABIN.floor)).toBe(false);
+    expect(W.g(START.spawn.x, START.spawn.z, 0.35)).toBeCloseTo(CABIN.floor);
+    // As paredes da porta continuam bloqueando fora do vão
+    expect(W.ok(0.52, -2.45, 0.52, -2.3, 0.35)).toBeFalsy();
   });
 });

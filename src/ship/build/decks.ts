@@ -1,5 +1,6 @@
 import type { buildBase } from './base';
 import type { buildHull } from './hull';
+import { CABIN } from './cabin';
 
 /** Conveses de tábuas: principal e tombadilho elevado. */
 export function buildDecks(c: ReturnType<typeof buildBase> & ReturnType<typeof buildHull>) {
@@ -27,8 +28,9 @@ export function buildDecks(c: ReturnType<typeof buildBase> & ReturnType<typeof b
 
   const QD_Y = 2.55; // Altura do convés superior (tombadilho) 15% mais alta, ampliando a cabine
 
-  // Convés principal (todo o comprimento) e tombadilho elevado na popa
-  deck(0.35, 0, N);
+  // Convés principal (da cabine à proa), piso rebaixado da cabine do capitão e tombadilho elevado na popa
+  deck(0.35, 3, N);
+  deck(CABIN.floor, 0, 3);
   deck(QD_Y, 0, 3);
 
   return { QD_Y };
