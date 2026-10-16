@@ -1075,3 +1075,19 @@ body.underwater #uw-ov { opacity: 1; }
 }
 @keyframes fightStickShake { to { translate: 1.5px -1px; } }
 @keyframes fightStickNeed { to { opacity: 0.35; } }
+
+/* Ajustes: arrastando uma barra, o painel some e só a linha dela fica (nome, valor e barra), para ver a cena
+   inteira enquanto ajusta. `visibility` (e não `opacity`) porque um filho visível aparece mesmo com o pai escondido. */
+.settings-peek,
+.settings-peek * {
+  visibility: hidden;
+}
+.settings-peek .peek-on,
+.settings-peek .peek-on * {
+  visibility: visible;
+}
+.settings-peek .peek-on {
+  background: rgba(14, 8, 4, 0.72);
+  border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+}

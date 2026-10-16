@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   CONTROLS,
   AllControlSettings,
@@ -123,6 +123,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  // Arrastando uma barra: o painel some e só a linha dela fica, para ver a cena inteira enquanto ajusta
+  const rootRef = useRef<HTMLDivElement>(null);
+  const peekEndedAt = useRef(0);
+  useEffect(() => {
+    if (!isOpen) return;
+    const end = () => {
+      const root = rootRef.current;
+      if (!root || !root.classList.contains('settings-peek')) return;
+      root.classList.remove('settings-peek');
+      root.querySelectorAll('.peek-on').forEach((el) => el.classList.remove('peek-on'));
+      peekEndedAt.current = performance.now();
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return () => {
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+  }, [isOpen]);
+  const startPeek = (e: React.PointerEvent) => {
+    const t = e.target as HTMLElement;
+    if (!(t instanceof HTMLInputElement) || t.type !== 'range') return;
+    t.parentElement?.classList.add('peek-on');
+    rootRef.current?.classList.add('settings-peek');
+  };
+
   if (!isOpen) return null;
 
   const showToast = (msg: string) => {
@@ -169,9 +195,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
+      ref={rootRef}
       className="fixed inset-0 z-[var(--z-modal)] bg-black/50 select-none animate-in fade-in duration-200"
+      onPointerDownCapture={startPeek}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        // Soltar a barra fora do painel não fecha os Ajustes
+        if (e.target === e.currentTarget && performance.now() - peekEndedAt.current > 400) onClose();
       }}
     >
       {/* Right-Side Sliding Drawer */}
