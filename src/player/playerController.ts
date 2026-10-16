@@ -845,6 +845,8 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   if (playerState.wet && Math.abs(_v.z - 2.1) < 0.85 && _v.y > -1.5 && _v.y < 1.5) {
     for (const lad of shipModel.ladders) {
       if (lad.unroll < 0.2) continue;
+      // Só a escada do bordo em que o jogador está (a distância abaixo é ao costado, sem sinal)
+      if (Math.sign(_v.x) !== lad.side) continue;
       const t = clamp((lad.topY - _v.y) / (lad.topY - lad.botY), 0, 1);
       if (t > lad.unroll + 0.15) continue;
       const pt = lad.getPt(t, lad.LZ);
