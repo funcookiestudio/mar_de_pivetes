@@ -2,6 +2,10 @@
  * Shader Chunk: Casco e Esteira do Navio / Nadador (Ship Wake & Contact Foam Mask)
  * Modela a geometria do casco e produz máscaras escalares de espuma para o chunk unificado de espuma.
  */
+import { HULL_B, HULL_S, HULL_W } from '../../../ship/build/hull';
+
+const glslArray = (a: number[]) => `float[${a.length}](${a.map((v) => v.toFixed(4)).join(', ')})`;
+
 export const SHIP_WAKE_GLSL = /* glsl */ `
 uniform vec3 uShipPos;
 uniform float uShipHeading;
@@ -65,16 +69,30 @@ vec3 toShipLocal(vec3 p) {
   return vec3(rX.x * cr + rX.y * sr, -rX.x * sr + rX.y * cr, rX.z);
 }
 
+// Medidas reais do casco (as mesmas de ship/build/hull.ts), para descartar a água em todo o volume interno: o perfil
+// acima é mais estreito (serve à espuma e à esteira) e deixava um filete de mar visível rente às paredes do porão.
+const float HULL_W[11] = ${glslArray(HULL_W)};
+const float HULL_B[11] = ${glslArray(HULL_B)};
+const float HULL_S[11] = ${glslArray(HULL_S)};
+
+float realHullHalfWidth(float z, float y, out float keelB, out float sheerS) {
+  float f = clamp((z + 6.0) / 1.2, 0.0, 10.0);
+  int i = min(int(f), 9);
+  float t = f - float(i);
+  keelB = mix(HULL_B[i], HULL_B[i + 1], t);
+  sheerS = mix(HULL_S[i], HULL_S[i + 1], t);
+  float u = clamp((y - keelB) / (sheerS - keelB + 0.001), 0.0, 1.0);
+  return mix(HULL_W[i], HULL_W[i + 1], t) * (0.2 + 0.8 * pow(u, 0.6));
+}
+
 /**
  * Retorna true se o fragmento estiver contido no volume interno estanque do casco do navio.
  */
 bool shouldDiscardInsideHull(vec3 loc, float hw, float keelB, float sheerS) {
-  if (loc.z >= -6.0 && loc.z <= 6.0 && loc.y >= keelB && loc.y <= sheerS + 0.2) {
-    if (abs(loc.x) < (hw - 0.06)) {
-      return true;
-    }
-  }
-  return false;
+  if (loc.z < -6.0 || loc.z > 6.0) return false;
+  float kb, ss;
+  float rw = realHullHalfWidth(loc.z, loc.y, kb, ss);
+  return loc.y >= kb && loc.y <= ss + 0.2 && abs(loc.x) < rw - 0.02;
 }
 
 /**
