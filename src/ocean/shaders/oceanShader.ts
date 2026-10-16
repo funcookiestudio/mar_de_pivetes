@@ -64,6 +64,7 @@ uniform float uFogActive;
 uniform float uFogDensity;
 uniform float uUnder;
 uniform vec3 uUnderC;
+uniform float uWaterK, uWaterT;
 
 /**
  * A superfície vista de baixo (mergulhando). Dentro da janela de Snell (~48,6° da vertical) a água é quase
@@ -178,8 +179,8 @@ void main() {
 
   // Água transparente no raso: vê-se o fundo, a vida e os peixes através dela. Fecha com a profundidade (some a
   // ~9 m, onde o relevo mais fundo nem é desenhado), com o reflexo de lado (Fresnel), a espuma e a distância.
-  float clarity = exp(-waterDepth * 0.24) * (1.0 - smoothstep(7.0, 9.5, waterDepth));
-  float alpha = 1.0 - clarity * 0.9;
+  float clarity = exp(-waterDepth * uWaterK) * (1.0 - smoothstep(7.0, 9.5, waterDepth));
+  float alpha = 1.0 - clarity * uWaterT;
   alpha = max(alpha, fr * 0.9);
   alpha = max(alpha, clamp(totalFoam, 0.0, 1.0));
   alpha = max(alpha, smoothstep(60.0, 140.0, d));

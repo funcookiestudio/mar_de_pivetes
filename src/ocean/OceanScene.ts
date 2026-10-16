@@ -11,6 +11,7 @@ import { SEAS, shipState, cameraState, fpvView, keys, interactionState, anchorSt
 import { START } from '../core/startConditions';
 import { SPAWN } from '../world/islands/landmarks';
 import { IslandProps } from '../world/islands/islandProps';
+import { WATER_K, WATER_T } from './waterClarity';
 import { CONTROLS } from '../core/controlSettings';
 import { waveHeightAt } from '../world/ocean';
 import { setCanvas, worldScene, cam } from '../core/renderer';
@@ -215,6 +216,8 @@ export class OceanScene implements SceneRuntime {
       uUnder: { value: 0 },
       uUnderC: { value: new THREE.Color() },
       uCaustic: { value: 1 },
+      uWaterK: WATER_K,
+      uWaterT: WATER_T,
       uTerrainHeightmap: this.terrainHeightmap.uniforms.uTerrainHeightmap,
       uTerrainBounds: this.terrainHeightmap.uniforms.uTerrainBounds,
       uTerrainHeightRange: this.terrainHeightmap.uniforms.uTerrainHeightRange,
