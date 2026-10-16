@@ -13,11 +13,14 @@ import { playerEquipment } from '../ship/playerEquipment';
 import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
 import { CANNON_CTRL, ELEV_MAX } from '../combat/cannon/cannonState';
 import { adjustAim } from '../combat/cannon/cannonAim';
-import { BODY_HEIGHT, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
+import { BODY_HEIGHT, hazardAt, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
 
 const T = THREE;
 const _v = new T.Vector3();
 const _push = { x: 0, z: 0 };
+/** Aviso de perigo (ex.: "Lava!") e até quando mostrá-lo. */
+let hazardMsg = '';
+let hazardMsgUntil = 0;
 
 /** Chão sob os pés em (x, z): terreno ou o topo de uma construção alcançável de quem está com os pés em `feet`. */
 function groundAt(x: number, z: number, feet: number): number {
@@ -688,6 +691,21 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   const curTerH = groundAt(playerState.wx, playerState.wz, feet);
   const targetY = onLand ? curTerH : Math.max(curTerH, hw - 1.0);
 
+  // Zona de perigo (lava): joga o jogador para fora, num pulo, longe do centro
+  const hz = hazardAt(playerState.wx, playerState.wz, playerState.y);
+  if (hz) {
+    const dx = playerState.wx - hz.x;
+    const dz = playerState.wz - hz.z;
+    const d = Math.hypot(dx, dz) || 1;
+    playerState.vx = (dx / d) * 4.5;
+    playerState.vz = (dz / d) * 4.5;
+    playerState.vy = 5.5;
+    playerState.y = Math.max(playerState.y, hz.y + 0.3);
+    playerState.wet = false;
+    hazardMsgUntil = performance.now() + 1500;
+    hazardMsg = hz.label;
+  }
+
   // Saiu da beirada (píer, degrau alto, varanda): cai em vez de escorregar para baixo
   if (playerState.wet && onLand && curTerH < playerState.y - 0.5) {
     playerState.wet = false;
@@ -846,7 +864,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     camera.rotation.set(fpvView.pit, fpvView.yaw, 0, 'YXZ');
   }
 
-  const msg = nearLad ? 'Escada [E]' : boardSide ? 'Embarcar [E]' : ledge ? 'Subir [Pular]' : curTerH >= ILHAS.SEA ? 'Na ilha' : 'Na água';
+  const msg = performance.now() < hazardMsgUntil ? hazardMsg : nearLad ? 'Escada [E]' : boardSide ? 'Embarcar [E]' : ledge ? 'Subir [Pular]' : curTerH >= ILHAS.SEA ? 'Na ilha' : 'Na água';
   hudMode(msg, nearLad ? 'Escada' : boardSide ? 'Embarcar' : null);
 }
 

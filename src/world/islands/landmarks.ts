@@ -1,6 +1,7 @@
 import { ss as sstep } from './islandMath';
 import { caveiraGround, caveiraHeight, caveiraShoreRadius } from './caveiraIsland';
 import { luaGround, luaHeight, luaShoreRadius } from './luaIsland';
+import { volcanoGround, volcanoHeight, volcanoShoreRadius } from './volcanoIsland';
 import { BERTH, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
 import { GROUND } from './palette';
 
@@ -88,7 +89,26 @@ export const LUA: Landmark = {
   reach: 150,
 };
 
-export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA, LUA];
+/**
+ * Ilha do Vulcão: a ~1,7 km da partida, quase à frente da proa, além das outras duas. Girada para a parte oeste
+ * (vila e farol) ficar de frente para quem vem do posto pirata, com o vulcão ao fundo.
+ */
+const VOLCANO_BEARING = 0.05;
+export const VOLCANO: Landmark = {
+  id: 'volcano',
+  x: Math.round(1700 * Math.sin(VOLCANO_BEARING)),
+  z: Math.round(1700 * Math.cos(VOLCANO_BEARING)),
+  // o −x local (a vila) aponta para a partida: (−cos ry, sin ry) = direção da partida
+  ry: Math.atan2(-Math.cos(VOLCANO_BEARING), Math.sin(VOLCANO_BEARING)),
+  height: volcanoHeight,
+  ground: volcanoGround,
+  shore: volcanoShoreRadius,
+  blend: [1.8, 2.4],
+  clear: 3.6,
+  reach: 150,
+};
+
+export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA, LUA, VOLCANO];
 
 /** Coordenadas locais da ilha `L` para o ponto do mundo (x, z). */
 export function toLocal(L: Landmark, x: number, z: number): [number, number] {

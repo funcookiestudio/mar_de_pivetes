@@ -8,7 +8,8 @@ import { join } from 'node:path';
 const KB = 1024;
 // Prefixo do arquivo -> teto em bytes (sem comprimir).
 const BUDGETS = [
-  { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 400 * KB },
+  // 460 kB: com a Ilha do Vulcão, o código de montagem das quatro ilhas desenhadas passou dos 400 kB (403,8 kB).
+  { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 460 * KB },
   { prefix: 'vendor-three-', ext: '.js', label: 'three', maxBytes: 820 * KB },
   { prefix: 'vendor-react-', ext: '.js', label: 'react', maxBytes: 250 * KB },
   { prefix: 'SettingsModal-', ext: '.js', label: 'painel de ajustes (sob demanda)', maxBytes: 55 * KB },
