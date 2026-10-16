@@ -1,4 +1,5 @@
 import { g2, hyp, nz, ss } from './islandMath';
+import { GROUND } from './palette';
 
 /**
  * Ilha Pirata (posto avançado de partida), portada do modelo "Ilha Pirata Low Poly". Coordenadas locais em metros:
@@ -16,6 +17,42 @@ export function pirateHeight(x: number, z: number): number {
   h += (1.5 - h) * ss(19, 14, hyp(x, z - 2));
   h += (9.5 - h) * ss(8, 5, hyp(x - 30, z + 22));
   return h;
+}
+
+/** Trilhas da vila (polilinhas do modelo). */
+const PATHS: [number, number][][] = [
+  [[0, 14], [0, 24]], [[6, -9], [14, -13], [22, -17], [30, -22]], [[-14, 3], [-22, 8], [-28, 14]], [[15, 8], [24, 13], [32, 11]],
+  [[-9, -9], [-14, -15], [-12, -16]], [[-14, 3], [-21, -5], [-25, -13]], [[10, -9], [16, -20]], [[10, 14], [18, 20], [22, 20]],
+];
+
+/** Distância até a trilha mais próxima (com a borda irregular do modelo). */
+export function pathDistance(x: number, z: number): number {
+  let d = 99;
+  for (const p of PATHS) {
+    for (let i = 0; i < p.length - 1; i++) {
+      const [a, b] = p[i];
+      const [c, e] = p[i + 1];
+      const vx = c - a;
+      const vz = e - b;
+      const t = Math.max(0, Math.min(1, ((x - a) * vx + (z - b) * vz) / (vx * vx + vz * vz)));
+      d = Math.min(d, hyp(x - a - t * vx, z - b - t * vz));
+    }
+  }
+  return d + nz(x * 0.8, z * 0.8) * 0.25;
+}
+
+/** Até onde vai a areia da praia (mais larga na praia leste). */
+const sandLine = (x: number, z: number) => 1 + 1.8 * ss(14, 30, x) * ss(-16, -6, z);
+
+/** Material do chão (regras de cor do modelo). `slope` é a inclinação (≈ tan do ângulo). */
+export function pirateGround(x: number, z: number, h: number, slope: number): number {
+  if (h < -0.3) return GROUND.none;
+  if (hyp(x, z - 2) < 16.5 && h < 2.2) return GROUND.village;
+  if (h > 0.2 && pathDistance(x, z) < 1.3) return GROUND.path;
+  if (h < sandLine(x, z) && slope < 0.75) return GROUND.sand;
+  if (slope > 0.9 && h > 1.8) return GROUND.rock;
+  // Manchas de grama clara e escura, como no modelo (mais clara no alto).
+  return 0.35 + nz(x * 0.4, z * 0.4) * 0.3 - h * 0.012 > 0.45 ? GROUND.grassDark : GROUND.grass;
 }
 
 /** Distância normalizada à elipse da costa (1 ≈ linha d'água). Usada para misturar com o mar procedural. */

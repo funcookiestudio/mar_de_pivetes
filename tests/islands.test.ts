@@ -56,3 +56,48 @@ describe('world/islands: posto pirata de partida', () => {
     for (const [x, z] of [[1200, -300], [-2000, 900], [400, 1500]]) expect(applyLandmarks(x, z, 7.25)).toBe(7.25);
   });
 });
+
+describe('world/islands: construções e vegetação do posto pirata', () => {
+  it('nada fica no espaço do casco do navio atracado', async () => {
+    const { buildPirateOutpost } = await import('../src/world/islands/pirateOutpost');
+    const { buildPirateDock } = await import('../src/world/islands/pirateDock');
+    const { buildPirateVegetation } = await import('../src/world/islands/pirateVegetation');
+    const outpost = buildPirateOutpost();
+    const inHull = (x: number, z: number) =>
+      Math.abs(x - BERTH.x) < HULL.half + 0.1 && z - BERTH.z > HULL.aft - 0.1 && z - BERTH.z < HULL.fwd + 0.1;
+    for (const mesh of [outpost.mesh, buildPirateDock()]) {
+      const a = mesh.geometry.attributes.position.array as Float32Array;
+      for (let i = 0; i < a.length; i += 3) if (a[i + 1] > -0.5) expect(inHull(a[i], a[i + 2]), `${mesh.name} (${a[i]}, ${a[i + 2]})`).toBe(false);
+    }
+    const veg = buildPirateVegetation(outpost.occupied);
+    const m = new (await import('three')).Matrix4();
+    for (const im of veg.children as import('three').InstancedMesh[]) {
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, m);
+        expect(inHull(m.elements[12], m.elements[14]), `${im.name} #${i}`).toBe(false);
+      }
+    }
+  });
+
+  it('vegetação dentro do orçamento, em terra (exceto pedras da arrebentação) e fora da praça e das construções', async () => {
+    const { buildPirateOutpost, isFree } = await import('../src/world/islands/pirateOutpost');
+    const { buildPirateVegetation, VEG_BUDGET } = await import('../src/world/islands/pirateVegetation');
+    const { pirateHeight } = await import('../src/world/islands/pirateIsland');
+    const outpost = buildPirateOutpost();
+    const veg = buildPirateVegetation(outpost.occupied);
+    const byName = Object.fromEntries((veg.children as import('three').InstancedMesh[]).map((m) => [m.name, m]));
+    expect(byName.pirate_bushes.count).toBe(VEG_BUDGET.bushes * 2);
+    expect(byName.pirate_palms.count).toBe(VEG_BUDGET.palms);
+    expect(byName.pirate_rocks.count).toBe(VEG_BUDGET.cliffRocks + VEG_BUDGET.shoreRocks);
+    const m = new (await import('three')).Matrix4();
+    for (const name of ['pirate_bushes', 'pirate_palms']) {
+      const im = byName[name];
+      for (let i = 0; i < im.count; i += name === 'pirate_bushes' ? 2 : 1) {
+        im.getMatrixAt(i, m);
+        const [x, z] = [m.elements[12], m.elements[14]];
+        expect(pirateHeight(x, z), `${name} #${i} em terra`).toBeGreaterThan(0.3);
+        expect(isFree(outpost.occupied, x, z, 0), `${name} #${i} livre`).toBe(true);
+      }
+    }
+  });
+});

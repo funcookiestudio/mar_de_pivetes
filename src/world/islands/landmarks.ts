@@ -1,5 +1,6 @@
 import { ss as sstep } from './islandMath';
-import { BERTH, pirateHeight, pirateShoreRadius } from './pirateIsland';
+import { BERTH, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
+import { GROUND } from './palette';
 
 /**
  * Ilhas desenhadas ("marcos") encaixadas no relevo procedural. Cada uma tem a própria função de altura em coordenadas
@@ -11,6 +12,8 @@ export interface Landmark {
   x: number;
   z: number;
   height: (lx: number, lz: number) => number;
+  /** Material do chão (ver `palette.ts`); 0 = cor padrão do jogo. */
+  ground: (lx: number, lz: number, h: number, slope: number) => number;
   /** 1 na linha da costa; a ilha vale até `blend[0]`, mistura até `blend[1]` e afunda o procedural até `clear`. */
   shore: (lx: number, lz: number) => number;
   blend: [number, number];
@@ -33,6 +36,7 @@ export const PIRATE_OUTPOST: Landmark = {
   x: -BERTH.x,
   z: -BERTH.z,
   height: pirateHeight,
+  ground: pirateGround,
   shore: pirateShoreRadius,
   blend: [1.8, 2.4],
   clear: 3.2,
@@ -47,6 +51,18 @@ export const SPAWN = {
   z: PIRATE_OUTPOST.z + BERTH.z,
   heading: BERTH.heading,
 };
+
+/** Material do chão no ponto do mundo (só dentro da ilha propriamente dita, onde ela não se mistura ao mar). */
+export function landmarkGround(x: number, z: number, h: number, slope: number): number {
+  for (const L of LANDMARKS) {
+    const lx = x - L.x;
+    const lz = z - L.z;
+    if (lx * lx + lz * lz > L.reach * L.reach) continue;
+    if (L.shore(lx, lz) >= L.blend[0]) continue;
+    return L.ground(lx, lz, h, slope);
+  }
+  return GROUND.none;
+}
 
 /** Aplica os marcos sobre a altura procedural `h` no ponto do mundo (x, z). */
 export function applyLandmarks(x: number, z: number, h: number): number {

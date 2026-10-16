@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import { hyp } from './islandMath';
+import { isFree, type Occupied } from './pirateOutpost';
+import { pirateHeight as H } from './pirateIsland';
+import { propMaterial, PropBuilder } from './propMesh';
+import { seeded } from './seeded';
+
+const T = THREE;
+
+/**
+ * Vegetação da Ilha Pirata (do modelo): arbustos, palmeiras e pedras, em malhas instanciadas (uma chamada de desenho
+ * por tipo). Quantidades reduzidas em relação ao modelo (2.800 arbustos → 700, 260 palmeiras → 130) para caber no
+ * orçamento do celular; só as palmeiras projetam sombra.
+ */
+export const VEG_BUDGET = { bushes: 700, palms: 130, cliffRocks: 80, shoreRocks: 110 };
+
+const slope = (x: number, z: number) => hyp(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2;
+const sandLine = (x: number, z: number) => 1 + 1.8 * Math.min(1, Math.max(0, (x - 14) / 16)) * Math.min(1, Math.max(0, (z + 16) / 10));
+
+interface Inst {
+  p: [number, number, number];
+  s: [number, number, number];
+  ry: number;
+  c: number;
+}
+
+function instanced(g: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], shadows: boolean, name: string): THREE.InstancedMesh {
+  const im = new T.InstancedMesh(g, mat, list.length);
+  const d = new T.Object3D();
+  const c = new T.Color();
+  list.forEach((a, i) => {
+    d.position.set(...a.p);
+    d.rotation.set(0, a.ry, 0);
+    d.scale.set(...a.s);
+    d.updateMatrix();
+    im.setMatrixAt(i, d.matrix);
+    im.setColorAt(i, c.setHex(a.c));
+  });
+  im.castShadow = shadows;
+  im.receiveShadow = true;
+  im.computeBoundingSphere();
+  im.name = name;
+  return im;
+}
+
+/** Palmeira do modelo: tronco curvo em 5 gomos, 7 folhas e 3 cocos. */
+function palmGeometry(): THREE.BufferGeometry {
+  const b = new PropBuilder();
+  for (let i = 0; i < 5; i++) b.cyl(0.26 - 0.025 * i, 0.3 - 0.025 * i, 1, 5, i * i * 0.05, 0.5 + i * 0.95, 0, 0x8b6b3f);
+  const m = new T.Matrix4();
+  const leafBase = new T.Matrix4().compose(new T.Vector3(1.3, 0, 0), new T.Quaternion().setFromEuler(new T.Euler(0, 0, -Math.PI / 2)), new T.Vector3(0.3, 1, 1));
+  for (let a = 0; a < 7; a++) {
+    m.compose(new T.Vector3(0.8, 4.8, 0), new T.Quaternion().setFromEuler(new T.Euler(0, a * 0.9, -0.45)), new T.Vector3(1, 1, 1)).multiply(leafBase);
+    b.addMatrix(new T.CylinderGeometry(0, 0.6, 2.6, 3), m, a % 2 ? 0x3f9d34 : 0x2f8a2b);
+  }
+  for (const [qx, qz] of [[0.2, 0.2], [-0.1, 0.3], [0.1, -0.2]]) b.add(new T.IcosahedronGeometry(0.28, 0), 0.8 + qx, 4.5, qz, 0x5a3a1e);
+  return b.build();
+}
+
+export function buildPirateVegetation(occ: Occupied): THREE.Group {
+  const { rnd, R, jit } = seeded(23);
+  const group = new T.Group();
+  group.name = 'pirate_vegetation';
+  const plain = new T.MeshStandardMaterial({ flatShading: true, roughness: 0.9, metalness: 0 });
+
+  const GR = [0x3f9a30, 0x4aa638, 0x358a2b, 0x5cb43e, 0x2f7a27];
+  const bushes: Inst[] = [];
+  for (let t = 0; bushes.length < VEG_BUDGET.bushes * 2 && t < 40000; t++) {
+    const x = R(-64, 62);
+    const z = R(-54, 38);
+    const h = H(x, z);
+    if (h < sandLine(x, z) + 0.15 || !isFree(occ, x, z, 1.2) || slope(x, z) > 0.9 || rnd() > Math.min(1, 0.3 + h / 7)) continue;
+    const s = R(1.5, 2.8) * (h > 6 ? 1.2 : 1);
+    bushes.push({ p: [x, h + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
+    bushes.push({ p: [x + R(-1, 1), h + s * 0.95, z + R(-1, 1)], s: [s * 0.65, s * 0.6, s * 0.65], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
+  }
+  group.add(instanced(new T.IcosahedronGeometry(1, 0), plain, bushes, false, 'pirate_bushes'));
+
+  const palms: Inst[] = [];
+  for (let t = 0; palms.length < VEG_BUDGET.palms && t < 40000; t++) {
+    const x = R(-64, 62);
+    const z = R(-54, 38);
+    const h = H(x, z);
+    if (h < 0.4 || h > 8 || !isFree(occ, x, z, 0.8) || slope(x, z) > 0.8 || rnd() > (h < sandLine(x, z) + 2.5 ? 0.9 : 0.18)) continue;
+    const s = R(0.8, 1.4);
+    palms.push({ p: [x, h - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });
+  }
+  group.add(instanced(palmGeometry(), propMaterial(), palms, true, 'pirate_palms'));
+
+  const rocks: Inst[] = [];
+  for (let t = 0; rocks.length < VEG_BUDGET.cliffRocks && t < 20000; t++) {
+    const x = R(-62, 60);
+    const z = R(-52, 36);
+    const h = H(x, z);
+    if (h > 2 && slope(x, z) > 0.6 && isFree(occ, x, z, 0)) {
+      const s = R(1.5, 3.5);
+      rocks.push({ p: [x, h, z], s: [s, s * 0.8, s], ry: rnd() * 6, c: jit(0x8d8e86, 0.2) });
+    }
+  }
+  for (let t = 0; rocks.length < VEG_BUDGET.cliffRocks + VEG_BUDGET.shoreRocks && t < 30000; t++) {
+    const x = R(-62, 60);
+    const z = R(-50, 36);
+    const h = H(x, z);
+    // pedras da arrebentação, longe do cais (o modelo também deixava o píer livre)
+    if (h > -1.5 && h < 0.4 && !(z > 21 && x > -17 && x < 20) && (x < 5 || rnd() < 0.3)) {
+      const s = R(0.7, 1.9);
+      rocks.push({ p: [x, 0.05, z], s: [s, s * 0.6, s], ry: rnd() * 6, c: jit(0x8d8e86, 0.2) });
+    }
+  }
+  group.add(instanced(new T.DodecahedronGeometry(1, 0), plain, rocks, false, 'pirate_rocks'));
+  return group;
+}

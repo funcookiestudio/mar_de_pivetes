@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PALETTE_GLSL } from '../islands/palette';
 
 export interface FarTerrainUniforms {
   uFocus: THREE.IUniform<THREE.Vector2>;
@@ -33,7 +34,8 @@ export function createFarTerrainMaterial(cellSize: number, innerRadius: number):
       /* glsl */ `
       #include <common>
       varying vec2 vFarWorldXZ;
-      attribute vec2 aFar; // x = altura base do vértice, y = inclinação (vêm da CPU: ver farTerrain.ts)
+      attribute vec3 aFar; // x = altura base do vértice, y = inclinação, z = material das ilhas desenhadas (CPU: farTerrain.ts)
+      ${PALETTE_GLSL}
       uniform vec2 uFocus;
       uniform float uInner;
       `
@@ -80,6 +82,7 @@ export function createFarTerrainMaterial(cellSize: number, innerRadius: number):
       float sandW = 1.0 - smoothstep(1.5, 4.0, cH);
       float rockMix = clamp((slope - 0.5) / 0.8, 0.0, 1.0) * (1.0 - sandW);
       terCol = mix(terCol, cRock, rockMix);
+      terCol = groundColor(aFar.z, terCol);
       terCol *= 0.92;
 
       vColor = vec4(terCol, 1.0);

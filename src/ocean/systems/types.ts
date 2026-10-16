@@ -7,6 +7,7 @@ import type { TerrainHeightmap } from '../TerrainHeightmap';
 import type { FarTerrain } from '../../world/terrain';
 import type { buildShipCannons } from '../../ship/model/cannons';
 import type { AimGuide } from '../../combat/cannon/aimGuide';
+import type { IslandProps } from '../../world/islands/islandProps';
 import type { NavTelemetry } from '../OceanScene';
 
 /** Dados que os sistemas compartilham dentro de um mesmo quadro. */
@@ -34,6 +35,8 @@ export interface SceneRuntime {
   readonly cloudMesh: THREE.Mesh;
   readonly lensFlare: ProceduralLensFlare;
   readonly farTerrain: FarTerrain;
+  /** Construções, vegetação e píer das ilhas desenhadas. */
+  readonly islandProps: IslandProps;
   readonly occluderObjects: THREE.Object3D[];
   readonly shipVel: THREE.Vector3;
   readonly cameraWorldPos: THREE.Vector3;

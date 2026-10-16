@@ -44,6 +44,31 @@ export class PropBuilder {
     return this.add(new T.CylinderGeometry(rTop, rBot, h, seg), x, y, z, color, 0, ry, 0);
   }
 
+  /** Telhado de duas águas: triângulo (largura w, altura rh) extrudado na profundidade d, base em y. */
+  roof(w: number, d: number, rh: number, x: number, y: number, z: number, color: number, ry = 0): this {
+    const s = new T.Shape();
+    s.moveTo(-w / 2, 0);
+    s.lineTo(w / 2, 0);
+    s.lineTo(0, rh);
+    s.closePath();
+    const g = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+    g.translate(0, 0, -d / 2);
+    return this.add(g, x, y, z, color, 0, ry, 0);
+  }
+
+  /** Funde outro construtor já montado em coordenadas locais, posicionado em (x, y, z) e girado ry. */
+  group(other: PropBuilder, x: number, y: number, z: number, ry = 0): this {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(other.pos, 3));
+    this.m.compose(this.v.set(x, y, z), this.q.setFromEuler(this.e.set(0, ry, 0)), this.s.set(1, 1, 1));
+    g.applyMatrix4(this.m);
+    const a = g.attributes.position.array as ArrayLike<number>;
+    for (let i = 0; i < a.length; i++) this.pos.push(a[i]);
+    for (let i = 0; i < other.col.length; i++) this.col.push(other.col[i]);
+    g.dispose();
+    return this;
+  }
+
   get vertexCount(): number {
     return this.pos.length / 3;
   }

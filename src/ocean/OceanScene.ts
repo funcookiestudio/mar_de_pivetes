@@ -9,8 +9,8 @@ import { shipModel } from '../ship/ship';
 import { archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
 import { SEAS, shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState, ladderState } from '../core/state';
 import { START } from '../core/startConditions';
-import { PIRATE_OUTPOST, SPAWN } from '../world/islands/landmarks';
-import { buildPirateDock } from '../world/islands/pirateDock';
+import { SPAWN } from '../world/islands/landmarks';
+import { IslandProps } from '../world/islands/islandProps';
 import { CONTROLS } from '../core/controlSettings';
 import { waveHeightAt } from '../world/ocean';
 import { setCanvas, worldScene, cam } from '../core/renderer';
@@ -99,6 +99,7 @@ export class OceanScene implements SceneRuntime {
   private wakeTimer = 0;
   public lensFlare: ProceduralLensFlare;
   public farTerrain: FarTerrain;
+  public islandProps: IslandProps;
   public occluderObjects: THREE.Object3D[] = [];
   public currentExposure = 1.0;
   public shipCannons?: ReturnType<typeof buildShipCannons>;
@@ -255,9 +256,8 @@ export class OceanScene implements SceneRuntime {
     this.scene.add(playerEquipment.thrownBombsGroup);
 
     // Posto pirata de partida: o píer (o relevo da ilha já vem de baseH) e o navio atracado na vaga, proa para o mar.
-    const dock = buildPirateDock();
-    dock.position.set(PIRATE_OUTPOST.x, 0, PIRATE_OUTPOST.z);
-    this.scene.add(dock);
+    this.islandProps = new IslandProps();
+    this.scene.add(this.islandProps.group);
     shipState.px = SPAWN.x;
     shipState.pz = SPAWN.z;
     shipState.hd = SPAWN.heading;
@@ -656,6 +656,7 @@ export class OceanScene implements SceneRuntime {
 
   public dispose(): void {
     this.isDestroyed = true;
+    this.islandProps?.dispose();
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
     }

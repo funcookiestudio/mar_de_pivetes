@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { archipelagoTerrain, CELL, getTerrainSeedOffset } from '../archipelago';
 import { createFarTerrainMaterial, FarTerrainUniforms } from './farTerrainMaterial';
+import { landmarkGround } from '../islands/landmarks';
+
+/** Floats por vértice em `aFar`: altura, inclinação e material do chão. */
+export const FAR_STRIDE = 3;
 import { OCEAN_COVER_RADIUS, UNDERWATER_HIDE_Y } from './terrainBounds';
 
 /** Maior passo da malha (em células) que ainda é calculado em fatias; acima disso, é calculado na hora. */
@@ -75,7 +79,8 @@ class FarLevel {
     this.geo.setDrawRange(0, 0);
     this.vAt = new Int32Array(count);
     for (let v = 0; v < count; v++) this.vAt[this.vj[v] * (this.n + 1) + this.vi[v]] = v;
-    this.aFar = new THREE.BufferAttribute(new Float32Array(count * 2), 2);
+    // (altura, inclinação, material do chão das ilhas desenhadas: ver islands/palette.ts)
+    this.aFar = new THREE.BufferAttribute(new Float32Array(count * FAR_STRIDE), FAR_STRIDE);
     this.aFar.setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('aFar', this.aFar);
 
@@ -205,8 +210,10 @@ class FarLevel {
     const gx = (w[c + 1] - w[c - 1]) * inv;
     const gz = (w[c + S] - w[c - S]) * inv;
     const out = this.aFar.array as Float32Array;
-    out[v * 2] = w[c];
-    out[v * 2 + 1] = Math.sqrt(gx * gx + gz * gz);
+    const slope = Math.sqrt(gx * gx + gz * gz);
+    out[v * FAR_STRIDE] = w[c];
+    out[v * FAR_STRIDE + 1] = slope;
+    out[v * FAR_STRIDE + 2] = landmarkGround((this.ox + this.vi[v]) * this.cell, (this.oz + this.vj[v]) * this.cell, w[c], slope);
   }
 
   private writeAttribute(): void {
@@ -232,7 +239,7 @@ class FarLevel {
       const b = src[t + 1];
       const c = src[t + 2];
       if (
-        h[a * 2] < UNDERWATER_HIDE_Y && h[b * 2] < UNDERWATER_HIDE_Y && h[c * 2] < UNDERWATER_HIDE_Y &&
+        h[a * FAR_STRIDE] < UNDERWATER_HIDE_Y && h[b * FAR_STRIDE] < UNDERWATER_HIDE_Y && h[c * FAR_STRIDE] < UNDERWATER_HIDE_Y &&
         this.covered[a] && this.covered[b] && this.covered[c]
       ) {
         continue;

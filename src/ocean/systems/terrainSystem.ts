@@ -17,6 +17,7 @@ export const terrainSystem: SceneSystem = {
     archipelagoTerrain.stream(focusX, focusZ);
     rt.farTerrain.update(focusX, focusZ);
     rt.terrainHeightmap.update(focusX, focusZ);
+    rt.islandProps.update(rt.cameraWorldPos.x, rt.cameraWorldPos.z, performance.now() / 1000);
     archipelagoTerrain.updateEffects(dt);
     debugProfiler.recordTime('terrain', performance.now() - t0Terrain);
     playerEquipment.update(dt, rt.scene);
