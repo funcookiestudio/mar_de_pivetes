@@ -4,7 +4,7 @@ import { spawnSplash, spawnRipple, spawnLineWake } from '../weather';
 import { Audio } from '../../core/audio';
 import type { FishingSystem } from './FishingSystem';
 import { rnd } from './materials';
-import { CAP, POLE } from './rods';
+import { CAP, POLE, resistDirection } from './rods';
 import { type FrameCtx } from './states';
 
 /** Luta e recolhimento do peixe. */
@@ -31,14 +31,10 @@ export function updateReel(sys: FishingSystem, c: FrameCtx): void {
   if (f) {
     const oldX = sys.fishPos.x, oldZ = sys.fishPos.z;
 
-    let rodCounter = 0;
-    if (f.fd === -1) {
-      rodCounter = Math.max(0, sys.mx * 2.2);
-    } else if (f.fd === 1) {
-      rodCounter = Math.max(0, -sys.mx * 2.2);
-    } else {
-      rodCounter = 0.7;
-    }
+    // Resistir é puxar a vara (analógico da briga ou mouse) para o lado contrário da arrancada; quando o peixe
+    // foge em linha reta (para longe, "para cima" na tela) puxa-se para baixo, para o corpo.
+    const [rx, ry] = resistDirection(f.fd);
+    const rodCounter = Math.max(0, (sys.mx * rx + sys.my * ry) * 2.2);
 
     sys.counterControl = isRunning ? (sys.hold ? 0 : Math.min(1.0, rodCounter)) : 0;
 

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FishingHud } from '../src/components/FishingHud';
 import { GAME, cameraState } from '../src/core/state';
-import { actionButtonDown, actionButtonUp, sideButtonDown, sideButtonUp } from '../src/world/fishing/buttons';
+import { actionButtonDown, actionButtonUp, fightStickEnd, fightStickMove } from '../src/world/fishing/buttons';
 import type { FishingSystem } from '../src/world/fishing/FishingSystem';
 import { readFishingHud, sameFishingHud } from '../src/world/fishing/hudView';
 
@@ -13,13 +13,16 @@ function fakeSys(over: Record<string, unknown> = {}) {
   const sys = {
     equipped: true,
     state: 'idle',
-    fish: null as null | { ph: number; fd: number },
+    fish: null as null | { ph: number; fd: number; sta?: number },
     tension: 0,
     hold: 0,
     pressed: 0,
     mx: 0,
-    btnLeftHold: false,
-    btnRightHold: false,
+    my: 0,
+    counterControl: 0,
+    stickActive: false,
+    stickX: 0,
+    stickY: 0,
     btnActionHold: false,
     collected: 0,
     collectFish() {
@@ -44,13 +47,12 @@ describe('readFishingHud', () => {
     expect(readFishingHud(fakeSys({ equipped: false }))).toBeNull();
   });
 
-  it('parado: botão LANÇAR, sem barras, sem botões laterais', () => {
+  it('parado: botão LANÇAR, sem barra e sem analógico da briga', () => {
     const v = readFishingHud(fakeSys())!;
     expect(v.fight).toBe(false);
     expect(v.action).toMatchObject({ icon: '🎣', label: 'LANÇAR', bite: false });
     expect(v.tension).toMatchObject({ width: 0, hot: false });
-    expect(v.pull).toEqual({ left: 50, width: 0 });
-    expect(v.left.visible || v.right.visible).toBe(false);
+    expect(v.stick.visible).toBe(false);
   });
 
   it('o botão de ação acompanha a etapa; a mordida pede FISGAR!', () => {
@@ -67,23 +69,25 @@ describe('readFishingHud', () => {
     expect(hot.tension).toMatchObject({ width: 90, color: '#e0553a', hot: true });
   });
 
-  it('arrancada: a faixa cresce do centro para o lado da força', () => {
-    const run = (fd: number) => readFishingHud(fakeSys({ state: 'reel', fish: { ph: 2, fd } }))!.pull;
-    expect(run(-1)).toEqual({ left: 0, width: 50 });
-    expect(run(1)).toEqual({ left: 50, width: 50 });
-    expect(run(0.5).width).toBeCloseTo(27.5, 5);
-    expect(readFishingHud(fakeSys({ state: 'reel', fish: { ph: 1, fd: 1 } }))!.pull).toEqual({ left: 50, width: 0 });
+  it('arrancada: o peixe arrasta o analógico para o lado da fuga e ele pede o lado contrário', () => {
+    const stick = (fd: number, extra = {}) => readFishingHud(fakeSys({ state: 'reel', fish: { ph: 2, fd, sta: 1 }, ...extra }))!.stick;
+    // Fuga para a esquerda: botão vai para a esquerda, puxar para a direita.
+    expect(stick(-1)).toMatchObject({ visible: true, running: true, knobX: -0.95, knobY: 0, needX: 1, needY: 0, ok: false });
+    expect(stick(1)).toMatchObject({ knobX: 0.95, needX: -1 });
+    // Fuga para longe: botão vai para cima, puxar para baixo.
+    expect(stick(0)).toMatchObject({ knobX: 0, knobY: -0.95, needX: 0, needY: 1 });
+    // Peixe cansado puxa menos; o jogador puxando certo centraliza o botão e acende a borda verde.
+    expect(readFishingHud(fakeSys({ state: 'reel', fish: { ph: 2, fd: -1, sta: 0 } }))!.stick.knobX).toBe(-0.45);
+    expect(stick(-1, { mx: 0.95, counterControl: 1 })).toMatchObject({ knobX: 0, ok: true });
+    // Fora da arrancada o analógico fica parado no centro.
+    expect(readFishingHud(fakeSys({ state: 'reel', fish: { ph: 1, fd: 1 } }))!.stick).toMatchObject({ visible: true, running: false, knobX: 0, knobY: 0 });
   });
 
-  it('botões laterais só no toque, durante a arrancada, e pulsam enquanto não seguros', () => {
-    const sys = (extra = {}) => fakeSys({ state: 'reel', fish: { ph: 2, fd: 1 }, ...extra });
-    expect(readFishingHud(sys())!.left.visible).toBe(false);
+  it('analógico interativo só no toque (no computador é indicador e o mouse puxa)', () => {
+    const sys = () => fakeSys({ state: 'reel', fish: { ph: 2, fd: 1 } });
+    expect(readFishingHud(sys())!.stick.interactive).toBe(false);
     touchOn();
-    const v = readFishingHud(sys())!;
-    expect(v.left).toEqual({ visible: true, pulse: true, held: false });
-    expect(v.right.visible).toBe(false);
-    expect(readFishingHud(sys({ btnLeftHold: true }))!.left).toEqual({ visible: true, pulse: false, held: true });
-    expect(readFishingHud(fakeSys({ state: 'reel', fish: { ph: 2, fd: -1 } }))!.right.visible).toBe(true);
+    expect(readFishingHud(sys())!.stick.interactive).toBe(true);
   });
 });
 
@@ -136,15 +140,15 @@ describe('botões da pesca', () => {
     expect(menu.hold).toBe(0);
   });
 
-  it('laterais: marcam o lado e inclinam o leme', () => {
+  it('analógico da briga: limita ao disco e solta zerando', () => {
     const sys = fakeSys();
-    sideButtonDown(sys, -1);
-    expect(sys).toMatchObject({ btnLeftHold: true, mx: -1 });
-    sideButtonDown(sys, 1);
-    expect(sys).toMatchObject({ btnRightHold: true, mx: 1 });
-    sideButtonUp(sys, -1);
-    sideButtonUp(sys, 1);
-    expect(sys).toMatchObject({ btnLeftHold: false, btnRightHold: false });
+    fightStickMove(sys, 0.3, 0.4);
+    expect(sys).toMatchObject({ stickActive: true, stickX: 0.3, stickY: 0.4 });
+    fightStickMove(sys, 3, 4);
+    expect(sys.stickX).toBeCloseTo(0.6);
+    expect(sys.stickY).toBeCloseTo(0.8);
+    fightStickEnd(sys);
+    expect(sys).toMatchObject({ stickActive: false, stickX: 0, stickY: 0 });
   });
 });
 

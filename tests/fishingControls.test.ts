@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FishingSystem } from '../src/world/fishing/FishingSystem';
-import { sideButtonDown, sideButtonUp } from '../src/world/fishing/buttons';
+import { fightStickEnd, fightStickMove } from '../src/world/fishing/buttons';
+import { updateReel } from '../src/world/fishing/reelState';
+import { CAP } from '../src/world/fishing/rods';
+import { cameraState } from '../src/core/state';
 import { setupInputs } from '../src/world/fishing/inputs';
 import { updateCast } from '../src/world/fishing/states';
 import { RODS } from '../src/world/fishing/rods';
@@ -21,18 +24,37 @@ const pointer = (type: string, pointerType: string, clientX = 0, clientY = 0) =>
   window.dispatchEvent(new PointerEvent(type, { pointerType, clientX, clientY, bubbles: true }));
 
 describe('world/fishing: controles de toque', () => {
-  it('soltar ◀ ou ▶ para a resistência; se o outro lado segue segurado, vale ele', () => {
+  it('resistir é puxar o analógico para o lado contrário da fuga (inclusive para baixo, quando o peixe foge para longe)', () => {
+    const counter = (fd: number, mx: number, my: number) => {
+      const sys = make();
+      sys.currentRodIdx = 4;
+      sys.castDist = 15;
+      sys.to.set(0, 0, -15);
+      sys.startReel({ k: 7, t: 0, str: 1, n: 'x', w: 1, u: 0, s: 0, sta: 1, ph: 2, tm: 99, fd });
+      sys.mx = mx;
+      sys.my = my;
+      updateReel(sys, { dt: 1 / 30, t: 0, S: RODS[4], ld: 1 / CAP[4], k5: 0 });
+      return sys.counterControl;
+    };
+    expect(counter(-1, 1, 0)).toBe(1); // fuga à esquerda, puxa à direita
+    expect(counter(-1, -1, 0)).toBe(0); // puxar para o mesmo lado não segura
+    expect(counter(1, -1, 0)).toBe(1);
+    expect(counter(0, 0, 1)).toBe(1); // fuga para longe, puxa para baixo
+    expect(counter(0, 0, 0)).toBe(0); // antes ganhava 0,7 de graça
+    expect(counter(0, 0, -1)).toBe(0);
+  });
+
+  it('a vara segue o analógico da briga e volta ao centro ao soltar', () => {
+    cameraState.fpv = true;
     const sys = make();
-    sideButtonDown(sys, 1);
-    expect(sys.mx).toBe(1);
-    sideButtonUp(sys, 1);
-    expect(sys.mx).toBe(0);
-    sideButtonDown(sys, -1);
-    sideButtonDown(sys, 1);
-    sideButtonUp(sys, 1);
-    expect(sys.mx).toBe(-1);
-    sideButtonUp(sys, -1);
-    expect(sys.mx).toBe(0);
+    sys.equipRod(0);
+    fightStickMove(sys, 0, 1);
+    for (let i = 0; i < 30; i++) sys.update(1 / 30, i / 30);
+    expect(sys.my).toBeGreaterThan(0.95);
+    fightStickEnd(sys);
+    for (let i = 0; i < 90; i++) sys.update(1 / 30, 1 + i / 30);
+    expect(Math.abs(sys.my)).toBeLessThan(0.1);
+    cameraState.fpv = false;
   });
 
   it('arrastar um dedo (analógico da câmera) não mexe na vara; o mouse continua mirando', () => {
