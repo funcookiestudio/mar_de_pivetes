@@ -9,6 +9,7 @@ import type { TerrainWorldState } from './terrain/worldState';
 import { TerrainEffects } from './terrain/terrainEffects';
 import type { TerrainToolMode } from './terrain/tools/toolTypes';
 import { BOMB, SHOVEL, shovelHeight, soilKind, type Soil } from './terrain/tools/toolRules';
+import { cellInterp, FINE, FineLayer, SUB } from './terrain/fineTerrain';
 
 const T = THREE;
 
@@ -58,6 +59,8 @@ export interface ChunkData {
 export class ArchipelagoTerrainManager {
   public group: THREE.Group = new THREE.Group();
   public edits: Map<number, Float32Array> = new Map();
+  /** Detalhe fino (0,5 m) onde o jogador cavou, quebrou pedra ou explodiu. */
+  public readonly fine = new FineLayer();
   public chunks: Map<string, ChunkData> = new Map();
 
   private terrainMaterial: THREE.MeshLambertMaterial;
@@ -158,6 +161,11 @@ export class ArchipelagoTerrainManager {
    * mesmos triângulos da malha (diagonal alternada por (i + j) & 1, como em fillChunk).
    */
   public getHeight(x: number, z: number): number {
+    return this.coarseHeight(x, z) + this.fine.delta(x, z);
+  }
+
+  /** Altura só da malha de 2 m (sem o detalhe fino). */
+  private coarseHeight(x: number, z: number): number {
     const gx = x / CELL;
     const gz = z / CELL;
     const i = Math.floor(gx);
@@ -166,24 +174,10 @@ export class ArchipelagoTerrainManager {
     const v = gz - j;
     // Caminho rápido: coordenada sobre um vértice
     if (u === 0 && v === 0) return this.vertexHeight(i, j);
-
-    const ha = this.vertexHeight(i, j);
-    const hd = this.vertexHeight(i + 1, j + 1);
-    if ((i + j) & 1) {
-      // diagonal b–c: triângulos (a, c, b) e (b, c, d)
-      const hb = this.vertexHeight(i + 1, j);
-      const hc = this.vertexHeight(i, j + 1);
-      return u + v <= 1
-        ? ha + (hb - ha) * u + (hc - ha) * v
-        : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
-    }
-    // diagonal a–d: triângulos (a, c, d) e (a, d, b)
-    if (v >= u) {
-      const hc = this.vertexHeight(i, j + 1);
-      return ha + (hc - ha) * v + (hd - hc) * u;
-    }
-    const hb = this.vertexHeight(i + 1, j);
-    return ha + (hb - ha) * u + (hd - hb) * v;
+    return cellInterp(
+      u, v, (i + j) & 1,
+      this.vertexHeight(i, j), this.vertexHeight(i + 1, j), this.vertexHeight(i, j + 1), this.vertexHeight(i + 1, j + 1)
+    );
   }
 
   /**
@@ -214,6 +208,12 @@ export class ArchipelagoTerrainManager {
     // Chunk inteiro abaixo da água: o oceano é opaco, então ninguém o vê. Sem malha desenhada, sem draw call.
     ch.deep = maxH < UNDERWATER_HIDE_Y;
     if (ch.mesh) ch.mesh.visible = this.showDeep || !ch.deep;
+
+    // Chunk com escavação em detalhe: refaz a malha inteira (células finas em 4×4)
+    if (this.chunkHasFine(ch)) {
+      this.fillFine(ch);
+      return;
+    }
 
     for (let j = cj0; j <= cj1; j++) {
       for (let i = ci0; i <= ci1; i++) {
@@ -267,6 +267,137 @@ export class ArchipelagoTerrainManager {
     ch.geo.attributes.color.needsUpdate = true;
     ch.geo.computeVertexNormals();
     ch.geo.computeBoundingSphere();
+  }
+
+  private chunkHasFine(ch: ChunkData): boolean {
+    if (this.fine.cells.size === 0) return false;
+    const x0 = ch.cx * CS;
+    const z0 = ch.cz * CS;
+    for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) if (this.fine.hasCell(x0 + i, z0 + j)) return true;
+    return false;
+  }
+
+  /**
+   * Malha de um chunk com detalhe fino: células normais em 2 triângulos e as escavadas em 4×4 quadradinhos de 0,5 m
+   * (32 triângulos), com a mesma diagonal da célula grossa. Cores pela mesma regra de `fillChunk`.
+   */
+  private fillFine(ch: ChunkData): void {
+    const x0 = ch.cx * CS;
+    const z0 = ch.cz * CS;
+    const { hh, dd, bb, base } = ch;
+    let nFine = 0;
+    for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) if (this.fine.hasCell(x0 + i, z0 + j)) nFine++;
+    const nTri = (CS * CS - nFine) * 2 + nFine * SUB * SUB * 2;
+    if (ch.pos.length !== nTri * 9) {
+      ch.pos = new Float32Array(nTri * 9);
+      ch.col = new Float32Array(nTri * 9);
+      ch.geo.setAttribute('position', new T.BufferAttribute(ch.pos, 3));
+      ch.geo.setAttribute('color', new T.BufferAttribute(ch.col, 3));
+      ch.geo.deleteAttribute('normal');
+    }
+    const pos = ch.pos;
+    const col = ch.col;
+    let p = 0;
+    // Vértice de trabalho: posição local, altura, terra, queimado e altura base
+    const vx = [0, 0, 0], vy = [0, 0, 0], vz = [0, 0, 0], vd = [0, 0, 0], vb = [0, 0, 0], vbase = [0, 0, 0];
+    const emit = (size: number, variation: number) => {
+      const avgH = (vy[0] + vy[1] + vy[2]) / 3;
+      const slope = (Math.max(vy[0], vy[1], vy[2]) - Math.min(vy[0], vy[1], vy[2])) / size;
+      const avgD = (vd[0] + vd[1] + vd[2]) / 3;
+      const avgB = (vb[0] + vb[1] + vb[2]) / 3;
+      shadeColor(avgH, slope, avgD, avgB, variation, (vbase[0] + vbase[1] + vbase[2]) / 3);
+      if (avgD < 0.05 && avgB < 0.05) {
+        const wx = x0 * CELL + (vx[0] + vx[1] + vx[2]) / 3;
+        const wz = z0 * CELL + (vz[0] + vz[1] + vz[2]) / 3;
+        const g = landmarkGround(wx, wz, avgH, slope);
+        if (g) tmpColor.setHex(GROUND_COLORS[g]).multiplyScalar(0.9 + 0.04 * variation);
+      }
+      for (let m = 0; m < 3; m++) {
+        pos[p] = vx[m];
+        pos[p + 1] = vy[m];
+        pos[p + 2] = vz[m];
+        col[p] = tmpColor.r;
+        col[p + 1] = tmpColor.g;
+        col[p + 2] = tmpColor.b;
+        p += 3;
+      }
+    };
+    for (let j = 0; j < CS; j++) {
+      for (let i = 0; i < CS; i++) {
+        const a = j * W + i, b = a + 1, c = a + W, d = c + 1;
+        const flip = (i + j) & 1;
+        const tri = flip ? [a, c, b, b, c, d] : [a, c, d, a, d, b];
+        if (!this.fine.hasCell(x0 + i, z0 + j)) {
+          for (let q = 0; q < 6; q += 3) {
+            for (let m = 0; m < 3; m++) {
+              const v = tri[q + m];
+              vx[m] = (v % W) * CELL;
+              vz[m] = ((v / W) | 0) * CELL;
+              vy[m] = hh[v];
+              vd[m] = dd[v];
+              vb[m] = bb[v];
+              vbase[m] = base[v];
+            }
+            emit(CELL, (i * 7 + j * 13 + q) % 5);
+          }
+          continue;
+        }
+        // Célula fina: os mesmos dois triângulos da célula, subdivididos em 4×4
+        const at = (arr: Float32Array, u: number, w: number) => cellInterp(u, w, flip, arr[a], arr[b], arr[c], arr[d]);
+        for (let sb = 0; sb < SUB; sb++) {
+          for (let sa = 0; sa < SUB; sa++) {
+            // Cantos do quadradinho, na ordem a, b, c, d
+            const corner = (k: number, m: number) => {
+              const ka = sa + (k & 1);
+              const kb = sb + (k >> 1);
+              const u = ka / SUB, w = kb / SUB;
+              const e = this.fine.get((x0 + i) * SUB + ka, (z0 + j) * SUB + kb);
+              vx[m] = (i + u) * CELL;
+              vz[m] = (j + w) * CELL;
+              vy[m] = at(hh, u, w) + (e ? e[0] : 0);
+              vd[m] = Math.min(1, at(dd, u, w) + (e ? e[1] : 0));
+              vb[m] = Math.min(1, at(bb, u, w) + (e ? e[2] : 0));
+              vbase[m] = at(base, u, w);
+            };
+            const order = flip ? [0, 2, 1, 1, 2, 3] : [0, 2, 3, 0, 3, 1];
+            for (let q = 0; q < 6; q += 3) {
+              for (let m = 0; m < 3; m++) corner(order[q + m], m);
+              emit(FINE, (i * 7 + j * 13 + sa * 3 + sb * 5 + q) % 5);
+            }
+          }
+        }
+      }
+    }
+    ch.geo.attributes.position.needsUpdate = true;
+    ch.geo.attributes.color.needsUpdate = true;
+    ch.geo.computeVertexNormals();
+    ch.geo.computeBoundingSphere();
+  }
+
+  /**
+   * Mexe no detalhe fino ao redor de (cx, cz): `modifier` recebe cada vértice de 0,5 m até `reach`·`radius` (com a
+   * distância normalizada `r`) e o desvio dele. Redesenha os chunks tocados.
+   */
+  public modifyFine(cx: number, cz: number, radius: number, modifier: (e: () => Float32Array, r: number) => void, reach = 1.1): void {
+    perfCount('mods');
+    const L = radius * reach;
+    const a0 = Math.floor((cx - L) / FINE), a1 = Math.ceil((cx + L) / FINE);
+    const b0 = Math.floor((cz - L) / FINE), b1 = Math.ceil((cz + L) / FINE);
+    for (let b = b0; b <= b1; b++) {
+      for (let a = a0; a <= a1; a++) {
+        const r = Math.hypot(a * FINE - cx, b * FINE - cz) / radius;
+        if (r < reach) modifier(() => this.fine.ensure(a, b), r);
+      }
+    }
+    const c0x = Math.floor((a0 - 1) / SUB / CS), c1x = Math.floor((a1 + 1) / SUB / CS);
+    const c0z = Math.floor((b0 - 1) / SUB / CS), c1z = Math.floor((b1 + 1) / SUB / CS);
+    for (let x = c0x; x <= c1x; x++) {
+      for (let z = c0z; z <= c1z; z++) {
+        const ch = this.chunks.get(`${x},${z}`);
+        if (ch) this.fillChunk(ch);
+      }
+    }
+    this.onModified?.(cx, cz, L);
   }
 
   /**
@@ -468,29 +599,29 @@ export class ArchipelagoTerrainManager {
    * Gera explosão com cratera central de 1.5m, borda elevada, partículas e onda de choque
    */
   public boom(x: number, y: number, z: number, radius: number = this.bombRadius): void {
-    this.modifyArea(x, z, radius, (i, j, r) => {
-      const e = this.getEdit(i, j, true)!;
-      const b = baseH(i * CELL, j * CELL);
-      let h = b + e[0];
-      if (r < 1) {
-        h -= 4 * Math.pow(1 - r * r, 2);
-      }
-      h += 0.8 * Math.exp(-Math.pow((r - 1.08) * 6, 2)); // Borda elevada da cratera
-      this.setVertexHeight(e, i, j, h);
-      e[2] = Math.min(1, e[2] + Math.max(0, 1.15 - r)); // Queimadura
-      e[1] = Math.min(1, e[1] + Math.max(0, 1.3 - r));  // Terra exposta
-    });
+    // Cratera em detalhe fino: fundo em bacia, borda elevada, terra queimada e exposta
+    this.modifyFine(x, z, radius, (edit, r) => {
+      let dh = r < 1 ? -2.6 * Math.pow(1 - r * r, 2) : 0;
+      dh += 0.55 * Math.exp(-Math.pow((r - 1.08) * 6, 2));
+      if (Math.abs(dh) < 0.01 && r > 1.15) return;
+      const e = edit();
+      e[0] = Math.max(-SHOVEL.MAX_DIG - 1, e[0] + dh);
+      e[2] = Math.min(1, e[2] + Math.max(0, 1.15 - r));
+      e[1] = Math.min(1, e[1] + Math.max(0, 1.3 - r));
+    }, 1.35);
 
     this.effects.explosion(x, y, z, radius, baseH(x, z));
   }
 
   /** Pedra, terra ou lava no ponto (x, z), pela regra de `soilKind` (a mesma das cores do relevo). */
   public soilAt(x: number, z: number): Soil {
-    const h = this.getHeight(x, z);
-    const hs = [this.getHeight(x - 1, z), this.getHeight(x + 1, z), this.getHeight(x, z - 1), this.getHeight(x, z + 1)];
+    // A inclinação da rocha é a do relevo grosso (as paredes de um buraco não viram pedra)
+    const h = this.coarseHeight(x, z);
+    const hs = [this.coarseHeight(x - 1, z), this.coarseHeight(x + 1, z), this.coarseHeight(x, z - 1), this.coarseHeight(x, z + 1)];
     const slope = (Math.max(...hs) - Math.min(...hs)) / CELL;
     const e = this.edits.get(EK(Math.round(x / CELL), Math.round(z / CELL)));
-    return soilKind(h, slope, baseH(x, z), e ? e[1] : 0, landmarkGround(x, z, h, slope));
+    const f = this.fine.get(Math.round(x / FINE), Math.round(z / FINE));
+    return soilKind(h, slope, baseH(x, z), Math.max(e ? e[1] : 0, f ? f[1] : 0), landmarkGround(x, z, h, slope));
   }
 
   /**
@@ -504,16 +635,16 @@ export class ArchipelagoTerrainManager {
     const sign = mode === 'dig' ? -1 : 1;
     let moved = 0;
     let weight = 0;
-    this.modifyArea(x, z, radius, (i, j, r) => {
+    this.modifyFine(x, z, radius, (edit, r) => {
       if (r >= 1) return;
-      const f = Math.pow(1 - r * r, 2);
-      const e = this.getEdit(i, j, true)!;
-      const b = baseH(i * CELL, j * CELL);
-      const cur = b + e[0];
-      const h = shovelHeight(cur, b, sign, f, depth);
+      // Cavar abre uma bacia redonda; aterrar faz um monte de topo achatado (não um pico)
+      const f = mode === 'dig' ? 1 - r * r : 1 - r * r * r;
+      const e = edit();
+      const cur = e[0];
+      const h = shovelHeight(cur, 0, sign, f, depth);
       moved += Math.abs(h - cur);
       weight += depth * f;
-      this.setVertexHeight(e, i, j, h);
+      e[0] = h;
       // Cavar expõe terra; aterrar cobre com terra solta também
       e[1] = Math.min(1, e[1] + f * (mode === 'dig' ? 0.8 : 0.5));
     });
@@ -589,6 +720,7 @@ export class ArchipelagoTerrainManager {
   ): { x: number; z: number; seedX: number; seedZ: number } {
     this.clearAll();
     this.edits.clear();
+    this.fine.clear();
     const sx = seedX !== undefined ? seedX : rng() * 1e4;
     const sz = seedZ !== undefined ? seedZ : rng() * 1e4;
     setTerrainSeedOffset(sx, sz);
@@ -600,7 +732,7 @@ export class ArchipelagoTerrainManager {
     const seed = getTerrainSeedOffset();
     const edits: number[][] = [];
     for (const [key, e] of this.edits) edits.push([key, e[0], e[1], e[2]]);
-    return { seedX: seed.x, seedZ: seed.z, edits };
+    return { seedX: seed.x, seedZ: seed.z, edits, fine: this.fine.export() };
   }
 
   public importState(state: TerrainWorldState): void {
@@ -610,6 +742,7 @@ export class ArchipelagoTerrainManager {
     for (const [key, d, dirt, burn] of state.edits) {
       this.edits.set(key, Float32Array.of(d, dirt, burn));
     }
+    this.fine.import(state.fine ?? []);
   }
 
   public clearAll(): void {
@@ -628,6 +761,7 @@ export class ArchipelagoTerrainManager {
     this.clearAll();
     this.group.removeFromParent();
     this.edits.clear();
+    this.fine.clear();
     this.terrainMaterial.dispose();
     this.effects.dispose();
   }

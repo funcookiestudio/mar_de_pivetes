@@ -5,8 +5,8 @@
 
 /** Pá: cada golpe mexe numa bacia deste raio (m) e desta profundidade no centro (m). */
 export const SHOVEL = {
-  RADIUS: 1.6,
-  DEPTH: 0.45,
+  RADIUS: 0.95,
+  DEPTH: 0.4,
   /** Distância máxima (m) dos olhos até o ponto do chão. */
   REACH: 3.2,
   /** Duração do golpe (s): segurando o botão, um golpe atrás do outro. */
@@ -20,10 +20,10 @@ export const SHOVEL = {
 
 /** Picareta: quebra pedra (onde a pá não entra); na terra rende menos que a pá. */
 export const PICKAXE = {
-  RADIUS: 1.3,
+  RADIUS: 0.8,
   /** Rebaixo no centro (m) por golpe na pedra e na terra. */
-  DEPTH: 0.35,
-  SOIL_DEPTH: 0.18,
+  DEPTH: 0.32,
+  SOIL_DEPTH: 0.16,
   REACH: 3.0,
   SWING: 0.55,
 } as const;
