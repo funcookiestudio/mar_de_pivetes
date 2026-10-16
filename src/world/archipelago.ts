@@ -8,7 +8,7 @@ import { GROUND_COLORS } from './islands/palette';
 import type { TerrainWorldState } from './terrain/worldState';
 import { TerrainEffects } from './terrain/terrainEffects';
 import type { TerrainToolMode } from './terrain/tools/toolTypes';
-import { BOMB, SHOVEL, shovelHeight } from './terrain/tools/toolRules';
+import { BOMB, SHOVEL, shovelHeight, soilKind, type Soil } from './terrain/tools/toolRules';
 
 const T = THREE;
 
@@ -484,30 +484,47 @@ export class ArchipelagoTerrainManager {
     this.effects.explosion(x, y, z, radius, baseH(x, z));
   }
 
+  /** Pedra, terra ou lava no ponto (x, z), pela regra de `soilKind` (a mesma das cores do relevo). */
+  public soilAt(x: number, z: number): Soil {
+    const h = this.getHeight(x, z);
+    const hs = [this.getHeight(x - 1, z), this.getHeight(x + 1, z), this.getHeight(x, z - 1), this.getHeight(x, z + 1)];
+    const slope = (Math.max(...hs) - Math.min(...hs)) / CELL;
+    const e = this.edits.get(EK(Math.round(x / CELL), Math.round(z / CELL)));
+    return soilKind(h, slope, baseH(x, z), e ? e[1] : 0, landmarkGround(x, z, h, slope));
+  }
+
   /**
-   * Um golpe de pá em (x, z): `dig` tira uma bacia de terra, `fill` põe. Respeita os limites do buraco e do monte em
-   * relação ao chão original. Devolve quanto (0..1 de uma pá cheia) de terra mexeu.
+   * Um golpe de pá (ou de picareta, `rock`) em (x, z): `dig` tira uma bacia de terra, `fill` põe. Respeita os limites
+   * do buraco e do monte em relação ao chão original. Devolve quanto (0..1 de uma pá cheia) de terra mexeu.
    */
-  public shovelAt(x: number, y: number, z: number, mode: 'dig' | 'fill'): number {
+  public shovelAt(
+    x: number, y: number, z: number, mode: 'dig' | 'fill',
+    depth: number = SHOVEL.DEPTH, radius: number = SHOVEL.RADIUS, rock = false
+  ): number {
     const sign = mode === 'dig' ? -1 : 1;
     let moved = 0;
     let weight = 0;
-    this.modifyArea(x, z, SHOVEL.RADIUS, (i, j, r) => {
+    this.modifyArea(x, z, radius, (i, j, r) => {
       if (r >= 1) return;
       const f = Math.pow(1 - r * r, 2);
       const e = this.getEdit(i, j, true)!;
       const b = baseH(i * CELL, j * CELL);
       const cur = b + e[0];
-      const h = shovelHeight(cur, b, sign, f);
+      const h = shovelHeight(cur, b, sign, f, depth);
       moved += Math.abs(h - cur);
-      weight += SHOVEL.DEPTH * f;
+      weight += depth * f;
       this.setVertexHeight(e, i, j, h);
       // Cavar expõe terra; aterrar cobre com terra solta também
       e[1] = Math.min(1, e[1] + f * (mode === 'dig' ? 0.8 : 0.5));
     });
     if (moved < 1e-3) return 0;
-    this.effects.emitDirt(x, y, z, mode === 'dig' ? 6 : 3, mode === 'dig' ? 3.2 : 1.6, baseH(x, z), 0.16);
-    Audio.play(mode);
+    if (rock) {
+      this.effects.emitChips(x, y, z, 7, 3.6, 0.13);
+      Audio.play('dig');
+    } else {
+      this.effects.emitDirt(x, y, z, mode === 'dig' ? 6 : 3, mode === 'dig' ? 3.2 : 1.6, baseH(x, z), 0.16);
+      Audio.play(mode);
+    }
     return Math.min(1, moved / Math.max(weight, 1e-3));
   }
 

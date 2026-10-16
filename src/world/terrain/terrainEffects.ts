@@ -67,6 +67,11 @@ export class TerrainEffects {
     this.spawn(x, y, z, count, speed, this.dirtMaterial(baseHeight), size);
   }
 
+  /** Lascas de pedra (golpe de picareta). */
+  public emitChips(x: number, y: number, z: number, count: number, speed: number, size: number): void {
+    this.spawn(x, y, z, count, speed, this.matRock, size);
+  }
+
   /** Estouro na água funda: coluna de espuma e onda de choque, sem terra. */
   public waterBlast(x: number, z: number): void {
     this.spawn(x, 0, z, 22, 9, this.matFoam, 0.45);

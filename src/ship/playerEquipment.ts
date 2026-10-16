@@ -6,7 +6,7 @@ import { Audio } from '../core/audio';
 import { cameraState, playerState } from '../core/state';
 import { WORLD_COLLIDERS } from '../world/islands/colliders';
 import { spawnSplash } from '../world/weather';
-import { BOMB, bombArc, bombVelocity, marchAim, SHOVEL } from '../world/terrain/tools/toolRules';
+import { BOMB, bombArc, bombVelocity, marchAim, PICKAXE, SHOVEL } from '../world/terrain/tools/toolRules';
 
 const T = THREE;
 
@@ -20,10 +20,15 @@ export interface ThrownBomb {
   life: number;
 }
 
+/** Ferramenta na mão. */
+export type ToolKind = 'none' | 'shovel' | 'pickaxe' | 'bomb';
+
 /** Onde a ferramenta equipada vai agir e se pode agir ali. */
 export interface ToolAim {
   visible: boolean;
   ok: boolean;
+  /** O chão na mira é pedra. */
+  rock: boolean;
   /** Por que não dá (aviso ao tentar). */
   reason: string;
   x: number;
@@ -47,11 +52,12 @@ class PlayerEquipmentManager {
   private zoomFov = 15;
 
   // Ferramentas de Relevo e Escavação
-  public currentTool: 'none' | 'shovel' | 'bomb' = 'none';
+  public currentTool: ToolKind = 'none';
   public shovelMode: 'dig' | 'fill' = 'dig';
 
   // Grupos 3D na câmera FPV
   public shovelGroup: THREE.Group;
+  public pickaxeGroup: THREE.Group;
   public bombGroup: THREE.Group;
   private bombFuseLight: THREE.PointLight;
   private bombFuseSpark: THREE.Mesh;
@@ -63,12 +69,15 @@ class PlayerEquipmentManager {
   // Animações procedurais
   private shovelSwingTimer = 0;
   private shovelSwingDuration: number = SHOVEL.SWING;
+  private pickSwingTimer = 0;
   private bombThrowCooldown = 0;
   private idleTime = 0;
 
   // Transformações base
   private shovelBasePos = new THREE.Vector3(0.24, -0.24, -0.34);
   private shovelBaseRot = new THREE.Euler(1.30, -0.16 + Math.PI * 2, -0.28);
+  private pickBasePos = new THREE.Vector3(0.3, -0.4, -0.52);
+  private pickBaseRot = new THREE.Euler(-0.3, 0.25, -0.62);
   private bombBasePos = new THREE.Vector3(0.22, -0.22, -0.40);
   private bombBaseRot = new THREE.Euler(0.2, -0.3, 0.15);
 
@@ -81,6 +90,8 @@ class PlayerEquipmentManager {
     // 2. Constrói modelo 3D detalhado e anatomicamente correto da Pá (Shovel)
     this.shovelGroup = this.buildShovelMesh();
     cam.add(this.shovelGroup);
+    this.pickaxeGroup = this.buildPickaxeMesh();
+    cam.add(this.pickaxeGroup);
 
     // 3. Constrói modelo 3D detalhado da Bomba (Bomb)
     const { group, light, spark } = this.buildBombMesh();
@@ -99,6 +110,51 @@ class PlayerEquipmentManager {
   private onRodEquipped = (): void => {
     if (this.currentTool !== 'none') this.equipTool('none');
   };
+
+  /**
+   * Picareta em 3D: cabo de madeira com empunhadura enrolada (a mão na origem, o cabo subindo em y) e, na ponta, a
+   * cabeça de ferro forjado com o bico pontudo para a frente e a lâmina chata para trás, presa por um anel.
+   */
+  private buildPickaxeMesh(): THREE.Group {
+    const group = new T.Group();
+    const wood = new T.MeshStandardMaterial({ color: 0x7a4e2a, roughness: 0.8, metalness: 0.05, flatShading: true });
+    const wrap = new T.MeshStandardMaterial({ color: 0x3d2716, roughness: 0.9, metalness: 0.02, flatShading: true });
+    // Pouco metálico: sem mapa de ambiente, metal puro fica preto
+    const iron = new T.MeshStandardMaterial({ color: 0x6b727e, roughness: 0.55, metalness: 0.35, flatShading: true });
+    const edge = new T.MeshStandardMaterial({ color: 0xc8d0dc, roughness: 0.35, metalness: 0.4, flatShading: true });
+
+    const handle = new T.Mesh(new T.CylinderGeometry(0.019, 0.025, 0.66, 7), wood);
+    handle.position.y = 0.26;
+    const grip = new T.Mesh(new T.CylinderGeometry(0.029, 0.029, 0.15, 7), wrap);
+    grip.position.y = 0.0;
+    const knob = new T.Mesh(new T.CylinderGeometry(0.031, 0.024, 0.03, 7), wrap);
+    knob.position.y = -0.085;
+
+    // Cabeça: anel no topo do cabo e dois braços levemente curvados
+    const head = new T.Group();
+    head.position.y = 0.58;
+    const collar = new T.Mesh(new T.BoxGeometry(0.06, 0.07, 0.07), iron);
+    const front = new T.Mesh(new T.ConeGeometry(0.026, 0.24, 5), iron);
+    front.rotation.x = -Math.PI / 2 - 0.18;
+    front.position.set(0, -0.012, -0.14);
+    const tip = new T.Mesh(new T.ConeGeometry(0.012, 0.06, 5), edge);
+    tip.rotation.x = -Math.PI / 2 - 0.18;
+    tip.position.set(0, -0.034, -0.27);
+    const back = new T.Mesh(new T.BoxGeometry(0.05, 0.022, 0.18), iron);
+    back.rotation.x = 0.16;
+    back.position.set(0, -0.012, 0.12);
+    const blade = new T.Mesh(new T.BoxGeometry(0.062, 0.01, 0.035), edge);
+    blade.rotation.x = 0.16;
+    blade.position.set(0, -0.026, 0.215);
+    head.add(collar, front, tip, back, blade);
+
+    group.add(handle, grip, knob, head);
+    group.scale.setScalar(0.8);
+    group.position.copy(this.pickBasePos);
+    group.rotation.copy(this.pickBaseRot);
+    group.visible = false;
+    return group;
+  }
 
   /**
    * Constrói a Pá em 3D: modelo correto orientado para a frente/baixo,
@@ -325,10 +381,13 @@ class PlayerEquipmentManager {
     const isBomb = this.currentTool === 'bomb';
 
     this.shovelGroup.visible = isShovel;
+    this.pickaxeGroup.visible = this.currentTool === 'pickaxe';
     this.bombGroup.visible = isBomb;
 
     // Sincroniza modo do relevo
-    if (isShovel) {
+    if (this.currentTool === 'pickaxe') {
+      archipelagoTerrain.toolMode = 'dig';
+    } else if (isShovel) {
       archipelagoTerrain.toolMode = this.shovelMode;
     } else if (isBomb) {
       archipelagoTerrain.toolMode = 'boom';
@@ -340,7 +399,7 @@ class PlayerEquipmentManager {
   /**
    * Equipa ferramenta específica
    */
-  public equipTool(tool: 'none' | 'shovel' | 'bomb', shovelSubMode?: 'dig' | 'fill'): void {
+  public equipTool(tool: ToolKind, shovelSubMode?: 'dig' | 'fill'): void {
     this.currentTool = tool;
     this.toolHeld = false;
     const fishing = typeof window !== 'undefined' ? (window as unknown as { fishingSystem?: { equipped: boolean; unequip(): void } }).fishingSystem : undefined;
@@ -352,7 +411,7 @@ class PlayerEquipmentManager {
   }
 
   /** Onde a ferramenta vai agir (atualizada todo quadro com a ferramenta na mão). */
-  public aim: ToolAim = { visible: false, ok: false, reason: '', x: 0, y: 0, z: 0 };
+  public aim: ToolAim = { visible: false, ok: false, rock: false, reason: '', x: 0, y: 0, z: 0 };
   /** Pás de terra carregadas: cavar enche, aterrar gasta. */
   public dirt = 0;
   /** Botão de ação seguro: repete o golpe (pá) ou o arremesso (bomba). */
@@ -382,12 +441,14 @@ class PlayerEquipmentManager {
     const a = this.aim;
     a.visible = false;
     a.ok = false;
+    a.rock = false;
     a.reason = '';
     if (this.currentTool === 'none') return a;
     const busy = this.handsFree();
     this.eye();
-    if (this.currentTool === 'shovel') {
-      const hit = marchAim(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, SHOVEL.REACH, groundOrRoof);
+    if (this.currentTool === 'shovel' || this.currentTool === 'pickaxe') {
+      const pick = this.currentTool === 'pickaxe';
+      const hit = marchAim(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, pick ? PICKAXE.REACH : SHOVEL.REACH, groundOrRoof);
       if (busy) {
         a.reason = busy;
         return a;
@@ -400,10 +461,20 @@ class PlayerEquipmentManager {
       a.x = hit.x;
       a.y = hit.y;
       a.z = hit.z;
+      const soil = archipelagoTerrain.soilAt(hit.x, hit.z);
+      a.rock = soil === 'rock';
       if (hit.y > archipelagoTerrain.getHeight(hit.x, hit.z) + 0.05 || WORLD_COLLIDERS.nearAny(hit.x, hit.z, SHOVEL.RADIUS * 0.7)) {
         a.reason = 'Construção aqui: não dá para cavar';
+      } else if (soil === 'lava') {
+        a.reason = 'Lava! Não dá para mexer aqui';
+      } else if (!pick && a.rock) {
+        a.reason = 'Pedra: a pá não entra, use a picareta';
+      } else if (pick && this.dirt >= SHOVEL.DIRT_CAP - 0.05) {
+        a.reason = 'Carga cheia: aterre com a pá em algum lugar';
       } else if (hit.y < -0.6) {
         a.reason = 'Fundo demais: não dá para cavar embaixo d\'água';
+      } else if (pick) {
+        a.ok = true;
       } else if (this.shovelMode === 'fill' && this.dirt < 0.05) {
         a.reason = 'Sem terra: cave primeiro';
       } else if (this.shovelMode === 'dig' && this.dirt >= SHOVEL.DIRT_CAP - 0.05) {
@@ -448,8 +519,24 @@ class PlayerEquipmentManager {
   /** Usa a ferramenta equipada na mira (clique, toque no botão de ação ou segurando). */
   public useTool(): boolean {
     if (this.currentTool === 'shovel') return this.triggerShovelAction();
+    if (this.currentTool === 'pickaxe') return this.triggerPickaxeAction();
     if (this.currentTool === 'bomb') return this.throwBomb();
     return false;
+  }
+
+  /** Um golpe de picareta na mira: quebra pedra (ou rompe a terra, rendendo menos); o cascalho vai para a carga. */
+  public triggerPickaxeAction(): boolean {
+    if (this.currentTool !== 'pickaxe' || this.pickSwingTimer > 0) return false;
+    const a = this.updateAim();
+    if (!a.ok) {
+      this.warn(a.reason);
+      return false;
+    }
+    this.pickSwingTimer = PICKAXE.SWING;
+    const moved = archipelagoTerrain.shovelAt(a.x, a.y, a.z, 'dig', a.rock ? PICKAXE.DEPTH : PICKAXE.SOIL_DEPTH, PICKAXE.RADIUS, a.rock);
+    this.dirt = Math.min(SHOVEL.DIRT_CAP, this.dirt + moved * (a.rock ? 1 : 0.5));
+    if (moved === 0) this.warn('Buraco no limite: não dá para quebrar mais fundo');
+    return moved > 0;
   }
 
   /** Um golpe de pá na mira: cava (enche a carga de terra) ou aterra (gasta). */
@@ -530,10 +617,14 @@ class PlayerEquipmentManager {
     const ring = this.aimRing!;
     ring.visible = a.visible;
     if (a.visible) {
-      const r = this.currentTool === 'bomb' ? BOMB.RADIUS : SHOVEL.RADIUS * 0.7;
+      const r = this.currentTool === 'bomb' ? BOMB.RADIUS : this.currentTool === 'pickaxe' ? PICKAXE.RADIUS * 0.7 : SHOVEL.RADIUS * 0.7;
       ring.position.set(a.x, a.y + 0.06, a.z);
       ring.scale.setScalar(r);
-      (ring.material as THREE.MeshBasicMaterial).color.setHex(!a.ok ? 0xff5a48 : this.currentTool === 'bomb' ? 0xffa640 : this.shovelMode === 'fill' ? 0x9ad7ff : 0x7dff9a);
+      const hex = !a.ok ? 0xff5a48
+        : this.currentTool === 'bomb' ? 0xffa640
+        : this.currentTool === 'pickaxe' ? (a.rock ? 0xe6ebf2 : 0x7dff9a)
+        : this.shovelMode === 'fill' ? 0x9ad7ff : 0x7dff9a;
+      (ring.material as THREE.MeshBasicMaterial).color.setHex(hex);
     }
     this.arcLine!.visible = this.currentTool === 'bomb' && a.visible;
     if (this.toolHeld) this.useTool();
@@ -590,6 +681,20 @@ class PlayerEquipmentManager {
         this.shovelBasePos.z
       );
       this.shovelGroup.rotation.copy(this.shovelBaseRot);
+    }
+
+    // Golpe da picareta: ergue por cima do ombro e desce num arco até o chão
+    if (this.pickSwingTimer > 0) {
+      this.pickSwingTimer = Math.max(0, this.pickSwingTimer - dt);
+      const k = 1 - this.pickSwingTimer / PICKAXE.SWING;
+      const lift = k < 0.45 ? k / 0.45 : 1 - (k - 0.45) / 0.55;
+      const chop = k < 0.45 ? 0 : Math.sin(((k - 0.45) / 0.55) * Math.PI);
+      this.pickaxeGroup.position.set(this.pickBasePos.x - 0.04 * lift, this.pickBasePos.y + 0.16 * lift - 0.06 * chop, this.pickBasePos.z + 0.06 * lift - 0.1 * chop);
+      this.pickaxeGroup.rotation.set(this.pickBaseRot.x + 1.1 * lift - 0.9 * chop, this.pickBaseRot.y, this.pickBaseRot.z + 0.15 * lift);
+    } else {
+      const sway = Math.sin(this.idleTime * 2.2) * 0.006;
+      this.pickaxeGroup.position.set(this.pickBasePos.x, this.pickBasePos.y + sway, this.pickBasePos.z);
+      this.pickaxeGroup.rotation.copy(this.pickBaseRot);
     }
 
     // 3. Cooldown de arremesso da bomba
@@ -699,8 +804,9 @@ class PlayerEquipmentManager {
     this.thrownBombs = [];
 
     // Itens pendurados na câmera global: sem isso, uma nova instância empilharia outra lanterna, pá e bomba.
-    cam.remove(this.shovelGroup, this.bombGroup);
+    cam.remove(this.shovelGroup, this.pickaxeGroup, this.bombGroup);
     disposeObject3D(this.shovelGroup);
+    disposeObject3D(this.pickaxeGroup);
     disposeObject3D(this.bombGroup);
     if (this.lanternLight) {
       cam.remove(this.lanternLight);

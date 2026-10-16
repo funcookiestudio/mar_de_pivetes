@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { playerEquipment } from '../ship/playerEquipment';
+import { playerEquipment, type ToolKind } from '../ship/playerEquipment';
 import { playerState } from '../core/state';
 import { SHOVEL } from '../world/terrain/tools/toolRules';
 
 interface ToolView {
-  tool: 'none' | 'shovel' | 'bomb';
+  tool: ToolKind;
   mode: 'dig' | 'fill';
   dirt: number;
   ok: boolean;
@@ -56,15 +56,21 @@ export const ToolHud: React.FC<{ isFpv: boolean }> = ({ isFpv }) => {
     playerEquipment.toolHeld = false;
   };
   const isShovel = v.tool === 'shovel';
-  const icon = !isShovel ? '💣' : v.mode === 'dig' ? '⛏️' : '🏔️';
-  const label = !isShovel ? 'JOGAR' : v.mode === 'dig' ? 'CAVAR' : 'ATERRAR';
+  const isPick = v.tool === 'pickaxe';
+  const icon = isPick ? '⛏️' : !isShovel ? '💣' : v.mode === 'dig' ? '🪏' : '🏔️';
+  const label = isPick ? 'PICAR' : !isShovel ? 'JOGAR' : v.mode === 'dig' ? 'CAVAR' : 'ATERRAR';
+  const titles: Record<string, string> = {
+    shovel: 'Usar a pá (clique / segure)',
+    pickaxe: 'Quebrar pedra com a picareta (clique / segure)',
+    bomb: 'Arremessar a bomba (clique)',
+  };
 
   return (
     <>
       <button
         id="btn-tool"
         className={`pn rounded-full flex flex-col items-center justify-center select-none${v.ok ? '' : ' off'}`}
-        title={isShovel ? 'Usar a pá (clique / segure)' : 'Arremessar a bomba (clique)'}
+        title={titles[v.tool]}
         onPointerDown={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -94,6 +100,14 @@ export const ToolHud: React.FC<{ isFpv: boolean }> = ({ isFpv }) => {
             🪣 {v.dirt}/{SHOVEL.DIRT_CAP}
           </span>
         </button>
+      )}
+      {isPick && (
+        <div id="btn-tool-mode" className="pn rounded-full flex flex-col items-center justify-center select-none" title="Carga de cascalho e terra">
+          <span className="text-[10px] font-black leading-none text-[#231009]">CARGA</span>
+          <span className="text-[10px] font-black leading-none text-[#231009] mt-1">
+            🪣 {v.dirt}/{SHOVEL.DIRT_CAP}
+          </span>
+        </div>
       )}
     </>
   );
