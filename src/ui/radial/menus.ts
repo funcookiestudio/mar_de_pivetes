@@ -365,6 +365,8 @@ export const MENUS: Record<string, any> = {
             if (!playerEquipment) return 'Ferramentas';
             if (playerEquipment.currentTool === 'shovel') {
               return playerEquipment.shovelMode === 'dig' ? 'Pá: Cavar' : 'Pá: Aterrar';
+            } else if (playerEquipment.currentTool === 'pickaxe') {
+              return 'Picareta';
             } else if (playerEquipment.currentTool === 'bomb') {
               return 'Bomba Naval';
             }
@@ -372,6 +374,7 @@ export const MENUS: Record<string, any> = {
           },
           get icon() {
             if (playerEquipment?.currentTool === 'bomb') return 'bomb';
+            if (playerEquipment?.currentTool === 'pickaxe') return 'pickaxe';
             return 'shovel';
           },
           get disabled() {
@@ -382,6 +385,7 @@ export const MENUS: Record<string, any> = {
             if (!playerEquipment) return 'Ferramentas de relevo e escavação';
             const cur = playerEquipment.currentTool === 'shovel' 
               ? (playerEquipment.shovelMode === 'dig' ? 'Pá (Cavar)' : 'Pá (Aterrar)') 
+              : playerEquipment.currentTool === 'pickaxe' ? 'Picareta'
               : playerEquipment.currentTool === 'bomb' ? 'Bomba Naval' : 'Nenhuma';
             return `Equipada: ${cur}. Clique para alternar ou escolha uma ferramenta ao redor.`;
           },
@@ -404,6 +408,9 @@ export const MENUS: Record<string, any> = {
                 playerEquipment.equipTool('shovel', 'fill');
                 showOrderToast('Pá equipada no modo Aterrar!');
               } else if (playerEquipment.currentTool === 'shovel') {
+                playerEquipment.equipTool('pickaxe');
+                showOrderToast('Picareta na mão: quebre a pedra!');
+              } else if (playerEquipment.currentTool === 'pickaxe') {
                 playerEquipment.equipTool('bomb');
                 showOrderToast('Bomba naval armada para arremesso!');
               } else {

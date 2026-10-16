@@ -18,6 +18,36 @@ export const SHOVEL = {
   DIRT_CAP: 12,
 } as const;
 
+/** Picareta: quebra pedra (onde a pá não entra); na terra rende menos que a pá. */
+export const PICKAXE = {
+  RADIUS: 1.3,
+  /** Rebaixo no centro (m) por golpe na pedra e na terra. */
+  DEPTH: 0.35,
+  SOIL_DEPTH: 0.18,
+  REACH: 3.0,
+  SWING: 0.55,
+} as const;
+
+/** Tipo de chão para as ferramentas. */
+export type Soil = 'soil' | 'rock' | 'lava';
+
+/** Chão das ilhas desenhadas (códigos de `GROUND`) que é pedra: rocha, pedra-osso, penhasco, crosta de lava, escória. */
+const ROCK_GROUNDS = new Set([5, 9, 10, 14, 16]);
+const LAVA_GROUND = 13;
+
+/**
+ * Pedra ou terra no ponto, pela mesma regra das cores do relevo: pedra no alto dos morros (h ≥ 13 m) e nas encostas
+ * íngremes fora da praia; nas ilhas desenhadas, o chão do modelo (`ground` ≠ 0) decide. Onde já se cavou (`dirt`
+ * exposta), sob a crosta é terra, a não ser no alto das montanhas (`base` ≥ 11 m).
+ */
+export function soilKind(h: number, slope: number, base: number, dirt: number, ground: number): Soil {
+  if (ground === LAVA_GROUND) return 'lava';
+  if (dirt > 0.3) return base >= 11 ? 'rock' : 'soil';
+  if (ground) return ROCK_GROUNDS.has(ground) ? 'rock' : 'soil';
+  if (h >= 13) return 'rock';
+  return slope > 0.85 && base > 2.5 ? 'rock' : 'soil';
+}
+
 /** Bomba: arremesso, gravidade e raio da cratera (m). */
 export const BOMB = {
   SPEED: 15,
@@ -106,8 +136,8 @@ export function bombArc(
  * Nova altura de um vértice depois de um golpe de pá: `sign` −1 cava, +1 aterra, `f` é o peso (0..1) do vértice na
  * bacia. Respeita os limites em relação ao chão original `base`.
  */
-export function shovelHeight(cur: number, base: number, sign: number, f: number): number {
-  const target = cur + sign * SHOVEL.DEPTH * f;
+export function shovelHeight(cur: number, base: number, sign: number, f: number, depth: number = SHOVEL.DEPTH): number {
+  const target = cur + sign * depth * f;
   if (sign < 0) return Math.min(cur, Math.max(target, base - SHOVEL.MAX_DIG));
   return Math.max(cur, Math.min(target, base + SHOVEL.MAX_FILL));
 }

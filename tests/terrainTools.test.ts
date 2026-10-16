@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOMB, bombArc, bombVelocity, marchAim, SHOVEL, shovelHeight } from '../src/world/terrain/tools/toolRules';
+import { BOMB, bombArc, bombVelocity, marchAim, PICKAXE, SHOVEL, shovelHeight, soilKind } from '../src/world/terrain/tools/toolRules';
+import { GROUND } from '../src/world/islands/palette';
 import { boxCollider, ColliderSet, cylCollider } from '../src/world/islands/colliders';
 
 const flat = (h: number) => () => h;
@@ -80,5 +81,32 @@ describe('world/islands/colliders: construção por perto (nearAny)', () => {
     expect(set.nearAny(4, 0, 1)).toBe(false);
     expect(set.nearAny(20.9, 0, 1)).toBe(true);
     expect(set.nearAny(50, 50, 3)).toBe(false);
+  });
+});
+
+describe('terrain/tools: pedra ou terra (picareta)', () => {
+  it('alto dos morros e encostas íngremes são pedra; praia e campo são terra', () => {
+    expect(soilKind(14, 0.2, 14, 0, 0)).toBe('rock');
+    expect(soilKind(6, 1.1, 6, 0, 0)).toBe('rock');
+    expect(soilKind(6, 0.3, 6, 0, 0)).toBe('soil');
+    // Praia íngreme continua areia (a cor também não vira pedra)
+    expect(soilKind(1, 1.2, 1, 0, 0)).toBe('soil');
+  });
+
+  it('nas ilhas desenhadas vale o chão do modelo', () => {
+    expect(soilKind(3, 0.1, 3, 0, GROUND.cliff)).toBe('rock');
+    expect(soilKind(3, 0.1, 3, 0, GROUND.scoria)).toBe('rock');
+    expect(soilKind(14, 1.5, 14, 0, GROUND.jungle)).toBe('soil');
+    expect(soilKind(5, 0.1, 5, 0, GROUND.lava)).toBe('lava');
+  });
+
+  it('depois de quebrar a crosta, embaixo é terra (menos no alto das montanhas)', () => {
+    expect(soilKind(6, 1.1, 6, 0.8, 0)).toBe('soil');
+    expect(soilKind(13, 1.1, 13, 0.8, 0)).toBe('rock');
+  });
+
+  it('a picareta tira menos na terra que na pedra', () => {
+    expect(PICKAXE.SOIL_DEPTH).toBeLessThan(PICKAXE.DEPTH);
+    expect(5 - shovelHeight(5, 5, -1, 1, PICKAXE.DEPTH)).toBeCloseTo(PICKAXE.DEPTH);
   });
 });

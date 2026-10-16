@@ -13,6 +13,7 @@ export function getToolsSubTabs() {
   const isShovelDig = playerEquipment.currentTool === 'shovel' && playerEquipment.shovelMode === 'dig';
   const isShovelFill = playerEquipment.currentTool === 'shovel' && playerEquipment.shovelMode === 'fill';
   const isBomb = playerEquipment.currentTool === 'bomb';
+  const isPickaxe = playerEquipment.currentTool === 'pickaxe';
   const isNone = playerEquipment.currentTool === 'none';
 
   return [
@@ -39,6 +40,19 @@ export function getToolsSubTabs() {
       action: () => {
         playerEquipment.equipTool('shovel', 'fill');
         showOrderToast('Pá equipada no modo Aterrar!');
+        closeRadialMenu();
+      }
+    },
+    {
+      id: 'pickaxe',
+      label: 'Picareta',
+      subLabel: 'Pedra',
+      fullLabel: 'Picareta: quebra pedra onde a pá não entra',
+      icon: 'pickaxe',
+      isEquipped: isPickaxe,
+      action: () => {
+        playerEquipment.equipTool('pickaxe');
+        showOrderToast('Picareta na mão: quebre a pedra!');
         closeRadialMenu();
       }
     },
