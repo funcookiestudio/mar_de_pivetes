@@ -98,7 +98,7 @@ describe('ship/shipModel', () => {
     const { START } = await import('../src/core/startConditions');
     const W = shipModel.walk;
     // Do convés (0,35) ao piso (-0,2), passo a passo pela porta, sem degrau acima do que se sobe andando
-    let x = 0;
+    const x = 0;
     let z = -2.0;
     let y = 0.35;
     while (z > -3.6) {
