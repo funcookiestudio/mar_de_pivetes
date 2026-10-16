@@ -178,7 +178,7 @@ void main() {
 
   // Água transparente no raso: vê-se o fundo, a vida e os peixes através dela. Fecha com a profundidade (some a
   // ~9 m, onde o relevo mais fundo nem é desenhado), com o reflexo de lado (Fresnel), a espuma e a distância.
-  float clarity = exp(-waterDepth * 0.3) * (1.0 - smoothstep(6.5, 9.0, waterDepth));
+  float clarity = exp(-waterDepth * 0.24) * (1.0 - smoothstep(7.0, 9.5, waterDepth));
   float alpha = 1.0 - clarity * 0.9;
   alpha = max(alpha, fr * 0.9);
   alpha = max(alpha, clamp(totalFoam, 0.0, 1.0));

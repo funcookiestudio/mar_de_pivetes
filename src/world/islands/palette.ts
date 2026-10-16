@@ -30,11 +30,11 @@ export const GROUND = {
 export const GROUND_COLORS: Record<number, number> = {
   [GROUND.grass]: 0x56ad3d,
   [GROUND.grassDark]: 0x3a8a30,
-  [GROUND.sand]: 0xe2cf98,
+  [GROUND.sand]: 0xf0e4c2,
   [GROUND.village]: 0xdcc48d,
   [GROUND.path]: 0x9b7b4c,
   [GROUND.rock]: 0x8f9088,
-  [GROUND.wetSand]: 0xc9b27a,
+  [GROUND.wetSand]: 0xd8c597,
   [GROUND.swamp]: 0x4f5a34,
   [GROUND.boneRock]: 0x8a8574,
   [GROUND.cliff]: 0x7d7868,
