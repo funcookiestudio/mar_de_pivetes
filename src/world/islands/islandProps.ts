@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GRAPHICS, subscribeGraphicsSettings, type IslandDetail } from '../../core/graphicsSettings';
 import { buildCaveiraIsland } from './caveiraBuild';
+import { buildLuaIsland } from './luaBuild';
 import { moveCollider, WORLD_COLLIDERS, type Collider } from './colliders';
 import { PIRATE_OUTPOST, type Landmark } from './landmarks';
 import { buildPirateDetails } from './pirateDetails';
@@ -57,7 +58,7 @@ export class IslandProps {
 
   constructor() {
     this.group.name = 'island_props';
-    this.islands = [buildPirateIsland(), buildCaveiraIsland()];
+    this.islands = [buildPirateIsland(), buildCaveiraIsland(), buildLuaIsland()];
     for (const isl of this.islands) {
       const L = isl.landmark;
       isl.root.position.set(L.x, 0, L.z);

@@ -1,5 +1,6 @@
 import { ss as sstep } from './islandMath';
 import { caveiraGround, caveiraHeight, caveiraShoreRadius } from './caveiraIsland';
+import { luaGround, luaHeight, luaShoreRadius } from './luaIsland';
 import { BERTH, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
 import { GROUND } from './palette';
 
@@ -66,7 +67,28 @@ export const CAVEIRA: Landmark = {
   reach: 160,
 };
 
-export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA];
+/**
+ * Ilha da Lua Minguante: a ~1,2 km da partida, à esquerda da proa (do lado oposto da Caveira). Girada para a baía
+ * do crescente (e o galeão partido dentro dela) ficar de frente para quem vem do posto pirata.
+ */
+const LUA_BEARING = -0.6;
+const LUA_X = Math.round(1200 * Math.sin(LUA_BEARING));
+const LUA_Z = Math.round(1200 * Math.cos(LUA_BEARING));
+export const LUA: Landmark = {
+  id: 'lua',
+  x: LUA_X,
+  z: LUA_Z,
+  // a baía abre para +x local, que no mundo aponta para (cos ry, −sin ry): para a partida
+  ry: Math.atan2(LUA_Z, -LUA_X),
+  height: luaHeight,
+  ground: luaGround,
+  shore: luaShoreRadius,
+  blend: [1.8, 2.4],
+  clear: 3.6,
+  reach: 150,
+};
+
+export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA, LUA];
 
 /** Coordenadas locais da ilha `L` para o ponto do mundo (x, z). */
 export function toLocal(L: Landmark, x: number, z: number): [number, number] {
