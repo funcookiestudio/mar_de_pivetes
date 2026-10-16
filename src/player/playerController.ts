@@ -265,7 +265,8 @@ export function hudMode(msg?: string, gbTxt?: string | null): void {
   }
 }
 
-export function setFpv(on: boolean, camera: THREE.PerspectiveCamera = cam, domElement: HTMLElement = canvasEl || document.body): void {
+/** `lockPointer`: no computador, prende o mouse (só funciona a partir de um gesto do jogador, não na abertura). */
+export function setFpv(on: boolean, camera: THREE.PerspectiveCamera = cam, domElement: HTMLElement = canvasEl || document.body, lockPointer = true): void {
   cameraState.fpv = on;
   if (on) resetPlayer(camera);
   const fv = E$('fv');
@@ -286,9 +287,11 @@ export function setFpv(on: boolean, camera: THREE.PerspectiveCamera = cam, domEl
     camera.near = 0.08;
     camera.fov = CONTROLS.fpv.fov ?? 75;
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
-    if (!isTouch) {
+    if (!isTouch && lockPointer) {
       try {
-        domElement.requestPointerLock();
+        // Navegadores novos devolvem uma promessa que rejeita sem gesto do usuário
+        const req = domElement.requestPointerLock() as unknown as Promise<void> | undefined;
+        req?.catch?.(() => {});
       } catch (_) {}
     }
   } else {
