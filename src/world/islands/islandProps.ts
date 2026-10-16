@@ -1,10 +1,7 @@
 import * as THREE from 'three';
 import { GRAPHICS, subscribeGraphicsSettings, type IslandDetail } from '../../core/graphicsSettings';
-import { buildCaveiraIsland } from './caveiraBuild';
-import { buildLuaIsland } from './luaBuild';
-import { buildVolcanoIsland } from './volcanoBuild';
 import { HAZARDS, moveCollider, WORLD_COLLIDERS, type Collider, type Hazard } from './colliders';
-import { PIRATE_OUTPOST, toWorld, type Landmark } from './landmarks';
+import { CAVEIRA, LUA, PIRATE_OUTPOST, toWorld, VOLCANO, type Landmark } from './landmarks';
 import { buildPirateDetails } from './pirateDetails';
 import { buildPirateDock } from './pirateDock';
 import { animateFire, buildPirateOutpost } from './pirateOutpost';
@@ -16,6 +13,29 @@ export const PROPS_VISIBLE_DIST = 900;
 export const VEGETATION_VISIBLE_DIST = 550;
 /** Os enfeites pequenos (capim, conchas, pedrinhas...) só aparecem até esta distância (m) da ilha. */
 export const DETAILS_VISIBLE_DIST = 220;
+/**
+ * As ilhas longe da partida são baixadas e montadas sob demanda: quando o navegador fica ocioso depois da abertura
+ * (uma por vez) ou, no mais tardar, quando a câmera chega a esta distância (m) delas, antes de entrarem na vista.
+ */
+export const ISLAND_LOAD_DIST = 1300;
+/** Espera (ms) antes da primeira ilha e entre uma e outra. */
+const IDLE_FIRST_MS = 3000;
+const IDLE_GAP_MS = 1500;
+
+/** Ilha montada depois da abertura, em arquivo à parte (o relevo dela já está no terreno desde o início). */
+interface PendingIsland {
+  name: string;
+  landmark: Landmark;
+  load: () => Promise<IslandBuild>;
+  started: boolean;
+}
+
+/** Os arquivos de montagem das ilhas desenhadas longe da partida. */
+const LAZY_ISLANDS: { name: string; landmark: Landmark; load: () => Promise<IslandBuild> }[] = [
+  { name: 'Caveira', landmark: CAVEIRA, load: () => import('./caveiraBuild').then((m) => m.buildCaveiraIsland()) },
+  { name: 'Lua Minguante', landmark: LUA, load: () => import('./luaBuild').then((m) => m.buildLuaIsland()) },
+  { name: 'Vulcão', landmark: VOLCANO, load: () => import('./volcanoBuild').then((m) => m.buildVolcanoIsland()) },
+];
 
 /** Uma ilha desenhada montada em coordenadas locais, pronta para ser posta no mundo pelo seu marco. */
 export interface IslandBuild {
@@ -55,38 +75,106 @@ function buildPirateIsland(): IslandBuild {
 /** Construções, vegetação, enfeites e animais das ilhas desenhadas, montados uma vez na origem de cada ilha. */
 export class IslandProps {
   readonly group = new THREE.Group();
-  readonly islands: IslandBuild[];
+  /** Ilhas já montadas (a Ilha Pirata desde a abertura; as outras conforme chegam). */
+  readonly islands: IslandBuild[] = [];
+  private readonly pending: PendingIsland[];
+  private loads: Promise<void>[] = [];
   private level: IslandDetail = GRAPHICS.islandDetail ?? 'high';
   private readonly unsubscribe: () => void;
+  private disposed = false;
+  private idleHandle: number | null = null;
 
   constructor() {
     this.group.name = 'island_props';
-    this.islands = [buildPirateIsland(), buildCaveiraIsland(), buildLuaIsland(), buildVolcanoIsland()];
-    for (const isl of this.islands) {
-      const L = isl.landmark;
-      isl.root.position.set(L.x, 0, L.z);
-      isl.root.rotation.y = L.ry;
-      this.group.add(isl.root);
-    }
+    // A ilha da partida fica pronta já na abertura: o jogo começa nela
+    this.place(buildPirateIsland());
+    this.pending = LAZY_ISLANDS.map((p) => ({ ...p, started: false }));
     this.setDetail(this.level);
     this.unsubscribe = subscribeGraphicsSettings((g) => {
       if (g.islandDetail && g.islandDetail !== this.level) this.setDetail(g.islandDetail);
     });
+    this.scheduleIdle();
+  }
+
+  private place(isl: IslandBuild): void {
+    const L = isl.landmark;
+    isl.root.position.set(L.x, 0, L.z);
+    isl.root.rotation.y = L.ry;
+    this.group.add(isl.root);
+    this.islands.push(isl);
+  }
+
+  /** Baixa e monta uma ilha pendente; ao chegar, entra na cena com o nível de detalhe e os colisores atuais. */
+  private start(p: PendingIsland): Promise<void> {
+    p.started = true;
+    const job = p
+      .load()
+      .then((isl) => {
+        if (this.disposed) return;
+        this.place(isl);
+        applyDetail(isl.vegetation, this.level);
+        this.applyDetailsCount(isl);
+        isl.root.visible = false; // `update` decide pela distância no próximo quadro
+        this.registerColliders();
+      })
+      .catch((err: unknown) => {
+        // Sem rede no meio do jogo: tenta de novo quando chegar perto
+        p.started = false;
+        console.warn('[ilhas] falha ao carregar ' + p.name, err);
+      });
+    this.loads.push(job);
+    return job;
+  }
+
+  /**
+   * Uma ilha pendente por vez, quando o navegador fica ocioso: a primeira uns segundos depois da abertura (o jogador
+   * ainda está na cabine) e as seguintes com folga entre si. Montar uma ilha trava um pouco; assim são travadinhas
+   * separadas em vez de somar tudo antes do primeiro quadro.
+   */
+  private scheduleIdle(delay = IDLE_FIRST_MS): void {
+    if (typeof window === 'undefined' || this.disposed) return;
+    const next = this.pending.find((p) => !p.started);
+    if (!next) return;
+    const run = () => {
+      this.idleHandle = null;
+      if (this.disposed) return;
+      if (next.started) return this.scheduleIdle(IDLE_GAP_MS);
+      void this.start(next).then(() => this.scheduleIdle(IDLE_GAP_MS));
+    };
+    this.idleHandle = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') this.idleHandle = window.requestIdleCallback(run, { timeout: 4000 });
+      else run();
+    }, delay);
+  }
+
+  /** Monta já todas as ilhas pendentes (testes e quem precisar de tudo pronto). */
+  async loadAll(): Promise<void> {
+    for (const p of this.pending) if (!p.started) void this.start(p);
+    await Promise.all(this.loads);
+  }
+
+  /** Quantas ilhas ainda não chegaram. */
+  get pendingCount(): number {
+    return this.pending.filter((p) => !this.islands.some((i) => i.landmark === p.landmark)).length;
   }
 
   /** Nível "Detalhe das ilhas" dos Ajustes: densidade da vegetação e dos enfeites, sem reconstruir nada. */
   setDetail(level: IslandDetail): void {
     this.level = level;
     // Enfeites: baixo = nenhum, médio = metade, alto = todos
-    const f = level === 'low' ? 0 : level === 'medium' ? 0.5 : 1;
     for (const isl of this.islands) {
       applyDetail(isl.vegetation, level);
-      isl.details.traverse((o) => {
-        const im = o as THREE.InstancedMesh;
-        if (im.isInstancedMesh) im.count = Math.round((im.userData.total as number) * f);
-      });
+      this.applyDetailsCount(isl);
     }
     this.registerColliders();
+  }
+
+  private applyDetailsCount(isl: IslandBuild): void {
+    const f = this.level === 'low' ? 0 : this.level === 'medium' ? 0.5 : 1;
+    isl.details.traverse((o) => {
+      const im = o as THREE.InstancedMesh;
+      if (im.isInstancedMesh) im.count = Math.round((im.userData.total as number) * f);
+    });
   }
 
   /** Colisores no mundo: os fixos e só as árvores e pedras visíveis no nível de detalhe atual. */
@@ -115,6 +203,10 @@ export class IslandProps {
 
   /** Anima e esconde o que está longe da câmera. `t` em segundos. */
   update(camX: number, camZ: number, t: number): void {
+    // Chegando perto de uma ilha que ainda não veio: baixa agora
+    for (const p of this.pending) {
+      if (!p.started && Math.hypot(camX - p.landmark.x, camZ - p.landmark.z) < ISLAND_LOAD_DIST) void this.start(p);
+    }
     for (const isl of this.islands) {
       const d = Math.hypot(camX - isl.landmark.x, camZ - isl.landmark.z);
       isl.root.visible = d < PROPS_VISIBLE_DIST;
@@ -125,6 +217,11 @@ export class IslandProps {
   }
 
   dispose(): void {
+    this.disposed = true;
+    if (this.idleHandle !== null && typeof window !== 'undefined') {
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(this.idleHandle);
+      window.clearTimeout(this.idleHandle);
+    }
     this.unsubscribe();
     WORLD_COLLIDERS.clear();
     HAZARDS.length = 0;

@@ -96,6 +96,7 @@ describe('world/islands: construções da Ilha do Vulcão', () => {
     const { IslandProps } = await import('../src/world/islands/islandProps');
     const { hazardAt } = await import('../src/world/islands/colliders');
     const props = new IslandProps();
+    await props.loadAll();
     const [x, z] = toWorld(VOLCANO, CRATER.x, CRATER.z);
     expect(hazardAt(x, z, CRATER.lavaY - 1)?.label).toBe('Lava!');
     expect(hazardAt(x, z, CRATER.lavaY + 2)).toBeNull(); // acima da lava, nada
