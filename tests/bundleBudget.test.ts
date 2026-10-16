@@ -24,6 +24,9 @@ const ok = {
   'vendor-react-CCCC.js': 220,
   'SettingsModal-DDDD.js': 40,
   'index-EEEE.css': 52,
+  'caveiraBuild-FFFF.js': 15,
+  'luaBuild-GGGG.js': 11,
+  'volcanoBuild-HHHH.js': 11,
 };
 
 describe('scripts/checkBundleSize', () => {
@@ -48,5 +51,12 @@ describe('scripts/checkBundleSize', () => {
     const r = run(semThree);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('FALTA');
+  });
+
+  it('falha quando as ilhas longe da partida voltam para o código principal', () => {
+    const { 'volcanoBuild-HHHH.js': _removed, ...semVulcao } = ok;
+    const r = run(semVulcao);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('Vulcão');
   });
 });
