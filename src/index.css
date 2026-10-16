@@ -746,6 +746,52 @@ body.fishing-equipped #gb,
   z-index: var(--z-controls);
 }
 
+/* Mergulho: botão à esquerda do pulo e barra de fôlego no alto */
+#btn-dive {
+  position: fixed;
+  right: calc(max(14px, var(--sa-right)) + clamp(56px, 13vmin, 72px) + 12px);
+  bottom: max(24px, var(--sa-bottom));
+  width: clamp(52px, 12vmin, 64px);
+  height: clamp(52px, 12vmin, 64px);
+  display: none;
+  background: #5fd3e0;
+  border: 3.5px solid #231009;
+  box-shadow: 0 5px 0 #231009;
+  touch-action: none;
+  z-index: var(--z-controls);
+}
+#btn-dive.on { display: flex; }
+#o2 {
+  position: fixed;
+  left: 50%;
+  top: calc(max(12px, var(--sa-top)) + 44px);
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  --c: 8px;
+  pointer-events: none;
+  z-index: var(--z-hud);
+}
+#o2.on { display: flex; }
+#o2 i { display: block; width: 140px; height: 9px; border: 2px solid var(--ol); background: #12303a; }
+#o2 u { display: block; height: 100%; width: 100%; background: #7fe6f2; text-decoration: none; transition: width 0.2s linear; }
+#o2.low u { background: #ff6b4a; animation: o2-blink 0.6s steps(2) infinite; }
+@keyframes o2-blink { 50% { opacity: 0.35; } }
+
+/* Embaixo d'água: vinheta azulada por cima da cena */
+#uw-ov {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(ellipse at center, rgba(20, 110, 130, 0.12) 45%, rgba(4, 30, 45, 0.55) 100%);
+  z-index: var(--z-world);
+}
+body.underwater #uw-ov { opacity: 1; }
+
 #cannon-hud { position: fixed; inset: 0; display: none; z-index: var(--z-controls); pointer-events: none; }
 #cannon-hud.on { display: block; }
 .cn-btn { position: relative; width: 84px; height: 84px; display: grid; place-items: center; align-content: center; --c: 14px; cursor: pointer; pointer-events: auto; touch-action: none; user-select: none; color: var(--ol); text-shadow: none; }

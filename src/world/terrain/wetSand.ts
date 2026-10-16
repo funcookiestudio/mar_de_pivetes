@@ -37,7 +37,7 @@ export function applyWetSand(
     shader.fragmentShader = `${WAVES_GLSL}\n${WET_SAND_GLSL}\n` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
-      '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.52, 0.50), sandWetness(vWetP) * 0.9);'
+      '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.52, 0.50), sandWetness(vWetP) * 0.9) * (1.0 + causticLight(vWetP));'
     );
   };
 

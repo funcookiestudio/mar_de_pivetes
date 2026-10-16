@@ -9,6 +9,7 @@ import { entitiesSystem } from './entitiesSystem';
 import { skySystem } from './skySystem';
 import { lensFlareSystem } from './lensFlareSystem';
 import { exposureSystem } from './exposureSystem';
+import { underwaterSystem } from './underwaterSystem';
 import { terrainSystem } from './terrainSystem';
 import { cameraShakeSystem } from './cameraShakeSystem';
 import { debugFlagsSystem } from './debugFlagsSystem';
@@ -28,6 +29,7 @@ export const SCENE_SYSTEMS = [
   skySystem,
   lensFlareSystem,
   exposureSystem,
+  underwaterSystem,
   terrainSystem,
   cameraShakeSystem,
   debugFlagsSystem,

@@ -14,6 +14,8 @@ import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
 import { CANNON_CTRL, ELEV_MAX } from '../combat/cannon/cannonState';
 import { adjustAim } from '../combat/cannon/cannonAim';
 import { BODY_HEIGHT, hazardAt, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
+import { DIVE, stepBreath } from './dive';
+import { canDiveAt, diveDownHeld, startDive, updDive } from './diveController';
 
 const T = THREE;
 const _v = new T.Vector3();
@@ -64,6 +66,9 @@ shipModel.ship.add(mk);
 let swimStrokePhase = 0;
 let swimRoll = 0;
 let swimPitch = 0;
+/** Velocidade das braçadas na superfície (com inércia: o impulso vem a cada puxada). */
+let strokeVx = 0;
+let strokeVz = 0;
 
 // Elementos HUD de interação
 const E$ = (id: string) => document.getElementById(id);
@@ -482,6 +487,8 @@ export function resetPlayer(camera?: THREE.PerspectiveCamera): void {
   playerState.air = false;
   playerState.vy = 0;
   playerState.wet = false;
+  playerState.dive = false;
+  playerState.o2 = 1;
   if (was !== 'ship') {
     fpvView.x = 0;
     fpvView.y = 0.35;
@@ -631,6 +638,15 @@ export function updClimb(dt: number, camera: THREE.PerspectiveCamera, scene: THR
 
 export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   if (!GAME.canControl) return;
+  if (playerState.dive) {
+    const msg = updDive(dt, camera);
+    if (msg !== null) {
+      hudMode(msg);
+      return;
+    }
+    // Voltou à tona neste quadro: segue nadando na superfície
+  }
+  playerState.o2 = stepBreath(playerState.o2, dt, false, false);
   const sh = shipModel.ship, WK = shipModel.walk;
   sh.updateMatrixWorld(true);
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.dy,
@@ -649,11 +665,23 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   playerState.onLand = onLand && playerState.wet;
 
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
-  const sp = isSprinting ? (onLand ? 3.8 : 2.8) : onLand ? 2.2 : 1.6;
+  const sp = isSprinting ? (onLand ? 3.8 : 3.0) : onLand ? 2.2 : 1.7;
   const sn = Math.sin(fpvView.yaw), cs = Math.cos(fpvView.yaw);
   const k = playerState.wet ? 1 : 0.25;
-  const mvx = (-sn * f + cs * r) * sp * k;
-  const mvz = (-cs * f - sn * r) * sp * k;
+  let mvx = (-sn * f + cs * r) * sp * k;
+  let mvz = (-cs * f - sn * r) * sp * k;
+  if (playerState.wet && !onLand) {
+    // Braçadas: cada puxada dá um impulso e a água freia aos poucos (sem arrancar nem parar de uma vez)
+    const surge = 0.8 + 0.42 * Math.max(0, Math.sin(swimStrokePhase));
+    const a = 1 - Math.exp(-dt * 3.0);
+    strokeVx += (mvx * surge - strokeVx) * a;
+    strokeVz += (mvz * surge - strokeVz) * a;
+    mvx = strokeVx;
+    mvz = strokeVz;
+  } else {
+    strokeVx = mvx;
+    strokeVz = mvz;
+  }
 
   if (playerState.wet) {
     const d = Math.exp((onLand ? -1.3 : -2.4) * dt);
@@ -720,6 +748,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     playerState.vy -= 16.0 * dt;
     playerState.y += playerState.vy * dt;
     if (playerState.y <= targetY) {
+      const impact = playerState.vy;
       playerState.y = targetY;
       playerState.wet = true;
       playerState.vy = 0;
@@ -732,6 +761,8 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
         if (win.fishingSystem && win.fishingSystem.playSfx) {
           win.fishingSystem.playSfx('splash');
         }
+        // Caiu de alto (da amurada, do mastro, de uma pedra): o corpo afunda antes de boiar de volta
+        if (impact < -DIVE.PLUNGE_SPEED && canDiveAt(playerState.wx, playerState.wz)) startDive(impact * 0.35, true);
       }
     }
   }
@@ -748,6 +779,15 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   } else if (curTerH >= ILHAS.SEA - 0.4 && playerState.wet && jump) {
     playerState.vy = 4.2;
     playerState.wet = false;
+  } else if (playerState.wet && !onLand && !playerState.dive && diveDownHeld() && canDiveAt(playerState.wx, playerState.wz)) {
+    // Mergulho de pato: afunda de cabeça a partir da superfície
+    startDive(-DIVE.DUCK_DIVE);
+    hudMode('Mergulho');
+    return;
+  }
+  if (playerState.dive) {
+    hudMode('Mergulho');
+    return;
   }
 
   const curRefX = originRef ? originRef.x : shipState.px;
@@ -864,7 +904,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     camera.rotation.set(fpvView.pit, fpvView.yaw, 0, 'YXZ');
   }
 
-  const msg = performance.now() < hazardMsgUntil ? hazardMsg : nearLad ? 'Escada [E]' : boardSide ? 'Embarcar [E]' : ledge ? 'Subir [Pular]' : curTerH >= ILHAS.SEA ? 'Na ilha' : 'Na água';
+  const msg = performance.now() < hazardMsgUntil ? hazardMsg : nearLad ? 'Escada [E]' : boardSide ? 'Embarcar [E]' : ledge ? 'Subir [Pular]' : curTerH >= ILHAS.SEA ? 'Na ilha' : canDiveAt(playerState.wx, playerState.wz) ? 'Na água · Mergulhar [C]' : 'Na água';
   hudMode(msg, nearLad ? 'Escada' : boardSide ? 'Embarcar' : null);
 }
 

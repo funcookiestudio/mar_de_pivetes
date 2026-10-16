@@ -96,6 +96,8 @@ export const playerState = {
   air: false,  // Está no ar (pulando ou caindo da amurada)
   wet: false,  // Na água
   onLand: false, // De pé em terra firme ou numa construção (píer, assoalho...), não nadando
+  dive: false, // Mergulhando: a cabeça embaixo d'água
+  o2: 1,       // Fôlego (0..1): gasta embaixo d'água, enche na superfície
   s: 1,        // Lado da escada (-1 = bombordo, 1 = estibordo)
   cy: 0,       // Altura atual na escada de cordas
   ladder: null as any
@@ -131,6 +133,7 @@ export const interactionState = {
   pY: 0,
   tHold: false,
   tJump: false,
+  tDive: false, // Botão de mergulhar/descer (toque)
   tFree: false,
   tDec: false,
   tInc: false

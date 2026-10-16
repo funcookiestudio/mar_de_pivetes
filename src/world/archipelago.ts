@@ -48,6 +48,8 @@ export interface ChunkData {
   col: Float32Array;  // Cores dos vértices (BufferAttribute)
   geo: THREE.BufferGeometry;
   mesh: THREE.Mesh;
+  /** Inteiro abaixo de `UNDERWATER_HIDE_Y`: só aparece mergulhando. */
+  deep?: boolean;
 }
 
 /**
@@ -59,6 +61,8 @@ export class ArchipelagoTerrainManager {
   public chunks: Map<string, ChunkData> = new Map();
 
   private terrainMaterial: THREE.MeshLambertMaterial;
+  /** Mergulhando, o fundo fundo (escondido da superfície pelo mar opaco) aparece. */
+  private showDeep = false;
   // Partículas, onda de choque e tremor de câmera
   private effects = new TerrainEffects();
 
@@ -89,6 +93,13 @@ export class ArchipelagoTerrainManager {
 
   public get cameraShake(): number {
     return this.effects.cameraShake;
+  }
+
+  /** Mostra (mergulhando) ou esconde o fundo abaixo de `UNDERWATER_HIDE_Y`. */
+  public setShowDeep(on: boolean): void {
+    if (on === this.showDeep) return;
+    this.showDeep = on;
+    for (const ch of this.chunks.values()) if (ch.mesh) ch.mesh.visible = on || !ch.deep;
   }
 
   public getMaterial(): THREE.Material {
@@ -202,7 +213,8 @@ export class ArchipelagoTerrainManager {
       }
     }
     // Chunk inteiro abaixo da água: o oceano é opaco, então ninguém o vê. Sem malha desenhada, sem draw call.
-    if (ch.mesh) ch.mesh.visible = maxH >= UNDERWATER_HIDE_Y;
+    ch.deep = maxH < UNDERWATER_HIDE_Y;
+    if (ch.mesh) ch.mesh.visible = this.showDeep || !ch.deep;
 
     for (let j = cj0; j <= cj1; j++) {
       for (let i = ci0; i <= ci1; i++) {
