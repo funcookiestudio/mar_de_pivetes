@@ -463,7 +463,7 @@ class PlayerEquipmentManager {
       a.z = hit.z;
       const soil = archipelagoTerrain.soilAt(hit.x, hit.z);
       a.rock = soil === 'rock';
-      if (hit.y > archipelagoTerrain.getHeight(hit.x, hit.z) + 0.05 || WORLD_COLLIDERS.nearAny(hit.x, hit.z, SHOVEL.RADIUS * 0.7)) {
+      if (hit.y > archipelagoTerrain.getHeight(hit.x, hit.z) + 0.05 || WORLD_COLLIDERS.nearAny(hit.x, hit.z, SHOVEL.RADIUS + 0.2)) {
         a.reason = 'Construção aqui: não dá para cavar';
       } else if (soil === 'lava') {
         a.reason = 'Lava! Não dá para mexer aqui';
@@ -617,7 +617,7 @@ class PlayerEquipmentManager {
     const ring = this.aimRing!;
     ring.visible = a.visible;
     if (a.visible) {
-      const r = this.currentTool === 'bomb' ? BOMB.RADIUS : this.currentTool === 'pickaxe' ? PICKAXE.RADIUS * 0.7 : SHOVEL.RADIUS * 0.7;
+      const r = this.currentTool === 'bomb' ? BOMB.RADIUS : this.currentTool === 'pickaxe' ? PICKAXE.RADIUS * 0.85 : SHOVEL.RADIUS * 0.85;
       ring.position.set(a.x, a.y + 0.06, a.z);
       ring.scale.setScalar(r);
       const hex = !a.ok ? 0xff5a48
