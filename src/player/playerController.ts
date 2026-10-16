@@ -638,7 +638,10 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     r /= l;
   }
 
-  const terH = groundAt(playerState.wx, playerState.wz, playerState.y);
+  // Nadando, o que estiver até ~25 cm abaixo da superfície (assoalho alagado, laje, pedra rasa) é chão raso: nada-se
+  // por cima e dá pé, em vez de bater nele.
+  const swimFeet = () => (playerState.wet && playerState.y < waveHeightAt(playerState.wx, playerState.wz) - 0.3 ? Math.max(playerState.y, waveHeightAt(playerState.wx, playerState.wz) - 0.7) : playerState.y);
+  const terH = groundAt(playerState.wx, playerState.wz, swimFeet());
   const onLand = terH >= ILHAS.SEA - 0.4;
   playerState.onLand = onLand && playerState.wet;
 
@@ -673,7 +676,8 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   // Paredes, estacas, troncos...: o corpo (dos pés + degrau até a cabeça) não atravessa. Nadando, só a cabeça fica
   // fora d'água, então dá para passar por baixo do píer.
   const headTop = onLand || !playerState.wet ? playerState.y + BODY_HEIGHT : hw + 0.3;
-  if (WORLD_COLLIDERS.resolve(playerState.wx, playerState.wz, playerState.y + STEP_HEIGHT, headTop, PLAYER_RADIUS, _push)) {
+  const feet = swimFeet();
+  if (WORLD_COLLIDERS.resolve(playerState.wx, playerState.wz, feet + STEP_HEIGHT, headTop, PLAYER_RADIUS, _push)) {
     playerState.wx = _push.x;
     playerState.wz = _push.z;
     // Perde a velocidade contra o obstáculo (sem quicar)
@@ -681,7 +685,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     playerState.vz *= 0.5;
   }
 
-  const curTerH = groundAt(playerState.wx, playerState.wz, playerState.y);
+  const curTerH = groundAt(playerState.wx, playerState.wz, feet);
   const targetY = onLand ? curTerH : Math.max(curTerH, hw - 1.0);
 
   // Saiu da beirada (píer, degrau alto, varanda): cai em vez de escorregar para baixo

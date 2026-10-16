@@ -125,6 +125,17 @@ export class PropBuilder {
     return this;
   }
 
+  /** Funde outro construtor aplicando uma transformação completa (com inclinação); os colisores dele não vêm junto. */
+  groupMatrix(other: PropBuilder, m: THREE.Matrix4): this {
+    const v = new T.Vector3();
+    for (let i = 0; i < other.pos.length; i += 3) {
+      v.set(other.pos[i], other.pos[i + 1], other.pos[i + 2]).applyMatrix4(m);
+      this.pos.push(v.x, v.y, v.z);
+    }
+    for (let i = 0; i < other.col.length; i++) this.col.push(other.col[i]);
+    return this;
+  }
+
   get vertexCount(): number {
     return this.pos.length / 3;
   }
