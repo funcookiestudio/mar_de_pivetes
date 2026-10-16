@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { DIVE, hullHalfWidth, keelAt, pushOutOfHull, stepBreath, swimDirection } from '../src/player/dive';
 import { HULL_B, HULL_W } from '../src/ship/build/hull';
 import { boxCollider, ColliderSet, cylCollider } from '../src/world/islands/colliders';
-import { toDisplay, waterColor } from '../src/ocean/systems/underwaterSystem';
+import { toDisplay, underwaterFogDensity, waterColor } from '../src/ocean/systems/underwaterSystem';
 
 describe('player/dive: fôlego', () => {
   it('fôlego cheio dura BREATH s nadando normal e menos acelerando', () => {
@@ -75,6 +75,17 @@ describe('world/islands/colliders: teto (bottomAt)', () => {
     expect(set.bottomAt(1, 1, 1)).toBe(Infinity);
     expect(set.bottomAt(0, 0, -6)).toBeCloseTo(-5);
     expect(set.bottomAt(9, 9, -2)).toBe(Infinity);
+  });
+});
+
+describe('ocean/systems/underwater: visibilidade', () => {
+  it('rente à superfície a água é limpa e quanto mais fundo menos se vê', () => {
+    // Distância em que metade da cor some: exp(-(d·k)²) = 0,5
+    const half = (k: number) => Math.sqrt(Math.LN2) / k;
+    expect(half(underwaterFogDensity(1))).toBeGreaterThan(50);
+    expect(half(underwaterFogDensity(24))).toBeLessThan(20);
+    expect(underwaterFogDensity(10)).toBeGreaterThan(underwaterFogDensity(3));
+    expect(underwaterFogDensity(80)).toBe(underwaterFogDensity(24));
   });
 });
 

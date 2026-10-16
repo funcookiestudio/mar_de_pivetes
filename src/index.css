@@ -787,7 +787,7 @@ body.fishing-equipped #gb,
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.25s ease;
-  background: radial-gradient(ellipse at center, rgba(20, 110, 130, 0.12) 45%, rgba(4, 30, 45, 0.55) 100%);
+  background: radial-gradient(ellipse at center, rgba(20, 110, 130, 0.05) 45%, rgba(4, 30, 45, 0.55) 100%);
   z-index: var(--z-world);
 }
 body.underwater #uw-ov { opacity: 1; }

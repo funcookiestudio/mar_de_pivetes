@@ -1,17 +1,24 @@
 import * as THREE from 'three';
 import { cameraState, playerState } from '../../core/state';
-import { GRAPHICS } from '../../core/graphicsSettings';
 import { archipelagoTerrain } from '../../world/archipelago';
 import { waveHeightAt } from '../../world/ocean';
 import type { SceneRuntime, SceneSystem } from './types';
 
 /** Cor da água rasa e funda (linear), de dia; à noite escurece com `uLit`. */
-const SHALLOW = new THREE.Color('#1f8796');
-const DEEP = new THREE.Color('#0a3346');
-/** Turbidez: densidade da neblina exponencial² embaixo d'água (visibilidade de uns 50 m). */
-const FOG_DENSITY = 0.03;
-/** Fundo atrás de tudo (no lugar do céu): fica inteiro na cor da neblina. */
-const BACKDROP_R = 160;
+const SHALLOW = new THREE.Color('#2fb4bf');
+const DEEP = new THREE.Color('#062a44');
+/** Fundura (m) em que a água chega à cor e à turbidez do fundo. */
+const DEEP_AT = 24;
+/** Fundo atrás de tudo abaixo do horizonte: fica inteiro na cor da neblina. O céu continua visível pela superfície. */
+const BACKDROP_R = 200;
+
+/**
+ * Turbidez embaixo d'água: densidade da neblina exponencial² com os olhos a `depth` m. Rente à superfície a água é
+ * limpa (metade da cor some a ~60 m); no fundo fundo, a ~17 m.
+ */
+export function underwaterFogDensity(depth: number): number {
+  return 0.014 + 0.0014 * Math.min(DEEP_AT, Math.max(0, depth));
+}
 
 const BUBBLES = 48;
 
@@ -38,7 +45,9 @@ export function toDisplay(c: THREE.Color, exposure: number, out: THREE.Color): T
 
 /** Cor da água (linear) com os olhos a `depth` m de profundidade e a luz do dia `lit` (0..1). */
 export function waterColor(depth: number, lit: number, out: THREE.Color): THREE.Color {
-  out.copy(SHALLOW).lerp(DEEP, Math.min(1, Math.max(0, depth / 22)));
+  const t = Math.min(1, Math.max(0, depth / DEEP_AT));
+  // A luz some rápido nos primeiros metros e depois devagar
+  out.copy(SHALLOW).lerp(DEEP, Math.sqrt(t));
   return out.multiplyScalar(0.16 + 0.84 * Math.min(1, Math.max(0, lit)));
 }
 
@@ -57,9 +66,31 @@ let under = false;
 const _col = new THREE.Color();
 const _dir = new THREE.Vector3();
 
+/** Bolha redonda: anel claro com brilho, num canvas pequeno. */
+function bubbleTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  if (g) {
+    g.strokeStyle = 'rgba(255,255,255,0.9)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(16, 16, 12, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.25)';
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.beginPath();
+    g.arc(11, 11, 3.5, 0, Math.PI * 2);
+    g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
 function makeFx(rt: SceneRuntime): Fx {
   const backdrop = new THREE.Mesh(
-    new THREE.SphereGeometry(BACKDROP_R, 16, 8),
+    // Só a metade de baixo (e um pouco acima do horizonte): por cima fica o céu, visto através da superfície
+    new THREE.SphereGeometry(BACKDROP_R, 16, 6, 0, Math.PI * 2, Math.PI / 2 - 0.2, Math.PI / 2 + 0.2),
     new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, depthWrite: false })
   );
   backdrop.name = 'underwater_backdrop';
@@ -72,7 +103,7 @@ function makeFx(rt: SceneRuntime): Fx {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const bubbles = new THREE.Points(
     geo,
-    new THREE.PointsMaterial({ color: 0xdff8ff, size: 0.045, transparent: true, opacity: 0.7, depthWrite: false })
+    new THREE.PointsMaterial({ color: 0xdff8ff, size: 0.03, map: bubbleTexture(), transparent: true, opacity: 0.8, depthWrite: false })
   );
   bubbles.name = 'underwater_bubbles';
   bubbles.frustumCulled = false;
@@ -85,9 +116,9 @@ function makeFx(rt: SceneRuntime): Fx {
 function emit(f: Fx, cam: THREE.Vector3, dir: THREE.Vector3): void {
   const i = f.next;
   f.next = (f.next + 1) % BUBBLES;
-  f.pos[i * 3] = cam.x + dir.x * 0.35 + (Math.random() - 0.5) * 0.12;
-  f.pos[i * 3 + 1] = cam.y - 0.12 + (Math.random() - 0.5) * 0.08;
-  f.pos[i * 3 + 2] = cam.z + dir.z * 0.35 + (Math.random() - 0.5) * 0.12;
+  f.pos[i * 3] = cam.x + dir.x * 0.6 + (Math.random() - 0.5) * 0.2;
+  f.pos[i * 3 + 1] = cam.y - 0.3 + (Math.random() - 0.5) * 0.1;
+  f.pos[i * 3 + 2] = cam.z + dir.z * 0.6 + (Math.random() - 0.5) * 0.2;
   f.vel[i * 3] = (Math.random() - 0.5) * 0.15;
   f.vel[i * 3 + 1] = 0.45 + Math.random() * 0.45;
   f.vel[i * 3 + 2] = (Math.random() - 0.5) * 0.15;
@@ -114,8 +145,10 @@ function stepBubbles(f: Fx, dt: number, t: number): void {
 
 function setUnder(rt: SceneRuntime, f: Fx, on: boolean): void {
   under = on;
-  rt.skyMesh.visible = !on;
-  rt.cloudMesh.visible = !on && GRAPHICS.cloudsAndSky;
+  // O mar fica transparente na janela de Snell: dá para ver o céu, o navio e as ilhas lá fora
+  const om = rt.oceanMesh.material as THREE.ShaderMaterial;
+  om.transparent = on;
+  om.needsUpdate = true;
   f.backdrop.visible = on;
   f.bubbles.visible = on;
   rt.uniforms.uUnder.value = on ? 1 : 0;
@@ -146,7 +179,7 @@ export const underwaterSystem: SceneSystem = {
     waterColor(depth, rt.uniforms.uLit.value, _col);
     const fog = rt.scene.fog as THREE.FogExp2;
     fog.color.copy(_col);
-    fog.density = FOG_DENSITY + depth * 0.0006;
+    fog.density = underwaterFogDensity(depth);
     rt.uniforms.uFogDensity.value = fog.density * fog.density;
     toDisplay(_col, rt.renderer.toneMappingExposure, rt.uniforms.uUnderC.value);
     (fx.backdrop.material as THREE.MeshBasicMaterial).color.copy(_col);
