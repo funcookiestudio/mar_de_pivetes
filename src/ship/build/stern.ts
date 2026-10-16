@@ -10,7 +10,7 @@ const T = THREE;
 
 /** Popa externa: janelas da galeria, frisos, amurada e lanternas. */
 export function buildStern(c: ReturnType<typeof buildBase> & ReturnType<typeof buildHull> & ReturnType<typeof buildDecks> & ReturnType<typeof buildCabin> & ReturnType<typeof buildStairs>) {
-  const { L, S, add, box, cyl, dark, edge, glow, gold, inter, iron, mats, ship, winMat } = c;
+  const { L, S, W, add, box, cyl, dark, glow, gold, inter, iron, mats, ship, winMat } = c;
 
   /* === POPA EXTERNA: Janelas da galeria, frisos dourados e amurada superior === */
   for (const x of [-0.95, 0, 0.95]) {
@@ -69,26 +69,30 @@ export function buildStern(c: ReturnType<typeof buildBase> & ReturnType<typeof b
     box(0.06, 0.06, 0.18, iron, s * 1.42, 3.65, -5.92, ship); // Braço de suporte horizontal
     addLantern(s * 1.42, 3.75, -5.92, s, 'Popa (' + sideName + ')');
 
-    // Lanternas laterais posicionadas na amurada entre os canhões (z = 0.3) e a escada de cordas (z = 2.1) -> lz = 1.2
+    // Lanternas laterais sobre a amurada, entre os canhões (z = 0.3) e a escada de cordas (z = 2.1): um pé de ferro
+    // preso no corrimão da borda segura a lanterna logo acima dela.
     const lz = 1.2;
-    const lDeckY = L(S, lz);
-    const lRailY = lDeckY + 0.38;
-    const lWidth = edge(lz, lRailY);
-    const lx = s * lWidth;
-    const ly = lRailY + 0.05;
-
-    // Suporte de ferro robusto fixado na amurada lateral (penetrando e ancorado na malha)
-    box(0.20, 0.06, 0.10, iron, lx - s * 0.07, ly - 0.12, lz, ship);
-    box(0.06, 0.14, 0.06, iron, lx - s * 0.14, ly - 0.05, lz, ship);
-
+    const railTop = L(S, lz) + 0.1; // topo do corrimão (cabo de 0,07 m sobre a borda)
+    const lx = s * (L(W, lz) - 0.03);
+    const post = 0.3;
+    box(0.16, 0.05, 0.22, iron, lx, railTop + 0.025, lz, ship); // sapata sobre o corrimão
+    cyl(0.03, 0.035, post, 5, iron, lx, railTop + post / 2, lz, ship);
+    const ly = railTop + post + 0.17;
     addLantern(lx, ly, lz, s, 'Lateral (' + sideName + ')');
   }
-  // Lanternas da cabine do capitão (entrada e interior aconchegante)
-  const lzCabin = -2.32;
-  const lyCabin = 1.70;
-  const hullWidthCabin = edge(lzCabin, lyCabin);
-  addLantern(hullWidthCabin * 0.95, lyCabin, lzCabin, 1, 'Entrada da Cabine', false);
-  addLantern(0, 2.30, -3.90, 0, 'Interior da Cabine', false);
+  // Lanterna da entrada da cabine: num braço de ferro preso à parede da frente, ao lado da porta
+  {
+    const wallZ = -2.38;
+    const lx = 0.78;
+    const ly = 1.72;
+    box(0.16, 0.3, 0.04, iron, lx, ly + 0.12, wallZ + 0.03, ship); // chapa na parede
+    box(0.05, 0.05, 0.24, iron, lx, ly + 0.27, wallZ + 0.15, ship); // braço
+    box(0.03, 0.12, 0.03, iron, lx, ly + 0.2, wallZ + 0.26, ship); // gancho
+    addLantern(lx, ly, wallZ + 0.26, 1, 'Entrada da Cabine', false);
+  }
+  // Lanterna do interior da cabine: pendurada no teto (o tombadilho, a y = 2.55) por uma haste
+  cyl(0.015, 0.015, 0.2, 4, iron, 0, 2.45, -3.9, ship);
+  addLantern(0, 2.12, -3.90, 0, 'Interior da Cabine', false);
 
   return { lanterns };
 }

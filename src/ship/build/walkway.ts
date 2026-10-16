@@ -12,6 +12,12 @@ import type { buildRopeLadders } from './ropeLadders';
 
 const T = THREE;
 
+/** Âncora guardada pendurada no turco, por fora da amurada de estibordo, perto da proa. */
+export const ANCHOR = { x: 1.3, y: 0.78, z: 3.9, davitY: 1.62 };
+
+/** Até onde se anda rumo à proa (o casco já estreita a quase nada aqui). */
+const BOW_LIMIT = 5.0;
+
 /** Áreas caminháveis: altura do chão, degraus, amurada e obstáculos. */
 export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof buildHull> & ReturnType<typeof buildDecks> & ReturnType<typeof buildCabin> & ReturnType<typeof buildStairs> & ReturnType<typeof buildStern> & ReturnType<typeof buildHelmStation> & ReturnType<typeof buildSails> & ReturnType<typeof buildRigging> & ReturnType<typeof buildRopeLadders>) {
   const { L, QD_Y, S, V, W, add, box, cyl, cz, dark, edge, gold, inter, iron, rp, ship, wood } = c;
@@ -46,10 +52,9 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
 
   const ob = [
     // Obstáculos no convés principal (y = 0.35)
-    [0, 2.2, 0.34, 0.35],       // Cabrestante da âncora
+    [0, 2.2, 0.36, 0.35],       // Cabrestante da âncora
     [0, 0.2, 0.36, 0.35],       // Mastro principal
-    [1.25, 2.1, 0.3, 0.35],     // Lado estibordo escada cordas
-    [-1.25, 2.1, 0.3, 0.35],    // Lado bombordo escada cordas
+    // (As escadas de corda ficam por fora da amurada: nada as representa no convés.)
     // Obstáculos no tombadilho superior (y = 2.55)
     [0, -4.12, 0.42, QD_Y],     // Timão e pedestal do leme
     [0, -3.55, 0.26, QD_Y],     // Bitácula
@@ -64,7 +69,8 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
   const walk = {
     g: gy,
     ok: (x: number, z: number, px: number, pz: number, curY = 0.35) => {
-      if (z < -5.7 || z > 4.3) return 0;
+      // Proa: o próprio estreitamento do casco (abaixo) limita o avanço, sem parede invisível
+      if (z < -5.7 || z > BOW_LIMIT) return 0;
       const y = gy(x, z, curY);
       const prevY = gy(px, pz, curY);
 
@@ -103,8 +109,16 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
   box(1.3, 0.07, 0.07, dark, 0, 0.58, 0, cap);
   box(0.07, 0.07, 1.3, dark, 0, 0.58, 0, cap);
 
+  // Turco da âncora: viga que sai da amurada de estibordo, com a âncora pendurada por fora do costado
+  const railX = (z: number) => L(W, cz(z));
+  box(0.62, 0.12, 0.16, dark, railX(ANCHOR.z) + 0.16, ANCHOR.davitY + 0.06, ANCHOR.z);
+  box(0.14, 0.34, 0.16, dark, railX(ANCHOR.z) - 0.08, ANCHOR.davitY - 0.12, ANCHOR.z);
+  cyl(0.06, 0.06, 0.18, 6, iron, ANCHOR.x, ANCHOR.davitY + 0.06, ANCHOR.z).rotation.x = Math.PI / 2;
+
   const anc = new T.Group();
-  anc.position.set(0.88, 0.85, 3.9);
+  anc.position.set(ANCHOR.x, ANCHOR.y, ANCHOR.z);
+  // Braços ao longo do costado (não atravessam o casco)
+  anc.rotation.y = Math.PI / 2;
   ship.add(anc);
   add(new T.TorusGeometry(0.14, 0.04, 4, 8), iron, 0, 0.82, 0, anc);
   box(0.14, 1.5, 0.14, iron, 0, 0, 0, anc);
@@ -114,7 +128,7 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
     a.rotation.z = -k * 0.6;
     box(0.2, 0.2, 0.14, iron, k * 0.62, -0.38, 0, anc);
   }
-  const arope = cyl(0.04, 0.04, 1, 5, rp, 0.88, 1, 3.9);
+  const arope = cyl(0.04, 0.04, 1, 5, rp, ANCHOR.x, ANCHOR.davitY - 0.5, ANCHOR.z);
   arope.frustumCulled = false;
 
   inter.push({ t: 'anchor', pos: V(0, 0.35, 2.2), label: 'Âncora (cabrestante)' });

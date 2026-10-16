@@ -1,4 +1,5 @@
 import type { LadderObject } from '../shipTypes';
+import { ladderState } from '../../core/state';
 import type { buildBase } from './base';
 import type { buildHull } from './hull';
 import type { buildDecks } from './decks';
@@ -18,9 +19,15 @@ export function buildRopeLadders(c: ReturnType<typeof buildBase> & ReturnType<ty
   const LZ = 2.1, ladderDims = { top: L(S, LZ) + 0.05, bot: -1.05, d: 0 };
   const ladders: LadderObject[] = [];
 
+  /** A amurada estreita rumo à proa: cada corda desce rente à amurada na sua própria altura do casco (z). */
+  const railX = (z: number) => L(W, z);
+  // Ângulo da amurada no plano (para o suporte e os degraus acompanharem o costado, sem ficar tortos)
+  const railAng = Math.atan2(railX(LZ + 0.35) - railX(LZ - 0.35), 0.7);
+
   for (const s of [1, -1]) {
-    const nR = 10, xRail = s * L(W, LZ);
-    box(0.16, 0.1, 0.7, iron, xRail, ladderDims.top - 0.02, LZ);
+    const nR = 10, xRail = s * railX(LZ);
+    // Suporte de ferro sobre a amurada, alinhado com ela
+    box(0.16, 0.1, 0.72, iron, xRail, ladderDims.top - 0.02, LZ).rotation.y = s * railAng;
     const zOffsets = [LZ - 0.24, LZ + 0.24];
     const ropeSegs = zOffsets.map((zz) => {
       const segs: any[] = [];
@@ -50,12 +57,13 @@ export function buildRopeLadders(c: ReturnType<typeof buildBase> & ReturnType<ty
       getPt(t: number, zz: number) {
         const y = this.topY - t * (this.topY - this.botY);
         const inf = t * t;
-        const x = this.xRail + this.side * 0.08 + inf * (this.swingX + this.waveX);
+        const x = this.side * (railX(zz) + 0.08) + inf * (this.swingX + this.waveX);
         const z = zz + inf * (this.swingZ + this.waveZ);
         return V(x, y, z);
       },
       upd(dt: number, tt: number, roll: number, pitch: number, svx: number, svz: number, wx: number, wz: number) {
-        const targetUnroll = Math.max(0, Math.min(1, ladderDims.d));
+        // Segue a ordem da escada (baixa e sobe junto com a âncora, ou pelo menu de ordens)
+        const targetUnroll = Math.max(0, Math.min(1, ladderState.d));
         this.unroll += (targetUnroll - this.unroll) * Math.min(1, dt * 5);
 
         const targetX = this.side * (0.2 + Math.abs(roll) * 0.7) + wx * 0.12 - svx * 0.06;
@@ -97,21 +105,19 @@ export function buildRopeLadders(c: ReturnType<typeof buildBase> & ReturnType<ty
             const p1 = this.getPt(t, this.zOffsets[0]);
             const p2 = this.getPt(t, this.zOffsets[1]);
             rung.position.copy(p1).add(p2).multiplyScalar(0.5);
-            rung.rotation.y = this.side * (this.swingX * 0.2);
-            rung.rotation.z = 0;
-            rung.rotation.x = 0;
+            // Degrau de uma corda à outra
+            rung.rotation.set(0, Math.atan2(p2.x - p1.x, p2.z - p1.z), 0);
             rung.scale.set(1, 1, 1);
           } else {
             const rollIndex = k - uVal * this.nR;
             const rollAngle = rollIndex * 0.85;
             const rollRad = 0.06 + rollIndex * 0.01;
+            // Enrolada sobre a amurada: um rolo alinhado com ela
             const rx = this.xRail + this.side * (0.04 + Math.cos(rollAngle) * rollRad * 0.5);
             const ry = this.topY + 0.08 + Math.sin(rollAngle) * rollRad * 0.5;
             const rz = LZ + (k % 2 === 0 ? 0.03 : -0.03);
             rung.position.set(rx, ry, rz);
-            rung.rotation.y = 0;
-            rung.rotation.z = rollAngle;
-            rung.rotation.x = 0.1;
+            rung.rotation.set(0, this.side * railAng, rollAngle);
             rung.scale.set(0.8, 0.8, 0.8);
           }
         }
