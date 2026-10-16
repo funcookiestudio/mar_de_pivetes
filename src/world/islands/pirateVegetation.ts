@@ -14,7 +14,7 @@ const T = THREE;
  * por tipo), na densidade cheia do modelo. O nível "Detalhe das ilhas" dos Ajustes mostra só uma parte das instâncias
  * (`applyDetail`), sem reconstruir nada; só as palmeiras projetam sombra.
  */
-export const VEG_BUDGET = { bushes: 2800, palms: 260, cliffRocks: 110, shoreRocks: 140 };
+export const VEG_BUDGET = { bushes: 2200, palms: 260, cliffRocks: 110, shoreRocks: 140 };
 
 /** Fração das instâncias mostrada em cada nível de detalhe. */
 export const DETAIL_FRACTION: Record<IslandDetail, number> = { low: 0.3, medium: 0.6, high: 1 };
@@ -120,8 +120,9 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
     const x = R(-62, 60);
     const z = R(-52, 36);
     const h = H(x, z);
-    if (h > 2 && slope(x, z) > 0.6 && isFree(occ, x, z, 0)) {
-      const s = R(1.5, 3.5);
+    const s = R(1.5, 3.5);
+    // Pedras do penhasco longe das trilhas (o colisor tem 0,75·s de raio)
+    if (h > 2 && slope(x, z) > 0.6 && isFree(occ, x, z, 0.75 * s + 0.6)) {
       const gy = groundY(x, z);
       rocks.push({ p: [x, gy, z], s: [s, s * 0.8, s], ry: rnd() * 6, c: jit(0x8d8e86, 0.2) });
       rockCol.push(cylCollider(x, z, 0.75 * s, gy - s, gy + 0.65 * s));
