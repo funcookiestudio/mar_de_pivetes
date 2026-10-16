@@ -72,15 +72,7 @@ export function buildStairs(c: ReturnType<typeof buildBase> & ReturnType<typeof 
     add(new T.SphereGeometry(0.06, 4, 4), gold, postX, QD_Y + 0.78, Z(3));
   }
 
-  /* === CONVÉS PRINCIPAL (Decorações removidas para convés limpo) === */
-  // Escotilha de carga principal com enxadrezado de madeira (z = -0.9)
-  box(1.24, 0.14, 1.24, dark, 0, 0.42, -0.9); // Moldura alta da carlinga
-  box(1.10, 0.04, 1.10, wood, 0, 0.48, -0.9);
-  // Grelha vazada de ventilação do porão
-  for (let gi = -0.42; gi <= 0.45; gi += 0.14) {
-    box(0.035, 0.03, 0.98, dark, gi, 0.51, -0.9);
-    box(0.98, 0.03, 0.035, dark, 0, 0.51, -0.9 + gi);
-  }
+  // (A antiga grelha de carga deu lugar ao alçapão aberto do porão: ver hold.ts.)
 
   return {  };
 }

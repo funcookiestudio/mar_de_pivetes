@@ -3,6 +3,8 @@ import type { buildBase } from './base';
 import type { buildHull } from './hull';
 import type { buildDecks } from './decks';
 import { CABIN, CABIN_FURNITURE, cabinFloorAt, type buildCabin } from './cabin';
+import { HATCH } from './decks';
+import { HOLD, HOLD_CARGO, hatchLadderY } from './hold';
 import type { buildStairs } from './stairs';
 import type { buildStern } from './stern';
 import type { buildHelmStation } from './helmStation';
@@ -25,8 +27,10 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
   /* Caminhada: altura do chão, degraus, amurada e obstáculos */
   const gy = (x: number, z: number, curY = 0.35) => {
     const ax = Math.abs(x);
-    // Escotilha de carga no convés principal
-    if (ax < 0.65 && Math.abs(z + 0.9) < 0.65) return 0.49;
+    // Escada do alçapão: desce do convés (borda de vante do vão) até o piso do porão (borda de ré)
+    if (ax < HATCH.x && z >= HATCH.z0 && z <= HATCH.z1) return hatchLadderY(z);
+    // Porão: abaixo do convés, entre as anteparas
+    if (curY < -0.6 && z > HOLD.aft && z < HOLD.fwd) return HOLD.floor;
 
     // Escadas de acesso laterais ao tombadilho (unidas à malha lateral do casco, entre z = -1.35 e z = -2.42)
     if (z <= -1.35 && z >= -2.42) {
@@ -60,8 +64,11 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
     // O mastro de mezena não vara o teto da cabine, deixando o salão desimpedido
   ];
 
-  /** Móveis da cabine: caixas [centro x, centro z, meia largura, meia profundidade, altura do piso]. */
-  const boxes = Object.values(CABIN_FURNITURE).map((f) => [f.x, f.z, f.hw, f.hd, CABIN.floor]);
+  /** Móveis da cabine e carga do porão: caixas [centro x, centro z, meia largura, meia profundidade, altura do piso]. */
+  const boxes = [
+    ...Object.values(CABIN_FURNITURE).map((f) => [f.x, f.z, f.hw, f.hd, CABIN.floor]),
+    ...Object.values(HOLD_CARGO).map((f) => [f.x, f.z, f.hw, f.hd, HOLD.floor]),
+  ];
   /** Raio do jogador contra os móveis. */
   const BODY = 0.2;
   /** Algo bloqueia o jogador em (x, z) com os pés em y? */
@@ -84,6 +91,10 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
       if (z < -5.7 || z > BOW_LIMIT) return 0;
       const y = gy(x, z, curY);
       const prevY = gy(px, pz, curY);
+      // No porão, as anteparas de ré e de vante fecham o espaço
+      if (curY < -0.6 && (z < HOLD.aft + 0.2 || z > HOLD.fwd - 0.2)) return 0;
+      // Nada de cair por um vão (o alçapão só se desce pela escada)
+      if (prevY - y > 0.5) return 0;
 
       const stairInnerEdge = edge(-2.38, curY) - 1.30;
 

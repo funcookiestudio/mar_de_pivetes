@@ -887,7 +887,8 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
     if (W.ok(fpvView.x, nz, fpvView.x, fpvView.z, fpvView.y)) fpvView.z = nz;
     if (!interactionState.grab && (keys.Space || interactionState.tJump)) {
       const inCabin = fpvView.z < -2.40 && fpvView.y < 1.25;
-      playerState.vy = inCabin ? 2.6 : 4.8;
+      const inHold = fpvView.y < -0.6;
+      playerState.vy = inHold ? 1.2 : inCabin ? 2.6 : 4.8;
       playerState.air = true;
     }
   }
@@ -898,6 +899,11 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
     // Teto da cabine do capitão: limita altura do salto no interior (teto a y = 2.55)
     if (fpvView.z < -2.40 && fpvView.y < 1.25 && fpvView.y > 0.88) {
       fpvView.y = 0.88;
+      playerState.vy = Math.min(0, playerState.vy);
+    }
+    // Forro do porão (o convés): a cabeça não passa dele
+    if (fpvView.y < -0.6 && fpvView.y > -1.38) {
+      fpvView.y = -1.38;
       playerState.vy = Math.min(0, playerState.vy);
     }
     const g = W.g(fpvView.x, fpvView.z, fpvView.y);

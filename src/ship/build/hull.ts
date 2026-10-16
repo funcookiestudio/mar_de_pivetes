@@ -3,18 +3,25 @@ import type { buildBase } from './base';
 
 const T = THREE;
 
+/** Meia boca do casco na amurada em cada estação (z = -6 + 1,2·i, da popa à proa). */
+export const HULL_W = [1.95, 2.47, 2.73, 2.86, 2.86, 2.73, 2.40, 1.82, 1.17, 0.52, 0];
+/** Altura da quilha (fundo do casco) em cada estação. */
+export const HULL_B = [-1.04, -1.43, -1.69, -1.755, -1.755, -1.69, -1.56, -1.3, -0.91, -0.39, 0.13];
+/**
+ * Altura das laterais (borda/amurada) em cada estação: tombadilho elevado (i <= 3) com convés a y = 2,55 e amurada a
+ * ~3,30-3,45 m; convés principal (i > 3) a y = 0,35 m.
+ */
+export const HULL_S = [3.45, 3.40, 3.35, 3.30, 1.106, 0.9695, 0.9695, 1.197, 1.47, 1.743, 2.016];
+
 /** Casco: estações, laterais, quilha e forro. */
 export function buildHull(c: ReturnType<typeof buildBase>) {
   const { add, dark, rope, vc } = c;
 
   /* Casco: estações ao longo do comprimento (popa -> proa) */
   const N = 10, K = 6;
-  const W = [1.95, 2.47, 2.73, 2.86, 2.86, 2.73, 2.40, 1.82, 1.17, 0.52, 0];
-  const B = [-1.04, -1.43, -1.69, -1.755, -1.755, -1.69, -1.56, -1.3, -0.91, -0.39, 0.13];
-  // Altura das laterais (borda/amurada):
-  // Tombadilho elevado (i<=3) com convés a y=2.55 e amurada a ~3.30-3.45m;
-  // Convés principal (i>3) a y=0.35m.
-  const S = [3.45, 3.40, 3.35, 3.30, 1.106, 0.9695, 0.9695, 1.197, 1.47, 1.743, 2.016];
+  const W = HULL_W;
+  const B = HULL_B;
+  const S = HULL_S;
 
   const Z = (i: number) => -6 + 1.2 * i;
   const hx = (i: number, u: number) => W[i] * (0.2 + 0.8 * Math.pow(u, 0.6));
