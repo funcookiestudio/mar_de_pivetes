@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { cam, worldScene } from '../../core/renderer';
-import { windState, cameraState, GAME, shipState } from '../../core/state';
+import { windState, cameraState, GAME, shipState, BACKPACK_SIZE } from '../../core/state';
 import { saveDiscoveredSpecies } from '../../core/discoveredSpecies';
 import { spawnSplash, spawnRipple } from '../weather';
 import { SPC, buildFish } from '../fish';
@@ -13,6 +13,8 @@ import { buildRod, buildBobber } from './rodModel';
 import { updateRodPose } from './rodPose';
 import { RODS, CAP, FS, TIER, POLE, fmtWeight } from './rods';
 import { updateIdle, updateCharge, updateCast, updateWait, updateApproach, updateBite, updateBitePause, updateSuspicious, updateEscape, updateCatch, type FrameCtx } from './states';
+
+const FULL_MSG = '⚠️ Mochila cheia! Descarte um peixe em Inventário → Mochila.';
 
 export class FishingSystem {
   public equipped = false;
@@ -358,6 +360,7 @@ export class FishingSystem {
     this.fishPos.copy(this.to);
     this.bp.copy(this.to);
     if (f) {
+      this.buzz(60);
       if (!this.showObj) this.attach(f);
       this.say('BRIGUE COM O PEIXE!', 1.5);
     } else {
@@ -432,6 +435,7 @@ export class FishingSystem {
   public lose(): void {
     Audio.reelStop(true);
     this.playSfx('snap');
+    this.buzz([120, 60, 120]);
     this.detach();
     this.state = 'idle';
     this.fish = null;
@@ -464,14 +468,14 @@ export class FishingSystem {
       this.bestWeight = this.fish.w;
       this.bestName = this.fish.n;
     }
-    this.say('FISGADO! Clique para coletar.', 5);
+    this.say(GAME.backpack.length >= BACKPACK_SIZE ? FULL_MSG : 'FISGADO! Toque para coletar.', 5);
   }
 
   public collectFish(): void {
     if (!this.fish) return;
     
-    if (GAME.backpack.length >= 8) {
-      this.say('⚠️ MOCHILA CHEIA!', 2.5);
+    if (GAME.backpack.length >= BACKPACK_SIZE) {
+      this.say(FULL_MSG, 3);
       return;
     }
 
@@ -516,6 +520,15 @@ export class FishingSystem {
     if (this.catchFrom) {
       this.catchFrom.x += dx;
       this.catchFrom.z += dz;
+    }
+  }
+
+  /** Vibração curta no celular (mordida, fisgada, linha arrebentando); ignorada onde não existe. */
+  public buzz(pattern: number | number[]): void {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+    } catch {
+      // alguns navegadores bloqueiam fora de um gesto do usuário
     }
   }
 

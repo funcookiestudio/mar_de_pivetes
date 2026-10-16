@@ -1,6 +1,7 @@
 import { spawnSplash, spawnRipple, spawnLineWake } from '../weather';
 import { Audio } from '../../core/audio';
 import type { FishingSystem } from './FishingSystem';
+import { GAME, BACKPACK_SIZE } from '../../core/state';
 import { rnd } from './materials';
 import { type RodDef } from './rods';
 
@@ -17,6 +18,7 @@ export interface FrameCtx {
 export function updateIdle(sys: FishingSystem, c: FrameCtx): void {
   if (sys.pressed && sys.equipped) {
     sys.pressed = 0;
+    if (GAME.backpack.length >= BACKPACK_SIZE) sys.say('⚠️ Mochila cheia: o peixe pescado não terá onde ficar.', 2.5);
     sys.state = 'charge';
     sys.power = 0;
     sys.pdir = 1;
@@ -124,6 +126,7 @@ export function updateApproach(sys: FishingSystem, c: FrameCtx): void {
     sys.state = 'bite';
     sys.currentBurstBite++;
     sys.playSfx('bite');
+    sys.buzz(35);
     spawnRipple(sys.to.x, sys.to.z, 0.9, 1.4);
     spawnSplash(sys.to.x, sys.to.z, 6, 0.6);
     sys.flick = 0.5;
@@ -189,6 +192,7 @@ export function updateBitePause(sys: FishingSystem, c: FrameCtx): void {
     sys.state = 'bite';
     sys.currentBurstBite++;
     sys.playSfx('bite');
+    sys.buzz(35);
     spawnRipple(sys.to.x, sys.to.z, 0.9, 1.4);
     spawnSplash(sys.to.x, sys.to.z, 6, 0.6);
     sys.flick = 0.5;
@@ -273,6 +277,8 @@ export function updateCatch(sys: FishingSystem, c: FrameCtx): void {
   if (sys.pressed && sys.showTime > 0.4) {
     sys.collectFish();
   } else if (sys.showTime > 12) {
+    // Ninguém coletou (em geral, mochila cheia): avisa em vez de sumir calado.
+    sys.say(`${sys.fish ? sys.fish.n : 'O peixe'} voltou para o mar.`, 2.5);
     sys.detach();
     sys.fish = null;
     sys.state = 'idle';

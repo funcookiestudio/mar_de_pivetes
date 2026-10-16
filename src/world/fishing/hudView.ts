@@ -7,7 +7,8 @@ export interface FishingHudView {
   pull: { left: number; width: number };
   /** Tensão da linha: largura da barra em % e cor; `hot` acima de 80% (a cor já avisa, não há número). */
   tension: { width: number; color: string; hot: boolean };
-  action: { icon: string; label: string; bite: boolean; held: boolean };
+  /** `alert`: destaque vermelho (mordida, ou peixe arrancando com o botão segurado). */
+  action: { icon: string; label: string; bite: boolean; alert: boolean; held: boolean };
   left: { visible: boolean; pulse: boolean; held: boolean };
   right: { visible: boolean; pulse: boolean; held: boolean };
 }
@@ -24,6 +25,8 @@ const STAGES: Record<string, { icon: string; label: string }> = {
   catch: { icon: '⭐', label: 'COLETAR' },
   default: { icon: '🎣', label: 'LANÇAR' },
 };
+
+const RUN_STAGE = { icon: '✋', label: 'SOLTE!' };
 
 const isTouch = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
 
@@ -42,7 +45,8 @@ export function readFishingHud(sys: FishingSystem): FishingHudView | null {
   }
 
   const hot = sys.tension > 0.8;
-  const stage = STAGES[sys.state] || STAGES.default;
+  // Na arrancada, segurar não recolhe (só estica a linha): o botão pede para soltar.
+  const stage = running ? RUN_STAGE : STAGES[sys.state] || STAGES.default;
   const touch = isTouch();
   const showLeft = touch && running && fd === 1;
   const showRight = touch && running && fd === -1;
@@ -55,7 +59,7 @@ export function readFishingHud(sys: FishingSystem): FishingHudView | null {
       color: hot ? '#e0553a' : 'linear-gradient(#ffd86e 0 50%, #e0a02a 50%)',
       hot,
     },
-    action: { ...stage, bite: sys.state === 'bite', held: sys.btnActionHold },
+    action: { ...stage, bite: sys.state === 'bite', alert: sys.state === 'bite' || (running && !!sys.hold), held: sys.btnActionHold },
     left: { visible: showLeft, pulse: showLeft && !sys.btnLeftHold, held: sys.btnLeftHold },
     right: { visible: showRight, pulse: showRight && !sys.btnRightHold, held: sys.btnRightHold },
   };
@@ -73,6 +77,7 @@ export function sameFishingHud(a: FishingHudView | null, b: FishingHudView | nul
     a.action.icon === b.action.icon &&
     a.action.label === b.action.label &&
     a.action.bite === b.action.bite &&
+    a.action.alert === b.action.alert &&
     a.action.held === b.action.held &&
     a.left.visible === b.left.visible &&
     a.left.pulse === b.left.pulse &&

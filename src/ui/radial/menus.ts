@@ -1,4 +1,4 @@
-import { anchorState, ladderState, cameraState, GAME, interactionState } from '../../core/state';
+import { anchorState, ladderState, cameraState, GAME, interactionState, BACKPACK_SIZE } from '../../core/state';
 import { setFpv } from '../../player/playerController';
 import { shipModel } from '../../ship/ship';
 import { fishingSystem, RODS, CAP } from '../../world/fishing';
@@ -553,10 +553,10 @@ export const MENUS: Record<string, any> = {
   },
   backpack_slots: {
     parent: 'inventory',
-    get title() { return `MOCHILA (${GAME.backpack.length}/8)`; },
+    get title() { return `MOCHILA (${GAME.backpack.length}/${BACKPACK_SIZE})`; },
     get items() {
       const items: any[] = [];
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < BACKPACK_SIZE; i++) {
         const fish = GAME.backpack[i];
         if (fish) {
           const isConfirming = radial.discardConfirmIdx === i;
