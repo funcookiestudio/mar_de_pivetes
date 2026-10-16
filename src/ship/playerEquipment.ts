@@ -3,6 +3,10 @@ import { cam } from '../core/renderer';
 import { disposeObject3D } from '../core/disposeObject';
 import { archipelagoTerrain } from '../world/archipelago';
 import { Audio } from '../core/audio';
+import { cameraState, playerState } from '../core/state';
+import { WORLD_COLLIDERS } from '../world/islands/colliders';
+import { spawnSplash } from '../world/weather';
+import { BOMB, bombArc, bombVelocity, marchAim, SHOVEL } from '../world/terrain/tools/toolRules';
 
 const T = THREE;
 
@@ -15,6 +19,23 @@ export interface ThrownBomb {
   radius: number;
   life: number;
 }
+
+/** Onde a ferramenta equipada vai agir e se pode agir ali. */
+export interface ToolAim {
+  visible: boolean;
+  ok: boolean;
+  /** Por que não dá (aviso ao tentar). */
+  reason: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Chão para a mira e a bomba: o relevo ou o topo de uma construção (telhado, píer), o que for mais alto. */
+const groundOrRoof = (x: number, z: number) => Math.max(archipelagoTerrain.getHeight(x, z), WORLD_COLLIDERS.topAt(x, z, 999));
+
+const _o = new THREE.Vector3();
+const _d = new THREE.Vector3();
 
 class PlayerEquipmentManager {
   // Lanterna e Luneta existentes
@@ -41,7 +62,7 @@ class PlayerEquipmentManager {
 
   // Animações procedurais
   private shovelSwingTimer = 0;
-  private shovelSwingDuration = 0.36;
+  private shovelSwingDuration: number = SHOVEL.SWING;
   private bombThrowCooldown = 0;
   private idleTime = 0;
 
@@ -70,7 +91,14 @@ class PlayerEquipmentManager {
 
     // 4. Configura visibilidade inicial
     this.updateToolVisibility();
+
+    // A vara de pesca e as ferramentas não ficam na mão ao mesmo tempo
+    if (typeof window !== 'undefined') window.addEventListener('rod-equipped', this.onRodEquipped);
   }
+
+  private onRodEquipped = (): void => {
+    if (this.currentTool !== 'none') this.equipTool('none');
+  };
 
   /**
    * Constrói a Pá em 3D: modelo correto orientado para a frente/baixo,
@@ -314,78 +342,201 @@ class PlayerEquipmentManager {
    */
   public equipTool(tool: 'none' | 'shovel' | 'bomb', shovelSubMode?: 'dig' | 'fill'): void {
     this.currentTool = tool;
+    this.toolHeld = false;
+    const fishing = typeof window !== 'undefined' ? (window as unknown as { fishingSystem?: { equipped: boolean; unequip(): void } }).fishingSystem : undefined;
+    if (tool !== 'none' && fishing?.equipped) fishing.unequip();
     if (shovelSubMode) {
       this.shovelMode = shovelSubMode;
     }
     this.updateToolVisibility();
   }
 
-  /**
-   * Dispara o golpe de escavação com a pá (alcance estrito de 2 metros)
-   */
-  public triggerShovelAction(camera: THREE.PerspectiveCamera, rect?: DOMRect, pointerX?: number, pointerY?: number): boolean {
-    console.log('triggerShovelAction called', { currentTool: this.currentTool, shovelSwingTimer: this.shovelSwingTimer });
-    if (this.currentTool !== 'shovel' || this.shovelSwingTimer > 0) {
-      console.log('triggerShovelAction aborted', { currentTool: this.currentTool, shovelSwingTimer: this.shovelSwingTimer });
+  /** Onde a ferramenta vai agir (atualizada todo quadro com a ferramenta na mão). */
+  public aim: ToolAim = { visible: false, ok: false, reason: '', x: 0, y: 0, z: 0 };
+  /** Pás de terra carregadas: cavar enche, aterrar gasta. */
+  public dirt = 0;
+  /** Botão de ação seguro: repete o golpe (pá) ou o arremesso (bomba). */
+  public toolHeld = false;
+  private aimRing: THREE.Mesh | null = null;
+  private arcLine: THREE.Line | null = null;
+  private arcPos = new Float32Array(90 * 3);
+  private lastWarn = 0;
+
+  /** Olhos e direção da mira (o centro da tela). */
+  private eye(): void {
+    cam.updateMatrixWorld(true);
+    cam.getWorldPosition(_o);
+    cam.getWorldDirection(_d);
+  }
+
+  /** Dá para usar ferramentas agora: em primeira pessoa, no convés ou em terra (não nadando nem mergulhando). */
+  private handsFree(): string {
+    if (!cameraState.fpv) return 'Entre em primeira pessoa (V) para usar ferramentas';
+    if (playerState.m === 'climb') return 'Solte a escada primeiro';
+    if (playerState.m === 'swim' && (playerState.dive || (playerState.wet && !playerState.onLand))) return 'Saia da água para usar ferramentas';
+    return '';
+  }
+
+  /** Recalcula a mira da ferramenta equipada. */
+  public updateAim(): ToolAim {
+    const a = this.aim;
+    a.visible = false;
+    a.ok = false;
+    a.reason = '';
+    if (this.currentTool === 'none') return a;
+    const busy = this.handsFree();
+    this.eye();
+    if (this.currentTool === 'shovel') {
+      const hit = marchAim(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, SHOVEL.REACH, groundOrRoof);
+      if (busy) {
+        a.reason = busy;
+        return a;
+      }
+      if (!hit) {
+        a.reason = 'Mire no chão perto de você';
+        return a;
+      }
+      a.visible = true;
+      a.x = hit.x;
+      a.y = hit.y;
+      a.z = hit.z;
+      if (hit.y > archipelagoTerrain.getHeight(hit.x, hit.z) + 0.05 || WORLD_COLLIDERS.nearAny(hit.x, hit.z, SHOVEL.RADIUS * 0.7)) {
+        a.reason = 'Construção aqui: não dá para cavar';
+      } else if (hit.y < -0.6) {
+        a.reason = 'Fundo demais: não dá para cavar embaixo d\'água';
+      } else if (this.shovelMode === 'fill' && this.dirt < 0.05) {
+        a.reason = 'Sem terra: cave primeiro';
+      } else if (this.shovelMode === 'dig' && this.dirt >= SHOVEL.DIRT_CAP - 0.05) {
+        a.reason = 'Carga cheia: aterre em algum lugar';
+      } else {
+        a.ok = true;
+      }
+      return a;
+    }
+    // Bomba: arco do arremesso até o impacto
+    if (busy) {
+      a.reason = busy;
+      return a;
+    }
+    const v = bombVelocity(_d.x, _d.y, _d.z);
+    const p = this.bombSpawn();
+    const hit = bombArc(p.x, p.y, p.z, v.x, v.y, v.z, groundOrRoof, this.arcPos);
+    a.visible = true;
+    a.ok = true;
+    a.x = hit.x;
+    a.y = hit.y;
+    a.z = hit.z;
+    if (this.arcLine) {
+      (this.arcLine.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+      this.arcLine.geometry.setDrawRange(0, hit.n);
+    }
+    return a;
+  }
+
+  /** Ponto de onde a bomba sai (a mão, à frente dos olhos). */
+  private bombSpawn(): THREE.Vector3 {
+    return new THREE.Vector3().copy(_o).addScaledVector(_d, 0.7).add(new THREE.Vector3(0, -0.1, 0));
+  }
+
+  private warn(msg: string): void {
+    const now = performance.now();
+    if (now - this.lastWarn < 1200) return;
+    this.lastWarn = now;
+    window.dispatchEvent(new CustomEvent('spots-order-toast', { detail: '⚠️ ' + msg }));
+  }
+
+  /** Usa a ferramenta equipada na mira (clique, toque no botão de ação ou segurando). */
+  public useTool(): boolean {
+    if (this.currentTool === 'shovel') return this.triggerShovelAction();
+    if (this.currentTool === 'bomb') return this.throwBomb();
+    return false;
+  }
+
+  /** Um golpe de pá na mira: cava (enche a carga de terra) ou aterra (gasta). */
+  public triggerShovelAction(): boolean {
+    if (this.currentTool !== 'shovel' || this.shovelSwingTimer > 0) return false;
+    const a = this.updateAim();
+    if (!a.ok) {
+      this.warn(a.reason);
       return false;
     }
     this.shovelSwingTimer = this.shovelSwingDuration;
-
-    // Se estiver em modo de ponteiro livre ou FPV central
-    if (pointerX !== undefined && pointerY !== undefined && rect) {
-      archipelagoTerrain.actPointer(pointerX, pointerY, camera, rect);
-    } else {
-      archipelagoTerrain.actCenter(camera, 3.5);
-    }
-    return true;
+    const mode = this.shovelMode;
+    const moved = archipelagoTerrain.shovelAt(a.x, a.y, a.z, mode);
+    this.dirt = Math.max(0, Math.min(SHOVEL.DIRT_CAP, this.dirt + (mode === 'dig' ? moved : -moved)));
+    if (moved === 0) this.warn(mode === 'dig' ? 'Buraco no limite: não dá para cavar mais fundo' : 'Monte no limite: não dá para aterrar mais alto');
+    return moved > 0;
   }
 
-  /**
-   * Arremessa bomba balística que detona ao atingir o relevo (raio 1.5m)
-   */
-  public throwBomb(camera: THREE.PerspectiveCamera, radius: number = archipelagoTerrain.bombRadius): boolean {
+  /** Arremessa a bomba ao longo do arco da mira. */
+  public throwBomb(): boolean {
     if (this.currentTool !== 'bomb' || this.bombThrowCooldown > 0) return false;
-    this.bombThrowCooldown = 0.45;
-
-    // Constrói modelo voador da bomba
+    const busy = this.handsFree();
+    if (busy) {
+      this.warn(busy);
+      return false;
+    }
+    this.bombThrowCooldown = BOMB.COOLDOWN;
+    this.eye();
     const { group: bombMesh, light: bombLight } = this.buildBombMesh();
-
-    // Posição inicial no mundo a partir da câmera
-    const spawnPos = new THREE.Vector3();
-    camera.getWorldPosition(spawnPos);
-    const forward = new THREE.Vector3();
-    camera.getWorldDirection(forward);
-
-    // Desloca ligeiramente para a frente e para o lado da mão
-    spawnPos.addScaledVector(forward, 0.7);
-    spawnPos.y -= 0.1;
-
+    const spawnPos = this.bombSpawn();
     bombMesh.position.copy(spawnPos);
     this.thrownBombsGroup.add(bombMesh);
-
-    // Velocidade de arremesso parabólico
-    const throwSpeed = 22;
-    const vel = forward.clone().multiplyScalar(throwSpeed);
-    vel.y += 4.5; // Arco parabólico
-
-    const rotVel = new THREE.Vector3(
-      (Math.random() - 0.5) * 12,
-      (Math.random() - 0.5) * 12,
-      (Math.random() - 0.5) * 12
-    );
-
+    const v = bombVelocity(_d.x, _d.y, _d.z);
     this.thrownBombs.push({
       mesh: bombMesh,
       light: bombLight,
       pos: spawnPos,
-      vel,
-      rotVel,
-      radius,
-      life: 5.0
+      vel: new THREE.Vector3(v.x, v.y, v.z),
+      rotVel: new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12),
+      radius: BOMB.RADIUS,
+      life: 6.0
     });
-
     Audio.play('cast_whistle');
     return true;
+  }
+
+  /** Anel no chão (onde a pá ou a bomba vai agir) e o arco do arremesso. */
+  private ensureAimFx(): void {
+    if (this.aimRing) return;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.82, 1, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x7dff9a, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false, fog: false })
+    );
+    ring.renderOrder = 10;
+    ring.visible = false;
+    ring.name = 'tool_aim_ring';
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.arcPos, 3));
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.8, depthWrite: false, fog: false }));
+    line.frustumCulled = false;
+    line.visible = false;
+    line.name = 'tool_aim_arc';
+    this.aimRing = ring;
+    this.arcLine = line;
+    this.thrownBombsGroup.add(ring, line);
+  }
+
+  /** Mira de todo quadro: posição e cor do anel, arco da bomba e o golpe repetido do botão seguro. */
+  private updateAimFx(): void {
+    if (this.currentTool === 'none') {
+      if (this.aimRing) this.aimRing.visible = false;
+      if (this.arcLine) this.arcLine.visible = false;
+      this.toolHeld = false;
+      return;
+    }
+    this.ensureAimFx();
+    const a = this.updateAim();
+    const ring = this.aimRing!;
+    ring.visible = a.visible;
+    if (a.visible) {
+      const r = this.currentTool === 'bomb' ? BOMB.RADIUS : SHOVEL.RADIUS * 0.7;
+      ring.position.set(a.x, a.y + 0.06, a.z);
+      ring.scale.setScalar(r);
+      (ring.material as THREE.MeshBasicMaterial).color.setHex(!a.ok ? 0xff5a48 : this.currentTool === 'bomb' ? 0xffa640 : this.shovelMode === 'fill' ? 0x9ad7ff : 0x7dff9a);
+    }
+    this.arcLine!.visible = this.currentTool === 'bomb' && a.visible;
+    if (this.toolHeld) this.useTool();
   }
 
   /**
@@ -393,6 +544,7 @@ class PlayerEquipmentManager {
    */
   public update(dt: number, scene?: THREE.Scene): void {
     this.idleTime += dt;
+    this.updateAimFx();
 
     // 1. Atualiza luz do pavio pulsante da bomba na mão
     if (this.bombGroup.visible) {
@@ -455,7 +607,7 @@ class PlayerEquipmentManager {
     for (let i = this.thrownBombs.length - 1; i >= 0; i--) {
       const b = this.thrownBombs[i];
       b.life -= dt;
-      b.vel.y -= 22 * dt; // gravidade
+      b.vel.y -= BOMB.GRAVITY * dt;
       b.pos.addScaledVector(b.vel, dt);
 
       b.mesh.position.copy(b.pos);
@@ -467,9 +619,10 @@ class PlayerEquipmentManager {
       b.light.intensity = 1.5 + Math.random() * 0.8;
 
       const groundH = archipelagoTerrain.getHeight(b.pos.x, b.pos.z);
-      const impactY = Math.max(0, groundH);
+      const roof = groundOrRoof(b.pos.x, b.pos.z);
+      const impactY = Math.max(0, roof);
 
-      // Detonação por colisão no solo ou na superfície do mar (raio 1.5m)
+      // Detonação ao tocar o chão, um telhado ou a superfície do mar
       if (b.pos.y <= impactY + 0.15 || b.life <= 0) {
         this.thrownBombsGroup.remove(b.mesh);
         b.mesh.traverse((o: any) => {
@@ -481,8 +634,16 @@ class PlayerEquipmentManager {
         });
         this.thrownBombs.splice(i, 1);
 
-        // Dispara a detonação no relevo com raio estrito de 1.5 metros
-        archipelagoTerrain.boom(b.pos.x, impactY, b.pos.z, b.radius);
+        if (groundH < -BOMB.WATER_DEPTH && roof <= groundH + 0.05) {
+          // Água funda: estouro e espirro, sem cratera no leito
+          archipelagoTerrain.splashBoom(b.pos.x, b.pos.z);
+          spawnSplash(b.pos.x, b.pos.z, 30, 2.2);
+        } else if (roof > groundH + 0.05 || WORLD_COLLIDERS.nearAny(b.pos.x, b.pos.z, b.radius)) {
+          // Em cima ou junto de uma construção: estoura sem abrir cratera (casas e píeres não ficam no ar)
+          archipelagoTerrain.blastOnly(b.pos.x, impactY, b.pos.z, b.radius);
+        } else {
+          archipelagoTerrain.explodeAt(b.pos.x, impactY, b.pos.z, b.radius);
+        }
       }
     }
   }
@@ -524,6 +685,14 @@ class PlayerEquipmentManager {
   }
 
   public dispose(): void {
+    if (typeof window !== 'undefined') window.removeEventListener('rod-equipped', this.onRodEquipped);
+    if (this.aimRing) {
+      this.thrownBombsGroup.remove(this.aimRing, this.arcLine!);
+      disposeObject3D(this.aimRing);
+      disposeObject3D(this.arcLine!);
+      this.aimRing = null;
+      this.arcLine = null;
+    }
     for (const b of this.thrownBombs) {
       this.thrownBombsGroup.remove(b.mesh);
     }

@@ -119,6 +119,32 @@ export class ColliderSet {
     return best;
   }
 
+  /** Alguma construção a menos de `r` m de (x, z) no chão (pá e bomba não mexem no relevo sob casas e píeres). */
+  nearAny(x: number, z: number, r: number): boolean {
+    const i0 = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL);
+    const j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL);
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const list = this.cells.get(this.key(i, j));
+        if (!list) continue;
+        for (const k of list) {
+          const dx = x - k.x;
+          const dz = z - k.z;
+          let d: number;
+          if (k.hz < 0) {
+            d = Math.hypot(dx, dz) - k.hx;
+          } else {
+            const lx = Math.abs(dx * k.c - dz * k.s) - k.hx;
+            const lz = Math.abs(dx * k.s + dz * k.c) - k.hz;
+            d = Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
+          }
+          if (d < r) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /** Base mais baixa sobre (x, z) que fique acima de `minY` (o teto de quem nada por baixo); +∞ se não houver. */
   bottomAt(x: number, z: number, minY: number): number {
     const list = this.near(x, z);

@@ -746,6 +746,29 @@ body.fishing-equipped #gb,
   z-index: var(--z-controls);
 }
 
+/* Ferramentas de terreno: ação à esquerda do pulo (o mergulho usa o mesmo lugar só na água) e troca acima */
+#btn-tool, #btn-tool-mode {
+  position: fixed;
+  right: calc(max(14px, var(--sa-right)) + clamp(56px, 13vmin, 72px) + 12px);
+  width: clamp(56px, 13vmin, 68px);
+  height: clamp(56px, 13vmin, 68px);
+  border: 3.5px solid #231009;
+  box-shadow: 0 5px 0 #231009;
+  touch-action: none;
+  cursor: pointer;
+  z-index: var(--z-controls);
+}
+#btn-tool { bottom: max(24px, var(--sa-bottom)); background: #ffc247; }
+#btn-tool.off { filter: saturate(0.35) brightness(0.85); }
+#btn-tool:active { transform: scale(0.92); }
+#btn-tool-mode {
+  bottom: calc(max(24px, var(--sa-bottom)) + clamp(56px, 13vmin, 68px) + 12px);
+  width: 92px;
+  height: 46px;
+  border-radius: 14px;
+  background: #d9954f;
+}
+
 /* Mergulho: botão à esquerda do pulo e barra de fôlego no alto */
 #btn-dive {
   position: fixed;

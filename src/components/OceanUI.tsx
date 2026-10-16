@@ -2,7 +2,6 @@ import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { initHudEventListeners } from '../player/playerController';
 import { NavTelemetry } from '../ocean/OceanScene';
 import { fishingSystem } from '../world/fishing';
-import { playerEquipment } from '../ship/playerEquipment';
 import { toggleRadialMenu } from '../ui/radialOrders';
 import { setupCannonMenu } from '../ui/radial/cannonMenu';
 import { BestiaryModal } from './BestiaryModal';
@@ -13,6 +12,7 @@ import { CannonHud } from './CannonHud';
 import { FishingHud } from './FishingHud';
 import { icSvg } from '../ui/svgIcons';
 import { VirtualAnalogs } from './VirtualAnalogs';
+import { ToolHud } from './ToolHud';
 
 // O painel de ajustes (modal + 5 abas) só é necessário depois do primeiro F2: fica em um arquivo à parte, que o
 // navegador baixa em segundo plano quando está ocioso, sem atrasar o início do jogo.
@@ -114,8 +114,6 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   if (showSettingsModal && !settingsMounted) setSettingsMounted(true);
   const [settingsInitialTab, setSettingsInitialTab] = useState<'controls' | 'wind' | 'environment' | 'terrain'>('controls');
 
-  const [currentTool, setCurrentTool] = useState(playerEquipment.currentTool);
-  const [shovelMode, setShovelMode] = useState(playerEquipment.shovelMode);
 
   useRadialKeyboard();
 
@@ -157,15 +155,6 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       fishingSystem.disposeInputs();
     };
-  }, []);
-
-  // Lê do jogo, a cada 200 ms, o que a interface mostra. Sem dependências: usa atualizações funcionais.
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentTool((prev) => (prev !== playerEquipment.currentTool ? playerEquipment.currentTool : prev));
-      setShovelMode((prev) => (prev !== playerEquipment.shovelMode ? playerEquipment.shovelMode : prev));
-    }, 200);
-    return () => clearInterval(interval);
   }, []);
 
   return (
@@ -263,69 +252,8 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       {/* Analógico Virtual Dinâmico (Totalmente limpo, surge apenas no toque) */}
       <VirtualAnalogs isFpv={isFpv} />
 
-      {/* Botões de Cavar e Aterrar (Empilhados acima do botão de pulo quando a pá está equipada em FPV) */}
-      {isFpv && currentTool === 'shovel' && (
-        <div
-          id="shovel-mode-buttons"
-          className="fixed z-[var(--z-controls)] pointer-events-auto flex flex-col gap-2 select-none"
-          style={{
-            right: 'max(14px, var(--sa-right))',
-            bottom: 'calc(max(24px, var(--sa-bottom)) + clamp(56px, 13vmin, 72px) + 10px)',
-            touchAction: 'none'
-          }}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          {/* Botão Cavar */}
-          <button
-            id="btn-shovel-dig"
-            onClick={(e) => {
-              e.stopPropagation();
-              playerEquipment.equipTool('shovel', 'dig');
-              setShovelMode('dig');
-            }}
-            className={`pn rounded-full flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 select-none shadow-xl ${
-              shovelMode === 'dig' ? 'brightness-110 ring-2 ring-[#ffd400]' : 'opacity-90'
-            }`}
-            title="Modo Cavar (Escavar)"
-            style={{
-              width: 'clamp(46px, 11vmin, 62px)',
-              height: 'clamp(46px, 11vmin, 62px)',
-              border: '3px solid #231009',
-              boxShadow: '0 4px 0 #231009',
-              background: shovelMode === 'dig' ? 'linear-gradient(#ffe066 0 34%, #ffc247 34% 67%, #e09a1c 67%)' : 'linear-gradient(#d9954f 0 34%, #b2703c 34% 67%, #8f5830 67%)',
-              touchAction: 'none'
-            }}
-          >
-            <span className="text-xl sm:text-2xl leading-none">⛏️</span>
-            <span className="text-[9px] font-black tracking-wide text-[#231009] mt-0.5">CAVAR</span>
-          </button>
-
-          {/* Botão Aterrar */}
-          <button
-            id="btn-shovel-fill"
-            onClick={(e) => {
-              e.stopPropagation();
-              playerEquipment.equipTool('shovel', 'fill');
-              setShovelMode('fill');
-            }}
-            className={`pn rounded-full flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 select-none shadow-xl ${
-              shovelMode === 'fill' ? 'brightness-110 ring-2 ring-[#ffd400]' : 'opacity-90'
-            }`}
-            title="Modo Aterrar (Preencher)"
-            style={{
-              width: 'clamp(46px, 11vmin, 62px)',
-              height: 'clamp(46px, 11vmin, 62px)',
-              border: '3px solid #231009',
-              boxShadow: '0 4px 0 #231009',
-              background: shovelMode === 'fill' ? 'linear-gradient(#ffe066 0 34%, #ffc247 34% 67%, #e09a1c 67%)' : 'linear-gradient(#d9954f 0 34%, #b2703c 34% 67%, #8f5830 67%)',
-              touchAction: 'none'
-            }}
-          >
-            <span className="text-xl sm:text-2xl leading-none">🏔️</span>
-            <span className="text-[9px] font-black tracking-wide text-[#231009] mt-0.5">ATERRAR</span>
-          </button>
-        </div>
-      )}
+      {/* Ferramentas de terreno: botão de ação e troca cavar/aterrar */}
+      <ToolHud isFpv={isFpv} />
 
       {/* Botão de Pular / Saltar (Visível apenas em FPV) */}
       {isFpv && (

@@ -414,12 +414,10 @@ export class OceanScene implements SceneRuntime {
     this.onPointerDownBound = (e: PointerEvent) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
       this.lastFpvDragPos = { x: e.clientX, y: e.clientY };
-      if (cameraState.fpv && document.pointerLockElement) {
-        if (playerEquipment.currentTool === 'shovel') {
-          playerEquipment.triggerShovelAction(this.camera);
-        } else if (playerEquipment.currentTool === 'bomb') {
-          playerEquipment.throwBomb(this.camera, archipelagoTerrain.bombRadius);
-        }
+      // Mouse preso (primeira pessoa): clicar usa a ferramenta na mira; segurar repete
+      if (cameraState.fpv && document.pointerLockElement && playerEquipment.currentTool !== 'none') {
+        playerEquipment.toolHeld = true;
+        playerEquipment.useTool();
       }
     };
     this.onPointerMoveBound = (e: PointerEvent) => {
@@ -439,17 +437,13 @@ export class OceanScene implements SceneRuntime {
     };
     this.onPointerUpBound = (e: PointerEvent) => {
       this.lastFpvDragPos = null;
+      const held = playerEquipment.toolHeld;
+      playerEquipment.toolHeld = false;
       if (this.pointerDownPos) {
         const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
         this.pointerDownPos = null;
-        if (dist < 6) {
-          const rect = this.renderer.domElement.getBoundingClientRect();
-          if (playerEquipment.currentTool === 'shovel') {
-            playerEquipment.triggerShovelAction(this.camera, rect, e.clientX, e.clientY);
-          } else if (playerEquipment.currentTool === 'bomb') {
-            playerEquipment.throwBomb(this.camera, archipelagoTerrain.bombRadius);
-          }
-        }
+        // Clique sem arrastar (mouse solto): usa a ferramenta na mira do centro da tela
+        if (dist < 6 && !held && cameraState.fpv) playerEquipment.useTool();
       }
     };
 
