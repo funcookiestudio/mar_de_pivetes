@@ -356,6 +356,12 @@ export class OceanScene implements SceneRuntime {
     // O jogo abre em primeira pessoa, no convés (sem prender o mouse: isso exige um gesto do jogador)
     if (START.fpv) {
       setFpv(true, this.camera, this.renderer.domElement, false);
+      // Acorda na cabine do capitão
+      fpvView.x = START.spawn.x;
+      fpvView.z = START.spawn.z;
+      fpvView.y = shipModel.walk.g(START.spawn.x, START.spawn.z, 0.35);
+      fpvView.yaw = START.spawn.yaw;
+      fpvView.pit = 0;
       this.onFpvChange?.(true);
     }
 

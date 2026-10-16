@@ -877,10 +877,7 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
       if (z < -5.7 || z > 5.0) return false;
       const y = W.g(x, z, fpvView.y);
       if (y - fpvView.y > 0.3) return false;
-      for (const o of W.ob) {
-        if (o.length > 3 && Math.abs(y - o[3]) > 0.6) continue;
-        if (Math.hypot(x - o[0], z - o[1]) < o[2]) return false;
-      }
+      if (W.hit(x, z, y)) return false;
       return !(Math.abs(x) > W.edge(z, y) - 0.22 && fpvView.y <= W.rY(z) + 0.1);
     };
     if (ok(nx, fpvView.z)) fpvView.x = nx;

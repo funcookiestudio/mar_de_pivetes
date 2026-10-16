@@ -5,117 +5,186 @@ import type { buildDecks } from './decks';
 
 const T = THREE;
 
-/** Cabine do capitão: antepara, portal, mobília e janelas. */
-export function buildCabin(c: ReturnType<typeof buildBase> & ReturnType<typeof buildHull> & ReturnType<typeof buildDecks>) {
-  const { B, G, QD_Y, Z, add, blk, bookBrown, bookGreen, box, brass, cyl, dark, darkPlank, edge, gold, iron, parchment, redVelvet, ship, wht, winMat, wood } = c;
+/**
+ * Cabine do capitão, sob o tombadilho (teto em QD_Y = 2,55). O piso fica 55 cm abaixo do convés principal, com três
+ * degraus logo depois da porta: o pé-direito passa a 2,75 m (o jogador tem 1,75 m e os olhos a 1,65 m) e as janelas
+ * da popa ficam na altura dos olhos.
+ */
+export const CABIN = {
+  /** Piso da cabine. */
+  floor: -0.2,
+  /** Antepara da frente (porta) e fundo (janelas da popa). */
+  front: -2.4,
+  back: -5.86,
+  /** Meia largura do vão da porta. */
+  doorHalf: 0.55,
+  /** Degraus: profundidade de cada um e quantos (do convés, 0,35, até o piso). */
+  stepDepth: 0.19,
+  steps: 3,
+};
 
-  /* === CABINE DO CAPITÃO (Sob o tombadilho, de z = -2.4 a z = -6.0) === */
-  // 1. ANTEPARA FRONTAL (Fachada da cabine em z = -2.40, unida à malha lateral do barco)
-  // Sem porta e sem janelas frontais: apenas o vão de acesso livre e amplo
+/** Altura do piso da cabine em z (degraus junto à porta, depois o piso). */
+export function cabinFloorAt(z: number): number {
+  const k = Math.floor((CABIN.front - z) / CABIN.stepDepth);
+  if (k >= CABIN.steps) return CABIN.floor;
+  const rise = (0.35 - CABIN.floor) / CABIN.steps;
+  return 0.35 - (Math.max(0, k) + 1) * rise;
+}
+
+/**
+ * Móveis (caixas no plano: centro x, z e meias medidas), também usados como obstáculos na caminhada. O jogador cabe
+ * entre eles: há sempre ao menos ~0,6 m de passagem.
+ */
+export const CABIN_FURNITURE = {
+  bed: { x: 0.88, z: -4.03, hw: 0.43, hd: 0.98 },
+  desk: { x: -0.2, z: -4.75, hw: 0.6, hd: 0.37 },
+  chair: { x: -0.2, z: -5.42, hw: 0.24, hd: 0.24 },
+  shelf: { x: -1.4, z: -4.05, hw: 0.18, hd: 0.46 },
+  chest: { x: 0.8, z: -5.4, hw: 0.4, hd: 0.23 },
+  globe: { x: -1.2, z: -3.3, hw: 0.26, hd: 0.26 },
+};
+
+/** Cabine do capitão: antepara com portal, degraus, piso rebaixado, mobília em escala e janelas. */
+export function buildCabin(c: ReturnType<typeof buildBase> & ReturnType<typeof buildHull> & ReturnType<typeof buildDecks>) {
+  const { QD_Y, add, blk, bookBrown, bookGreen, box, brass, cyl, dark, darkPlank, edge, gold, iron, parchment, redVelvet, ship, wht, winMat, wood } = c;
+  const F = CABIN.floor;
+  const FZ = CABIN.front;
+
+  /* 1. ANTEPARA FRONTAL (z = -2,40) com portal largo (1,10 m) e verga a 2,30 m: o jogador passa sem abaixar */
   const wallCourses = 11;
-  const hp = (QD_Y - 0.35) / wallCourses; // ~0.20m por fiada de tábuas
+  const hp = (QD_Y - 0.35) / wallCourses;
+  const lintel = 2.3;
   for (let k = 0; k < wallCourses; k++) {
     const py = 0.35 + (k + 0.5) * hp;
-    const hullAtY = edge(Z(3), py);
-    // Tábuas sólidas das laterais se unindo perfeitamente à malha do casco
+    const hullAtY = edge(FZ, py);
     for (const s of [1, -1]) {
-      const inX = 0.46;
-      const outX = hullAtY + 0.05; // Penetra 5cm na malha lateral eliminando qualquer vão
-      const plankW = outX - inX;
-      const plankMidX = s * (inX + outX) * 0.5;
-      box(plankW, hp * 1.01, 0.14, darkPlank, plankMidX, py, Z(3));
+      const inX = CABIN.doorHalf;
+      const outX = hullAtY + 0.05; // penetra 5 cm no casco, sem vão
+      box(outX - inX, hp * 1.01, 0.14, darkPlank, (s * (inX + outX)) / 2, py, FZ);
     }
-    // Sobre o vão de passagem (acima de y = 2.18 até o teto em QD_Y):
-    if (py > 2.18) {
-      box(0.94, hp * 1.01, 0.14, darkPlank, 0, py, Z(3));
+    if (py > lintel) box(CABIN.doorHalf * 2 + 0.02, hp * 1.01, 0.14, darkPlank, 0, py, FZ);
+  }
+  for (const s of [1, -1]) box(0.12, lintel - 0.35, 0.18, dark, s * CABIN.doorHalf, (lintel + 0.35) / 2, FZ + 0.02);
+  box(CABIN.doorHalf * 2 + 0.12, 0.12, 0.2, dark, 0, lintel + 0.04, FZ + 0.02);
+  box(CABIN.doorHalf * 2 + 0.12, 0.04, 0.22, gold, 0, lintel + 0.12, FZ + 0.03);
+  box(0.6, 0.08, 0.06, dark, 0, lintel + 0.19, FZ + 0.07);
+  box(0.54, 0.06, 0.07, gold, 0, lintel + 0.19, FZ + 0.08);
+
+  /* 2. DEGRAUS do convés (0,35) até o piso da cabine, de parede a parede, e o espelho sob a soleira */
+  const rise = (0.35 - F) / CABIN.steps;
+  for (let k = 0; k < CABIN.steps; k++) {
+    const z0 = FZ - k * CABIN.stepDepth;
+    const z1 = z0 - CABIN.stepDepth;
+    const top = 0.35 - (k + 1) * rise;
+    if (top <= F + 0.01) break;
+    const w = 2 * edge((z0 + z1) / 2, top) + 0.1;
+    box(w, top - F, CABIN.stepDepth, k % 2 ? wood : darkPlank, 0, (top + F) / 2, (z0 + z1) / 2);
+    box(w, 0.03, 0.04, gold, 0, top - 0.015, z0 - 0.02); // quina de latão do degrau
+  }
+  box(2 * edge(FZ, 0.3) + 0.1, rise, 0.05, dark, 0, 0.35 - rise / 2, FZ - 0.02); // espelho sob a soleira
+
+  /* 3. INTERIOR: vigas do teto */
+  for (const bz of [-2.85, -3.7, -4.55, -5.4]) box(2 * edge(bz, 2.45) - 0.1, 0.12, 0.12, dark, 0, 2.49, bz);
+
+  const fu = CABIN_FURNITURE;
+
+  // A. Cama do capitão (estibordo): estrutura, colchão, travesseiro, coberta e cabeceira
+  {
+    const b = fu.bed;
+    box(b.hw * 2, 0.36, b.hd * 2, dark, b.x, F + 0.18, b.z, ship, false);
+    box(b.hw * 2 - 0.08, 0.14, b.hd * 2 - 0.08, wht, b.x, F + 0.43, b.z, ship, false);
+    box(0.6, 0.1, 0.32, wht, b.x, F + 0.55, b.z - b.hd + 0.25, ship, false);
+    box(b.hw * 2 - 0.04, 0.06, b.hd * 1.1, redVelvet, b.x, F + 0.52, b.z + b.hd * 0.4, ship, false);
+    box(b.hw * 2, 0.75, 0.08, dark, b.x, F + 0.38, b.z - b.hd - 0.02, ship, false); // cabeceira
+    box(b.hw * 2, 0.45, 0.08, dark, b.x, F + 0.23, b.z + b.hd + 0.02, ship, false); // peseira
+  }
+
+  // B. Mesa de navegação (tampo a 0,78 m do piso), voltada para a porta, diante das janelas
+  {
+    const d = fu.desk;
+    const top = F + 0.78;
+    box(d.hw * 2, 0.06, d.hd * 2, dark, d.x, top - 0.03, d.z, ship, false);
+    box(d.hw * 2 - 0.1, 0.12, d.hd * 2 - 0.1, wood, d.x, top - 0.12, d.z, ship, false); // gaveteiro sob o tampo
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.07, 0.72, 0.07, dark, d.x + sx * (d.hw - 0.06), F + 0.36, d.z + sz * (d.hd - 0.06), ship, false);
+    // Carta náutica, compasso, tinteiro e pena, rolos de mapas, rum e cálice, sextante
+    box(0.7, 0.008, 0.48, parchment, d.x - 0.05, top + 0.004, d.z, ship, false);
+    cyl(0.015, 0.03, 0.04, 6, brass, d.x - 0.2, top + 0.02, d.z - 0.05, ship, false);
+    cyl(0.03, 0.035, 0.05, 6, iron, d.x - 0.45, top + 0.025, d.z + 0.15, ship, false);
+    cyl(0.006, 0.004, 0.16, 4, wht, d.x - 0.43, top + 0.09, d.z + 0.17, ship, false).rotation.z = -0.35;
+    cyl(0.03, 0.03, 0.42, 8, parchment, d.x + 0.42, top + 0.03, d.z - 0.1, ship, false).rotation.z = Math.PI / 2;
+    cyl(0.025, 0.025, 0.36, 8, parchment, d.x + 0.42, top + 0.08, d.z - 0.05, ship, false).rotation.z = Math.PI / 2 + 0.1;
+    cyl(0.04, 0.04, 0.18, 8, dark, d.x + 0.45, top + 0.09, d.z + 0.2, ship, false);
+    cyl(0.018, 0.018, 0.06, 6, dark, d.x + 0.45, top + 0.21, d.z + 0.2, ship, false);
+    cyl(0.03, 0.02, 0.08, 6, gold, d.x + 0.32, top + 0.04, d.z + 0.22, ship, false);
+    box(0.16, 0.03, 0.12, brass, d.x + 0.12, top + 0.015, d.z + 0.18, ship, false);
+  }
+
+  // C. Cadeira do capitão (assento a 0,46 m, encosto alto), atrás da mesa
+  {
+    const h = fu.chair;
+    const seat = F + 0.46;
+    box(0.48, 0.05, 0.46, dark, h.x, seat, h.z, ship, false);
+    box(0.42, 0.05, 0.4, redVelvet, h.x, seat + 0.05, h.z, ship, false);
+    box(0.46, 0.7, 0.05, dark, h.x, seat + 0.38, h.z - 0.22, ship, false);
+    box(0.36, 0.55, 0.03, redVelvet, h.x, seat + 0.38, h.z - 0.19, ship, false);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.05, 0.46, 0.05, dark, h.x + sx * 0.2, F + 0.23, h.z + sz * 0.19, ship, false);
+  }
+
+  // D. Estante de livros (bombordo), do piso a 1,9 m, encostada no casco
+  {
+    const e = fu.shelf;
+    const h = 1.9;
+    box(e.hw * 2, h, e.hd * 2, darkPlank, e.x, F + h / 2, e.z, ship, false);
+    for (let k = 1; k <= 4; k++) box(e.hw * 2 - 0.02, 0.04, e.hd * 2 - 0.06, wood, e.x + 0.01, F + k * 0.42, e.z, ship, false);
+    for (let k = 1; k <= 3; k++) {
+      for (let bi = 0; bi < 8; bi++) {
+        const mat = [redVelvet, dark, bookGreen, bookBrown][(bi + k) % 4];
+        box(0.22, 0.26 + ((bi * 7) % 3) * 0.03, 0.07, mat, e.x + 0.03, F + k * 0.42 + 0.16, e.z - e.hd + 0.12 + bi * 0.1, ship, false);
+      }
     }
+    // Luneta de latão na prateleira de cima
+    cyl(0.025, 0.035, 0.42, 8, brass, e.x + 0.02, F + 4 * 0.42 + 0.05, e.z, ship, false).rotation.x = Math.PI / 2;
   }
 
-  // Portal de acesso aberto e desimpedido (sem porta e sem janelas)
-  // Ombreiras reforçadas de carvalho escuro ladeando o acesso
-  box(0.12, 1.84, 0.18, dark, -0.46, 1.27, Z(3) + 0.02);
-  box(0.12, 1.84, 0.18, dark, 0.46, 1.27, Z(3) + 0.02);
-  // Verga superior estrutural sobre o vão livre
-  box(1.04, 0.14, 0.20, dark, 0, 2.20, Z(3) + 0.02);
-  // Friso dourado ornamental da entrada
-  box(1.04, 0.04, 0.22, gold, 0, 2.28, Z(3) + 0.03);
-  // Placa ornamental esculpida sobre o portal
-  box(0.60, 0.08, 0.06, dark, 0, 2.37, Z(3) + 0.06);
-  box(0.54, 0.06, 0.07, gold, 0, 2.37, Z(3) + 0.07);
-
-  // 2. INTERIOR DA CABINE DO CAPITÃO (de z = -2.5 a z = -5.85, piso y = 0.35, teto y = 2.55)
-  // Vigas mestras expostas no teto da cabine (teto contínuo e intacto, sem mastros furando)
-  for (const bz of [-2.85, -3.7, -4.55, -5.4]) {
-    box(2.4, 0.12, 0.12, dark, 0, 2.49, bz);
+  // E. Baú do capitão aos pés da cama (no fundo)
+  {
+    const b = fu.chest;
+    box(b.hw * 2, 0.44, b.hd * 2, wood, b.x, F + 0.22, b.z, ship, false);
+    box(b.hw * 2 + 0.03, 0.08, b.hd * 2 + 0.03, dark, b.x, F + 0.46, b.z, ship, false);
+    for (const sx of [-0.55, 0.55]) box(0.05, 0.46, b.hd * 2 + 0.04, iron, b.x + sx * b.hw * 2 * 0.8, F + 0.23, b.z, ship, false);
+    box(0.1, 0.12, 0.03, gold, b.x, F + 0.34, b.z + b.hd + 0.01, ship, false);
   }
 
-  // A. Mesa de Navegação e Cartografia do Capitão (Desk)
-  box(1.05, 0.05, 0.65, dark, -0.15, 0.72, -4.25, ship, false); // Tampo
-  for (const dx of [-0.60, 0.30]) {
-    for (const dz of [-4.52, -3.98]) {
-      cyl(0.035, 0.025, 0.35, 6, wood, dx, 0.53, dz, ship, false); // Pernas torneadas
-    }
-  }
-  // Carta náutica (mapa de pergaminho estendido na mesa)
-  box(0.58, 0.008, 0.40, parchment, -0.18, 0.75, -4.25, ship, false);
-  // Compasso / sextante de latão sobre a carta náutica
-  cyl(0.015, 0.03, 0.04, 6, brass, -0.32, 0.77, -4.28, ship, false);
-  box(0.08, 0.01, 0.01, brass, -0.30, 0.77, -4.28, ship, false).rotation.y = 0.4;
-  // Tinteiro de estanho e pena de escrever
-  cyl(0.03, 0.035, 0.05, 6, iron, -0.42, 0.77, -4.12, ship, false);
-  cyl(0.006, 0.004, 0.14, 4, wht, -0.40, 0.83, -4.10, ship, false).rotation.z = -0.35;
-  // Rolos de mapas e pergaminhos enrolados
-  cyl(0.025, 0.025, 0.35, 8, parchment, 0.22, 0.76, -4.15, ship, false).rotation.z = Math.PI / 2;
-  cyl(0.02, 0.02, 0.30, 8, parchment, 0.22, 0.78, -4.12, ship, false).rotation.z = Math.PI / 2 + 0.1;
-  // Garrafa de rum envelhecido e cálice de ouro/estanho
-  cyl(0.035, 0.035, 0.14, 8, dark, 0.26, 0.82, -4.42, ship, false);
-  cyl(0.015, 0.015, 0.05, 6, dark, 0.26, 0.90, -4.42, ship, false);
-  cyl(0.025, 0.015, 0.06, 6, gold, 0.16, 0.77, -4.40, ship, false);
-
-  // B. Cadeira de Espaldar Alto do Capitão (atrás da mesa)
-  box(0.44, 0.05, 0.42, dark, -0.15, 0.53, -4.72, ship, false); // Assento
-  box(0.40, 0.04, 0.38, redVelvet, -0.15, 0.56, -4.72, ship, false); // Almofada de veludo vermelho
-  box(0.42, 0.60, 0.05, dark, -0.15, 0.82, -4.92, ship, false); // Encosto alto
-  box(0.34, 0.48, 0.03, redVelvet, -0.15, 0.82, -4.90, ship, false); // Estofado do encosto
-  for (const dx of [-0.34, 0.04]) {
-    cyl(0.025, 0.02, 0.34, 6, dark, dx, 0.36, -4.54, ship, false);
-    cyl(0.025, 0.02, 0.34, 6, dark, dx, 0.36, -4.90, ship, false);
+  // F. Globo terrestre num pé de madeira
+  {
+    const g = fu.globe;
+    cyl(0.22, 0.26, 0.06, 8, dark, g.x, F + 0.03, g.z, ship, false);
+    cyl(0.04, 0.05, 0.75, 6, dark, g.x, F + 0.4, g.z, ship, false);
+    add(new T.TorusGeometry(0.26, 0.015, 4, 16), brass, g.x, F + 1.0, g.z, ship, false).rotation.y = Math.PI / 2;
+    add(new T.IcosahedronGeometry(0.23, 1), bookGreen, g.x, F + 1.0, g.z, ship, false);
   }
 
-  // C. Cama / Beliche do Capitão (a estibordo na parede da cabine)
-  box(0.68, 0.35, 1.40, dark, 1.05, 0.52, -4.55, ship, false); // Estrutura de madeira
-  box(0.62, 0.12, 1.34, wht, 1.05, 0.64, -4.55, ship, false); // Colchão
-  box(0.48, 0.10, 0.30, wht, 1.05, 0.72, -3.95, ship, false); // Travesseiro
-  box(0.64, 0.12, 0.82, redVelvet, 1.05, 0.68, -4.75, ship, false); // Cobertor de lã dobrado
+  // G. Tapete no meio da cabine
+  box(1.3, 0.02, 1.0, redVelvet, -0.15, F + 0.01, -3.7, ship, false);
+  box(1.18, 0.022, 0.88, gold, -0.15, F + 0.012, -3.7, ship, false);
+  box(1.1, 0.024, 0.8, redVelvet, -0.15, F + 0.014, -3.7, ship, false);
 
-  // E. Estante de Livros Náuticos & Luneta de Latão
-  box(0.32, 0.90, 0.85, darkPlank, -1.18, 0.95, -3.45, ship, false); // Corpo da estante
-  box(0.28, 0.04, 0.81, wood, -1.16, 0.65, -3.45, ship, false); // Prateleira 1
-  box(0.28, 0.04, 0.81, wood, -1.16, 1.00, -3.45, ship, false); // Prateleira 2
-  box(0.28, 0.04, 0.81, wood, -1.16, 1.35, -3.45, ship, false); // Prateleira 3
-  // Livros e diários de bordo organizados nas prateleiras
-  for (let bi = 0; bi < 5; bi++) {
-    box(0.20, 0.24, 0.06, bi % 2 ? redVelvet : dark, -1.15, 0.80, -3.72 + bi * 0.08, ship, false);
-  }
-  for (let bi = 0; bi < 4; bi++) {
-    box(0.20, 0.22, 0.06, bi % 2 ? bookGreen : bookBrown, -1.15, 1.14, -3.65 + bi * 0.08, ship, false);
-  }
-  // Luneta de latão (spyglass) na prateleira do topo
-  cyl(0.02, 0.03, 0.32, 8, brass, -1.14, 1.40, -3.45, ship, false).rotation.x = Math.PI / 2;
+  // H. Cabideiro com chapéu tricórnio, por dentro da antepara, a estibordo da porta
+  box(0.06, 0.25, 0.04, dark, 0.95, 1.5, FZ - 0.09);
+  box(0.08, 0.03, 0.1, brass, 0.95, 1.57, FZ - 0.12);
+  add(new T.CylinderGeometry(0.12, 0.18, 0.08, 6), blk, 0.95, 1.6, FZ - 0.17).rotation.z = 0.25;
 
-  // F. Cabideiro de parede com chapéu tricornio (o mastro de mezena fica no convés superior, NÃO vara a cabine)
-  box(0.06, 0.25, 0.04, dark, 0.48, 1.55, -2.46);
-  box(0.08, 0.03, 0.08, brass, 0.48, 1.62, -2.48);
-  const hat = add(new T.CylinderGeometry(0.12, 0.18, 0.08, 6), blk, 0.48, 1.64, -2.52);
-  hat.rotation.z = 0.25;
+  // I. Carta pendurada na antepara, a bombordo da porta
+  box(0.62, 0.46, 0.02, dark, -1.0, 1.45, FZ - 0.08);
+  box(0.56, 0.4, 0.01, parchment, -1.0, 1.45, FZ - 0.095);
 
-  // G. Janelas interiores da galeria de popa (vista para o mar e esteira)
+  // J. Janelas da galeria de popa, por dentro, com peitoril de observação
   for (const wx of [-0.85, 0, 0.85]) {
     box(0.48, 0.64, 0.04, winMat, wx, 1.65, -5.86);
-    box(0.52, 0.05, 0.08, wood, wx, 1.31, -5.85); // Peitoril de observação
-    box(0.52, 0.04, 0.06, dark, wx, 1.65, -5.85); // Cruzeta
+    box(0.52, 0.05, 0.08, wood, wx, 1.31, -5.85);
+    box(0.52, 0.04, 0.06, dark, wx, 1.65, -5.85);
     box(0.04, 0.68, 0.06, dark, wx, 1.65, -5.85);
   }
 
-  return {  };
+  return {};
 }

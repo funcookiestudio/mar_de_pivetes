@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { buildBase } from './base';
 import type { buildHull } from './hull';
 import type { buildDecks } from './decks';
-import type { buildCabin } from './cabin';
+import { CABIN, CABIN_FURNITURE, cabinFloorAt, type buildCabin } from './cabin';
 import type { buildStairs } from './stairs';
 import type { buildStern } from './stern';
 import type { buildHelmStation } from './helmStation';
@@ -38,13 +38,11 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
     }
 
     // Região do tombadilho e da cabine do capitão (z < -2.40)
-    if (z < -2.40) {
-      // Se o jogador está no tombadilho superior (curY > 1.25):
-      if (curY > 1.25) {
-        return QD_Y;
-      }
-      // Caso contrário, está no piso da cabine do capitão:
-      return 0.35;
+    if (z < CABIN.front) {
+      // No tombadilho superior (curY > 1.25)
+      if (curY > 1.25) return QD_Y;
+      // Na cabine: degraus junto à porta e o piso rebaixado
+      return cabinFloorAt(z);
     }
 
     return 0.35;
@@ -59,12 +57,25 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
     [0, -4.12, 0.42, QD_Y],     // Timão e pedestal do leme
     [0, -3.55, 0.26, QD_Y],     // Bitácula
     [0, -3.3, 0.28, QD_Y],      // Mastro de mezena montado no tombadilho
-    // Obstáculos no interior da cabine do capitão (y = 0.35)
-    [-0.15, -4.3, 0.46, 0.35],  // Mesa de navegação do capitão
-    [1.05, -4.55, 0.42, 0.35],  // Cama do capitão
-    [-1.15, -3.45, 0.32, 0.35]  // Estante de livros
     // O mastro de mezena não vara o teto da cabine, deixando o salão desimpedido
   ];
+
+  /** Móveis da cabine: caixas [centro x, centro z, meia largura, meia profundidade, altura do piso]. */
+  const boxes = Object.values(CABIN_FURNITURE).map((f) => [f.x, f.z, f.hw, f.hd, CABIN.floor]);
+  /** Raio do jogador contra os móveis. */
+  const BODY = 0.2;
+  /** Algo bloqueia o jogador em (x, z) com os pés em y? */
+  const hit = (x: number, z: number, y: number) => {
+    for (const o of ob) {
+      if (o.length > 3 && Math.abs(y - o[3]) > 0.6) continue;
+      if (Math.hypot(x - o[0], z - o[1]) < o[2]) return true;
+    }
+    for (const [bx, bz, hw, hd, by] of boxes) {
+      if (Math.abs(y - by) > 0.6) continue;
+      if (Math.abs(x - bx) < hw + BODY && Math.abs(z - bz) < hd + BODY) return true;
+    }
+    return false;
+  };
 
   const walk = {
     g: gy,
@@ -83,19 +94,17 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
       }
 
       // No piso inferior (curY <= 1.25), a parede da cabine fica em z = -2.38.
-      // Apenas o vão central livre (|x| < 0.48) permite entrar e sair da cabine:
+      // Só o vão da porta permite entrar e sair da cabine:
       if (curY <= 1.25 && ((pz > -2.38 && z <= -2.38) || (pz <= -2.38 && z > -2.38))) {
-        if (Math.abs(x) >= 0.48 && Math.abs(x) < stairInnerEdge) return 0;
+        if (Math.abs(x) >= CABIN.doorHalf - 0.08 && Math.abs(x) < stairInnerEdge) return 0;
       }
 
       if (y - prevY > 0.45 || Math.abs(x) > edge(z, y) - 0.22) return 0;
-      for (const o of ob) {
-        if (o.length > 3 && Math.abs(y - o[3]) > 0.6) continue;
-        if (Math.hypot(x - o[0], z - o[1]) < o[2]) return 0;
-      }
-      return 1;
+      return hit(x, z, y) ? 0 : 1;
     },
     ob,
+    boxes,
+    hit,
     edge: (z: number, y: number) => edge(cz(z), y),
     rY: (z: number) => L(S, cz(z)),
     wr: (z: number) => L(W, cz(z))
