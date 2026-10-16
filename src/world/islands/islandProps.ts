@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { GRAPHICS, subscribeGraphicsSettings, type IslandDetail } from '../../core/graphicsSettings';
 import { buildCaveiraIsland } from './caveiraBuild';
 import { buildLuaIsland } from './luaBuild';
-import { moveCollider, WORLD_COLLIDERS, type Collider } from './colliders';
-import { PIRATE_OUTPOST, type Landmark } from './landmarks';
+import { buildVolcanoIsland } from './volcanoBuild';
+import { HAZARDS, moveCollider, WORLD_COLLIDERS, type Collider, type Hazard } from './colliders';
+import { PIRATE_OUTPOST, toWorld, type Landmark } from './landmarks';
 import { buildPirateDetails } from './pirateDetails';
 import { buildPirateDock } from './pirateDock';
 import { animateFire, buildPirateOutpost } from './pirateOutpost';
@@ -29,6 +30,8 @@ export interface IslandBuild {
   colliders: Collider[];
   /** Animações (fogo, olhos, urubus...). `t` em segundos. */
   animate(t: number): void;
+  /** Zonas de perigo (locais), como o lago de lava. */
+  hazards?: Hazard[];
 }
 
 function buildPirateIsland(): IslandBuild {
@@ -58,7 +61,7 @@ export class IslandProps {
 
   constructor() {
     this.group.name = 'island_props';
-    this.islands = [buildPirateIsland(), buildCaveiraIsland(), buildLuaIsland()];
+    this.islands = [buildPirateIsland(), buildCaveiraIsland(), buildLuaIsland(), buildVolcanoIsland()];
     for (const isl of this.islands) {
       const L = isl.landmark;
       isl.root.position.set(L.x, 0, L.z);
@@ -89,6 +92,13 @@ export class IslandProps {
   /** Colisores no mundo: os fixos e só as árvores e pedras visíveis no nível de detalhe atual. */
   private registerColliders(): void {
     WORLD_COLLIDERS.clear();
+    HAZARDS.length = 0;
+    for (const isl of this.islands) {
+      for (const h of isl.hazards ?? []) {
+        const [x, z] = toWorld(isl.landmark, h.x, h.z);
+        HAZARDS.push({ ...h, x, z });
+      }
+    }
     for (const isl of this.islands) {
       const { x, z, ry } = isl.landmark;
       const add = (list: readonly Collider[]) => {
@@ -117,6 +127,7 @@ export class IslandProps {
   dispose(): void {
     this.unsubscribe();
     WORLD_COLLIDERS.clear();
+    HAZARDS.length = 0;
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.geometry) m.geometry.dispose();

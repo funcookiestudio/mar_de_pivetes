@@ -179,3 +179,23 @@ export class ColliderSet {
 
 /** Colisores de todas as ilhas desenhadas, em coordenadas do mundo (preenchido por `IslandProps`). */
 export const WORLD_COLLIDERS = new ColliderSet();
+
+/** Zona de perigo (lago de lava...): disco no mundo com a superfície em `y`. Quem afunda nele é jogado para fora. */
+export interface Hazard {
+  x: number;
+  z: number;
+  r: number;
+  y: number;
+  label: string;
+}
+
+/** Zonas de perigo de todas as ilhas, em coordenadas do mundo (preenchido por `IslandProps`). */
+export const HAZARDS: Hazard[] = [];
+
+/** A zona de perigo em que os pés (em `feet`) estão, se houver. */
+export function hazardAt(x: number, z: number, feet: number): Hazard | null {
+  for (const h of HAZARDS) {
+    if (feet < h.y + 0.3 && (x - h.x) ** 2 + (z - h.z) ** 2 < h.r * h.r) return h;
+  }
+  return null;
+}
