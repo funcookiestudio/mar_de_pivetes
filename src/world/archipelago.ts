@@ -3,6 +3,8 @@ import { clamp } from '../core/math';
 import { Audio } from '../core/audio';
 import { perfCount } from '../debug/perfMetrics';
 import { shadeColor, tmpColor } from './terrain/terrainColor';
+import { landmarkGround } from './islands/landmarks';
+import { GROUND_COLORS } from './islands/palette';
 import type { TerrainWorldState } from './terrain/worldState';
 import { TerrainEffects } from './terrain/terrainEffects';
 import type { TerrainToolMode } from './terrain/tools/toolTypes';
@@ -227,6 +229,13 @@ export class ArchipelagoTerrainManager {
           const avgBase = (ch.base[x] + ch.base[y] + ch.base[z]) / 3;
 
           shadeColor(avgH, slope, avgD, avgB, variation, avgBase);
+          // Ilhas desenhadas: cores do modelo (onde o jogador não cavou nem queimou).
+          if (avgD < 0.05 && avgB < 0.05) {
+            const wx = (x0 + ((t[q] % W) + (t[q + 1] % W) + (t[q + 2] % W)) / 3) * CELL;
+            const wz = (z0 + (((t[q] / W) | 0) + ((t[q + 1] / W) | 0) + ((t[q + 2] / W) | 0)) / 3) * CELL;
+            const g = landmarkGround(wx, wz, avgH, slope);
+            if (g) tmpColor.setHex(GROUND_COLORS[g]).multiplyScalar(0.9 + 0.04 * variation);
+          }
 
           for (let m = 0; m < 3; m++) {
             const v = t[q + m];

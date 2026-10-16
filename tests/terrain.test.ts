@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { FAR_STRIDE } from '../src/world/terrain/farTerrain';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   baseH,
@@ -181,9 +182,9 @@ describe('world/terrain/FarTerrain', () => {
       for (let i = 0; i < drawn * 3; i++) seen.add(index[i]);
       for (let v = 0; v < pos.count; v++) {
         const covered = Math.abs(pos.getX(v)) <= OCEAN_COVER_RADIUS && Math.abs(pos.getZ(v)) <= OCEAN_COVER_RADIUS;
-        if (h[v * 2] >= UNDERWATER_HIDE_Y || !covered) {
+        if (h[v * FAR_STRIDE] >= UNDERWATER_HIDE_Y || !covered) {
           mustDraw++;
-          expect(seen.has(v), `nível ${level}: vértice ${v} (altura ${h[v * 2].toFixed(1)}) precisa estar no índice`).toBe(true);
+          expect(seen.has(v), `nível ${level}: vértice ${v} (altura ${h[v * FAR_STRIDE].toFixed(1)}) precisa estar no índice`).toBe(true);
         }
       }
       expect(mustDraw).toBeGreaterThan(0);

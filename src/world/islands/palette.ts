@@ -1,0 +1,31 @@
+import * as THREE from 'three';
+
+/**
+ * Materiais do chão das ilhas desenhadas (cores dos modelos). O código 0 deixa a cor padrão do jogo. O terreno perto
+ * usa a cor exata; o terreno distante (shader) recebe o código por vértice e usa `PALETTE_GLSL`.
+ */
+export const GROUND = { none: 0, grass: 1, sand: 2, village: 3, path: 4, rock: 5, grassDark: 6 } as const;
+
+export const GROUND_COLORS: Record<number, number> = {
+  [GROUND.grass]: 0x56ad3d,
+  [GROUND.grassDark]: 0x3a8a30,
+  [GROUND.sand]: 0xe2cf98,
+  [GROUND.village]: 0xdcc48d,
+  [GROUND.path]: 0x9b7b4c,
+  [GROUND.rock]: 0x8f9088,
+};
+
+const hexToVec3 = (hex: number) => {
+  const c = new THREE.Color(hex);
+  return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+};
+
+/** Trecho GLSL: `groundColor(code, base)` devolve a cor do material ou `base` quando o código é 0. */
+export const PALETTE_GLSL = `
+vec3 groundColor(float code, vec3 base) {
+  if (code < 0.5) return base;
+  ${Object.entries(GROUND_COLORS)
+    .map(([k, hex]) => `if (code < ${Number(k) + 0.5}) return ${hexToVec3(hex)};`)
+    .join('\n  ')}
+  return base;
+}`;
