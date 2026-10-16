@@ -66,10 +66,11 @@ uniform float uUnder;
 uniform vec3 uUnderC;
 
 /**
- * A superfície vista de baixo (mergulhando): dentro da janela de Snell (~48,6° da vertical) o céu aparece refratado,
- * fora dela a água reflete o próprio fundo escuro; tudo some na turbidez com a distância.
+ * A superfície vista de baixo (mergulhando). Dentro da janela de Snell (~48,6° da vertical) a água é quase
+ * transparente: o céu, o navio e as ilhas aparecem lá fora, com o brilho do sol na borda das ondas. Fora dela a água
+ * reflete o próprio fundo (opaca). Tudo some na turbidez com a distância, e quanto mais fundo, menos se vê lá fora.
  */
-vec3 underSurface(vec3 N) {
+vec4 underSurface(vec3 N) {
   vec3 I = normalize(vW - cameraPosition);
   vec3 Nd = -N;
   float ci = clamp(-dot(I, Nd), 0.0, 1.0);
@@ -77,11 +78,13 @@ vec3 underSurface(vec3 N) {
   float win = smoothstep(0.0, 0.22, k);
   vec3 Tr = normalize(1.333 * I + (1.333 * ci - sqrt(max(k, 0.0))) * Nd);
   float su = smoothstep(-0.03, 0.05, uSunD.y);
-  vec3 skyC = sky(Tr) * 0.8 + uUnderC * 0.5;
-  skyC += uSunC * su * pow(max(dot(Tr, uSunD), 0.0), 48.0) * 1.6;
-  vec3 c = mix(uUnderC * 0.75, skyC, win);
+  // Anel claro na borda da janela e o sol refratado
+  vec3 c = uUnderC * (0.75 + 2.0 * win * (1.0 - win));
+  c += uSunC * su * pow(max(dot(Tr, uSunD), 0.0), 48.0) * 1.6 * win;
   float d = distance(cameraPosition, vW);
-  return mix(c, uUnderC, 1.0 - exp(-d * d * uFogDensity));
+  float fogF = 1.0 - exp(-d * d * uFogDensity);
+  c = mix(c, uUnderC, fogF);
+  return vec4(c, 1.0 - win * 0.8 * (1.0 - fogF));
 }
 
 void main() {
@@ -100,7 +103,7 @@ void main() {
   if (N.y < 0.0) N = -N;
 
   if (uUnder > 0.5) {
-    gl_FragColor = vec4(underSurface(N), 1.0);
+    gl_FragColor = underSurface(N);
     return;
   }
 
