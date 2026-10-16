@@ -1,5 +1,9 @@
 import { clamp, wrapA } from '../core/math';
 import { SEAS, shipState, windState, helmState, anchorState, ladderState } from '../core/state';
+import { ANCHOR } from './build/walkway';
+
+/** Última ordem dada à âncora (para as escadas acompanharem cada nova ordem). */
+let lastAnchorOrder: number | null = null;
 import { waveHeightAt, getWaveDisplacement } from '../world/ocean';
 import { resolveGrounding, GroundingResult } from './physics/grounding';
 import { shipModel } from './ship';
@@ -116,10 +120,9 @@ export function updShipPhysics(
 
   // Animação 3D do ferro da âncora e da amarra / corrente
   if (shipModel.anc) {
-    // Posição base guardada no convés/proa a estibordo: (0.88, 0.85, 3.9)
-    // Conforme é baixada, desce pelo escovém até o mar (-4.2m)
-    const anchorY = 0.85 - anchorState.d * 4.8;
-    shipModel.anc.position.set(0.88, anchorY, 3.9);
+    // Guardada pendurada no turco, por fora da amurada de estibordo (ANCHOR); lançada, desce até o mar (-4.2 m)
+    const anchorY = ANCHOR.y - anchorState.d * 4.8;
+    shipModel.anc.position.set(ANCHOR.x, anchorY, ANCHOR.z);
 
     if (anchorState.d > 0.05) {
       shipModel.anc.rotation.z = Math.sin(SEAS.wt * 2.0) * 0.06 * anchorState.d;
@@ -131,10 +134,11 @@ export function updShipPhysics(
   }
 
   if (shipModel.arope) {
-    // Amarra (cabo/corrente) se estende do escovém (y ~ 0.95) até o anel da âncora
-    const ropeLen = Math.max(0.08, 0.95 - (0.85 - anchorState.d * 4.8) + 0.6);
+    // Amarra: do turco até o anel da âncora
+    const ringY = ANCHOR.y - anchorState.d * 4.8 + 0.82;
+    const ropeLen = Math.max(0.08, ANCHOR.davitY - ringY);
     shipModel.arope.scale.set(1, ropeLen, 1);
-    shipModel.arope.position.set(0.88, 0.95 - ropeLen / 2, 3.9);
+    shipModel.arope.position.set(ANCHOR.x, ANCHOR.davitY - ropeLen / 2, ANCHOR.z);
     shipModel.arope.visible = anchorState.d > 0.01;
   }
 
@@ -142,21 +146,21 @@ export function updShipPhysics(
   if (prevAnchorD < 0.22 && anchorState.d >= 0.22) {
     const chAnc = Math.cos(shipState.hd);
     const shAnc = Math.sin(shipState.hd);
-    const ancWx = shipState.px + 0.88 * chAnc + 3.9 * shAnc;
-    const ancWz = shipState.pz - 0.88 * shAnc + 3.9 * chAnc;
+    const ancWx = shipState.px + ANCHOR.x * chAnc + ANCHOR.z * shAnc;
+    const ancWz = shipState.pz - ANCHOR.x * shAnc + ANCHOR.z * chAnc;
     spawnSplash(ancWx, ancWz, 1.2);
     spawnRipple(ancWx, ancWz, 1.4);
     Audio.play('splash', { k: 1.2 });
   }
 
+  // As escadas descem quando se lança a âncora e sobem quando ela é içada; entre uma ordem e outra, o menu de
+  // ordens (Baixar/Subir escada) manda nelas.
+  if (lastAnchorOrder !== anchorState.t) {
+    if (lastAnchorOrder !== null) ladderState.t = anchorState.t > 0.5 ? 1 : 0;
+    lastAnchorOrder = anchorState.t;
+  }
   for (const l of shipModel.ladders) {
     l.upd(dt, SEAS.wt, shipState.heel, shipState.pt, shipState.svx, shipState.svz, vwx, vwz);
-    // Link ladder unroll (0 to 1) to anchor extension (0 to 1)
-    // Ladder should be unrolled (d=1) when anchor is lowered (d=1)
-    // Ladder should be rolled up (d=0) when anchor is raised (d=0)
-    // LD.d is used by ladder.upd inside LadderObject, but actually the LD object is used in updShipPhysics line 89 to update LD.d.
-    // Let's set LD.t to be AN.d, so the ladder unrolls with the anchor.
-    ladderState.t = anchorState.d;
   }
 
   // 2. Ondas sob o casco (referencial girado pelo rumo do navio)

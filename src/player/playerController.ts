@@ -345,7 +345,7 @@ export function updInter(dt: number): void {
     const s = fpvView.x < 0 ? -1 : 1;
     const dotL = -Math.sin(fpvView.yaw) * s;
     const ladObj = shipModel.ladders.find((l) => l.side === s);
-    const isLadAvail = ladObj && (ladObj.unroll > 0.3 || anchorState.d > 0.1);
+    const isLadAvail = ladObj && ladObj.unroll > 0.3;
     if (isLadAvail && Math.abs(fpvView.z - 2.1) < 0.9 && Math.abs(fpvView.x) > 0.7 && fpvView.y < 0.6 && dotL > 0.4) {
       ld = { t: 'ladder', s, pos: new T.Vector3(s * 1.5, 1, 2.1), label: 'Escada de cordas' };
     }
@@ -540,7 +540,7 @@ function boardShip(side: number, lz: number, camera: THREE.PerspectiveCamera): v
 }
 
 export function startClimb(ladObj: any, fromWater: boolean): void {
-  if (ladObj && ladObj.unroll < 0.2 && anchorState.d < 0.1) return;
+  if (ladObj && ladObj.unroll < 0.2) return;
   const sh = shipModel.ship;
   playerState.m = 'climb';
   playerState.ladder = ladObj;
@@ -573,7 +573,7 @@ export function dropLadder(push: number, camera: THREE.PerspectiveCamera, scene:
 export function updClimb(dt: number, camera: THREE.PerspectiveCamera, scene: THREE.Scene): void {
   if (!GAME.canControl || !playerState.ladder) return;
   const lad = playerState.ladder, s = playerState.s;
-  if (lad.unroll < 0.15 && anchorState.d < 0.1) {
+  if (lad.unroll < 0.15) {
     if (playerState.cy >= lad.topY - 0.4) {
       playerState.m = 'ship';
       playerState.ladder = null;
@@ -744,7 +744,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
 
     if (Math.abs(lz - 2.1) < 0.8) {
       for (const lad of shipModel.ladders) {
-        if (lad.unroll < 0.2 && anchorState.d < 0.1) continue;
+        if (lad.unroll < 0.2) continue;
         const t = clamp((lad.topY - ly) / (lad.topY - lad.botY), 0, 1);
         if (t > lad.unroll + 0.15) continue;
         const pt = lad.getPt(t, lad.LZ);
@@ -786,7 +786,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   sh.worldToLocal(_v);
   if (playerState.wet && Math.abs(_v.z - 2.1) < 0.85 && _v.y > -1.5 && _v.y < 1.5) {
     for (const lad of shipModel.ladders) {
-      if (lad.unroll < 0.2 && anchorState.d < 0.1) continue;
+      if (lad.unroll < 0.2) continue;
       const t = clamp((lad.topY - _v.y) / (lad.topY - lad.botY), 0, 1);
       if (t > lad.unroll + 0.15) continue;
       const pt = lad.getPt(t, lad.LZ);
@@ -874,7 +874,7 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
 
   if (playerState.air) {
     const ok = (x: number, z: number) => {
-      if (z < -5.7 || z > 4.3) return false;
+      if (z < -5.7 || z > 5.0) return false;
       const y = W.g(x, z, fpvView.y);
       if (y - fpvView.y > 0.3) return false;
       for (const o of W.ob) {
