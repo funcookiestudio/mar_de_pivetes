@@ -239,6 +239,9 @@ export const OceanUI: React.FC<OceanUIProps> = ({
 
       <CannonHud />
 
+      {/* Vinheta embaixo d'água (liga com body.underwater) */}
+      <div id="uw-ov" />
+
       {/* Mira Central em Losango (Modo Primeira Pessoa) */}
       <div id="xh" style={{ display: isFpv ? 'block' : 'none' }} />
 
@@ -356,6 +359,41 @@ export const OceanUI: React.FC<OceanUIProps> = ({
           <span className="text-2xl sm:text-3xl leading-none">🦘</span>
           <span className="btn-label-desktop text-[10px] font-black tracking-wide text-[#231009] mt-0.5">PULO</span>
         </button>
+      )}
+
+      {/* Mergulho: botão de afundar/descer (só nadando no mar) e o fôlego. Mostrados por `updDiveHud`. */}
+      {isFpv && (
+        <button
+          id="btn-dive"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            interactionState.tDive = true;
+          }}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            interactionState.tDive = false;
+          }}
+          onPointerCancel={(e) => {
+            e.stopPropagation();
+            interactionState.tDive = false;
+          }}
+          onPointerLeave={() => {
+            interactionState.tDive = false;
+          }}
+          className="pn pointer-events-auto rounded-full flex-col items-center justify-center cursor-pointer transition-transform active:scale-90 select-none shadow-2xl"
+          title="Mergulhar / Descer (C)"
+        >
+          <span className="text-2xl leading-none">🤿</span>
+          <span className="dive-label btn-label-desktop text-[10px] font-black tracking-wide text-[#231009] mt-0.5">MERGULHO</span>
+        </button>
+      )}
+      {isFpv && (
+        <div id="o2" className="pn" aria-label="Fôlego">
+          <span>🫧</span>
+          <i>
+            <u />
+          </i>
+        </div>
       )}
 
       {/* Controles de Toque (#gb, #gj, #gdec, #ginc) - Mantidos para retrocompatibilidade do script HUD */}

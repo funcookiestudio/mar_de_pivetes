@@ -119,6 +119,29 @@ export class ColliderSet {
     return best;
   }
 
+  /** Base mais baixa sobre (x, z) que fique acima de `minY` (o teto de quem nada por baixo); +∞ se não houver. */
+  bottomAt(x: number, z: number, minY: number): number {
+    const list = this.near(x, z);
+    let best = Infinity;
+    if (!list) return best;
+    for (const k of list) {
+      const dx = x - k.x;
+      const dz = z - k.z;
+      let bot: number;
+      if (k.hz < 0) {
+        if (dx * dx + dz * dz > k.hx * k.hx) continue;
+        bot = k.y0;
+      } else {
+        const lx = dx * k.c - dz * k.s;
+        const lz = dx * k.s + dz * k.c;
+        if (Math.abs(lx) > k.hx || Math.abs(lz) > k.hz) continue;
+        bot = k.y0 + k.slope * lz;
+      }
+      if (bot >= minY && bot < best) best = bot;
+    }
+    return best;
+  }
+
   /**
    * Empurra o círculo do jogador (raio `r`, em (x, z)) para fora de tudo que cruza a faixa de altura [lo, hi].
    * Devolve true se houve contato; a posição corrigida fica em `out`.

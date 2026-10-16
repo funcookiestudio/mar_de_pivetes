@@ -62,6 +62,27 @@ uniform vec3 uDeep, uShal, uMoonC;
 uniform float uLit;
 uniform float uFogActive;
 uniform float uFogDensity;
+uniform float uUnder;
+uniform vec3 uUnderC;
+
+/**
+ * A superfície vista de baixo (mergulhando): dentro da janela de Snell (~48,6° da vertical) o céu aparece refratado,
+ * fora dela a água reflete o próprio fundo escuro; tudo some na turbidez com a distância.
+ */
+vec3 underSurface(vec3 N) {
+  vec3 I = normalize(vW - cameraPosition);
+  vec3 Nd = -N;
+  float ci = clamp(-dot(I, Nd), 0.0, 1.0);
+  float k = 1.0 - 1.7769 * (1.0 - ci * ci);
+  float win = smoothstep(0.0, 0.22, k);
+  vec3 Tr = normalize(1.333 * I + (1.333 * ci - sqrt(max(k, 0.0))) * Nd);
+  float su = smoothstep(-0.03, 0.05, uSunD.y);
+  vec3 skyC = sky(Tr) * 0.8 + uUnderC * 0.5;
+  skyC += uSunC * su * pow(max(dot(Tr, uSunD), 0.0), 48.0) * 1.6;
+  vec3 c = mix(uUnderC * 0.75, skyC, win);
+  float d = distance(cameraPosition, vW);
+  return mix(c, uUnderC, 1.0 - exp(-d * d * uFogDensity));
+}
 
 void main() {
   // Coordenadas locais do fragmento no sistema de referência do navio
@@ -77,6 +98,11 @@ void main() {
   // Normais facetadas flat low-poly calculadas a partir das derivadas de tela
   vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
   if (N.y < 0.0) N = -N;
+
+  if (uUnder > 0.5) {
+    gl_FragColor = vec4(underSurface(N), 1.0);
+    return;
+  }
 
   vec3 V = normalize(cameraPosition - vW);
   vec3 L = uSunD;

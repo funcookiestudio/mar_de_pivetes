@@ -2,6 +2,7 @@ import { ILHAS } from '../../world/archipelago';
 import { shipState, cameraState, fpvView, camJoy, interactionState, playerState } from '../../core/state';
 import { CONTROLS } from '../../core/controlSettings';
 import { updFPV } from '../../player/playerController';
+import { updDiveHud } from '../../player/diveController';
 import type { SceneSystem } from './types';
 
 /** Câmera e jogador: órbita ou FPV, uniforms do nadador e posição mundial da câmera. */
@@ -34,11 +35,13 @@ export const cameraSystem: SceneSystem = {
 
     // Atualiza uniforms do jogador nadando no mar
     // De pé no píer (ou em outra construção sobre o mar) não conta como nadando
-    const isSwimmingInSea = (playerState.m === 'swim' || playerState.wet) && !playerState.onLand && ILHAS.tH(playerState.wx, playerState.wz) < -0.2;
+    // Mergulhando também não: a cabeça está embaixo d'água, sem espuma nem esteira na superfície
+    const isSwimmingInSea = (playerState.m === 'swim' || playerState.wet) && !playerState.onLand && !playerState.dive && ILHAS.tH(playerState.wx, playerState.wz) < -0.2;
     rt.uniforms.uPlayerPos.value.set(playerState.wx, playerState.y, playerState.wz);
     rt.uniforms.uPlayerSpeed.value = isSwimmingInSea ? (playerState.speed || 0) : 0;
     rt.uniforms.uPlayerYaw.value = fpvView.yaw;
     rt.uniforms.uPlayerInWater.value = isSwimmingInSea ? 1.0 : 0.0;
+    updDiveHud();
 
     // Obtém a posição mundial real da câmera (funciona em FPV, livre ou natação)
     rt.camera.updateMatrixWorld(true);

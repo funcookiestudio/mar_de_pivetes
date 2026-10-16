@@ -45,6 +45,12 @@ export interface OceanUniforms {
   uTerrainHeightmapReady: { value: number };
   uFogActive: { value: number };
   uFogDensity: { value: number };
+  /** 1 com a câmera embaixo d'água (mergulho). */
+  uUnder: { value: number };
+  /** Cor da água embaixo d'água, já na saída da tela (o shader do mar não passa pelo tone mapping). */
+  uUnderC: { value: THREE.Color };
+  /** Cáusticas no fundo do mar (0..1): só mergulhando. */
+  uCaustic: { value: number };
   [key: string]: THREE.IUniform;
 }
 

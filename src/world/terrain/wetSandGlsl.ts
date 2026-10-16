@@ -23,6 +23,20 @@ float wetNoise(vec2 p) {
   );
 }
 
+uniform float uCaustic;
+
+/** Cáusticas: a luz do sol focada pelas ondas dançando no fundo raso (só mergulhando). */
+float causticLight(vec3 P) {
+  if (uCaustic < 0.01 || P.y > -0.2) return 0.0;
+  vec2 q = P.xz * 0.45;
+  float t = uT * 0.8;
+  float a = sin(q.x * 1.7 + t + sin(q.y * 1.3 - t * 0.7) * 1.6);
+  float b = sin(q.y * 1.9 - t * 0.9 + sin(q.x * 1.1 + t * 0.6) * 1.6);
+  float c = pow(max(1.0 - abs(a + b) * 0.5, 0.0), 5.0);
+  float fade = smoothstep(-0.2, -1.5, P.y) * (1.0 - smoothstep(8.0, 22.0, -P.y));
+  return c * fade * 0.6 * uCaustic;
+}
+
 float sandWetness(vec3 P) {
   float y = P.y;
   if (uWetEnabled < 0.5 || y > 4.0 || y < -0.6) return 0.0;

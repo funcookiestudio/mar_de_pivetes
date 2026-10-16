@@ -1,4 +1,4 @@
-import { GAME } from '../../core/state';
+import { cameraState, GAME, playerState } from '../../core/state';
 import { radial } from './state';
 import { closeRadialMenu, openRadialMenu, toggleRadialMenu } from './menuView';
 import { executeSelectedRadialAction, updateRadialSelectionByDirection } from './selection';
@@ -79,9 +79,10 @@ export function radialKeyUp(e: RadialKeyEvent): void {
   }
 }
 
-/** C abre ou fecha o menu dos canhões. */
+/** C abre ou fecha o menu dos canhões (nadando em 1ª pessoa, C é mergulhar). */
 export function cannonKeyDown(e: RadialKeyEvent): void {
   if (e.code !== 'KeyC') return;
+  if (cameraState.fpv && playerState.m === 'swim') return;
   const target = e.target as HTMLElement | null;
   if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
     return;

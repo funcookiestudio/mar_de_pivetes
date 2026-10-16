@@ -12,7 +12,7 @@ const byDirection = vi.fn();
 vi.mock('../src/ui/radial/menuView', () => ({ openRadialMenu: open, closeRadialMenu: close, toggleRadialMenu: toggle }));
 vi.mock('../src/ui/radial/selection', () => ({ executeSelectedRadialAction: execute, updateRadialSelectionByDirection: byDirection }));
 
-const { GAME } = await import('../src/core/state');
+const { cameraState, GAME, playerState } = await import('../src/core/state');
 const { radial } = await import('../src/ui/radial/state');
 const { cannonKeyDown, radialKeyDown, radialKeyUp } = await import('../src/ui/radial/keyboardInput');
 const { getOrderToast, showOrderToast, subscribeOrderToast } = await import('../src/ui/radial/orderToast');
@@ -187,6 +187,18 @@ describe('C (canhões)', () => {
     GAME.state = 'MENU' as never;
     cannonKeyDown(key('KeyC'));
     expect(toggle).not.toHaveBeenCalled();
+  });
+
+  it('nadando em 1ª pessoa, C é mergulhar: não abre o menu', () => {
+    cameraState.fpv = true;
+    playerState.m = 'swim';
+    try {
+      cannonKeyDown(key('KeyC'));
+      expect(toggle).not.toHaveBeenCalled();
+    } finally {
+      cameraState.fpv = false;
+      playerState.m = 'ship';
+    }
   });
 });
 
