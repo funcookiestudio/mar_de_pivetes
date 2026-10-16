@@ -11,7 +11,10 @@ export interface GraphicsSettings {
   shadowQuality: 'low' | 'medium' | 'high'; // Qualidade das sombras
   contactShadows: boolean;    // Ativar sombras de contato
   shadowSoftness: number;    // Suavidade das sombras (blur)
+  islandDetail: IslandDetail; // Detalhe das ilhas desenhadas: densidade da vegetação e enfeites de perto
 }
+
+export type IslandDetail = 'low' | 'medium' | 'high';
 
 export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   preset: 'high',
@@ -25,7 +28,8 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   fogDensity: 0.000018,
   shadowQuality: 'medium',
   contactShadows: true,
-  shadowSoftness: 0.5
+  shadowSoftness: 0.5,
+  islandDetail: 'high'
 };
 
 const STORAGE_KEY = 'pirate_graphics_settings_v1';
@@ -89,7 +93,8 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         fogDensity: 0.00003,
         shadowQuality: 'low',
         contactShadows: false,
-        shadowSoftness: 0.2
+        shadowSoftness: 0.2,
+        islandDetail: 'low'
       };
       break;
     case 'medium':
@@ -105,7 +110,8 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         fogDensity: 0.000018,
         shadowQuality: 'medium',
         contactShadows: true,
-        shadowSoftness: 0.5
+        shadowSoftness: 0.5,
+        islandDetail: 'medium'
       };
       break;
     case 'high':
@@ -121,7 +127,8 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         fogDensity: 0.00001,
         shadowQuality: 'high',
         contactShadows: true,
-        shadowSoftness: 0.7
+        shadowSoftness: 0.7,
+        islandDetail: 'high'
       };
       break;
     case 'ultra':
@@ -137,7 +144,8 @@ export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): Gr
         fogDensity: 0.000005,
         shadowQuality: 'high',
         contactShadows: true,
-        shadowSoftness: 1.0
+        shadowSoftness: 1.0,
+        islandDetail: 'high'
       };
       break;
   }

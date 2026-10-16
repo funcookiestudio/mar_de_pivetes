@@ -7,6 +7,8 @@ export interface GraphicsTabProps {
   showToast: (msg: string) => void;
 }
 
+const ISLAND_DETAIL_LABEL = { low: 'BAIXO', medium: 'MÉDIO', high: 'ALTO' } as const;
+
 export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphicsSetting, showToast }: GraphicsTabProps) => (
     <div className="space-y-4">
       {/* Presets */}
@@ -187,6 +189,25 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
                       className={`py-1.5 px-2 rounded-xl text-[10px] font-bold ${graphics.shadowQuality === q ? 'bg-[#ffc247] text-black' : 'bg-white/10'}`}
                   >
                       {q.toUpperCase()}
+                  </button>
+              ))}
+          </div>
+      </div>
+
+      <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Detalhe das Ilhas</h4>
+              <span className="text-[10px] text-white/70">{ISLAND_DETAIL_LABEL[graphics.islandDetail ?? 'high']}</span>
+          </div>
+          <p className="text-[10px] text-white/60 -mt-1">Vegetação, capim, conchas e enfeites das ilhas. Baixe se o FPS cair perto delas.</p>
+          <div className="grid grid-cols-3 gap-2">
+              {(['low', 'medium', 'high'] as const).map(q => (
+                  <button
+                      key={q}
+                      onClick={() => updateGraphicsSetting('islandDetail', q)}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-bold ${(graphics.islandDetail ?? 'high') === q ? 'bg-[#ffc247] text-black' : 'bg-white/10'}`}
+                  >
+                      {ISLAND_DETAIL_LABEL[q]}
                   </button>
               ))}
           </div>

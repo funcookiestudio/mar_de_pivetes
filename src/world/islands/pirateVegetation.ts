@@ -4,15 +4,31 @@ import { isFree, type Occupied } from './pirateOutpost';
 import { pirateHeight as H } from './pirateIsland';
 import { propMaterial, PropBuilder } from './propMesh';
 import { seeded } from './seeded';
+import type { IslandDetail } from '../../core/graphicsSettings';
 
 const T = THREE;
 
 /**
  * Vegetação da Ilha Pirata (do modelo): arbustos, palmeiras e pedras, em malhas instanciadas (uma chamada de desenho
- * por tipo). Quantidades reduzidas em relação ao modelo (2.800 arbustos → 700, 260 palmeiras → 130) para caber no
- * orçamento do celular; só as palmeiras projetam sombra.
+ * por tipo), na densidade cheia do modelo. O nível "Detalhe das ilhas" dos Ajustes mostra só uma parte das instâncias
+ * (`applyDetail`), sem reconstruir nada; só as palmeiras projetam sombra.
  */
-export const VEG_BUDGET = { bushes: 700, palms: 130, cliffRocks: 80, shoreRocks: 110 };
+export const VEG_BUDGET = { bushes: 2800, palms: 260, cliffRocks: 110, shoreRocks: 140 };
+
+/** Fração das instâncias mostrada em cada nível de detalhe. */
+export const DETAIL_FRACTION: Record<IslandDetail, number> = { low: 0.3, medium: 0.6, high: 1 };
+
+/** Mostra só a fração do nível nas malhas instanciadas do grupo (as instâncias já estão em ordem aleatória). */
+export function applyDetail(group: THREE.Object3D, level: IslandDetail): void {
+  const f = DETAIL_FRACTION[level];
+  group.traverse((o) => {
+    const im = o as THREE.InstancedMesh;
+    if (!im.isInstancedMesh) return;
+    const total = im.userData.total as number;
+    const step = (im.userData.step as number) || 1; // arbustos vêm em pares (copa + topo)
+    im.count = Math.max(0, Math.round((total * f) / step) * step);
+  });
+}
 
 const slope = (x: number, z: number) => hyp(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2;
 const sandLine = (x: number, z: number) => 1 + 1.8 * Math.min(1, Math.max(0, (x - 14) / 16)) * Math.min(1, Math.max(0, (z + 16) / 10));
@@ -40,6 +56,7 @@ function instanced(g: THREE.BufferGeometry, mat: THREE.Material, list: Inst[], s
   im.receiveShadow = true;
   im.computeBoundingSphere();
   im.name = name;
+  im.userData.total = list.length;
   return im;
 }
 
@@ -65,7 +82,7 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
 
   const GR = [0x3f9a30, 0x4aa638, 0x358a2b, 0x5cb43e, 0x2f7a27];
   const bushes: Inst[] = [];
-  for (let t = 0; bushes.length < VEG_BUDGET.bushes * 2 && t < 40000; t++) {
+  for (let t = 0; bushes.length < VEG_BUDGET.bushes * 2 && t < 120000; t++) {
     const x = R(-64, 62);
     const z = R(-54, 38);
     const h = H(x, z);
@@ -74,10 +91,12 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
     bushes.push({ p: [x, h + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
     bushes.push({ p: [x + R(-1, 1), h + s * 0.95, z + R(-1, 1)], s: [s * 0.65, s * 0.6, s * 0.65], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
   }
-  group.add(instanced(new T.IcosahedronGeometry(1, 0), plain, bushes, false, 'pirate_bushes'));
+  const bushMesh = instanced(new T.IcosahedronGeometry(1, 0), plain, bushes, false, 'pirate_bushes');
+  bushMesh.userData.step = 2;
+  group.add(bushMesh);
 
   const palms: Inst[] = [];
-  for (let t = 0; palms.length < VEG_BUDGET.palms && t < 40000; t++) {
+  for (let t = 0; palms.length < VEG_BUDGET.palms && t < 80000; t++) {
     const x = R(-64, 62);
     const z = R(-54, 38);
     const h = H(x, z);

@@ -101,3 +101,56 @@ describe('world/islands: construções e vegetação do posto pirata', () => {
     }
   });
 });
+
+describe('world/islands: enfeites de perto e nível de detalhe', () => {
+  it('enfeites e peças extras ficam fora do casco do navio e acima do fundo', async () => {
+    const { buildPirateOutpost } = await import('../src/world/islands/pirateOutpost');
+    const { buildPirateDetails } = await import('../src/world/islands/pirateDetails');
+    const THREE = await import('three');
+    const details = buildPirateDetails(buildPirateOutpost().occupied);
+    const inHull = (x: number, z: number) =>
+      Math.abs(x - BERTH.x) < HULL.half + 0.1 && z - BERTH.z > HULL.aft - 0.1 && z - BERTH.z < HULL.fwd + 0.1;
+    const m = new THREE.Matrix4();
+    let n = 0;
+    details.traverse((o) => {
+      const im = o as import('three').InstancedMesh;
+      if (im.isInstancedMesh) {
+        for (let i = 0; i < im.count; i++) {
+          im.getMatrixAt(i, m);
+          expect(inHull(m.elements[12], m.elements[14]), `${im.name} #${i}`).toBe(false);
+          n++;
+        }
+      } else if ((o as import('three').Mesh).isMesh) {
+        const a = (o as import('three').Mesh).geometry.attributes.position.array as Float32Array;
+        for (let i = 0; i < a.length; i += 3) expect(inHull(a[i], a[i + 2]), `${o.name}`).toBe(false);
+      }
+    });
+    expect(n).toBeGreaterThan(3000);
+  });
+
+  it('o nível "Detalhe das ilhas" muda a densidade sem reconstruir, e os enfeites somem de longe', async () => {
+    const { IslandProps, DETAILS_VISIBLE_DIST, PROPS_VISIBLE_DIST } = await import('../src/world/islands/islandProps');
+    const { VEG_BUDGET } = await import('../src/world/islands/pirateVegetation');
+    const props = new IslandProps();
+    const find = (name: string) => props.group.getObjectByName(name) as import('three').InstancedMesh;
+    props.setDetail('high');
+    expect(find('pirate_bushes').count).toBe(VEG_BUDGET.bushes * 2);
+    expect(find('pirate_tufts').count).toBeGreaterThan(1000);
+    props.setDetail('medium');
+    expect(find('pirate_bushes').count).toBe(Math.round((VEG_BUDGET.bushes * 2 * 0.6) / 2) * 2);
+    props.setDetail('low');
+    expect(find('pirate_palms').count).toBe(Math.round(VEG_BUDGET.palms * 0.3));
+    expect(find('pirate_tufts').count).toBe(0);
+    const details = props.group.getObjectByName('pirate_details')!;
+    const pirate = details.parent!;
+    props.setDetail('high');
+    props.update(PIRATE_OUTPOST.x, PIRATE_OUTPOST.z + DETAILS_VISIBLE_DIST - 10, 0);
+    expect(details.visible && pirate.visible).toBe(true);
+    props.update(PIRATE_OUTPOST.x, PIRATE_OUTPOST.z + DETAILS_VISIBLE_DIST + 10, 0);
+    expect(details.visible).toBe(false);
+    expect(pirate.visible).toBe(true);
+    props.update(PIRATE_OUTPOST.x, PIRATE_OUTPOST.z + PROPS_VISIBLE_DIST + 10, 0);
+    expect(pirate.visible).toBe(false);
+    props.dispose();
+  });
+});
