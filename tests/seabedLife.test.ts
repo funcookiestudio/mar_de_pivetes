@@ -51,10 +51,30 @@ describe('world/sea/seabedLife: instâncias e cardumes', () => {
     life.dispose();
   });
 
+  it('os cardumes usam os peixes articulados do sistema de pesca, instanciados por pedaço', () => {
+    const life = new SeabedLife(() => -8, () => 0);
+    life.update(true, 0, -3, 0, 0.1);
+    const names = new Set<string>();
+    let parts = 0;
+    life.group.traverse((o) => {
+      const im = o as import('three').InstancedMesh;
+      if (im.isInstancedMesh && im.name.startsWith('seabed_fish_')) {
+        names.add(im.name);
+        parts++;
+      }
+    });
+    expect(names.has('seabed_fish_peixe_palhaco') && names.has('seabed_fish_cirurgiao')).toBe(true);
+    // ~20 pedaços por espécie: dezenas de chamadas de desenho, não uma por pedaço de cada peixe
+    expect(parts).toBeGreaterThan(40);
+    expect(parts).toBeLessThan(120);
+    life.dispose();
+  });
+
   it('os peixes ficam entre o fundo e a superfície', () => {
     const life = new SeabedLife(() => -6, () => 0);
     for (let k = 0; k < 200; k++) life.update(true, 0, -3, 0, 1 / 30);
-    for (let f = 0; f < 50; f++) {
+    expect(life.fishCount).toBeGreaterThan(15);
+    for (let f = 0; f < life.fishCount; f++) {
       const [, y] = life.fishAt(f);
       expect(y).toBeGreaterThan(-6.4);
       expect(y).toBeLessThan(0);

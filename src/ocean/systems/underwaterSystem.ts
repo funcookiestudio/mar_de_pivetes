@@ -65,6 +65,11 @@ interface Fx {
 }
 
 let fx: Fx | null = null;
+
+/** A vida do fundo do mar (para testes e o modo de depuração); null antes do primeiro mergulho em 1ª pessoa. */
+export function seabedLifeInstance(): SeabedLife | null {
+  return fx ? fx.sea : null;
+}
 let under = false;
 const _col = new THREE.Color();
 const _dir = new THREE.Vector3();
