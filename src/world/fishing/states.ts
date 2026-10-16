@@ -3,6 +3,7 @@ import { Audio } from '../../core/audio';
 import type { FishingSystem } from './FishingSystem';
 import { GAME, BACKPACK_SIZE } from '../../core/state';
 import { rnd } from './materials';
+import { VIBE } from './haptics';
 import { type RodDef } from './rods';
 
 export interface FrameCtx {
@@ -59,6 +60,7 @@ export function updateCast(sys: FishingSystem, c: FrameCtx): void {
   if (sys.castTimer >= sys.castDuration) {
     Audio.reelStop(false);
     sys.playSfx('splash', { k: Math.min(1.7, 0.5 + sys.power * 1.2) });
+    sys.haptics.event(VIBE.land, c.t);
     spawnSplash(sys.bp.x, sys.bp.z, 12, 1.0);
     spawnRipple(sys.bp.x, sys.bp.z, 1.0);
     sys.detach();
@@ -126,7 +128,7 @@ export function updateApproach(sys: FishingSystem, c: FrameCtx): void {
     sys.state = 'bite';
     sys.currentBurstBite++;
     sys.playSfx('bite');
-    sys.buzz(35);
+    sys.haptics.event(VIBE.nibble, c.t);
     spawnRipple(sys.to.x, sys.to.z, 0.9, 1.4);
     spawnSplash(sys.to.x, sys.to.z, 6, 0.6);
     sys.flick = 0.5;
@@ -192,7 +194,7 @@ export function updateBitePause(sys: FishingSystem, c: FrameCtx): void {
     sys.state = 'bite';
     sys.currentBurstBite++;
     sys.playSfx('bite');
-    sys.buzz(35);
+    sys.haptics.event(VIBE.nibble, c.t);
     spawnRipple(sys.to.x, sys.to.z, 0.9, 1.4);
     spawnSplash(sys.to.x, sys.to.z, 6, 0.6);
     sys.flick = 0.5;

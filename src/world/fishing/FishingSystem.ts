@@ -11,6 +11,7 @@ import { T } from './materials';
 import { updateReel } from './reelState';
 import { buildRod, buildBobber } from './rodModel';
 import { updateRodPose } from './rodPose';
+import { FishingHaptics, VIBE } from './haptics';
 import { RODS, CAP, FS, TIER, POLE, fmtWeight } from './rods';
 import { updateIdle, updateCharge, updateCast, updateWait, updateApproach, updateBite, updateBitePause, updateSuspicious, updateEscape, updateCatch, type FrameCtx } from './states';
 
@@ -138,6 +139,9 @@ export class FishingSystem {
    * Analógico da briga (toque): vetor do polegar no disco unitário, x para a direita e y para baixo. Enquanto
    * `stickActive`, a mira/resistência da vara (`mx`, `my`) segue esse vetor; sem ele, segue o mouse.
    */
+  /** Vibração da pesca (ver `haptics.ts`); usa o relógio da pesca em segundos (`clock`). */
+  public haptics = new FishingHaptics((p) => this.buzz(p));
+  public clock = 0;
   public stickActive = false;
   public stickX = 0;
   public stickY = 0;
@@ -365,7 +369,7 @@ export class FishingSystem {
     this.fishPos.copy(this.to);
     this.bp.copy(this.to);
     if (f) {
-      this.buzz(60);
+      this.haptics.event(VIBE.hook, this.clock);
       if (!this.showObj) this.attach(f);
       this.say('BRIGUE COM O PEIXE!', 1.5);
     } else {
@@ -404,6 +408,7 @@ export class FishingSystem {
     Audio.reelStop(false);
 
     if (!isCalm) {
+      this.haptics.event(VIBE.escape, this.clock);
       Audio.play('peixe_agua');
       Audio.play('splash', { k: 0.85 });
       spawnSplash(this.to.x, this.to.z, 16, 1.2);
@@ -440,7 +445,7 @@ export class FishingSystem {
   public lose(): void {
     Audio.reelStop(true);
     this.playSfx('snap');
-    this.buzz([120, 60, 120]);
+    this.haptics.event(VIBE.snap, this.clock);
     this.detach();
     this.state = 'idle';
     this.fish = null;
@@ -458,6 +463,7 @@ export class FishingSystem {
       return;
     }
     this.playSfx('catch');
+    this.haptics.event(VIBE.catch, this.clock);
     
     spawnSplash(this.bp.x, this.bp.z, 25, 1.4);
     spawnRipple(this.bp.x, this.bp.z, 2.0, 2.5);
@@ -504,6 +510,7 @@ export class FishingSystem {
     }
     
     this.playSfx('catch');
+    this.haptics.event(VIBE.collect, this.clock);
     
     this.detach();
     this.fish = null;
@@ -528,10 +535,10 @@ export class FishingSystem {
     }
   }
 
-  /** Vibração curta no celular (mordida, fisgada, linha arrebentando); ignorada onde não existe. */
-  public buzz(pattern: number | number[]): void {
+  /** Liga o motor de vibração do celular; ignorado onde não existe (os momentos e padrões ficam em `haptics.ts`). */
+  public buzz(pattern: number | readonly number[]): void {
     try {
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(typeof pattern === 'number' ? pattern : [...pattern]);
     } catch {
       // alguns navegadores bloqueiam fora de um gesto do usuário
     }
@@ -549,6 +556,7 @@ export class FishingSystem {
       return;
     }
     this.equipped = true;
+    this.haptics.reset();
     this.currentRodIdx = k;
     this.buildRod(k);
 
@@ -628,6 +636,7 @@ export class FishingSystem {
   }
 
   public update(dt: number, t: number): void {
+    this.clock = t;
     const shipDx = shipState.px - this.lastShipX;
     const shipDz = shipState.pz - this.lastShipZ;
     this.lastShipX = shipState.px;

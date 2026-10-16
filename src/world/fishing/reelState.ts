@@ -5,6 +5,7 @@ import { Audio } from '../../core/audio';
 import type { FishingSystem } from './FishingSystem';
 import { rnd } from './materials';
 import { CAP, POLE, resistDirection } from './rods';
+import { VIBE } from './haptics';
 import { type FrameCtx } from './states';
 
 /** Luta e recolhimento do peixe. */
@@ -60,6 +61,7 @@ export function updateReel(sys: FishingSystem, c: FrameCtx): void {
       f.tm -= dt;
       if (f.tm <= 0) {
         f.ph = 2;
+        sys.haptics.event(VIBE.run, t);
         f.tm = (1.6 + Math.random() * 1.6) * (0.5 + 0.5 * f.sta) * (1 + 0.12 * f.t);
       }
     } else {
@@ -124,6 +126,7 @@ export function updateReel(sys: FishingSystem, c: FrameCtx): void {
         f.jumpY += f.jumpVy * dt;
         if (f.jumpY <= 0) {
           f.jumpY = 0; f.jumpVy = 0;
+          sys.haptics.event(VIBE.jump, t);
           spawnSplash(sys.fishPos.x, sys.fishPos.z, 12, 0.8);
           spawnRipple(sys.fishPos.x, sys.fishPos.z, 1.2);
           sys.playSfx('splash');
@@ -228,6 +231,15 @@ export function updateReel(sys: FishingSystem, c: FrameCtx): void {
   } else {
     Audio.reelSpeed(0);
   }
+
+  // Vibração contínua: arrancada, linha quase arrebentando e cliques do recolher.
+  sys.haptics.reel(t, {
+    running: !!isRunning,
+    holding: !!sys.hold,
+    hooked: !!f,
+    force: f ? clamp(0.35 + 0.65 * f.sta, 0, 1) : 0,
+    tension: sys.tension,
+  });
 
   const landDist = S.r ? 2.3 : f ? POLE.land : POLE.emptyLand;
   if (sys.snap > 1.1) {
