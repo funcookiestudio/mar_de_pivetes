@@ -19,17 +19,20 @@ export function actionButtonUp(sys: FishingSystem): void {
   sys.btnActionHold = false;
 }
 
-/** Resistir à arrancada: -1 puxa o leme para a esquerda, 1 para a direita. */
-export function sideButtonDown(sys: FishingSystem, side: -1 | 1): void {
-  if (side === -1) sys.btnLeftHold = true;
-  else sys.btnRightHold = true;
-  sys.mx = side;
+/**
+ * Analógico da briga: deslocamento do polegar desde onde tocou, em unidades do raio do analógico (x para a
+ * direita, y para baixo). Fica limitado ao disco unitário.
+ */
+export function fightStickMove(sys: FishingSystem, x: number, y: number): void {
+  const len = Math.hypot(x, y);
+  const k = len > 1 ? 1 / len : 1;
+  sys.stickActive = true;
+  sys.stickX = x * k;
+  sys.stickY = y * k;
 }
 
-export function sideButtonUp(sys: FishingSystem, side: -1 | 1): void {
-  if (side === -1) sys.btnLeftHold = false;
-  else sys.btnRightHold = false;
-  // Soltou: a resistência para (antes a direção ficava "presa" até outro toque). Se o outro lado ainda está
-  // segurado, vale ele.
-  sys.mx = sys.btnLeftHold ? -1 : sys.btnRightHold ? 1 : 0;
+/** Soltou o analógico da briga: a resistência para. */
+export function fightStickEnd(sys: FishingSystem): void {
+  sys.stickActive = false;
+  sys.stickX = sys.stickY = 0;
 }

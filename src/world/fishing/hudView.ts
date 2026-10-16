@@ -1,16 +1,32 @@
 import type { FishingSystem } from './FishingSystem';
+import { clamp } from '../../core/math';
+import { resistDirection } from './rods';
 
 export interface FishingHudView {
   /** Brigando com o peixe: aparecem as duas barras. */
   fight: boolean;
-  /** Arrancada do peixe: deslocamento da faixa a partir do centro, em %. */
-  pull: { left: number; width: number };
   /** Tensão da linha: largura da barra em % e cor; `hot` acima de 80% (a cor já avisa, não há número). */
   tension: { width: number; color: string; hot: boolean };
   /** `alert`: destaque vermelho (mordida, ou peixe arrancando com o botão segurado). */
   action: { icon: string; label: string; bite: boolean; alert: boolean; held: boolean };
-  left: { visible: boolean; pulse: boolean; held: boolean };
-  right: { visible: boolean; pulse: boolean; held: boolean };
+  stick: FightStickView;
+}
+
+/**
+ * Analógico da briga (substitui os botões ◀ ▶). Vetores em unidades do raio, x para a direita e y para baixo.
+ * `knob`: onde o botão central aparece = puxão do peixe + o que o jogador faz; `need`: para onde puxar.
+ */
+export interface FightStickView {
+  visible: boolean;
+  /** Toque: a metade esquerda da tela vira a área do analógico (no computador é só indicador; o mouse puxa). */
+  interactive: boolean;
+  running: boolean;
+  knobX: number;
+  knobY: number;
+  needX: number;
+  needY: number;
+  /** Resistindo bem (a borda fica verde). */
+  ok: boolean;
 }
 
 const STAGES: Record<string, { icon: string; label: string }> = {
@@ -36,32 +52,34 @@ export function readFishingHud(sys: FishingSystem): FishingHudView | null {
 
   const fight = !!(sys.state === 'reel' && sys.fish);
   const running = fight && sys.fish.ph === 2;
-  const fd = running ? sys.fish.fd || 0 : 0;
-
-  let pull = { left: 50, width: 0 };
-  if (running && fd !== 0) {
-    const half = Math.min(1, Math.abs(fd) * 0.9 + 0.1) * 50;
-    pull = fd < 0 ? { left: 50 - half, width: half } : { left: 50, width: half };
-  }
+  const [needX, needY] = running ? resistDirection(sys.fish.fd || 0) : [0, 0];
+  // Na arrancada o peixe arrasta o botão para o lado da fuga, mais forte com o peixe descansado.
+  const force = running ? 0.45 + 0.5 * clamp(sys.fish.sta ?? 1, 0, 1) : 0;
+  const q = (v: number) => Math.round(clamp(v, -1, 1) * 20) / 20;
 
   const hot = sys.tension > 0.8;
   // Na arrancada, segurar não recolhe (só estica a linha): o botão pede para soltar.
   const stage = running ? RUN_STAGE : STAGES[sys.state] || STAGES.default;
   const touch = isTouch();
-  const showLeft = touch && running && fd === 1;
-  const showRight = touch && running && fd === -1;
 
   return {
     fight,
-    pull,
     tension: {
       width: sys.tension * 100,
       color: hot ? '#e0553a' : 'linear-gradient(#ffd86e 0 50%, #e0a02a 50%)',
       hot,
     },
     action: { ...stage, bite: sys.state === 'bite', alert: sys.state === 'bite' || (running && !!sys.hold), held: sys.btnActionHold },
-    left: { visible: showLeft, pulse: showLeft && !sys.btnLeftHold, held: sys.btnLeftHold },
-    right: { visible: showRight, pulse: showRight && !sys.btnRightHold, held: sys.btnRightHold },
+    stick: {
+      visible: fight,
+      interactive: fight && touch,
+      running,
+      knobX: q(-needX * force + sys.mx),
+      knobY: q(-needY * force + sys.my),
+      needX,
+      needY,
+      ok: running && sys.counterControl > 0.25,
+    },
   };
 }
 
@@ -69,8 +87,6 @@ export function sameFishingHud(a: FishingHudView | null, b: FishingHudView | nul
   if (!a || !b) return a === b;
   return (
     a.fight === b.fight &&
-    a.pull.left === b.pull.left &&
-    a.pull.width === b.pull.width &&
     a.tension.width === b.tension.width &&
     a.tension.color === b.tension.color &&
     a.tension.hot === b.tension.hot &&
@@ -79,11 +95,13 @@ export function sameFishingHud(a: FishingHudView | null, b: FishingHudView | nul
     a.action.bite === b.action.bite &&
     a.action.alert === b.action.alert &&
     a.action.held === b.action.held &&
-    a.left.visible === b.left.visible &&
-    a.left.pulse === b.left.pulse &&
-    a.left.held === b.left.held &&
-    a.right.visible === b.right.visible &&
-    a.right.pulse === b.right.pulse &&
-    a.right.held === b.right.held
+    a.stick.visible === b.stick.visible &&
+    a.stick.interactive === b.stick.interactive &&
+    a.stick.running === b.stick.running &&
+    a.stick.knobX === b.stick.knobX &&
+    a.stick.knobY === b.stick.knobY &&
+    a.stick.needX === b.stick.needX &&
+    a.stick.needY === b.stick.needY &&
+    a.stick.ok === b.stick.ok
   );
 }

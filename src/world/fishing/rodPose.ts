@@ -159,14 +159,14 @@ export function updateRodPose(sys: FishingSystem, c: FrameCtx): void {
     sys.rod.position.y = S.r ? -0.14 : -0.22;
   }
 
-  if (sys.btnLeftHold) {
-    sys.mx += (-1.0 - sys.mx) * Math.min(1, dt * 10.0);
-  } else if (sys.btnRightHold) {
-    sys.mx += (1.0 - sys.mx) * Math.min(1, dt * 10.0);
+  if (sys.stickActive) {
+    // Analógico da briga: a vara segue o polegar (empurrar para baixo puxa a vara para o corpo).
+    sys.mx += (sys.stickX - sys.mx) * Math.min(1, dt * 10.0);
+    sys.my += (sys.stickY - sys.my) * Math.min(1, dt * 10.0);
   } else {
     sys.mx += (0 - sys.mx) * Math.min(1, dt * 1.8);
+    sys.my += (0 - sys.my) * Math.min(1, dt * 1.8);
   }
-  sys.my += (0 - sys.my) * Math.min(1, dt * 1.8);
 
   sys.E.set(sys.bp.x, sys.bp.y + 0.07, sys.bp.z);
   sys.setLine(

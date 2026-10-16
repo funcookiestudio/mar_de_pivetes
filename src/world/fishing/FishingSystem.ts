@@ -134,8 +134,13 @@ export class FishingSystem {
   private lastShipX = NaN;
   private lastShipZ = NaN;
 
-  public btnLeftHold = false;
-  public btnRightHold = false;
+  /**
+   * Analógico da briga (toque): vetor do polegar no disco unitário, x para a direita e y para baixo. Enquanto
+   * `stickActive`, a mira/resistência da vara (`mx`, `my`) segue esse vetor; sem ele, segue o mouse.
+   */
+  public stickActive = false;
+  public stickX = 0;
+  public stickY = 0;
   /** Botão de ação da tela segurado com o dedo ou o mouse (o Espaço não conta). */
   public btnActionHold = false;
 
@@ -578,8 +583,8 @@ export class FishingSystem {
     this.bend = 0;
     this.bendVelocity = 0;
     this.statusTimer = 0;
-    this.btnLeftHold = false;
-    this.btnRightHold = false;
+    this.stickActive = false;
+    this.stickX = this.stickY = 0;
     this.btnActionHold = false;
     this.line.visible = false;
     this.bob.visible = false;

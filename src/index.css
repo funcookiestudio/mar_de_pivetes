@@ -33,39 +33,6 @@
   display: none;
 }
 
-.fishing-lateral-btn {
-  display: none;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.15s ease;
-}
-
-.fishing-lateral-btn.visible {
-  display: flex !important;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.fishing-lateral-btn.active {
-  transform: scale(0.92);
-  filter: brightness(1.2);
-}
-
-@keyframes pulseFishingBtn {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(255, 212, 0, 0.7);
-  }
-  50% {
-    transform: scale(1.08);
-    box-shadow: 0 0 16px 4px rgba(255, 212, 0, 0.9);
-  }
-}
-
-.fishing-lateral-btn.pulse {
-  animation: pulseFishingBtn 0.7s infinite ease-in-out;
-}
-
 @keyframes blinkRed {
   0% { stroke: #ff4d4d; }
   50% { stroke: #ff0000; }
@@ -467,37 +434,6 @@ body.touch .btn-icon-mobile {
   to { filter: brightness(1.5); }
 }
 
-/* Botões de resistir (toque), menores e ao lado das barras */
-#fishing-fight .rb {
-  width: 46px;
-  height: 46px;
-  --c: 14px;
-}
-
-#fishing-fight .rb .gl {
-  font-size: 22px;
-  line-height: 1;
-}
-
-#fishing-pwb u {
-  position: absolute;
-  left: 50%;
-  top: -2px;
-  bottom: -2px;
-  width: 3px;
-  margin-left: -1px;
-  background: var(--cr);
-}
-
-#fishing-pwf {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  background: #ffc247;
-  border: 2px solid var(--ol);
-  transform: skewX(-12deg);
-}
-
 .act {
   width: 100px;
   height: 100px;
@@ -544,8 +480,7 @@ body.touch .btn-icon-mobile {
 }
 
 body.touch .rb,
-.touch-device .rb,
-.fishing-lateral-btn.visible {
+.touch-device .rb {
   display: grid;
 }
 
@@ -1017,3 +952,57 @@ body.fishing-equipped #gb,
   #bestiary-detail h2 { font-size: 20px; -webkit-text-stroke-width: 2.5px; }
   #bestiary-detail .bd-info p, #bestiary-detail dl { font-size: 12px; }
 }
+
+/* Analógico da briga (pesca): canto inferior esquerdo. A área de toque é a metade esquerda, fora da coluna de
+   botões, acima dos analógicos (para não andar durante a briga) e abaixo dos botões da esquerda. */
+#fight-stick-zone {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 50vw;
+  z-index: calc(var(--z-hud) - 1);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#fight-stick-zone.passive { pointer-events: none; }
+.fight-stick {
+  position: absolute;
+  left: calc(max(16px, var(--sa-left)) + 150px);
+  bottom: calc(max(14px, var(--sa-bottom)) + 10px);
+  width: 112px;
+  height: 112px;
+  margin-left: -56px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 240, 200, 0.55);
+  background: radial-gradient(circle, rgba(35, 16, 9, 0.35) 0 55%, rgba(35, 16, 9, 0.55) 56%);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: border-color 0.15s ease;
+}
+.fight-stick.running { border-color: #e0553a; animation: fightStickShake 0.12s linear infinite alternate; }
+.fight-stick.ok { border-color: #4ade80; animation: none; }
+.fight-stick-knob {
+  position: absolute;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe08a, #ffc247 55%, #b07a20);
+  border: 3px solid var(--ol);
+  box-shadow: 0 3px 0 var(--ol);
+  transition: transform 0.06s linear;
+}
+.fight-stick-need {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-top: 11px solid transparent;
+  border-bottom: 11px solid transparent;
+  border-left: 16px solid #4ade80;
+  filter: drop-shadow(0 0 2px var(--ol));
+  animation: fightStickNeed 0.5s ease-in-out infinite alternate;
+}
+@keyframes fightStickShake { to { translate: 1.5px -1px; } }
+@keyframes fightStickNeed { to { opacity: 0.35; } }

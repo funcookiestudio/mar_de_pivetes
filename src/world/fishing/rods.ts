@@ -72,3 +72,13 @@ export const FS: [number, number, number, number, number][] = [
 
 export const TIER: Record<number, number> = { 12: 0, 6: 1, 3: 2, 1: 3 };
 export const fmtWeight = (w: number) => w < 1 ? (w * 1000).toFixed(0) + ' g' : w.toFixed(1) + ' kg';
+
+/**
+ * Para onde o jogador deve puxar na arrancada (x para a direita, y para baixo na tela).
+ * `fd` -1: o peixe foge para a esquerda → puxar para a direita; 1: o contrário; 0: foge para longe → puxar para baixo.
+ */
+export function resistDirection(fd: number): [number, number] {
+  if (fd === -1) return [1, 0];
+  if (fd === 1) return [-1, 0];
+  return [0, 1];
+}
