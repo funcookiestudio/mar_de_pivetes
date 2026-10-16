@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createArticulatedFishMesh, swim, type ArticulatedFishMesh } from '../fish';
 
 /**
  * Vida no fundo do mar, só desenhada mergulhando: corais (galho, cérebro, leque), esponjas, anêmonas, algas e capim
@@ -280,8 +281,11 @@ function swayMaterial(amount: number, time: { value: number }, side: THREE.Side)
 /* ---------- Cardumes ---------- */
 
 interface School {
-  color: number;
+  /** Espécie do sistema de pesca (mesmo modelo articulado e mesma animação de nado). */
+  species: string;
   n: number;
+  /** Escala do modelo (os peixes do mar aberto usam 0,55). */
+  size: number;
   /** Centro do cardume e para onde ele vai. */
   cx: number;
   cy: number;
@@ -295,23 +299,63 @@ interface School {
   retarget: number;
 }
 
+/** Cardumes de peixes do recife (e barracudas), com os modelos do sistema de pesca. */
 const SCHOOLS = [
-  { color: 0xffd23f, n: 18, radius: 1.6, speed: 1.4 },
-  { color: 0x4cc9f0, n: 22, radius: 2.2, speed: 1.1 },
-  { color: 0xff7b54, n: 12, radius: 1.3, speed: 1.6 },
-  { color: 0xc0c8d0, n: 26, radius: 2.8, speed: 0.9 },
+  { species: 'peixe_palhaco', n: 7, size: 0.42, radius: 1.6, speed: 1.3 },
+  { species: 'cirurgiao', n: 7, size: 0.42, radius: 2.0, speed: 1.1 },
+  { species: 'peixe_anjo', n: 5, size: 0.45, radius: 1.8, speed: 0.9 },
+  { species: 'barracuda', n: 5, size: 0.5, radius: 2.6, speed: 1.5 },
 ];
 
-function fishGeo(): THREE.BufferGeometry {
-  const body = new THREE.OctahedronGeometry(0.5, 0);
-  body.scale(0.22, 0.4, 1);
-  const tail = new THREE.ConeGeometry(0.22, 0.35, 3);
-  tail.rotateX(-Math.PI / 2);
-  tail.scale(0.25, 1, 1);
-  tail.translate(0, 0, 0.55);
-  const g = mergeGeometries([body.toNonIndexed(), tail.toNonIndexed()])!;
-  g.scale(0.32, 0.32, 0.32);
-  return g;
+/**
+ * Um cardume desenhado com um único peixe-modelo articulado: cada pedaço dele (gomo, nadadeira, olho...) vira uma
+ * malha instanciada com um exemplar por peixe. A cada quadro o modelo é posado (posição, rumo e a onda de `swim`,
+ * com a fase de cada peixe) e a matriz de cada pedaço é copiada para o exemplar daquele peixe: o mesmo modelo e a
+ * mesma animação dos peixes da pesca, com ~20 chamadas de desenho por cardume em vez de ~20 por peixe.
+ */
+class InstancedSchool {
+  readonly group = new THREE.Group();
+  private readonly ref: ArticulatedFishMesh;
+  private readonly parts: THREE.Mesh[] = [];
+  private readonly ims: THREE.InstancedMesh[] = [];
+
+  constructor(species: string, n: number, size: number) {
+    this.ref = createArticulatedFishMesh(species);
+    this.ref.group.scale.setScalar(size);
+    this.ref.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      this.parts.push(m);
+      const im = new THREE.InstancedMesh(m.geometry, m.material, n);
+      im.frustumCulled = false;
+      im.name = 'seabed_fish_' + species;
+      this.ims.push(im);
+      this.group.add(im);
+    });
+  }
+
+  /** Posa o peixe `k`: posição, rumo (atan2 de vx, vz), fase da onda de nado e taxa de curva. */
+  pose(k: number, x: number, y: number, z: number, heading: number, t: number, turn: number): void {
+    const g = this.ref.group;
+    g.position.set(x, y, z);
+    g.rotation.set(0, heading - Math.PI / 2, -turn * 0.15);
+    swim(this.ref.fishObj, t, 1, 1, turn);
+    g.updateMatrixWorld(true);
+    for (let i = 0; i < this.parts.length; i++) this.ims[i].setMatrixAt(k, this.parts[i].matrixWorld);
+  }
+
+  flush(): void {
+    for (const im of this.ims) im.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+      const mat = m.material as THREE.Material | undefined;
+      if (mat) mat.dispose();
+    });
+  }
 }
 
 const _m = new THREE.Matrix4();
@@ -327,9 +371,11 @@ export class SeabedLife {
   private meshes = new Map<SeabedKind, THREE.InstancedMesh>();
   private time = { value: 0 };
   private cellKey = '';
-  private fish: THREE.InstancedMesh;
   private schools: School[] = [];
+  private renders: InstancedSchool[] = [];
   private fishPos: Float32Array;
+  /** Rumo atual de cada peixe (suavizado, para virar sem tremer). */
+  private heads: Float32Array;
 
   constructor(
     private readonly heightAt: (x: number, z: number) => number,
@@ -349,16 +395,14 @@ export class SeabedLife {
       this.group.add(im);
     }
     const total = SCHOOLS.reduce((n, s) => n + s.n, 0);
-    this.fish = new THREE.InstancedMesh(fishGeo(), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), total);
-    this.fish.name = 'seabed_fish';
-    this.fish.frustumCulled = false;
     this.fishPos = new Float32Array(total * 3);
-    let k = 0;
+    this.heads = new Float32Array(total);
     for (const s of SCHOOLS) {
-      for (let f = 0; f < s.n; f++) this.fish.setColorAt(k++, _c.setHex(s.color).offsetHSL(0, 0, (f % 3) * 0.05 - 0.05));
       this.schools.push({ ...s, cx: 0, cy: -99, cz: 0, tx: 0, ty: 0, tz: 0, phase: Math.random() * 10, retarget: 0 });
+      const r = new InstancedSchool(s.species, s.n, s.size);
+      this.renders.push(r);
+      this.group.add(r.group);
     }
-    this.group.add(this.fish);
     this.group.visible = false;
   }
 
@@ -450,25 +494,36 @@ export class SeabedLife {
       s.cz += vz * dt;
       s.cy = this.clampWater(s.cx, s.cy + vy * dt, s.cz);
       s.phase += dt;
-      const head = Math.atan2(vx, vz);
+      const render = this.renders[si];
       for (let f = 0; f < s.n; f++) {
-        // Cada peixe gira numa órbita própria em volta do centro, com ondulação
-        const a = s.phase * (0.6 + (f % 5) * 0.08) + f * 2.399;
+        // Cada peixe gira devagar numa órbita própria em volta do centro, com ondulação
+        const w = 0.35 + (f % 5) * 0.05;
+        const a = s.phase * w + f * 2.399;
         const r = s.radius * (0.35 + ((f * 37) % 10) / 15);
         const px = s.cx + Math.cos(a) * r;
         const pz = s.cz + Math.sin(a) * r * 0.6;
         const py = s.cy + Math.sin(a * 1.7 + f) * 0.35;
-        const yaw = head + Math.sin(s.phase * 8 + f) * 0.12;
-        _q.setFromEuler(_e.set(0, yaw + Math.PI, 0));
-        _m.compose(_p.set(px, py, pz), _q, _s.setScalar(0.8 + (f % 4) * 0.12));
-        this.fish.setMatrixAt(k, _m);
+        // Rumo = velocidade do cardume + a da órbita (o peixe aponta para onde nada)
+        const fvx = vx - Math.sin(a) * r * w;
+        const fvz = vz + Math.cos(a) * r * 0.6 * w;
+        const target = Math.atan2(fvx, fvz);
+        let dh = target - this.heads[k];
+        dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+        const turn = Math.max(-1, Math.min(1, dh * 3));
+        this.heads[k] += dh * Math.min(1, dt * 4);
+        render.pose(f, px, py, pz, this.heads[k], s.phase * 1.1 + f * 0.73, turn);
         this.fishPos[k * 3] = px;
         this.fishPos[k * 3 + 1] = py;
         this.fishPos[k * 3 + 2] = pz;
         k++;
       }
+      render.flush();
     }
-    this.fish.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Quantos peixes há nos cardumes. */
+  get fishCount(): number {
+    return this.heads.length;
   }
 
   /** Posição do peixe `k` (para testes). */
@@ -478,9 +533,10 @@ export class SeabedLife {
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const im of [...this.meshes.values(), this.fish]) {
+    for (const im of this.meshes.values()) {
       im.geometry.dispose();
       (im.material as THREE.Material).dispose();
     }
+    for (const r of this.renders) r.dispose();
   }
 }
