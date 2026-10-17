@@ -15,6 +15,7 @@ attribute vec2 aC;
 attribute vec3 aL;
 varying vec3 vW;
 varying float vF, vN, vR;
+varying vec3 vNrm;
 uniform float uF, uT;
 uniform vec2 uMeshOffset;
 uniform vec2 uMeshCell;
@@ -25,7 +26,8 @@ void main() {
   vec2 wi = mod(aL.xy + uMeshCell, 256.0);
   vec2 jit = (vec2(hash(wi), hash(wi + vec2(37.1, 11.7))) - 0.5) * 0.7 * uCellS * aL.z;
   vec2 worldPos = position.xz + jit + uMeshOffset;
-  vec2 worldCentroid = aC + uMeshOffset;
+  // Tudo por vértice e interpolado: água lisa, sem manchas por triângulo
+  vec2 worldCentroid = worldPos;
 
   vec3 d, dc, dl;
   float J, Jc, Jl;
@@ -42,9 +44,12 @@ void main() {
   vec3 p = vec3(worldPos.x + d.x, d.y, worldPos.y + d.z);
 
   vW = p;
+  vec3 wn = waveNormal(worldPos, uT);
+  vNrm = vec3(wn.x * sV, 1.0 + (wn.y - 1.0) * sV, wn.z * sV);
 
   float hn = clamp(dc.y / (3.6 * uH + 0.001) * 0.5 + 0.5, 0.0, 1.0);
-  float r = hash(worldCentroid);
+  // Variação suave e lenta no lugar do sorteio por polígono
+  float r = 0.5 + 0.5 * sin(worldPos.x * 0.093 + sin(worldPos.y * 0.071) * 2.0) * sin(worldPos.y * 0.083 + 1.3);
   float f = smoothstep(0.72, 0.32, Jc) * smoothstep(0.3, 0.72, hn + (r - 0.5) * 0.35);
   float tr = smoothstep(0.62, 0.28, Jl) * 0.6 * step(0.4, r);
 
@@ -64,6 +69,7 @@ ${FOAM_GLSL}
 
 varying vec3 vW;
 varying float vF, vN, vR;
+varying vec3 vNrm;
 uniform vec3 uDeep, uShal, uMoonC;
 uniform float uLit;
 uniform float uFogActive;
@@ -106,8 +112,14 @@ void main() {
     discard;
   }
 
-  // Normais facetadas flat low-poly calculadas a partir das derivadas de tela
-  vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
+  // Normal suave da onda mais uma ondulação fina que corre pela superfície (brilho do sol quebrado, natural)
+  vec3 N = normalize(vNrm);
+  vec2 rp = vW.xz;
+  float rt = uT;
+  N.xz += 0.05 * vec2(
+    sin(rp.x * 1.9 + rp.y * 0.8 + rt * 1.4) + 0.7 * sin(rp.x * 3.3 - rp.y * 2.1 - rt * 1.9),
+    cos(rp.y * 2.1 - rp.x * 0.7 + rt * 1.2) + 0.7 * cos(rp.y * 3.7 + rp.x * 1.6 - rt * 1.7));
+  N = normalize(N);
   if (N.y < 0.0) N = -N;
 
   if (uUnder > 0.5) {
@@ -160,8 +172,8 @@ void main() {
   float nm = max(dot(N, normalize(Lm + V)), 0.0);
   c += (uSunC * su * (pow(nh, 260.0) * 2.2 + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, 220.0) * 3.0) * uRefl;
 
-  // Variação de ruído por polígono
-  c *= 0.93 + 0.14 * vR;
+  // Variação suave de tom
+  c *= 0.96 + 0.08 * vR;
 
   // 1. Espuma de contato do casco na linha d'água (navio parado e navegando)
   float contactFoam = computeHullContactFoam(loc, hw, keelB, sheerS, uT);
