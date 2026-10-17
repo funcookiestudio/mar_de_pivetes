@@ -4,6 +4,8 @@ import { INTERP_DELAY, type RemotePlayer } from '../../net/client';
 import { waveHeightAt } from '../../world/ocean';
 import { SEAS } from '../../core/state';
 import { remoteShipTemplate, SAIL_VERTS, writeSails } from './template';
+import { makeLabel, relabel } from './label';
+import { CHARACTER_LOD, RemoteCharacter } from './remoteCharacter';
 
 /** Distâncias (m) e limites dos navios dos outros. */
 export const REMOTE_LOD = {
@@ -30,32 +32,6 @@ function waveTilt(x: number, z: number, hd: number, t: number): { y: number; pit
   return { y: hw(0, 0), pitch: -Math.atan2(hb - hs, 10.4), roll: Math.atan2(hp - ht, 4.4) };
 }
 
-function makeLabel(name: string): THREE.Sprite {
-  const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
-  const ctx = canvas?.getContext('2d') ?? null;
-  let map: THREE.Texture | null = null;
-  if (canvas && ctx) {
-    canvas.width = 256;
-    canvas.height = 64;
-    ctx.font = 'bold 34px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-    ctx.strokeText(name, 128, 32, 248);
-    ctx.fillStyle = '#ffe9b0';
-    ctx.fillText(name, 128, 32, 248);
-    map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-  }
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false }));
-  sprite.renderOrder = 10;
-  sprite.center.set(0.5, 0);
-  return sprite;
-}
-
-const capsuleGeo = new THREE.CapsuleGeometry(0.3, 1.1, 2, 6);
-const capsuleMat = new THREE.MeshLambertMaterial({ color: 0xc9884a });
 const cableGeo = new THREE.CylinderGeometry(0.04, 0.04, 1, 4, 1, true);
 const cableMat = new THREE.MeshLambertMaterial({ color: 0x3a2a1a });
 
@@ -67,8 +43,8 @@ export class RemoteShip {
   readonly sails: THREE.Mesh;
   readonly cable: THREE.Mesh;
   readonly label: THREE.Sprite;
-  /** Marcador do personagem fora do navio (o pirata vem na fase 5). */
-  readonly body: THREE.Mesh;
+  /** O pirata do jogador, a bordo (filho do navio) ou fora dele (filho da cena). */
+  readonly character: RemoteCharacter;
   lod: RemoteLod = 'hidden';
   name: string;
   /** Pose suavizada, para a colisão. */
@@ -96,8 +72,7 @@ export class RemoteShip {
     this.cable = new THREE.Mesh(cableGeo, cableMat);
     this.cable.visible = false;
     this.label = makeLabel(name);
-    this.body = new THREE.Mesh(capsuleGeo, capsuleMat);
-    this.body.visible = false;
+    this.character = new RemoteCharacter(name);
     this.group.rotation.order = 'YXZ';
     this.group.add(this.detail, this.far, this.sails, this.cable);
     this.group.visible = false;
@@ -107,11 +82,8 @@ export class RemoteShip {
   setName(name: string): void {
     if (name === this.name) return;
     this.name = name;
-    const old = this.label.material;
-    const fresh = makeLabel(name);
-    this.label.material = fresh.material;
-    old.map?.dispose();
-    old.dispose();
+    relabel(this.label, name);
+    this.character.setName(name);
   }
 
   setLod(lod: RemoteLod): void {
@@ -163,9 +135,6 @@ export class RemoteShip {
     }
 
     this.label.position.set(s.sx, y + 12, s.sz);
-    const off = s.aboard === NOT_ABOARD;
-    this.body.visible = off && this.group.visible;
-    if (off) this.body.position.set(s.px, s.py + 0.85, s.pz);
   }
 
   /** Nome pelo tamanho e opacidade da distância; some além de `REMOTE_LOD.label`. */
@@ -182,7 +151,7 @@ export class RemoteShip {
   dispose(): void {
     this.group.removeFromParent();
     this.label.removeFromParent();
-    this.body.removeFromParent();
+    this.character.dispose();
     this.sails.geometry.dispose();
     const lm = this.label.material as THREE.SpriteMaterial;
     lm.map?.dispose();
@@ -206,13 +175,13 @@ export class RemoteShips {
       if (!ship) {
         ship = new RemoteShip(p.slot, p.name);
         this.ships.set(p.slot, ship);
-        this.scene.add(ship.group, ship.label, ship.body);
+        this.scene.add(ship.group, ship.label, ship.character.label);
       }
       ship.setName(p.name);
       if (!p.s) {
         ship.setLod('hidden');
         ship.updateLabel(Infinity);
-        ship.body.visible = false;
+        ship.character.hide();
         continue;
       }
       const d = Math.hypot(p.s.sx - camera.x, p.s.sz - camera.z);
@@ -240,6 +209,11 @@ export class RemoteShips {
       const ship = this.ships.get(p.slot);
       if (!ship || !p.s) continue;
       ship.apply(p.s, dt);
+      // A bordo o pirata aparece com o navio detalhado; fora dele, pela própria distância
+      const aboard = p.s.aboard !== NOT_ABOARD;
+      const dist = aboard ? Math.hypot(p.s.sx - camera.x, p.s.sz - camera.z) : Math.hypot(p.s.px - camera.x, p.s.pz - camera.z);
+      const visible = aboard ? ship.lod === 'detail' : dist < Math.min(CHARACTER_LOD.visible, renderDistance);
+      ship.character.update(p.s, dt, ship.group, this.scene, visible, dist);
     }
     for (const { ship, d } of this.order) ship.updateLabel(d);
   }

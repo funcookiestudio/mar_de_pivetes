@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { RemoteShips, REMOTE_LOD } from '../src/ship/remote/remoteShips';
+import { CHARACTER_LOD } from '../src/ship/remote/remoteCharacter';
 import { remoteShipTemplate } from '../src/ship/remote/template';
 import { shipModel } from '../src/ship/ship';
 import { resolveShipContact, HULL_CAPSULE } from '../src/ship/physics/shipContact';
@@ -16,6 +17,10 @@ const player = (slot: number, sx: number, sz = 0, extra: Partial<NetState> = {})
   slot, name: 'P' + slot, s: state(sx, sz, extra),
 });
 const cam = new THREE.Vector3();
+const inside = (o: THREE.Object3D, root: THREE.Object3D) => {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === root) return true;
+  return false;
+};
 
 function countDraws(root: THREE.Object3D) {
   let draws = 0, tris = 0, lights = 0;
@@ -73,7 +78,8 @@ describe('ship/remoteShips', () => {
     const a = ships.ships.get(1)!, b = ships.ships.get(2)!;
     const geos = (s: typeof a) => {
       const set = new Set<THREE.BufferGeometry>();
-      s.group.traverse((o) => (o as THREE.Mesh).isMesh && set.add((o as THREE.Mesh).geometry));
+      // O pirata a bordo tem as próprias peças compartilhadas (veja `remoteCharacter.test.ts`): não conta aqui
+      s.group.traverse((o) => (o as THREE.Mesh).isMesh && !inside(o, s.character.rig.root) && set.add((o as THREE.Mesh).geometry));
       return set;
     };
     const ga = geos(a), gb = geos(b);
@@ -89,12 +95,15 @@ describe('ship/remoteShips', () => {
     for (const g of ga) expect(local.has(g)).toBe(false);
 
     const near = countDraws(a.group), far = countDraws(ships.ships.get(3)!.group);
+    // O pirata a bordo soma 5 desenhos (tronco, dois braços, duas pernas) ao navio detalhado
+    const pirate = countDraws(a.character.rig.root).draws;
+    expect(pirate).toBe(5);
     expect(near.lights).toBe(0);
     let lights = 0;
     scene.traverse((o) => (o as THREE.Light).isLight && lights++);
     expect(lights).toBe(0);
-    expect(near.draws).toBeLessThanOrEqual(remoteShipTemplate().parts.length + 2);
-    expect(near.draws).toBeLessThanOrEqual(8);
+    expect(near.draws - pirate).toBeLessThanOrEqual(remoteShipTemplate().parts.length + 2);
+    expect(near.draws - pirate).toBeLessThanOrEqual(8);
     expect(far.draws).toBe(2);
     ships.dispose();
   });
@@ -127,14 +136,36 @@ describe('ship/remoteShips', () => {
     ships.dispose();
   });
 
-  it('marca o personagem fora do navio', () => {
-    const ships = new RemoteShips(new THREE.Scene());
+  it('o pirata fora do navio fica na cena, no lugar do mundo; a bordo vira filho do navio', () => {
+    const scene = new THREE.Scene();
+    const ships = new RemoteShips(scene);
     ships.update([player(1, 10, 0, { aboard: NOT_ABOARD, px: 15, py: 0, pz: 3 })], cam, 0.016, 650);
-    const b = ships.ships.get(1)!.body;
-    expect(b.visible).toBe(true);
-    expect(b.position.x).toBe(15);
-    ships.update([player(1, 10)], cam, 0.016, 650);
-    expect(b.visible).toBe(false);
+    const c = ships.ships.get(1)!.character;
+    expect(c.rig.root.parent).toBe(scene);
+    expect(c.rig.root.visible).toBe(true);
+    expect(c.rig.root.position.x).toBe(15);
+    ships.update([player(1, 10, 0, { aboard: 1, px: 0.5, py: 0.35, pz: 1 })], cam, 0.016, 650);
+    expect(c.rig.root.parent).toBe(ships.ships.get(1)!.group);
+    expect(c.rig.root.position.z).toBe(1);
+    ships.dispose();
+    expect(c.rig.root.parent).toBeNull();
+  });
+
+  it('o pirata some com o navio de longe e com a distância quando está fora dele', () => {
+    const ships = new RemoteShips(new THREE.Scene());
+    ships.update(
+      [
+        player(1, 400), // a bordo, navio simples
+        player(2, 30, 0, { aboard: NOT_ABOARD, px: CHARACTER_LOD.visible - 5, py: 0, pz: 0 }),
+        player(3, 30, 0, { aboard: NOT_ABOARD, px: CHARACTER_LOD.visible + 5, py: 0, pz: 0 }),
+      ],
+      cam,
+      0.016,
+      650
+    );
+    expect(ships.ships.get(1)!.character.rig.root.visible).toBe(false);
+    expect(ships.ships.get(2)!.character.rig.root.visible).toBe(true);
+    expect(ships.ships.get(3)!.character.rig.root.visible).toBe(false);
     ships.dispose();
   });
 });

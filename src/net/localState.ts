@@ -1,6 +1,6 @@
 import { anchorState, fpvView, helmState, playerState, shipState } from '../core/state';
 import { shipModel } from '../ship/ship';
-import { MODE, NOT_ABOARD, type NetState } from './protocol';
+import { AIR_BIT, LAND_BIT, MODE, NOT_ABOARD, type NetState } from './protocol';
 
 /**
  * O próprio estado para mandar à sala. A bordo (no convés ou na escada) a posição do personagem vai nas coordenadas
@@ -8,6 +8,8 @@ import { MODE, NOT_ABOARD, type NetState } from './protocol';
  */
 export function readLocalState(slot: number): NetState {
   const aboard = playerState.m === 'ship' || playerState.m === 'climb';
+  // Nadando, `wet` falso é no ar; a bordo, `air` é o pulo
+  const airborne = playerState.m === 'swim' ? !playerState.wet : playerState.air;
   let sail = 0;
   for (const s of shipModel.sails) sail += s.d;
   if (shipModel.sails.length) sail /= shipModel.sails.length;
@@ -22,7 +24,8 @@ export function readLocalState(slot: number): NetState {
     sail,
     helm: helmState.a,
     anchor: anchorState.d,
-    mode: MODE[playerState.m],
+    mode:
+      MODE[playerState.m] | (playerState.m === 'swim' && playerState.onLand ? LAND_BIT : 0) | (airborne ? AIR_BIT : 0),
     aboard: aboard ? slot : NOT_ABOARD,
     px: aboard ? fpvView.x : playerState.wx,
     py: aboard ? fpvView.y : playerState.y,

@@ -4,6 +4,8 @@ import { readLocalState } from '../src/net/localState';
 import {
   decodeState,
   encodeStates,
+  AIR_BIT,
+  LAND_BIT,
   MODE,
   NOT_ABOARD,
   PROTOCOL_VERSION,
@@ -226,9 +228,24 @@ describe('estado local', () => {
     playerState.m = 'climb';
     expect(readLocalState(3)).toMatchObject({ mode: MODE.climb, aboard: 3 });
     playerState.m = 'swim';
+    playerState.wet = true;
+    playerState.onLand = false;
     s = readLocalState(3);
     expect(s).toMatchObject({ mode: MODE.swim, aboard: NOT_ABOARD, px: 300, pz: 400 });
+    // Em terra firme (ou vadeando), com os pés no chão; no ar, pulando ou caindo
+    playerState.onLand = true;
+    expect(readLocalState(3).mode).toBe(MODE.swim | LAND_BIT);
+    playerState.onLand = false;
+    playerState.wet = false;
+    expect(readLocalState(3).mode).toBe(MODE.swim | AIR_BIT);
     playerState.m = 'ship';
+    playerState.air = true;
+    expect(readLocalState(3).mode).toBe(MODE.ship | AIR_BIT);
+    playerState.air = false;
+    playerState.onLand = true;
+    // `onLand` esquecido de uma caminhada em terra não vale a bordo
+    expect(readLocalState(3).mode).toBe(MODE.ship);
+    playerState.onLand = false;
   });
 });
 
