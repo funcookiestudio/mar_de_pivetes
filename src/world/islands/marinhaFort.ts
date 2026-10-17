@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { alongRy, C, facingRy, merlonGaps, merlons, palisade, PI, localGround, type Ctx } from './marinhaKit';
+import { alongRy, C, facingRy, merlonGaps, merlons, PI, localGround, type Ctx } from './marinhaKit';
 import { DOCK_Y, PLATEAU_Y, WALL } from './marinhaIsland';
 import { PropBuilder } from './propMesh';
 import { DOOR_H, DOOR_W, stairs, wall, type Opening } from './structures';
@@ -327,7 +327,7 @@ function pavilion(c: Ctx, x: number, z: number): void {
   c.occ.push([x, z, 3.4]);
 }
 
-/** Muralha em V, torres de canto, torre de menagem, canhões, paliçadas, farol, pavilhão. */
+/** Muralha em V, torres de canto, torre de menagem, canhões, farol, pavilhão. */
 export function buildFort(c: Ctx): FortParts {
   const cannons: CannonSpot[] = [];
   const posts: FortParts['posts'] = [];
@@ -368,16 +368,6 @@ export function buildFort(c: Ctx): FortParts {
   squareTower(c, -12, 28, 5.2, DOCK_Y, 8.0, facingRy(10, 6) - 0.3, -3.5, false);
   squareTower(c, 38, 39, 6.4, DOCK_Y, 8.2, 0.3, -5.6);
   squareTower(c, 45, 15, 4.6, DOCK_Y + 0.2, 6.6, -0.5, -3.5, false);
-  // Paliçadas
-  const gy = c.groundY;
-  palisade(c, [[-34, -9], [-32, -16], [-30, -23]], gy, 3.4);
-  // duas fiadas com um vão em frente à porta da torre de menagem
-  palisade(c, [[-15, -4], [-9, -7.5], [-1.5, -8]], gy, 3.4);
-  palisade(c, [[5.5, -8], [12, -8.5], [26, -15]], gy, 3.4);
-  palisade(c, [[44, 12], [40.5, 6], [39, -2], [37, -9]], gy, 3.0);
-  palisade(c, [[36, 36], [30, 35.5], [22, 34.5], [14, 33.5], [8, 33]], gy, 1.6, true);
-  palisade(c, [[-9, 33.5], [-14, 33], [-19, 31]], gy, 1.6, true);
-  palisade(c, [[-2, 32], [-5, 32.8]], gy, 1.6, true);
   // Canhões
   for (const s of cannons) {
     const y = PLATEAU_Y;

@@ -3,7 +3,7 @@ import { GROUND } from './palette';
 
 /**
  * Posto da Marinha (Outpost Marinha): fortaleza de pedra sobre um platô, com a torre de menagem no centro, a muralha
- * em V virada para o porto, a enseada cercada de píeres e paliçadas, o penhasco a oeste, o farol a leste e a mata
+ * em V virada para o porto, a enseada cercada de píeres, o penhasco a oeste, o farol a leste e a mata
  * ao fundo. Coordenadas locais em metros: x para leste, z para o sul; o porto fica em +z, de frente para quem chega.
  */
 
