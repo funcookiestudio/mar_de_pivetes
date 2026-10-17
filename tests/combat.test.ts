@@ -1,0 +1,216 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { BALLISTICS, insideHull, stepBall, traceShot, HULL_HIT } from '../src/combat/cannon/ballisticsCore';
+import { BAL, step } from '../src/combat/cannon/ballistics';
+import { AMMO } from '../src/combat/cannon/ammo';
+import { AMMO_CD } from '../src/combat/cannon/ballisticsCore';
+import { sinkPose, SINK } from '../src/combat/sinking';
+import {
+  encodeState,
+  HULL_HP,
+  MODE,
+  NOT_ABOARD,
+  PROTOCOL_VERSION,
+  RESPAWN_BIT,
+  SHOT_DAMAGE,
+  SINK_MS,
+  type NetState,
+  type ServerMsg,
+  type Shot,
+} from '../src/net/protocol';
+import { RATE, Room, type RoomHost, type RoomStorage } from '../server/core/room';
+
+const state = (o: Partial<NetState> = {}): NetState => ({
+  sx: 0, sz: 0, sy: 0.3, hd: 0, v: 0, heel: 0, pitch: 0, sail: 0, helm: 0, anchor: 0,
+  mode: MODE.ship, aboard: 0, px: 0, py: 0.4, pz: 0, yaw: 0, ...o,
+});
+
+describe('balística compartilhada (jogo e sala)', () => {
+  it('o passo do jogo é o mesmo da sala', () => {
+    const p = new THREE.Vector3(1, 2, 3), v = new THREE.Vector3(20, 5, -3), w = new THREE.Vector3(4, 0, -2);
+    const q = { x: 1, y: 2, z: 3 }, u = { x: 20, y: 5, z: -3 };
+    for (let i = 0; i < 200; i++) {
+      step(p, v, 1.3, w);
+      stepBall(q, u, 1.3, 4, 0, -2);
+    }
+    expect(q.x).toBeCloseTo(p.x, 9);
+    expect(q.y).toBeCloseTo(p.y, 9);
+    expect(u.z).toBeCloseTo(v.z, 9);
+    expect(BAL.DT).toBe(BALLISTICS.DT);
+  });
+
+  it('o arrasto de cada munição na sala é o da tabela do jogo', () => {
+    expect(AMMO_CD).toEqual(AMMO.map((a) => a.cd));
+  });
+
+  it('casco: cápsula ao longo do rumo, com faixa de altura', () => {
+    expect(insideHull(0, 1, 4, 0, 0, 0, 0)).toBe(true); // perto da proa
+    expect(insideHull(4, 1, 0, 0, 0, 0, 0)).toBe(false); // ao lado, longe
+    expect(insideHull(4, 1, 0, 0, 0, 0, Math.PI / 2)).toBe(true); // rumo para +X
+    expect(insideHull(0, HULL_HIT.above + 0.5, 0, 0, 0, 0, 0)).toBe(false); // por cima
+  });
+
+  it('a bala acerta o navio no caminho e cai no mar sem ninguém', () => {
+    const target = { id: 7, x: 30, y: 0.3, z: 0, hd: 0, v: 0 };
+    const hit = traceShot({ x: 2, y: 1.5, z: 0 }, { x: 26, y: 5, z: 0 }, 1, { x: 0, z: 0 }, [target]);
+    expect(hit.id).toBe(7);
+    expect(hit.t).toBeGreaterThan(0.9);
+    expect(hit.t).toBeLessThan(1.4);
+    const miss = traceShot({ x: 2, y: 1.5, z: 0 }, { x: 26, y: 5, z: 0 }, 1, { x: 0, z: 0 }, []);
+    expect(miss.id).toBe(-1);
+    expect(miss.y).toBeLessThan(0);
+  });
+
+  it('o alvo anda durante o voo', () => {
+    // Navio a 30 m, indo para +Z a 8 m/s: a bala mirada onde ele estava passa atrás dele
+    const moving = { id: 1, x: 30, y: 0.3, z: 0, hd: 0, v: 8 };
+    expect(traceShot({ x: 2, y: 1.5, z: 0 }, { x: 26, y: 5, z: 0 }, 1, { x: 0, z: 0 }, [moving]).id).toBe(-1);
+  });
+});
+
+describe('afundamento', () => {
+  it('deita e desce até o fundo, sem passar do final', () => {
+    expect(sinkPose(0)).toEqual({ dy: -0, roll: 0, pitch: 0 });
+    const mid = sinkPose(SINK.time / 2), end = sinkPose(SINK.time * 3);
+    expect(mid.dy).toBeLessThan(0);
+    expect(mid.dy).toBeGreaterThan(-SINK.depth);
+    expect(end.dy).toBeCloseTo(-SINK.depth);
+    expect(end.roll).toBeCloseTo(SINK.roll);
+  });
+});
+
+function setup() {
+  const sent = new Map<string, (string | Uint8Array)[]>();
+  let t = 5_000_000;
+  const host: RoomHost = {
+    send: (c, d) => {
+      if (!sent.has(c)) sent.set(c, []);
+      sent.get(c)!.push(d);
+    },
+    close: () => {},
+    now: () => t,
+  };
+  const data = new Map<string, unknown>();
+  const st: RoomStorage = { get: async <T>(k: string) => data.get(k) as T | undefined, put: async (k, v) => void data.set(k, v) };
+  const room = new Room(host, st);
+  const json = (c: string) => (sent.get(c) ?? []).filter((d): d is string => typeof d === 'string').map((d) => JSON.parse(d) as ServerMsg);
+  const join = (c: string, s: NetState) => {
+    room.open(c);
+    room.message(c, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: c }));
+    room.message(c, encodeState(s));
+  };
+  const shot = (o: Partial<Shot> = {}): string =>
+    JSON.stringify({ t: 'shot', x: 2, y: 1.5, z: 0, vx: 26, vy: 5, vz: 0, am: 0, wx: 0, wz: 0, at: t, ...o });
+  const advance = (ms: number) => {
+    // Em passos do tique, como quem hospeda
+    for (let k = 0; k < ms; k += 100) {
+      t += 100;
+      room.tick();
+    }
+  };
+  return { room, json, join, shot, advance, sent, now: () => t };
+}
+
+describe('sala: combate', () => {
+  it('a bala é repassada; o acerto chega quando ela chega e tira vida', async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: 30, aboard: 1 }));
+    r.room.message('a', r.shot());
+    expect(r.json('b')).toContainEqual(expect.objectContaining({ t: 'shot', from: 0, vx: 26 }));
+    expect(r.json('a').some((m) => m.t === 'shot')).toBe(false);
+    r.advance(500);
+    expect(r.room.hpOf(1)).toBe(HULL_HP);
+    r.advance(1000);
+    expect(r.room.hpOf(1)).toBe(HULL_HP - SHOT_DAMAGE);
+    for (const c of ['a', 'b']) expect(r.json(c)).toContainEqual(expect.objectContaining({ t: 'hit', slot: 1, by: 0, hp: HULL_HP - SHOT_DAMAGE }));
+    expect(r.room.hpOf(0)).toBe(HULL_HP);
+  });
+
+  it('confere a bala: longe do navio, rápida demais ou malformada não vale', async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: 30, aboard: 1 }));
+    r.room.message('a', r.shot({ x: 25 })); // boca do canhão a 25 m do navio
+    r.room.message('a', r.shot({ vx: 200 }));
+    r.room.message('a', r.shot({ am: 9 }));
+    r.advance(2000);
+    expect(r.room.hpOf(1)).toBe(HULL_HP);
+    expect(r.json('b').some((m) => m.t === 'shot')).toBe(false);
+    expect(r.json('a')).toContainEqual(expect.objectContaining({ t: 'error', msg: 'bala inválida' }));
+  });
+
+  it('limite de balas por segundo', async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: 30, aboard: 1 }));
+    for (let i = 0; i < 10; i++) r.room.message('a', r.shot());
+    expect(r.json('b').filter((m) => m.t === 'shot').length).toBeLessThanOrEqual(RATE.shot);
+  });
+
+  it('sem vida afunda, não leva nem dá tiro, e renasce depois com a vida cheia e salto liberado', async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: 30, aboard: 1 }));
+    const hits = HULL_HP / SHOT_DAMAGE;
+    for (let i = 0; i < hits; i++) {
+      r.room.message('a', r.shot({ at: r.now() }));
+      r.advance(1500);
+    }
+    expect(r.room.hpOf(1)).toBe(0);
+    r.room.message('a', r.shot({ at: r.now() }));
+    r.advance(1500);
+    expect(r.room.hpOf(1)).toBe(0);
+    expect(r.json('a').filter((m) => m.t === 'hit').length).toBe(hits);
+    // Afundado não atira
+    r.room.message('b', r.shot({ x: 28, vx: -26, at: r.now() }));
+    expect(r.json('a').filter((m) => m.t === 'shot').length).toBe(0);
+    r.advance(SINK_MS);
+    expect(r.room.hpOf(1)).toBe(HULL_HP);
+    expect(r.json('a')).toContainEqual({ t: 'revive', slot: 1, hp: HULL_HP });
+    // O navio renasce longe: o salto é aceito
+    r.room.message('b', encodeState(state({ sx: 400, sz: 300, aboard: 1, mode: MODE.ship | RESPAWN_BIT })));
+    r.room.message('a', r.shot({ at: r.now() }));
+    r.advance(1500);
+    expect(r.room.hpOf(1)).toBe(HULL_HP);
+  });
+
+  it('quem entra recebe a vida de cada um', async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: 30, aboard: 1 }));
+    r.room.message('a', r.shot());
+    r.advance(1500);
+    r.join('c', state({ sx: -200 }));
+    const w = r.json('c')[0];
+    expect(w.t === 'welcome' && w.players).toEqual([
+      { slot: 0, name: 'a', hp: HULL_HP },
+      { slot: 1, name: 'b', hp: HULL_HP - SHOT_DAMAGE },
+    ]);
+  });
+});
+
+describe('sala: tripulante', () => {
+  it('a bordo do navio de outro, dentro do convés dele; fora disso volta a ser o próprio', async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: 30, aboard: NOT_ABOARD, px: 3, pz: 0 }));
+    r.advance(100);
+    // B sobe no navio de A
+    r.room.message('b', encodeState(state({ sx: 30, aboard: 0, px: 1, py: 0.4, pz: 2 })));
+    r.advance(100);
+    r.room.message('b', encodeState(state({ sx: 30, aboard: 0, px: 20, py: 0.4, pz: 2 })));
+    r.advance(100);
+    const bins = (r.sent.get('a') ?? []).filter((d): d is Uint8Array => typeof d !== 'string');
+    const { decodeStates } = await import('../src/net/protocol');
+    const seen = bins.map((b) => decodeStates(b)!.list.find((e) => e.slot === 1)!.s.aboard);
+    expect(seen).toContain(0);
+    expect(seen[seen.length - 1]).toBe(1);
+  });
+});

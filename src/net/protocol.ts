@@ -6,7 +6,7 @@
  */
 
 /** Sobe a cada mudança incompatível no formato: jogo e servidor de versões diferentes não conversam. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 /** Jogadores por sala ("mar"). */
 export const MAX_PLAYERS = 16;
 /** Intervalo (ms) entre os pacotes de estado que o servidor manda a cada jogador. */
@@ -28,6 +28,32 @@ export const FX_KINDS = ['boom', 'blast', 'splash', 'dig', 'fill', 'pick'] as co
 export type FxKind = (typeof FX_KINDS)[number];
 /** Distância máxima (m) entre o jogador e o efeito que ele manda (a bomba voa mais longe que o alcance da pá). */
 export const FX_REACH = 45;
+
+/** Combate (fase 7): vida do casco, dano por bala, tempo afundando antes de renascer (ms). */
+export const HULL_HP = 100;
+export const SHOT_DAMAGE = 25;
+export const SINK_MS = 7_000;
+/** Distância máxima (m) entre a boca do canhão e o próprio navio, e velocidade máxima (m/s) de uma bala. */
+export const SHOT_REACH = 10;
+export const SHOT_SPEED_MAX = 65;
+/** Vento máximo (m/s) aceito numa bala (o jogo manda o vento que a moveu). */
+export const SHOT_WIND_MAX = 30;
+/** Limite (m) das coordenadas de quem está a bordo do navio de outro, nas coordenadas daquele navio. */
+export const CREW_BOUNDS = { x: 3.5, yMin: -3, yMax: 8, z: 8 };
+
+/** Uma bala disparada: boca do canhão, velocidade, munição (`AMMO`), vento e hora do servidor no disparo. */
+export interface Shot {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  am: number;
+  wx: number;
+  wz: number;
+  at: number;
+}
 
 /** Tamanho máximo do nome do jogador. */
 export const NAME_MAX = 20;
@@ -56,6 +82,8 @@ export interface PlayerInfo {
   /** Vaga na sala (0..MAX_PLAYERS−1): identifica o jogador nos pacotes binários. */
   slot: number;
   name: string;
+  /** Vida do casco (só em `welcome`; sem o campo, cheia). */
+  hp?: number;
 }
 
 // ---- JSON: jogo → servidor ----
@@ -63,7 +91,8 @@ export type ClientMsg =
   | { t: 'hello'; v: number; name: string }
   | { t: 'ping'; c: number }
   | { t: 'terrain'; coarse: TerrainCell[]; fine: TerrainCell[] }
-  | { t: 'fx'; k: FxKind; x: number; y: number; z: number };
+  | { t: 'fx'; k: FxKind; x: number; y: number; z: number }
+  | ({ t: 'shot' } & Shot);
 
 // ---- JSON: servidor → jogo ----
 export type ServerMsg =
@@ -82,6 +111,12 @@ export type ServerMsg =
   | { t: 'pong'; c: number; s: number }
   | { t: 'terrain'; from: number; coarse: TerrainCell[]; fine: TerrainCell[] }
   | { t: 'fx'; from: number; k: FxKind; x: number; y: number; z: number }
+  /** Bala de outro jogador, para mostrar (o acerto é a sala que decide). */
+  | ({ t: 'shot'; from: number } & Shot)
+  /** O navio `slot` levou uma bala de `by` e ficou com `hp` (0: afundando). */
+  | { t: 'hit'; slot: number; by: number; hp: number; x: number; y: number; z: number }
+  /** O navio `slot` acabou de afundar e renasce com a vida cheia. */
+  | { t: 'revive'; slot: number; hp: number }
   | { t: 'error'; code: 'full' | 'version' | 'bad'; msg: string };
 
 // ---- Binário: estado de navio e personagem ----

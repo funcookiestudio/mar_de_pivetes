@@ -34,13 +34,13 @@ testada com uma conexão de mentira (`tests/netRoom.test.ts`).
   - o relógio do mar (`epoch`): ondas, vento e hora do dia saem dele, então todos veem o mesmo mar;
   - o terreno: confere alcance (30 m do jogador) e limites, aplica, salva e repassa;
   - quem entra e sai;
-  - depois, os acertos de canhão (fase 7).
+  - os acertos de canhão, a vida de cada casco, o afundamento e o renascer (fase 7).
 - Peixes continuam locais (não precisam ser iguais para todos).
 
 ### Mensagens
 
 - **JSON** para o que é raro: `hello`, `welcome` (vaga, hora, relógio do mar, quem está, mundo salvo), `join`, `leave`,
-  `ping`/`pong`, `terrain`, `fx`, `error`.
+  `ping`/`pong`, `terrain`, `fx`, `shot`, `hit`, `revive`, `error`.
 - **Binário** para o estado, 36 bytes por jogador:
   - navio: posição, altura, rumo, velocidade, adernamento, caturro, pano, leme, âncora;
   - personagem: modo, navio em que está, posição (no mundo ou nas coordenadas do navio) e rumo do olhar.
@@ -150,6 +150,38 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
   recebe mostra partículas e onda de choque até 200 m e toca o som até 70 m (`remoteFx`, sem mexer no relevo).
 - Sem conexão, os ganchos saem e o terreno volta a ser só de quem joga.
 
+### Combate e tripulação (fase 7)
+
+- **Balística compartilhada** (`src/combat/cannon/ballisticsCore.ts`, sem three): o passo da bala (gravidade, arrasto
+  relativo ao vento, 120 subpassos por segundo), o volume do casco para acertos (a cápsula de `shipContact.ts` com
+  1,8 m de raio e uma faixa de −1,4 m a +3,4 m da altura do casco) e `traceShot`, o voo inteiro contra uma lista de
+  cascos que andam pelo rumo e velocidade. O jogo (`ballistics.ts`) e a sala usam a mesma conta.
+- **Disparo**: cada bala do próprio navio vai à sala em `shot` (boca do canhão, velocidade, munição, vento e a hora do
+  servidor no disparo; na metralha, só uma das esferas). A sala confere: navio inteiro, boca a até 10 m do próprio
+  navio, até 65 m/s, vento até 30 m/s, no máximo 4 balas por segundo; malformada conta como erro.
+- **Acerto**: a sala repassa a bala aos outros (que a desenham com os mesmos efeitos: bala, clarão, fumaça, borrifo;
+  o canhão sem modelo `CannonRig.fireAt`, sem luzes) e simula o voo contra o último estado de cada outro navio (levado
+  pela velocidade até a hora do disparo, descontando até 500 ms de atraso). O primeiro casco atravessado leva 25 de
+  dano quando a bala chega (`hit`: vaga, quem atirou, vida, ponto). Cada jogo também para a bala no casco que ela
+  atravessa (só visual: faíscas e som), mas o dano é só o da sala.
+- **Vida e afundamento**: 100 por casco (vai no `welcome` de quem entra). Em 0 o navio afunda (`sinking.ts`: deita e
+  desce 9 m em 5 s; cada jogo anima o próprio e os dos outros), não atira nem leva bala; 7 s depois a sala manda
+  `revive`, a vida volta cheia e o salto seguinte é aceito: o jogo põe o navio na vaga livre (`spawn.ts`), como ao
+  entrar. Quem tomou a bala treme a câmera. Barra "Casco" no alto da tela, só conectado.
+- **Tripulante** (só de passageiro): nadando colado ao costado de um navio de outro (detalhado, até 1,4 m da borda),
+  [E] sobe a bordo. Lá anda no convés (as mesmas contas de convés do próprio navio, o modelo é o mesmo) e vai junto
+  com o navio; pular sai pela borda e volta a nadar. O estado vai com `aboard` = vaga daquele navio e a posição nas
+  coordenadas dele; a sala aceita se o navio existe e a posição cabe no convés (|x| ≤ 3,5 m, |z| ≤ 8 m), senão volta
+  para o próprio. Quem vê desenha o pirata no convés daquele navio (inclusive no próprio navio de quem vê). Se o
+  navio afunda ou some, o tripulante cai na água.
+- **Sem conexão**, os ganchos saem: o canhão volta a ser só deste jogador, sem barra nem dano.
+- `PROTOCOL_VERSION` 3.
+
+**Falta (depois da fase 7):** tripulante usar leme, velas e canhões do navio do outro (hoje só vai junto); a sala
+não conhece ondas nem terreno (a bala dela cai no mar plano em y = 0 e atravessa ilhas); dano por munição e por
+parte (mastro, vela) e acertos em quem está nadando; a sala confia na velocidade da bala que o jogo manda (só
+limita); placar e quem afundou quem; medir FPS no S10+ com balas e afundamentos.
+
 ### Onde cada um nasce
 
 Todos começam no mesmo píer, então cada vaga da sala tem o próprio lugar de partida (`src/net/spawn.ts`): a vaga 0 fica
@@ -174,4 +206,4 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
 5. **Personagens dos outros**: modelo do pirata e animações (parado, andando, nadando, subindo escada). *(feita)*
 6. **Terreno compartilhado**: pá, picareta e bomba sincronizadas e salvas no servidor. *(feita)*
 7. **Combate e tripulação**: canhões entre jogadores (a sala confere os acertos com a mesma balística do jogo), dano e
-   afundamento; entrar como tripulante no navio de outro.
+   afundamento; entrar como tripulante no navio de outro (só de passageiro). *(feita)*

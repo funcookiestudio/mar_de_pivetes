@@ -70,7 +70,7 @@ export const remoteShipsSystem: SceneSystem = {
 };
 
 /** Leva o navio local (parado, com a âncora no lugar) para (x, z) com o rumo dado; a sala aceita o salto. */
-function placeShip(rt: SceneRuntime, x: number, z: number, heading: number): void {
+export function placeShip(rt: SceneRuntime, x: number, z: number, heading: number): void {
   if (x === shipState.px && z === shipState.pz) return;
   shipState.px = x;
   shipState.pz = z;

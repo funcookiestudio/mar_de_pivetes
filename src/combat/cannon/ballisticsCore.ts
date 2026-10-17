@@ -1,0 +1,91 @@
+/**
+ * Balística pura (sem three, sem navegador): a mesma conta que o jogo usa para mover a bala de canhão e que a sala do
+ * multiplayer (`server/core/room.ts`) usa para decidir os acertos entre jogadores.
+ */
+
+import { HULL_CAPSULE } from '../../ship/physics/shipContact';
+
+/** Gravidade (m/s²), coeficiente de arrasto e passo de integração (s). */
+export const BALLISTICS = { g: 9.8, CD: 0.004, DT: 1 / 120 } as const;
+
+/** Arrasto de cada munição (o `cd` de `AMMO`, repetido aqui para a sala não depender da tabela do jogo). */
+export const AMMO_CD = [1, 1.3, 3] as const;
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Um subpasso: gravidade e arrasto do ar relativo ao vento. Muda `p` e `v`. */
+export function stepBall(p: Vec3, v: Vec3, cd: number, wx = 0, wy = 0, wz = 0): void {
+  const rx = v.x - wx, ry = v.y - wy, rz = v.z - wz;
+  const s = Math.hypot(rx, ry, rz) * BALLISTICS.CD * cd, D = BALLISTICS.DT;
+  v.x -= s * rx * D;
+  v.y += (-BALLISTICS.g - s * ry) * D;
+  v.z -= s * rz * D;
+  p.x += v.x * D;
+  p.y += v.y * D;
+  p.z += v.z * D;
+}
+
+/** Volume do casco para os acertos: a cápsula da colisão entre navios (um pouco mais larga) e uma faixa de altura. */
+export const HULL_HIT = { half: HULL_CAPSULE.half, radius: HULL_CAPSULE.radius + 0.3, below: 1.4, above: 3.4 };
+
+/** Um navio alvo: posição e altura do casco, rumo (rad, 0 para +Z) e velocidade à vante (m/s). */
+export interface HullTarget {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  hd: number;
+  v: number;
+}
+
+/** O ponto (x, y, z) está dentro do casco do navio parado em (sx, sy, sz) com rumo `hd`? */
+export function insideHull(x: number, y: number, z: number, sx: number, sy: number, sz: number, hd: number): boolean {
+  if (y < sy - HULL_HIT.below || y > sy + HULL_HIT.above) return false;
+  const dx = x - sx, dz = z - sz;
+  // Coordenadas do navio: ao longo do rumo e de lado
+  const along = dx * Math.sin(hd) + dz * Math.cos(hd);
+  const side = dx * Math.cos(hd) - dz * Math.sin(hd);
+  const a = Math.max(-HULL_HIT.half, Math.min(HULL_HIT.half, along));
+  return Math.hypot(along - a, side) < HULL_HIT.radius;
+}
+
+export interface ShotTrace {
+  /** Navio atingido (id do alvo), ou -1 se a bala caiu na água ou se perdeu. */
+  id: number;
+  /** Tempo de voo (s) e onde parou. */
+  t: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * Voo completo da bala a partir de `p0` com velocidade `v0`: o primeiro casco que ela atravessa (os alvos andam pelo
+ * rumo e velocidade durante o voo) ou onde ela cai abaixo de `water` (mar sem ondas: a sala não as calcula).
+ */
+export function traceShot(
+  p0: Vec3,
+  v0: Vec3,
+  cd: number,
+  wind: { x: number; z: number },
+  targets: readonly HullTarget[],
+  water = 0,
+  maxT = 15,
+): ShotTrace {
+  const p = { ...p0 }, v = { ...v0 };
+  let t = 0;
+  while (t < maxT) {
+    stepBall(p, v, cd, wind.x, 0, wind.z);
+    t += BALLISTICS.DT;
+    for (const s of targets) {
+      const sx = s.x + Math.sin(s.hd) * s.v * t, sz = s.z + Math.cos(s.hd) * s.v * t;
+      if (insideHull(p.x, p.y, p.z, sx, s.y, sz, s.hd)) return { id: s.id, t, ...p };
+    }
+    if (p.y < water) return { id: -1, t, ...p };
+  }
+  return { id: -1, t, ...p };
+}

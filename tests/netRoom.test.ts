@@ -154,8 +154,8 @@ describe('server/core: sala', () => {
     r.join('b');
     r.join('c');
     r.room.message('a', encodeState(state({ sx: 0, sz: 0 })));
-    r.room.message('b', encodeState(state({ sx: 100, sz: 0 })));
-    r.room.message('c', encodeState(state({ sx: INTEREST_RADIUS + 200, sz: 0 })));
+    r.room.message('b', encodeState(state({ sx: 100, sz: 0, aboard: 1 })));
+    r.room.message('c', encodeState(state({ sx: INTEREST_RADIUS + 200, sz: 0, aboard: 2 })));
     r.clear();
     r.room.tick();
     const slots = (c: string) => r.bins(c).flatMap((p) => p.list.map((e) => e.slot));

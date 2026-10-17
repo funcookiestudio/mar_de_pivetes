@@ -1,5 +1,13 @@
+import { AMMO_CD, traceShot, type HullTarget } from '../../src/combat/cannon/ballisticsCore';
 import {
   cellIndex,
+  CREW_BOUNDS,
+  HULL_HP,
+  SHOT_DAMAGE,
+  SHOT_REACH,
+  SHOT_SPEED_MAX,
+  SHOT_WIND_MAX,
+  SINK_MS,
   COARSE_CELL,
   decodeState,
   encodeStates,
@@ -57,7 +65,9 @@ export const SAVE_EVERY = 5_000;
 /** Renascer libera um salto de posição no máximo a cada tanto tempo (ms). */
 export const RESPAWN_EVERY = 5_000;
 /** Limites de mensagens por segundo (estado, terreno e efeitos) e quantas mensagens erradas derrubam a conexão. */
-export const RATE = { state: 30, terrain: 8, fx: 8 };
+export const RATE = { state: 30, terrain: 8, fx: 8, shot: 4 };
+/** Atraso da rede (ms) descontado do voo de uma bala, no máximo. */
+export const SHOT_LAG_MAX = 500;
 export const MAX_STRIKES = 5;
 
 /** Códigos de fechamento (faixa livre do WebSocket). */
@@ -71,8 +81,21 @@ interface Peer {
   stateAt: number;
   respawnAt: number;
   /** Mensagens no segundo atual, por tipo. */
-  bucket: { t: number; state: number; terrain: number; fx: number };
+  bucket: { t: number; state: number; terrain: number; fx: number; shot: number };
   strikes: number;
+  /** Vida do casco; afundando desde `sunkAt` (null: navegando). */
+  hp: number;
+  sunkAt: number | null;
+}
+
+/** Bala que vai acertar um navio quando chegar a hora (`due`). */
+interface PendingHit {
+  due: number;
+  target: ConnId;
+  by: number;
+  x: number;
+  y: number;
+  z: number;
 }
 
 export class Room {
@@ -83,6 +106,7 @@ export class Room {
   private dirty = false;
   private savedAt = 0;
   private loaded = false;
+  private pending: PendingHit[] = [];
 
   constructor(
     private readonly host: RoomHost,
@@ -124,8 +148,10 @@ export class Room {
       state: null,
       stateAt: 0,
       respawnAt: -Infinity,
-      bucket: { t: 0, state: 0, terrain: 0, fx: 0 },
+      bucket: { t: 0, state: 0, terrain: 0, fx: 0, shot: 0 },
       strikes: 0,
+      hp: HULL_HP,
+      sunkAt: null,
     });
   }
 
@@ -177,6 +203,7 @@ export class Room {
     }
     if (msg.t === 'terrain') return this.onTerrain(p, msg.coarse, msg.fine);
     if (msg.t === 'fx') return this.onFx(p, msg);
+    if (msg.t === 'shot') return this.onShot(p, msg as unknown as Record<string, unknown>);
     this.strike(p, 'tipo desconhecido');
   }
 
@@ -189,14 +216,15 @@ export class Room {
         this.closed(p.conn);
       }
     }
+    this.combat(now);
     const players = [...this.peers.values()].filter((p) => p.info && p.state);
     for (const to of this.peers.values()) {
       if (!to.info) continue;
       const list: { slot: number; s: NetState }[] = [];
-      const [tx, tz] = to.state ? where(to.state) : [NaN, NaN];
+      const [tx, tz] = to.state ? this.where(to.state, to.info.slot) : [NaN, NaN];
       for (const p of players) {
         if (p === to) continue;
-        const [x, z] = where(p.state!);
+        const [x, z] = this.where(p.state!, p.info!.slot);
         // Quem ainda não mandou estado recebe todos (acabou de entrar)
         if (to.state && Math.hypot(x - tx, z - tz) > INTEREST_RADIUS) continue;
         list.push({ slot: p.info!.slot, s: p.state! });
@@ -228,7 +256,7 @@ export class Room {
       slot,
       now: this.host.now(),
       epoch: this.epoch,
-      players: [...this.peers.values()].filter((q) => q.info && q !== p).map((q) => q.info!),
+      players: [...this.peers.values()].filter((q) => q.info && q !== p).map((q) => ({ ...q.info!, hp: q.hp })),
       world: this.world(),
     });
     this.broadcast({ t: 'join', p: p.info }, p.conn);
@@ -244,14 +272,19 @@ export class Room {
       // Navio e personagem não podem andar mais rápido que o limite desde o último estado aceito
       const dt = Math.max(0, now - p.stateAt) / 1000;
       const max = MAX_SPEED * dt + MOVE_SLACK;
-      const [x0, z0] = where(p.state);
-      const [x1, z1] = where(s);
+      const [x0, z0] = this.where(p.state, p.info!.slot);
+      const [x1, z1] = this.where(s, p.info!.slot);
       if (Math.hypot(s.sx - p.state.sx, s.sz - p.state.sz) > max || Math.hypot(x1 - x0, z1 - z0) > max) return;
     }
     if (respawn) p.respawnAt = now;
     s.mode &= ~RESPAWN_BIT;
-    // O personagem só pode estar no próprio navio, por enquanto
-    if (s.aboard !== NOT_ABOARD) s.aboard = p.info!.slot;
+    // A bordo do próprio navio, ou de outro (tripulante) se ele existe e a posição cabe no convés dele
+    if (s.aboard !== NOT_ABOARD && s.aboard !== p.info!.slot) {
+      const host = this.bySlot(s.aboard);
+      const b = CREW_BOUNDS;
+      const fits = Math.abs(s.px) <= b.x && Math.abs(s.pz) <= b.z && s.py >= b.yMin && s.py <= b.yMax;
+      if (!host?.state || host === p || !fits) s.aboard = p.info!.slot;
+    }
     p.state = s;
     p.stateAt = now;
   }
@@ -259,8 +292,8 @@ export class Room {
   private onTerrain(p: Peer, coarse: unknown, fine: unknown): void {
     if (!this.allow(p, 'terrain')) return;
     if (!p.state) return;
-    const a = cells(coarse, COARSE_CELL, p.state);
-    const b = cells(fine, FINE_CELL, p.state);
+    const a = cells(coarse, COARSE_CELL, this.where(p.state, p.info!.slot));
+    const b = cells(fine, FINE_CELL, this.where(p.state, p.info!.slot));
     if (!a || !b || a.length + b.length > TERRAIN_MAX_CELLS) return this.strike(p, 'terreno inválido');
     if (!a.length && !b.length) return;
     for (const c of a) this.coarse.set(c[0], c);
@@ -276,15 +309,99 @@ export class Room {
     const { k, x, y, z } = msg;
     const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
     if (!FX_KINDS.includes(k as never) || !ok(x) || !ok(y) || !ok(z)) return this.strike(p, 'efeito inválido');
-    const [px, pz] = where(p.state);
+    const [px, pz] = this.where(p.state, p.info!.slot);
     if (Math.hypot(x - px, z - pz) > FX_REACH) return;
     this.broadcast({ t: 'fx', from: p.info!.slot, k: k as (typeof FX_KINDS)[number], x, y, z }, p.conn);
   }
 
+  /**
+   * Bala de canhão: confere (perto do próprio navio, velocidade e vento possíveis, navio inteiro), repassa a todos para
+   * verem e simula o voo contra os cascos dos outros (a mesma balística do jogo, `ballisticsCore`). Se acerta, o dano
+   * fica marcado para a hora em que a bala chega.
+   */
+  private onShot(p: Peer, msg: Record<string, unknown>): void {
+    if (!this.allow(p, 'shot')) return;
+    const s = p.state;
+    if (!s || p.sunkAt !== null) return;
+    const n = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const { x, y, z, vx, vy, vz, am, wx, wz, at } = msg;
+    if (![x, y, z, vx, vy, vz, wx, wz, at].every(n) || !Number.isInteger(am) || (am as number) < 0 || (am as number) >= AMMO_CD.length)
+      return this.strike(p, 'bala inválida');
+    const shot = { x, y, z, vx, vy, vz, am, wx, wz, at } as Record<string, number>;
+    if (Math.hypot(shot.x - s.sx, shot.z - s.sz) > SHOT_REACH || Math.abs(shot.y - s.sy) > SHOT_REACH) return;
+    if (Math.hypot(shot.vx, shot.vy, shot.vz) > SHOT_SPEED_MAX || Math.hypot(shot.wx, shot.wz) > SHOT_WIND_MAX) return;
+    const now = this.host.now();
+    const lag = Math.max(0, Math.min(SHOT_LAG_MAX, now - shot.at));
+    this.broadcast({ t: 'shot', from: p.info!.slot, x: shot.x, y: shot.y, z: shot.z, vx: shot.vx, vy: shot.vy, vz: shot.vz, am: shot.am, wx: shot.wx, wz: shot.wz, at: shot.at }, p.conn);
+
+    // Alvos: os outros navios inteiros, levados pela velocidade até a hora do disparo
+    const targets: HullTarget[] = [];
+    const ids: ConnId[] = [];
+    for (const q of this.peers.values()) {
+      if (q === p || !q.info || !q.state || q.sunkAt !== null) continue;
+      const dt = Math.min(1, Math.max(0, now - lag - q.stateAt) / 1000);
+      const t = q.state;
+      targets.push({ id: ids.length, x: t.sx + Math.sin(t.hd) * t.v * dt, y: t.sy, z: t.sz + Math.cos(t.hd) * t.v * dt, hd: t.hd, v: t.v });
+      ids.push(q.conn);
+    }
+    if (!targets.length) return;
+    const r = traceShot(
+      { x: shot.x, y: shot.y, z: shot.z },
+      { x: shot.vx, y: shot.vy, z: shot.vz },
+      AMMO_CD[shot.am],
+      { x: shot.wx, z: shot.wz },
+      targets
+    );
+    if (r.id < 0) return;
+    this.pending.push({ due: now - lag + r.t * 1000, target: ids[r.id], by: p.info!.slot, x: r.x, y: r.y, z: r.z });
+  }
+
+  /** Acertos que chegaram (dano e afundamento) e navios afundados que renascem. */
+  private combat(now: number): void {
+    if (this.pending.length) {
+      const due = this.pending.filter((h) => h.due <= now);
+      this.pending = this.pending.filter((h) => h.due > now);
+      for (const h of due) {
+        const q = this.peers.get(h.target);
+        if (!q?.info || q.sunkAt !== null) continue;
+        q.hp = Math.max(0, q.hp - SHOT_DAMAGE);
+        if (q.hp === 0) q.sunkAt = now;
+        const r = (v: number) => Math.round(v * 100) / 100;
+        this.broadcast({ t: 'hit', slot: q.info.slot, by: h.by, hp: q.hp, x: r(h.x), y: r(h.y), z: r(h.z) });
+      }
+    }
+    for (const q of this.peers.values()) {
+      if (q.info && q.sunkAt !== null && now - q.sunkAt >= SINK_MS) {
+        q.sunkAt = null;
+        q.hp = HULL_HP;
+        // O navio renasce noutro lugar: o próximo salto é aceito
+        q.respawnAt = -Infinity;
+        this.broadcast({ t: 'revive', slot: q.info.slot, hp: q.hp });
+      }
+    }
+  }
+
+  /** Vida do casco de quem está na vaga (para testes e quem hospeda). */
+  hpOf(slot: number): number | null {
+    return this.bySlot(slot)?.hp ?? null;
+  }
+
+  private bySlot(slot: number): Peer | undefined {
+    for (const q of this.peers.values()) if (q.info?.slot === slot) return q;
+    return undefined;
+  }
+
+  /** Onde o jogador está no mundo: o personagem, o próprio navio a bordo, ou o navio de quem o leva (tripulante). */
+  private where(s: NetState, slot: number): [number, number] {
+    if (s.aboard === NOT_ABOARD) return [s.px, s.pz];
+    const host = s.aboard === slot ? undefined : this.bySlot(s.aboard)?.state;
+    return host ? [host.sx, host.sz] : [s.sx, s.sz];
+  }
+
   /** Limite de mensagens por segundo; o que passa é descartado em silêncio. */
-  private allow(p: Peer, kind: 'state' | 'terrain' | 'fx'): boolean {
+  private allow(p: Peer, kind: 'state' | 'terrain' | 'fx' | 'shot'): boolean {
     const sec = Math.floor(this.host.now() / 1000);
-    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0, fx: 0 };
+    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0, fx: 0, shot: 0 };
     return ++p.bucket[kind] <= RATE[kind];
   }
 
@@ -312,11 +429,6 @@ export class Room {
   }
 }
 
-/** Onde o jogador está no mundo: o personagem, ou o navio quando ele está a bordo. */
-function where(s: NetState): [number, number] {
-  return s.aboard === NOT_ABOARD ? [s.px, s.pz] : [s.sx, s.sz];
-}
-
 /** Nome limpo: sem caracteres de controle, cortado, ou "Pirata N" se vazio. */
 export function cleanName(name: unknown, slot: number): string {
   const s = typeof name === 'string' ? name.replace(/\p{C}/gu, '').trim().slice(0, NAME_MAX) : '';
@@ -324,9 +436,8 @@ export function cleanName(name: unknown, slot: number): string {
 }
 
 /** Confere uma lista de células de terreno: formato, alcance a partir do jogador e limites (os valores são presos). */
-function cells(list: unknown, size: number, s: NetState): TerrainCell[] | null {
+function cells(list: unknown, size: number, [px, pz]: [number, number]): TerrainCell[] | null {
   if (!Array.isArray(list)) return null;
-  const [px, pz] = where(s);
   const out: TerrainCell[] = [];
   for (const c of list) {
     if (!Array.isArray(c) || c.length !== 4 || !c.every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
