@@ -3,8 +3,8 @@ import { cylCollider, type Collider } from './colliders';
 import { landmarkGroundY } from './groundMesh';
 import { hyp, ss } from './islandMath';
 import type { IslandBuild } from './islandProps';
-import { HUB, krakenHeight as H, krakenShoreRadius, pitWeight, SKULL, tentacleClearance } from './krakenIsland';
-import { BONE, buildRibcage, buildSkull, buildTentacles, mix } from './krakenSkeleton';
+import { HEAD, krakenHeight as H, krakenShoreRadius, pitWeight, tentacleClearance } from './krakenIsland';
+import { BONE, buildArms, buildHead, mix } from './krakenSkeleton';
 import { KRAKEN } from './landmarks';
 import { instanced, palmGeometry, type Inst } from './pirateVegetation';
 import { PropBuilder, propMaterial } from './propMesh';
@@ -15,7 +15,7 @@ const T = THREE;
 const PI = Math.PI;
 
 /** Quantidades (densidade cheia; o nível de detalhe mostra uma fração). */
-export const KRAKEN_VEG = { palms: 22, bushes: 420, rocks: 70, cliffRocks: 120, shoreRocks: 100 };
+export const KRAKEN_VEG = { palms: 22, bushes: 110, rocks: 150, cliffRocks: 120, shoreRocks: 100 };
 export const KRAKEN_DETAILS = { shells: 90, pebbles: 60, tufts: 300, bones: 50, seaweed: 50, kelp: 260, corals: 150, reefRocks: 140 };
 
 /**
@@ -23,13 +23,11 @@ export const KRAKEN_DETAILS = { shells: 90, pebbles: 60, tufts: 300, bones: 50, 
  * deitada no recife com o mastro para fora d'água. Posição local, giro, adernamento, inclinação e quanto afunda.
  */
 export const WRECKS = {
-  beach: { x: -40, z: 25, ry: 0.56, rx: 0.55, rz: 0.06, sink: 0.5 },
+  beach: { x: -32, z: 24, ry: 0.4, rx: 0.55, rz: 0.06, sink: 0.5 },
   sunk: { x: 64, z: -15, ry: 2.2, rx: 0.7, rz: -0.08, sink: 0.8 },
 };
 /** Comprimento da chalupa (m) e altura do convés. */
 export const SLOOP = { len: 13, deck: 2.9 };
-/** Baú dentro da caveira. */
-export const CHEST = { x: SKULL.x + 2.2, z: SKULL.z - 1 };
 
 const WC = [0x6b4d32, 0x5b412a, 0x7d6a52, 0x4e3826, 0x8a7660];
 
@@ -128,9 +126,9 @@ function barrel(b: PropBuilder, x: number, y: number, z: number, lying: boolean,
 }
 
 /**
- * Ilha do Kraken montada em coordenadas locais: o esqueleto (caveira oca com órbitas vazadas e a boca por baixo do
- * focinho, costelas, bico e oito tentáculos em arcos e laçadas, quatro mar adentro), os dois naufrágios, destroços na
- * praia, o baú dentro da caveira, vegetação e enfeites de praia e recife.
+ * Ilha do Kraken montada em coordenadas locais: o esqueleto (crânio de polvo em pé com as órbitas vazadas e oito
+ * braços de osso liso com ventosas por baixo, em arcos, três mar adentro), os dois naufrágios, destroços na praia,
+ * vegetação e enfeites de praia e recife.
  */
 export function buildKrakenIsland(): IslandBuild {
   const { rnd, R, jit } = seeded(31);
@@ -141,11 +139,16 @@ export function buildKrakenIsland(): IslandBuild {
   root.name = 'island_kraken';
   const colliders: Collider[] = [];
 
-  // ---- esqueleto ----
-  out.group(buildSkull(rnd), 0, 0, 0);
-  out.group(buildRibcage(gy), 0, 0, 0);
-  out.group(buildTentacles(gy, jit, rnd), 0, 0, 0);
-  occ.push([SKULL.x, SKULL.z - 1, 11], [SKULL.x, SKULL.z - 13, 6], [SKULL.x, -3, 8], [HUB.x, HUB.z, HUB.r + 1.5]);
+  // ---- esqueleto: crânio e braços (malha à parte, com um leve brilho próprio de dia: osso claro mesmo na sombra) ----
+  const bones = new PropBuilder().group(buildHead(), 0, 0, 0).group(buildArms(gy, jit), 0, 0, 0);
+  const boneMat = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0, emissive: 0x3a352c });
+  const boneMesh = new T.Mesh(bones.build(), boneMat);
+  boneMesh.name = 'kraken_bones';
+  boneMesh.castShadow = true;
+  boneMesh.receiveShadow = true;
+  root.add(boneMesh);
+  colliders.push(...bones.colliders);
+  occ.push([HEAD.x, HEAD.z, 12]);
 
   // ---- naufrágios ----
   colliders.push(...sloop(rnd, R, true).place(out, wreckMatrix(WRECKS.beach, gy)));
@@ -153,7 +156,7 @@ export function buildKrakenIsland(): IslandBuild {
   occ.push([WRECKS.beach.x, WRECKS.beach.z, 9], [WRECKS.sunk.x, WRECKS.sunk.z, 9]);
   // Mastro caído ao lado da chalupa da praia, com a vela rasgada estendida na areia
   {
-    const [ax, az, bx, bz] = [-46, 30, -35, 35];
+    const [ax, az, bx, bz] = [-27, 33, -17, 31];
     out.seg(ax, gy(ax, az) + 0.25, az, bx, gy(bx, bz) + 0.25, bz, 0.26, 0.2, 7, 0x5b412a);
     out.collideBox(hyp(bx - ax, bz - az), 0.5, 0.55, (ax + bx) / 2, (gy(ax, az) + gy(bx, bz)) / 2 + 0.25, (az + bz) / 2, Math.atan2(-(bz - az), bx - ax));
     const s = new T.Shape();
@@ -161,14 +164,14 @@ export function buildKrakenIsland(): IslandBuild {
     s.lineTo(6, 0);
     for (let i = 0; i <= 7; i++) s.lineTo(6 - (6 * i) / 7, -3 * (0.45 + 0.55 * rnd()));
     s.closePath();
-    const sx = -44;
-    const sz = 31.5;
+    const sx = -25;
+    const sz = 34.5;
     out.add(new T.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false }), sx, gy(sx, sz) + 0.1, sz, 0xcfc3a2, -PI / 2 + 0.06, -Math.atan2(bz - az, bx - ax), 0);
-    occ.push([-40, 33, 6]);
+    occ.push([-22, 33, 6]);
   }
 
   // ---- destroços na praia: barris, caixotes, tábuas, cordas e um remo ----
-  for (const [x, z] of [[-30, 36], [-18, 41], [22, 37], [-46, 18], [4, 42], [33, 28]]) {
+  for (const [x, z] of [[-12, 40], [-6, 35], [22, 37], [-38, 33], [4, 42], [31, 27]]) {
     const y = gy(x, z) - 0.05;
     barrel(out, x, y, z, rnd() > 0.5, rnd() * 3, jit(0x6b4a2c, 0.2));
     if (rnd() > 0.3) barrel(out, x + 1.2, gy(x + 1.2, z + 0.6) - 0.05, z + 0.6, true, rnd() * 3, jit(0x5b4128, 0.2));
@@ -188,19 +191,6 @@ export function buildKrakenIsland(): IslandBuild {
     out.box(0.6, 0.06, 0.25, x + 2.9, gy(x + 2.9, z + 1.1) + 0.06, z + 1.1, 0x8a6a43, -Math.atan2(1, 2.6));
   }
 
-  // ---- baú com moedas dentro da caveira ----
-  {
-    const y = SKULL.y;
-    const b = new PropBuilder()
-      .solidBox(1.3, 0.75, 0.85, 0, 0.37, 0, 0x6b4a2c)
-      .box(1.36, 0.08, 0.9, 0, 0.62, 0, 0xb08a3a)
-      .box(1.32, 0.1, 0.8, 0, 0.9, -0.38, 0x5b412a, 0, -1.1)
-      .box(0.16, 0.2, 0.08, 0, 0.6, 0.45, 0xd9a441);
-    for (let k = 0; k < 7; k++) b.add(new T.IcosahedronGeometry(0.2, 0), R(-0.45, 0.45), 0.78, R(-0.25, 0.25), 0xe8b534);
-    for (let k = 0; k < 18; k++) b.cyl(0.07, 0.07, 0.025, 6, R(-1.6, 1.6), 0.02, R(-1.2, 1.4), 0xe8b534);
-    out.group(b, CHEST.x, y, CHEST.z, 0.4);
-  }
-
   const mesh = new T.Mesh(out.build(), propMaterial());
   mesh.name = 'kraken_props';
   mesh.castShadow = true;
@@ -212,7 +202,16 @@ export function buildKrakenIsland(): IslandBuild {
   const details = buildKrakenDetails(occ, gy, rnd, R, jit);
   root.add(vegetation, details);
 
-  return { landmark: KRAKEN, root, vegetation, details, colliders, animate() {} };
+  return {
+    landmark: KRAKEN,
+    root,
+    vegetation,
+    details,
+    colliders,
+    animate(_t, night) {
+      boneMat.emissiveIntensity = 1 - 0.85 * night;
+    },
+  };
 }
 
 const pick = (rnd: Rng) => WC[(rnd() * 5) | 0];
@@ -257,7 +256,7 @@ function buildKrakenVegetation(occ: Occupied, gy: Ground, rnd: Rng, R: Range, ji
     const z = R(-44, 44);
     const h = H(x, z);
     if (h < 1.6 || slope(x, z) > 0.6 || pitWeight(x, z) > 0.2 || !isFree(occ, x, z, 0.8) || rnd() > 0.5) continue;
-    const s = R(0.5, 1.2);
+    const s = R(0.4, 0.9);
     const g = gy(x, z);
     bushes.push({ p: [x, g + s * 0.3, z], s: [s, s * 0.7, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.12) });
     bushes.push({ p: [x + R(-0.5, 0.5), g + s * 0.75, z + R(-0.5, 0.5)], s: [s * 0.6, s * 0.5, s * 0.6], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.12) });
@@ -277,7 +276,7 @@ function buildKrakenVegetation(occ: Occupied, gy: Ground, rnd: Rng, R: Range, ji
     const x = R(-50, 50);
     const z = R(-40, 40);
     if (H(x, z) < 3.2 || slope(x, z) > 0.5 || !isFree(occ, x, z, 1.5)) continue;
-    rock(x, z, R(0.5, 1.4), gy(x, z), jit(rnd() > 0.5 ? 0x4a3f36 : 0x5a4b3e, 0.25), 0.6);
+    rock(x, z, R(0.4, 1.5), gy(x, z), jit(rnd() > 0.5 ? 0x6e5a48 : 0x5a4b3e, 0.25), 0.6);
   }
   for (let t = 0; rocks.length < KRAKEN_VEG.rocks + KRAKEN_VEG.cliffRocks && t < 40000; t++) {
     const x = R(-62, 62);

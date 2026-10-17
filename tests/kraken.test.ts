@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { baseH } from '../src/world/terrain/heightField';
 import { CAVEIRA, KRAKEN, LUA, SPAWN, toWorld, VOLCANO } from '../src/world/islands/landmarks';
-import { krakenHeight, krakenShoreRadius, sampleTentacle, SKULL, TENTACLES } from '../src/world/islands/krakenIsland';
+import { HEAD, krakenHeight, krakenShoreRadius, sampleTentacle, TENTACLES } from '../src/world/islands/krakenIsland';
 import { BODY_HEIGHT, ColliderSet, PLAYER_RADIUS, STEP_HEIGHT } from '../src/world/islands/colliders';
 
 describe('world/islands: Ilha do Kraken no mapa', () => {
@@ -16,12 +16,12 @@ describe('world/islands: Ilha do Kraken no mapa', () => {
   });
 
   it('o relevo é o da ilha (platô, penhascos, praia, recife) e há mar livre em volta', () => {
-    for (const [lx, lz] of [[0, 0], [-30, -10], [20, 30], [SKULL.x, SKULL.z]]) {
+    for (const [lx, lz] of [[0, 0], [-30, -10], [20, 30], [HEAD.x, HEAD.z]]) {
       const [x, z] = toWorld(KRAKEN, lx, lz);
       expect(baseH(x, z), `(${lx}, ${lz})`).toBeCloseTo(krakenHeight(lx, lz), 5);
     }
     expect(krakenHeight(0, -5)).toBeGreaterThan(3.5); // platô
-    expect(krakenHeight(SKULL.x, SKULL.z)).toBeCloseTo(SKULL.y, 1); // chão plano sob a caveira
+    expect(krakenHeight(HEAD.x, HEAD.z)).toBeCloseTo(HEAD.y, 1); // chão plano sob a cabeça
     expect(krakenHeight(0, 40)).toBeLessThan(1.6); // praia sul
     expect(krakenHeight(0, 58)).toBeLessThan(-1.5); // recife raso
     expect(krakenHeight(0, 58)).toBeGreaterThan(-4.5);
@@ -35,15 +35,18 @@ describe('world/islands: Ilha do Kraken no mapa', () => {
     }
   });
 
-  it('oito tentáculos: quatro entram no mar até o recife, os outros ficam na ilha', () => {
+  it('oito braços: três entram no mar até o recife, o do leste acaba na água, os outros ficam na ilha', () => {
     expect(TENTACLES.length).toBe(8);
     const tips = TENTACLES.map((_, i) => {
       const s = sampleTentacle(i);
       const q = s[s.length - 1];
       return krakenHeight(q.x, q.z);
     });
+    // sudoeste (1), sul (2) e sudeste (3) mar adentro; o leste (4) acaba no pé do penhasco, com a ponta na água
+    for (const i of [1, 2, 3]) expect(tips[i], `braço ${i}`).toBeLessThan(-1);
+    expect(tips[4]).toBeLessThan(0.3);
     const sea = tips.filter((h) => h < -1);
-    expect(sea.length).toBe(4);
+    for (const i of [0, 5, 6, 7]) expect(tips[i], `braço ${i}`).toBeGreaterThan(0.5);
     // as pontas no mar ficam no recife raso, à vista pela água
     for (const h of sea) expect(h).toBeGreaterThan(-8);
   });
@@ -80,23 +83,42 @@ async function walker() {
 }
 
 describe('world/islands: esqueleto e naufrágios da Ilha do Kraken', () => {
-  it('a caveira é oca: entra-se pela boca sob o focinho e chega-se ao baú; as paredes barram por fora', async () => {
-    const { CHEST } = await import('../src/world/islands/krakenBuild');
+  it('o crânio fica em pé sobre os braços, com as duas órbitas vazadas', async () => {
+    const { EYE_DIRS, EYE_R, headCenter, headRadius } = await import('../src/world/islands/krakenSkeleton');
     const w = await walker();
-    const front = SKULL.z + SKULL.front;
-    const r = w.path([[10, front - 2.5], [0, front - 1.5], [CHEST.x - 1.5, CHEST.z + 2]]);
-    expect(Math.hypot(r.x - (CHEST.x - 1.5), r.z - (CHEST.z + 2)), `parou em (${r.x.toFixed(1)}, ${r.z.toFixed(1)})`).toBeLessThan(0.3);
-    // De fora, pelo lado, a casca barra
-    const side = w.path([[16, SKULL.z - 2], [0, SKULL.z - 2]]);
-    expect(side.x).toBeGreaterThan(SKULL.rm * 0.65);
+    const mesh = w.isl.root.getObjectByName('kraken_bones') as import('three').Mesh;
+    const a = mesh.geometry.attributes.position.array;
+    let top = -99;
+    for (let i = 0; i < a.length; i += 3) if (Math.hypot(a[i] - HEAD.x, a[i + 2] - HEAD.z) < 12) top = Math.max(top, a[i + 1]);
+    expect(top - HEAD.y).toBeGreaterThan(17); // cúpula alta, como na imagem
+    // Olhando por uma órbita, de fora para o centro, não há casca no caminho até o lado de dentro
+    const C = headCenter();
+    for (const e of EYE_DIRS) {
+      const r = headRadius(e);
+      const px = C[0] + e[0] * r;
+      const py = C[1] + e[1] * r;
+      const pz = C[2] + e[2] * r;
+      let near = 99;
+      for (let i = 0; i < a.length; i += 3) near = Math.min(near, Math.hypot(a[i] - px, a[i + 1] - py, a[i + 2] - pz));
+      expect(near).toBeGreaterThan(r * Math.sin(EYE_R) * 0.6);
+    }
   }, 60000);
 
-  it('passa-se por baixo do arco do tentáculo oeste, mas um tentáculo no chão barra o caminho', async () => {
+  it('passa-se por baixo do arco do braço nordeste, mas um braço no chão barra o caminho', async () => {
     const w = await walker();
-    const arch = w.path([[-26, -3], [-26, 11]]);
-    expect(arch.z).toBeGreaterThan(10.7);
-    const low = w.path([[-1, 24], [11, 24]]);
-    expect(low.x).toBeLessThan(8);
+    // ponto mais alto do arco e a direção do braço ali
+    const S = sampleTentacle(5);
+    let k = 1;
+    for (let i = 1; i < S.length - 1; i++) if (S[i].lift > S[k].lift) k = i;
+    const dx = S[k + 1].x - S[k - 1].x;
+    const dz = S[k + 1].z - S[k - 1].z;
+    const l = Math.hypot(dx, dz);
+    const nx = -dz / l;
+    const nz = dx / l;
+    const arch = w.path([[S[k].x - nx * 5, S[k].z - nz * 5], [S[k].x + nx * 5, S[k].z + nz * 5]]);
+    expect(Math.hypot(arch.x - (S[k].x + nx * 5), arch.z - (S[k].z + nz * 5))).toBeLessThan(0.3);
+    const low = w.path([[3, 22], [18, 22]]);
+    expect(low.x).toBeLessThan(11);
   }, 60000);
 
   it('o naufrágio afundado a leste deixa o mastro para fora d’água', async () => {

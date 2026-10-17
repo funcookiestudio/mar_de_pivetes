@@ -3,57 +3,55 @@ import { GROUND } from './palette';
 
 /**
  * Ilha do Kraken: platô de areia dourada com penhascos de rocha marrom nas bordas (mais altos a oeste e a leste),
- * praia a sul e sudoeste e um recife raso em anel. Por cima dela, o esqueleto de um kraken gigante: a caveira do manto
- * ao norte (oca, com as órbitas dos olhos vazadas e a boca por baixo do focinho), a caixa de costelas, o bico no
- * centro e os oito tentáculos de vértebras espalhados pela ilha, em arcos e laçadas, quatro deles entrando no mar.
- * Coordenadas locais em metros (x para leste, z para o sul).
+ * praia a sul e sudoeste e um recife raso em anel. Por cima dela, o esqueleto de um kraken gigante como na imagem do
+ * modelo: o crânio de polvo em pé, um pouco ao norte do centro (cúpula do manto inclinada para trás, órbitas fundas
+ * dos lados da frente), e os oito braços de osso liso que descem dele, deitam no chão, fazem arcos e, três deles,
+ * entram no mar pelo recife. Coordenadas locais em metros (x para leste, z para o sul).
  */
 
 /** Semieixos (m) da elipse da costa e altura do platô. */
 export const KRAKEN_SIZE = { rx: 56, rz: 44, plateau: 4.6 };
 
 /**
- * Caveira do manto: origem (local) e altura `y` do chão sob ela, o focinho a `front` m para o sul, o comprimento do
- * manto para o norte, o raio do bulbo e a altura do eixo no focinho.
+ * Crânio: centro no chão (local) e altura `y` do chão sob ele, altura do centro da cabeça acima do chão (`cy`),
+ * semieixos do corpo (lado, alto, frente) e quanto a cúpula do manto cresce para cima e para trás.
  */
-export const SKULL = { x: 0, z: -21, front: 12, len: 25, rm: 8.5, axis: 3.2, y: KRAKEN_SIZE.plateau };
-/** Centro dos tentáculos (onde fica o bico) e a coluna das costelas, da boca da caveira até ele. */
-export const HUB = { x: 0, z: 8, r: 4.4 };
-export const RIBS = { z0: -8.5, z1: 3.2, pairs: 6, w: 6.4 };
+export const HEAD = { x: 0, z: -15, y: KRAKEN_SIZE.plateau, cy: 9.5, ax: 10, ay: 10, az: 9.5, mantle: 4.5 };
 
-/** Buracos escuros no platô (centro e raio). */
+/** Buracos escuros no platô (centro e raio); o primeiro, logo à frente da base da cabeça. */
 export const PITS: [number, number, number][] = [
-  [-22, -4, 2.6],
-  [14, -15, 2.2],
-  [-31, 15, 2.4],
-  [27, 19, 2.3],
-  [6, -4, 1.9],
+  [1, -6, 2.3],
+  [-17, -26, 2.2],
+  [-28, 6, 2.2],
+  [27, -3, 2],
+  [-22, 24, 1.8],
 ];
 
 /**
- * Os oito tentáculos (pontos de controle x, z e quanto o osso sobe acima do chão, m), do centro para a ponta. A
- * curva passa por todos os pontos (Catmull-Rom).
+ * Os oito braços (pontos de controle x, z e quanto o osso sobe acima do chão, m), da base da cabeça para a ponta. A
+ * curva passa por todos os pontos (Catmull-Rom). Saem de dentro da cabeça, a uns 3,5 m do chão, e descem.
  */
 export const TENTACLES: [number, number, number][][] = [
-  // nordeste: laçada alta que volta por cima de si mesma
-  [[4, 7, 0], [13, 5, 0], [22, -2, 0], [29, -12, 1], [31, -21, 4.5], [25, -27, 7], [18, -23, 6], [16, -15, 2.6], [15, -9, 0.4], [11, -7, 0]],
-  // leste: arco no platô, desce o penhasco e entra no mar
-  [[5, 9, 0], [16, 11, 0], [28, 9, 2.8], [39, 8, 0], [49, 10, 0], [58, 6, 0], [67, 10, 0], [75, 7, 0]],
-  // sudeste: até a praia, a ponta na areia
-  [[4, 11, 0], [12, 19, 0], [21, 25, 2.2], [28, 29, 0], [33, 31, 0]],
-  // sul (dois, paralelos, entrando no mar)
-  [[2, 12, 0], [5, 22, 0], [9, 33, 1.8], [10, 43, 0], [12, 49, 0], [11, 54, 0], [13, 58, 0]],
-  [[-2, 12, 0], [-5, 22, 0], [-9, 33, 0], [-11, 43, 0], [-13, 49, 0], [-12, 54, 0], [-14, 58, 0]],
-  // sudoeste: arco e mar adentro
-  [[-4, 11, 0], [-13, 19, 0], [-21, 29, 2.6], [-29, 39, 0], [-36, 47, 0], [-41, 52, 0], [-45, 56, 0]],
-  // oeste: arco alto no platô e ponta enrolada
-  [[-5, 8, 0], [-15, 7, 0], [-26, 4, 3.2], [-36, -2, 0.3], [-43, -10, 0], [-42, -19, 0], [-36, -22, 0.8], [-33, -17, 0]],
-  // noroeste: ao lado da caveira, ponta enrolada atrás dela
-  [[-4, 6, 0], [-11, 1, 0], [-17, -7, 0], [-21, -17, 2.2], [-20, -28, 0], [-14, -36, 0], [-9, -37, 0.6], [-8, -33, 0]],
+  // noroeste: ao longo do lado norte, com um arco, e desce pelo oeste
+  [[-5, -17, 3.5], [-13, -21, 1.2], [-23, -27, 0], [-32, -31, 2.4], [-40, -28, 0], [-45, -20, 0], [-47, -12, 0]],
+  // oeste e sudoeste: o mais comprido, atravessa a ilha, passa pelo naufrágio e entra no mar
+  [[-5, -13, 3.5], [-12, -11, 1], [-20, -10, 0], [-29, -9, 1.2], [-36, -2, 0], [-41, 8, 0], [-45, 18, 0], [-50, 29, 0], [-55, 40, 0], [-59, 49, 0]],
+  // sul: desce a praia e entra no mar
+  [[1, -10, 3.5], [3, -3, 1], [5, 5, 0], [8, 13, 1], [11, 22, 0], [13, 33, 0], [15, 44, 0], [17, 52, 0], [19, 59, 0]],
+  // sudeste: até o mar
+  [[4, -12, 3.5], [12, -5, 1], [23, 3, 0], [32, 13, 0], [38, 22, 0.8], [43, 31, 0], [48, 42, 0], [51, 50, 0]],
+  // leste: com um arco no platô, até a beira do penhasco na água
+  [[5, -15, 3.5], [14, -13, 1], [24, -13, 0], [35, -17, 1.6], [45, -16, 0], [52, -10, 0], [56, -1, 0], [58, 6, 0]],
+  // nordeste: arco alto e desce
+  [[4, -18, 3.5], [14, -24, 1], [23, -28, 0], [30, -32, 3.6], [36, -30, 3], [39, -25, 0], [41, -21, 0]],
+  // norte: sobe em arco logo atrás da cabeça
+  [[2, -19, 3.5], [5, -27, 4.6], [10, -32, 3.2], [15, -34, 0], [20, -33, 0]],
+  // atrás da cabeça, para noroeste
+  [[-2, -19, 3.5], [-6, -27, 2], [-9, -34, 0], [-15, -38, 0]],
 ];
 
-/** Raio do tentáculo (m) na fração `s` (0 no centro, 1 na ponta). */
-export const tentacleRadius = (s: number): number => 1.65 * Math.pow(1 - 0.86 * s, 1.05);
+/** Raio do braço (m) na fração `s` (0 na cabeça, 1 na ponta). */
+export const tentacleRadius = (s: number): number => 1.6 * (1 - 0.6 * s);
 
 /** Coordenada `k` da curva Catmull-Rom uniforme pelos pontos `p`, no trecho i, fração t. */
 function cr(p: [number, number, number][], i: number, t: number, k: number): number {
@@ -66,7 +64,7 @@ function cr(p: [number, number, number][], i: number, t: number, k: number): num
   return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 }
 
-/** Um tentáculo amostrado ao longo do comprimento: x, z, quanto sobe, raio e fração do comprimento. */
+/** Um braço amostrado ao longo do comprimento (as juntas): x, z, quanto sobe, raio e fração do comprimento. */
 export interface TentacleSample {
   x: number;
   z: number;
@@ -76,8 +74,8 @@ export interface TentacleSample {
 }
 
 /**
- * Amostra o tentáculo `n` em passos que acompanham o raio (vértebras mais curtas perto da ponta): a primeira passada
- * mede o comprimento numa grade fina, a segunda distribui as vértebras.
+ * Amostra o braço `n` em passos que acompanham o raio (ossos mais curtos perto da ponta): a primeira passada mede o
+ * comprimento numa grade fina, a segunda distribui as juntas.
  */
 export function sampleTentacle(n: number): TentacleSample[] {
   const p = TENTACLES[n];
@@ -107,26 +105,34 @@ export function sampleTentacle(n: number): TentacleSample[] {
     const s = at / total;
     const r = tentacleRadius(s);
     out.push({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, lift: a.lift + (b.lift - a.lift) * f, r, s });
-    at += Math.max(0.45, r * 1.2);
+    at += Math.max(1, r * 2.2);
   }
   return out;
 }
 
-/** Vértebras de todos os tentáculos numa grade de 8 m, para a busca da mais próxima olhar só a vizinhança. */
+/** Pontos (a cada ~0,5 m) de todos os braços numa grade de 8 m, para a busca do mais próximo olhar só a vizinhança. */
 const GRID = 8;
 let grid: Map<number, TentacleSample[]> | null = null;
 const gkey = (i: number, j: number) => (i + 512) * 1024 + (j + 512);
 
-/** Distância (m) no plano até o eixo de algum tentáculo, descontado o raio dele (até ~8 m; além disso, 99). */
+/** Distância (m) no plano até o eixo de algum braço, descontado o raio dele (até ~8 m; além disso, 99). */
 export function tentacleClearance(x: number, z: number): number {
   if (!grid) {
     grid = new Map();
     for (let n = 0; n < TENTACLES.length; n++) {
-      for (const q of sampleTentacle(n)) {
-        const k = gkey(Math.floor(q.x / GRID), Math.floor(q.z / GRID));
-        const list = grid.get(k);
-        if (list) list.push(q);
-        else grid.set(k, [q]);
+      const S = sampleTentacle(n);
+      for (let i = 0; i < S.length - 1; i++) {
+        const a = S[i];
+        const b = S[i + 1];
+        const m = Math.max(1, Math.ceil(hyp(b.x - a.x, b.z - a.z) / 0.5));
+        for (let k = 0; k < m; k++) {
+          const f = k / m;
+          const q = { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, lift: a.lift, r: a.r + (b.r - a.r) * f, s: a.s };
+          const key = gkey(Math.floor(q.x / GRID), Math.floor(q.z / GRID));
+          const list = grid.get(key);
+          if (list) list.push(q);
+          else grid.set(key, [q]);
+        }
       }
     }
   }
@@ -187,9 +193,9 @@ export function krakenHeight(x: number, z: number): number {
   h += nz(x * 0.55, z * 0.55) * 0.7 * up * (1 - up) * 4 * c;
   // Buracos escuros
   h -= 2.2 * pitWeight(x, z) * up;
-  // Chão plano sob a caveira (ela se apoia nele por inteiro)
-  const ws = 1 - ss(0.85, 1.25, hyp((x - SKULL.x) / 10, (z - SKULL.z + 1) / 15.5));
-  h += (SKULL.y - h) * ws;
+  // Chão plano sob a cabeça
+  const ws = 1 - ss(0.85, 1.3, hyp(x - HEAD.x, z - HEAD.z) / 14);
+  h += (HEAD.y - h) * ws;
   return h;
 }
 
