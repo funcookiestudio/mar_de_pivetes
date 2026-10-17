@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { indoorAmount } from './exposureSystem';
+import { sharedHour, sharedMoonPhase, sharedSeaTime } from '../../net/seaClock';
 import type { SceneSystem } from './types';
 
 /** Iluminação: ciclo dia/noite e neblina do shader do oceano. */
@@ -11,7 +12,12 @@ export const lightingSystem: SceneSystem = {
     const dn = rt.dayNightCycle;
     dn.indoor += (indoorAmount() - dn.indoor) * Math.min(1, dt * 2.5);
     // Atualiza ciclo de luz solar/lunar centrado na posição mundial do jogador
-    dn.update(dt, rt.cameraWorldPos);
+    // Conectado, a hora e a lua são as da sala (iguais para todos)
+    const shared = sharedSeaTime();
+    if (shared !== null) {
+      dn.setMoonPhase(sharedMoonPhase(shared));
+      dn.setTime(sharedHour(shared), rt.cameraWorldPos);
+    } else dn.update(dt, rt.cameraWorldPos);
     // Neblina do shader do oceano acompanha o FogExp2 da cena (densidade ao quadrado)
     const fogD = (rt.scene.fog as THREE.FogExp2).density;
     rt.uniforms.uFogDensity.value = fogD * fogD;

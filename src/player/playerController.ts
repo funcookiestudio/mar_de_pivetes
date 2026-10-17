@@ -5,6 +5,7 @@ import { shipState, interactionState, playerState, cameraState, anchorState, hel
 import { waveHeightAt, getWaveDisplacement } from '../world/ocean';
 import { ILHAS } from '../world/archipelago';
 import { shipModel } from '../ship/ship';
+import { netRespawn } from '../net/net';
 import { gazeDir, pickByGaze } from './gaze';
 import { setLantern } from '../ship/lantern';
 import { cam, canvasEl } from '../core/renderer';
@@ -115,6 +116,7 @@ export function applyTeleport(camera: THREE.PerspectiveCamera, scene: THREE.Scen
   playerState.o2 = 1;
   playerState.wx = t.x;
   playerState.wz = t.z;
+  netRespawn();
   playerState.y = t.y;
   playerState.vx = playerState.vz = playerState.vy = 0;
   fpvView.yaw = Math.atan2(t.x - t.cx, t.z - t.cz);

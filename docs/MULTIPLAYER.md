@@ -18,9 +18,10 @@ sem nada de plataforma (`server/core`), e cada hospedagem é só uma camada fina
 | --- | --- | --- |
 | Protocolo | `src/net/protocol.ts` | Formato das mensagens, comum ao jogo e ao servidor |
 | Sala | `server/core/room.ts` | Entrada e saída, relógio do mar, repasse de estados, terreno, salvamento |
-| Railway | `server/railway.ts` (fase 2) | Servidor Bun: serve a página e o WebSocket em `/ws`; mundo em SQLite num volume |
+| Salas | `server/core/hub.ts` | Várias salas num processo (Railway): cria sob demanda, guarda o que chega antes de carregar, salva e descarta a vazia |
+| Railway | `server/railway.ts` | Servidor Bun: serve a página e o WebSocket em `/ws`; mundo em SQLite num volume |
 | Cloudflare | `server/cloudflare.ts` (fase 3) | Worker serve a página; cada sala é um Durable Object (WebSocket com hibernação, SQLite próprio) |
-| Rede no jogo | `src/net/client.ts` (fase 2) | Conecta em `/ws` no mesmo endereço da página, sincroniza o relógio e aplica o que chega |
+| Rede no jogo | `src/net/client.ts`, `src/net/net.ts` | Conecta em `/ws` no mesmo endereço da página, sincroniza o relógio e aplica o que chega |
 
 A sala só conversa com uma interface pequena (`RoomHost`: mandar, fechar, hora; `RoomStorage`: ler e gravar) e é
 testada com uma conexão de mentira (`tests/netRoom.test.ts`).
@@ -56,8 +57,31 @@ testada com uma conexão de mentira (`tests/netRoom.test.ts`).
 
 ### Identidade
 
-Por enquanto, convidado com nome. Na fase 2 entra um token assinado pelo servidor; a chave da assinatura é definida
-pelo dono do projeto nas variáveis da Railway e do Cloudflare (nunca no código).
+Por enquanto, convidado com nome (guardado no aparelho, padrão "Pirata"). Depois entra um token assinado pelo servidor;
+a chave da assinatura será definida pelo dono do projeto nas variáveis da Railway e do Cloudflare (nunca no código).
+
+### Railway (fase 2)
+
+- `bun run start` (`server/railway.ts`): `/health`, página e assets de `dist/` (cache longo em `/assets`, `no-cache` na
+  página, rotas desconhecidas caem na página) e `/ws?room=<nome>` (padrão `publico`, `[a-z0-9-]{1,32}`).
+- Uma sala por nome, criada quando alguém entra (lê o mundo antes de aceitar); tique a cada 100 ms só com gente; vazia
+  por 1 min é salva e sai da memória.
+- SQLite (`bun:sqlite`) em `DATA_DIR/mar.sqlite`, tabela `room_data (room, key, value JSON)`. Na Railway, `DATA_DIR`
+  aponta para um Volume; sem ele o mundo zera a cada deploy.
+- Limites: mensagem de até 64 KB, 8 conexões por IP.
+
+### No jogo (fase 2)
+
+- Conecta em `/ws` no mesmo endereço da página (ou `VITE_SERVER_URL`); não conecta no arquivo único (`SINGLE_FILE=1`),
+  em `file:` nem no `bun run dev`. Reconecta esperando 1 s, 2 s, 4 s… até 30 s. Sala da página: `?sala=nome`.
+- Relógio: diferença para a hora do servidor pela mediana de 7 pings; depois um ping a cada 10 s.
+- Manda o próprio estado a ~12 Hz (`src/net/localState.ts`): a bordo ou na escada, `aboard` é a própria vaga e a
+  posição vai em coordenadas do navio (`fpvView`); nadando ou em terra, `NOT_ABOARD` e posição no mundo.
+- Guarda os estados dos outros com a hora do servidor; `remotePlayers()` devolve cada um suavizado 120 ms atrás.
+- Conectado, ondas (`uT`), viradas e rajadas do vento (`WIND.t`), hora do dia e lua saem de `serverNow − epoch`
+  (`src/net/seaClock.ts`). Sem servidor, tudo avança sozinho como antes. Os controles de vento e altura do mar do
+  painel continuam de cada jogador; o tempo das ondas dá a volta a cada 4 h (precisão do float32 no shader).
+- Selo "online · n/16" ao lado do número da build; tocando, a lista de nomes e o campo para trocar o nome.
 
 ### Desempenho (S10+)
 
@@ -66,8 +90,8 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
 
 ## Fases (uma PR cada)
 
-1. **Núcleo**: protocolo e sala, testados sem plataforma. *(esta)*
-2. **Railway**: servidor Bun e a conexão no jogo; relógio, vento e hora iguais para todos; quem está online.
+1. **Núcleo**: protocolo e sala, testados sem plataforma. *(feita)*
+2. **Railway**: servidor Bun e a conexão no jogo; relógio, vento e hora iguais para todos; quem está online. *(feita)*
 3. **Cloudflare**: Worker, Durable Object e configuração; o CI compila as duas versões.
 4. **Navios dos outros**: navegando, suavizados, com nome e colisão simples entre navios.
 5. **Personagens dos outros**: modelo do pirata e animações (parado, andando, nadando, subindo escada).

@@ -1,0 +1,293 @@
+import { describe, expect, it } from 'vitest';
+import { NetClient, sampleAt, serverUrl, SEND_MS, type NetDeps, type SocketLike } from '../src/net/client';
+import { readLocalState } from '../src/net/localState';
+import {
+  decodeState,
+  encodeStates,
+  MODE,
+  NOT_ABOARD,
+  PROTOCOL_VERSION,
+  type NetState,
+  type ServerMsg,
+} from '../src/net/protocol';
+import { fpvView, playerState, shipState } from '../src/core/state';
+import { Hub, memoryKv, roomStorage } from '../server/core/hub';
+import type { RoomHost } from '../server/core/room';
+
+const state = (o: Partial<NetState> = {}): NetState => ({
+  sx: 0, sz: 0, sy: 0, hd: 0, v: 0, heel: 0, pitch: 0, sail: 0, helm: 0, anchor: 0,
+  mode: MODE.ship, aboard: 0, px: 0, py: 0, pz: 0, yaw: 0, ...o,
+});
+
+class FakeSocket implements SocketLike {
+  binaryType = 'blob';
+  readyState = 0;
+  sent: (string | Uint8Array)[] = [];
+  onopen: (() => void) | null = null;
+  onclose: ((ev: { code: number }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  closedWith: number | null = null;
+  constructor(public url: string) {}
+  send(d: string | Uint8Array) {
+    this.sent.push(d);
+  }
+  close(code = 1000) {
+    if (this.closedWith !== null) return;
+    this.closedWith = code;
+    this.onclose?.({ code });
+  }
+  open() {
+    this.readyState = 1;
+    this.onopen?.();
+  }
+  recv(d: string | Uint8Array | ServerMsg) {
+    this.onmessage?.({ data: typeof d === 'string' || d instanceof Uint8Array ? d : JSON.stringify(d) });
+  }
+  json() {
+    return this.sent.filter((d): d is string => typeof d === 'string').map((d) => JSON.parse(d));
+  }
+}
+
+/** Relógio e timers manuais; `run(ms)` avança e dispara o que vencer. */
+function fakeDeps(local: (slot: number) => NetState = () => state()) {
+  let t = 1000;
+  let id = 0;
+  const timers = new Map<number, { at: number; fn: () => void }>();
+  const sockets: FakeSocket[] = [];
+  const deps: NetDeps = {
+    socket: (u) => {
+      const s = new FakeSocket(u);
+      sockets.push(s);
+      return s;
+    },
+    now: () => t,
+    setTimeout: (fn, ms) => (timers.set(++id, { at: t + ms, fn }), id),
+    clearTimeout: (h) => void timers.delete(h as number),
+    readLocal: local,
+  };
+  const run = (ms: number) => {
+    const end = t + ms;
+    for (;;) {
+      let next: [number, { at: number; fn: () => void }] | null = null;
+      for (const e of timers) if (e[1].at <= end && (!next || e[1].at < next[1].at)) next = e;
+      if (!next) break;
+      timers.delete(next[0]);
+      t = next[1].at;
+      next[1].fn();
+    }
+    t = end;
+  };
+  return { deps, sockets, run, setNow: (v: number) => (t = v), now: () => t, timers };
+}
+
+const welcome = (o: Partial<Extract<ServerMsg, { t: 'welcome' }>> = {}): ServerMsg => ({
+  t: 'welcome', v: PROTOCOL_VERSION, slot: 1, now: 50_000, epoch: 20_000, players: [{ slot: 0, name: 'Ana' }],
+  world: { edits: [], fine: [] }, ...o,
+});
+
+describe('endereço do servidor', () => {
+  it('mesmo endereço da página, ws ou wss; arquivo local não conecta', () => {
+    expect(serverUrl({ protocol: 'https:', host: 'mar.app' })).toBe('wss://mar.app/ws');
+    expect(serverUrl({ protocol: 'http:', host: 'localhost:5300' }, undefined, 'a-1')).toBe('ws://localhost:5300/ws?room=a-1');
+    expect(serverUrl({ protocol: 'file:', host: '' })).toBeNull();
+    expect(serverUrl({ protocol: 'file:', host: '' }, 'https://x.up.railway.app/')).toBe('wss://x.up.railway.app/ws');
+  });
+});
+
+describe('NetClient', () => {
+  it('apresenta-se com o nome, entra e manda o estado ~12 vezes por segundo', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    expect(c.status).toBe('connecting');
+    const ws = f.sockets[0];
+    ws.open();
+    expect(ws.json()[0]).toEqual({ t: 'hello', v: PROTOCOL_VERSION, name: 'Zé' });
+    ws.recv(welcome());
+    expect(c.status).toBe('online');
+    expect(c.players.map((p) => p.name)).toEqual(['Ana', 'Zé']);
+    const before = ws.sent.filter((d) => typeof d !== 'string').length;
+    f.run(1000);
+    const n = ws.sent.filter((d) => typeof d !== 'string').length - before;
+    expect(n).toBeGreaterThanOrEqual(Math.floor(1000 / SEND_MS) - 1);
+    expect(decodeState(ws.sent.find((d): d is Uint8Array => typeof d !== 'string')!)).not.toBeNull();
+  });
+
+  it('relógio: mediana das amostras de ping/pong; tempo do mar a partir do epoch', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    const ws = f.sockets[0];
+    ws.open();
+    ws.recv(welcome({ now: 50_000, epoch: 20_000 }));
+    // Servidor está 100_000 ms à frente da hora local; ida e volta de 40 ms, com um pico
+    const answer = (rtt: number, skew = 0) => {
+      const ping = ws.json().filter((m) => m.t === 'ping').at(-1);
+      f.run(rtt);
+      ws.recv({ t: 'pong', c: ping.c, s: ping.c + (f.now() - ping.c) / 2 + 100_000 + skew });
+    };
+    answer(40);
+    f.run(300);
+    answer(40);
+    f.run(300);
+    answer(900, 400);
+    expect(c.serverNow()! - f.now()).toBeCloseTo(100_000, 0);
+    expect(c.seaTime()).toBeCloseTo((f.now() + 100_000 - 20_000) / 1000, 3);
+  });
+
+  it('reconecta com espera crescente e volta ao normal depois de entrar', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    f.sockets[0].close(1006);
+    expect(c.status).toBe('connecting');
+    f.run(999);
+    expect(f.sockets.length).toBe(1);
+    f.run(1);
+    expect(f.sockets.length).toBe(2);
+    f.sockets[1].close(1006);
+    f.run(1999);
+    expect(f.sockets.length).toBe(2);
+    f.run(1);
+    expect(f.sockets.length).toBe(3);
+    f.sockets[2].open();
+    f.sockets[2].recv(welcome());
+    expect(c.retries).toBe(0);
+    f.sockets[2].close(1006);
+    expect(c.seaTime()).toBeNull();
+    f.run(1000);
+    expect(f.sockets.length).toBe(4);
+    c.stop();
+    f.run(60_000);
+    expect(f.sockets.length).toBe(4);
+    expect(c.status).toBe('off');
+  });
+
+  it('guarda os estados dos outros, ignora o próprio e esquece quem sai', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    const ws = f.sockets[0];
+    ws.open();
+    f.setNow(0);
+    ws.recv(welcome({ now: 10_000 }));
+    ws.recv(encodeStates(9_800, [{ slot: 0, s: state({ sx: 0 }) }, { slot: 1, s: state({ sx: 99 }) }]));
+    ws.recv(encodeStates(9_900, [{ slot: 0, s: state({ sx: 10 }) }]));
+    // Agora 10_000 no servidor; 120 ms atrás = 9_880: 80% do caminho
+    const r = c.remotePlayers();
+    expect(r).toHaveLength(1);
+    expect(r[0].name).toBe('Ana');
+    expect(r[0].s!.sx).toBeCloseTo(8, 3);
+    ws.recv({ t: 'join', p: { slot: 2, name: 'Bia' } });
+    expect(c.remotePlayers().map((p) => p.name)).toEqual(['Ana', 'Bia']);
+    expect(c.remotePlayers()[1].s).toBeNull();
+    ws.recv({ t: 'leave', slot: 0 });
+    expect(c.remotePlayers().map((p) => p.name)).toEqual(['Bia']);
+  });
+});
+
+describe('suavização', () => {
+  const buf = [
+    { t: 0, s: state({ sx: 0, hd: Math.PI - 0.1, v: 5 }) },
+    { t: 100, s: state({ sx: 10, hd: -Math.PI + 0.1, v: 5 }) },
+  ];
+  it('interpola posição e ângulo pelo lado mais curto', () => {
+    const s = sampleAt(buf, 50);
+    expect(s.sx).toBeCloseTo(5);
+    expect(Math.abs(Math.atan2(Math.sin(s.hd), Math.cos(s.hd)))).toBeCloseTo(Math.PI, 3);
+  });
+  it('depois do último, segue pela velocidade (com teto)', () => {
+    const s = sampleAt([{ t: 0, s: state({ hd: 0, v: 10 }) }], 100);
+    expect(s.sz).toBeCloseTo(1);
+    expect(sampleAt([{ t: 0, s: state({ hd: 0, v: 10 }) }], 10_000).sz).toBeCloseTo(2.5);
+  });
+  it('troca de modo não mistura coordenadas', () => {
+    const b = [
+      { t: 0, s: state({ mode: MODE.ship, aboard: 0, px: 1 }) },
+      { t: 100, s: state({ mode: MODE.swim, aboard: NOT_ABOARD, px: 500 }) },
+    ];
+    expect(sampleAt(b, 30).px).toBe(1);
+    expect(sampleAt(b, 70).px).toBe(500);
+  });
+});
+
+describe('estado local', () => {
+  it('a bordo: vaga própria e coordenadas do navio; nadando: no mundo', () => {
+    shipState.px = 12;
+    shipState.pz = -4;
+    fpvView.x = 0.5;
+    fpvView.z = 1.5;
+    playerState.wx = 300;
+    playerState.wz = 400;
+    playerState.m = 'ship';
+    let s = readLocalState(3);
+    expect(s).toMatchObject({ sx: 12, sz: -4, mode: MODE.ship, aboard: 3, px: 0.5, pz: 1.5 });
+    playerState.m = 'climb';
+    expect(readLocalState(3)).toMatchObject({ mode: MODE.climb, aboard: 3 });
+    playerState.m = 'swim';
+    s = readLocalState(3);
+    expect(s).toMatchObject({ mode: MODE.swim, aboard: NOT_ABOARD, px: 300, pz: 400 });
+    playerState.m = 'ship';
+  });
+});
+
+describe('sala + clientes (em memória)', () => {
+  it('dois jogadores se veem: entrada, estados e saída', async () => {
+    let t = 1_000_000;
+    const sockets = new Map<string, FakeSocket>();
+    const host: RoomHost = {
+      send: (c, d) => sockets.get(c)?.recv(d),
+      close: (c, code) => sockets.get(c)?.close(code),
+      now: () => t,
+    };
+    const hub = new Hub(host, (n) => roomStorage(memoryKv(), n));
+    let n = 0;
+    const mk = (name: string, local: NetState) => {
+      const f = fakeDeps(() => ({ ...local }));
+      f.deps.socket = (u) => {
+        const id = `c${++n}`;
+        const s = new FakeSocket(u);
+        const send = s.send.bind(s);
+        s.send = (d) => {
+          send(d);
+          hub.message(id, d);
+        };
+        const close = s.close.bind(s);
+        s.close = (code) => {
+          close(code);
+          sockets.delete(id);
+          hub.closed(id);
+        };
+        sockets.set(id, s);
+        hub.open('publico', id);
+        queueMicrotask(() => s.open());
+        return s;
+      };
+      const c = new NetClient('ws://x/ws', f.deps, name);
+      c.start();
+      return { c, f };
+    };
+    const a = mk('Ana', state({ sx: 1, aboard: 0 }));
+    await new Promise((r) => setTimeout(r, 0));
+    const b = mk('Bia', state({ sx: 50, aboard: 0 }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(a.c.status).toBe('online');
+    expect(b.c.status).toBe('online');
+    expect(a.c.players.map((p) => p.name)).toEqual(['Ana', 'Bia']);
+    expect(a.c.epoch).toBe(b.c.epoch);
+    // Estados vão a cada ~83 ms; a sala repassa a cada tique
+    for (let i = 0; i < 5; i++) {
+      t += 100;
+      a.f.run(100);
+      b.f.run(100);
+      hub.tick();
+    }
+    const seen = a.c.remotePlayers(0);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].name).toBe('Bia');
+    expect(seen[0].s?.sx).toBeCloseTo(50, 3);
+    b.c.stop();
+    expect(a.c.players.map((p) => p.name)).toEqual(['Ana']);
+  });
+});

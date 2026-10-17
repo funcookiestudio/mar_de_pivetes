@@ -12,6 +12,26 @@ bun run dev        # http://localhost:3000
 
 Adicione `?debug=1` à URL para abrir o profiler de desempenho.
 
+### Com o servidor (multiplayer)
+
+```bash
+bun run build
+bun run start      # http://localhost:3000 (ou PORT=5300 bun run start)
+```
+
+O servidor (`server/railway.ts`, Bun) serve o build de `dist/` e o multiplayer em `/ws`. Abra a página em duas abas para
+ver os dois jogadores no selo "online" ao lado do número da build (tocando nele aparece a lista e o campo do nome). Outra
+sala: `?sala=nome` na URL (letras minúsculas, números e `-`). O mundo das salas fica em SQLite em `DATA_DIR` (padrão
+`./data`). `bun run smoke:mp` sobe o servidor numa porta livre e confere tudo com 2 clientes. No `bun run dev` não há
+servidor de jogo; para apontar para um, defina `VITE_SERVER_URL`. Veja `docs/MULTIPLAYER.md`.
+
+## Railway
+
+`railway.json` define o build (`bun install --frozen-lockfile && bun run build`), o início (`bun run start`) e a
+verificação de saúde (`/health`). A porta vem de `PORT`, que a Railway define. Para o mundo das salas ficar salvo entre
+deploys, adicione um **Volume** ao serviço e defina `DATA_DIR` com o caminho onde ele foi montado (por exemplo `/data`);
+sem volume tudo funciona, mas o mundo zera a cada deploy.
+
 ## Número da build
 
 O centro da base do jogo mostra `B.<n>` (por exemplo `B.26`). `n` é a contagem de commits do histórico (`git rev-list
@@ -30,6 +50,8 @@ privado, defina `GITHUB_TOKEN` (somente leitura) no serviço. Para fixar o núme
 | -------------------- | ---------------------------------------------- |
 | `bun run dev`        | Servidor de desenvolvimento                    |
 | `bun run build`      | Build de produção em `dist/`                   |
+| `bun run start`      | Servidor (página + multiplayer), depois do `build` |
+| `bun run smoke:mp`   | Teste de fumaça do servidor com 2 clientes (depois do `build`) |
 | `bun run lint`       | Checagem de tipos (`tsc --noEmit`)             |
 | `bun run lint:eslint`| ESLint                                         |
 | `bun run test`       | Testes (Vitest)                                |
@@ -49,6 +71,8 @@ src/
   ui/       menus e HUDs
   components/  componentes React
   core/     estado, áudio, configurações, utilitários
+  net/      multiplayer no jogo (protocolo, conexão, relógio do mar)
+server/     servidor do multiplayer (núcleo das salas em core/, Railway em railway.ts)
 tests/      testes automatizados
 docs/       planos e decisões de arquitetura
 ```

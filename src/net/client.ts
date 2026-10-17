@@ -1,0 +1,343 @@
+import {
+  BIN,
+  decodeStates,
+  encodeState,
+  PROTOCOL_VERSION,
+  type NetState,
+  type PlayerInfo,
+  type ServerMsg,
+} from './protocol';
+
+/**
+ * Conexão do jogo com o servidor (`/ws` no mesmo endereço da página): apresentação com nome, relógio sincronizado por
+ * ping/pong, envio do próprio estado ~12 vezes por segundo e os estados dos outros guardados para a suavização.
+ * Tudo que é do navegador (WebSocket, relógio, timers) entra por `NetDeps`, para os testes usarem um falso.
+ */
+
+export type NetStatus = 'off' | 'connecting' | 'online';
+
+/** O mínimo do WebSocket que o cliente usa. */
+export interface SocketLike {
+  binaryType: string;
+  readyState: number;
+  send(data: string | Uint8Array): void;
+  close(code?: number, reason?: string): void;
+  onopen: (() => void) | null;
+  onclose: ((ev: { code: number }) => void) | null;
+  onerror: (() => void) | null;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+}
+
+export interface NetDeps {
+  socket(url: string): SocketLike;
+  /** Hora local em ms (monótona). */
+  now(): number;
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(h: unknown): void;
+  /** Estado do próprio navio e personagem; `slot` é a própria vaga (para `aboard`). */
+  readLocal(slot: number): NetState;
+}
+
+/** Intervalo (ms) entre os estados mandados (~12 Hz). */
+export const SEND_MS = 83;
+/** Atraso (ms) da suavização: mostra os outros um pouco no passado, entre dois estados recebidos. */
+export const INTERP_DELAY = 120;
+/** Além do último estado, segue pela velocidade no máximo por tanto tempo (ms). */
+const EXTRAPOLATE_MAX = 250;
+/** Estados guardados por jogador (1,5 s a 10 por segundo). */
+const BUFFER_MAX = 15;
+/** Amostras do relógio (a mediana vale) e intervalo entre pings depois das primeiras. */
+const CLOCK_SAMPLES = 7;
+const PING_FAST_MS = 300;
+const PING_MS = 10_000;
+/** Espera para reconectar: dobra a cada falha, até o teto. */
+const RETRY_MIN = 1_000;
+const RETRY_MAX = 30_000;
+
+export interface RemotePlayer {
+  slot: number;
+  name: string;
+  /** Estado suavizado (null se ainda não chegou nenhum). */
+  s: NetState | null;
+}
+
+interface Sample {
+  t: number;
+  s: NetState;
+}
+
+export class NetClient {
+  status: NetStatus = 'off';
+  /** Própria vaga e quem está na sala (inclusive o próprio jogador). */
+  slot = -1;
+  players: PlayerInfo[] = [];
+  /** Início do relógio do mar da sala (ms do servidor). */
+  epoch = 0;
+  /** Quantas vezes já tentou reconectar seguidas. */
+  retries = 0;
+
+  private ws: SocketLike | null = null;
+  private running = false;
+  private offset = 0;
+  private offsets: number[] = [];
+  private buffers = new Map<number, Sample[]>();
+  private sendTimer: unknown = null;
+  private pingTimer: unknown = null;
+  private retryTimer: unknown = null;
+  private respawn = false;
+  private listeners = new Set<() => void>();
+
+  constructor(
+    private readonly url: string,
+    private readonly deps: NetDeps,
+    public name: string
+  ) {}
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.connect();
+  }
+
+  stop(): void {
+    this.running = false;
+    this.deps.clearTimeout(this.retryTimer);
+    this.drop();
+    this.ws?.close(1000, 'saiu');
+    this.ws = null;
+    this.setStatus('off');
+  }
+
+  /** Troca o nome: a sala só lê o nome na apresentação, então reconecta. */
+  setName(name: string): void {
+    this.name = name;
+    if (this.running && this.ws) this.ws.close(1000, 'novo nome');
+  }
+
+  /** O próximo estado leva o aviso de renascimento (a posição pode saltar). */
+  markRespawn(): void {
+    this.respawn = true;
+  }
+
+  /** Hora do servidor (ms) agora, ou null sem conexão. */
+  serverNow(): number | null {
+    return this.status === 'online' ? this.deps.now() + this.offset : null;
+  }
+
+  /** Segundos desde o início do relógio do mar da sala, ou null sem conexão. */
+  seaTime(): number | null {
+    const now = this.serverNow();
+    return now === null ? null : (now - this.epoch) / 1000;
+  }
+
+  /** Os outros jogadores, com o estado suavizado `delay` ms no passado (hora do servidor). */
+  remotePlayers(delay = INTERP_DELAY): RemotePlayer[] {
+    const now = this.serverNow();
+    return this.players
+      .filter((p) => p.slot !== this.slot)
+      .map((p) => {
+        const buf = this.buffers.get(p.slot);
+        return { slot: p.slot, name: p.name, s: now !== null && buf?.length ? sampleAt(buf, now - delay) : null };
+      });
+  }
+
+  /** Avisa quando muda o status ou a lista de jogadores (para a interface). */
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private emit(): void {
+    for (const fn of this.listeners) fn();
+  }
+
+  private setStatus(s: NetStatus): void {
+    if (this.status === s) return;
+    this.status = s;
+    this.emit();
+  }
+
+  private connect(): void {
+    if (!this.running) return;
+    this.setStatus('connecting');
+    let ws: SocketLike;
+    try {
+      ws = this.deps.socket(this.url);
+    } catch {
+      return this.retry();
+    }
+    this.ws = ws;
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: this.name }));
+    ws.onmessage = (ev) => this.onMessage(ev.data);
+    ws.onerror = () => {};
+    ws.onclose = () => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.drop();
+      if (this.running) this.retry();
+    };
+  }
+
+  private retry(): void {
+    this.setStatus('connecting');
+    const wait = Math.min(RETRY_MAX, RETRY_MIN * 2 ** this.retries);
+    this.retries++;
+    this.retryTimer = this.deps.setTimeout(() => this.connect(), wait);
+  }
+
+  /** Esquece a sessão atual (timers, jogadores, estados). */
+  private drop(): void {
+    this.deps.clearTimeout(this.sendTimer);
+    this.deps.clearTimeout(this.pingTimer);
+    this.sendTimer = this.pingTimer = null;
+    this.slot = -1;
+    this.players = [];
+    this.buffers.clear();
+    this.offsets = [];
+    if (this.status === 'online') this.setStatus('connecting');
+  }
+
+  private onMessage(data: unknown): void {
+    if (typeof data !== 'string') {
+      const b = data instanceof Uint8Array ? data : data instanceof ArrayBuffer ? new Uint8Array(data) : null;
+      if (b && b[0] === BIN.states) this.onStates(b);
+      return;
+    }
+    let msg: ServerMsg;
+    try {
+      msg = JSON.parse(data) as ServerMsg;
+    } catch {
+      return;
+    }
+    switch (msg.t) {
+      case 'welcome':
+        this.slot = msg.slot;
+        this.epoch = msg.epoch;
+        this.players = [...msg.players, { slot: msg.slot, name: this.name }].sort((a, b) => a.slot - b.slot);
+        // Primeira estimativa do relógio (sem contar a ida); os pings refinam
+        this.offset = msg.now - this.deps.now();
+        this.retries = 0;
+        this.setStatus('online');
+        this.emit();
+        this.ping(0);
+        this.sendLoop();
+        break;
+      case 'join':
+        this.players = [...this.players.filter((p) => p.slot !== msg.p.slot), msg.p].sort((a, b) => a.slot - b.slot);
+        this.emit();
+        break;
+      case 'leave':
+        this.players = this.players.filter((p) => p.slot !== msg.slot);
+        this.buffers.delete(msg.slot);
+        this.emit();
+        break;
+      case 'pong':
+        this.onPong(msg.c, msg.s);
+        break;
+      case 'error':
+        console.warn(`servidor: ${msg.msg}`);
+        break;
+    }
+  }
+
+  private ping(n: number): void {
+    if (!this.ws || this.status !== 'online') return;
+    this.ws.send(JSON.stringify({ t: 'ping', c: this.deps.now() }));
+    this.pingTimer = this.deps.setTimeout(() => this.ping(n + 1), n < CLOCK_SAMPLES - 1 ? PING_FAST_MS : PING_MS);
+  }
+
+  /** Hora do servidor menos a local, supondo ida e volta iguais; a mediana das últimas amostras ignora picos. */
+  private onPong(c: number, s: number): void {
+    const now = this.deps.now();
+    if (typeof c !== 'number' || typeof s !== 'number' || c > now) return;
+    this.offsets.push(s - (c + now) / 2);
+    if (this.offsets.length > CLOCK_SAMPLES) this.offsets.shift();
+    this.offset = median(this.offsets);
+  }
+
+  private sendLoop(): void {
+    if (!this.ws || this.status !== 'online') return;
+    const s = this.deps.readLocal(this.slot);
+    if (this.respawn) {
+      s.mode |= 0x80;
+      this.respawn = false;
+    }
+    this.ws.send(encodeState(s));
+    this.sendTimer = this.deps.setTimeout(() => this.sendLoop(), SEND_MS);
+  }
+
+  private onStates(b: Uint8Array): void {
+    const m = decodeStates(b);
+    if (!m) return;
+    for (const { slot, s } of m.list) {
+      if (slot === this.slot) continue;
+      let buf = this.buffers.get(slot);
+      if (!buf) this.buffers.set(slot, (buf = []));
+      if (buf.length && buf[buf.length - 1].t >= m.now) continue;
+      buf.push({ t: m.now, s });
+      if (buf.length > BUFFER_MAX) buf.shift();
+    }
+  }
+}
+
+function median(v: number[]): number {
+  const s = [...v].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+/** Interpola ângulos pelo lado mais curto. */
+const lerpAng = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+
+/** Estado no instante `t` (hora do servidor): entre os dois que o cercam; depois do último, segue pela velocidade. */
+export function sampleAt(buf: { t: number; s: NetState }[], t: number): NetState {
+  if (t <= buf[0].t) return { ...buf[0].s };
+  for (let i = 1; i < buf.length; i++) {
+    const a = buf[i - 1];
+    const b = buf[i];
+    if (t > b.t) continue;
+    const k = (t - a.t) / (b.t - a.t);
+    // Mudou de modo ou de navio: sem mistura (as coordenadas do personagem mudam de base)
+    if (a.s.mode !== b.s.mode || a.s.aboard !== b.s.aboard) return { ...(k < 0.5 ? a.s : b.s) };
+    return {
+      sx: lerp(a.s.sx, b.s.sx, k),
+      sz: lerp(a.s.sz, b.s.sz, k),
+      sy: lerp(a.s.sy, b.s.sy, k),
+      hd: lerpAng(a.s.hd, b.s.hd, k),
+      v: lerp(a.s.v, b.s.v, k),
+      heel: lerpAng(a.s.heel, b.s.heel, k),
+      pitch: lerpAng(a.s.pitch, b.s.pitch, k),
+      sail: lerp(a.s.sail, b.s.sail, k),
+      helm: lerp(a.s.helm, b.s.helm, k),
+      anchor: lerp(a.s.anchor, b.s.anchor, k),
+      mode: b.s.mode,
+      aboard: b.s.aboard,
+      px: lerp(a.s.px, b.s.px, k),
+      py: lerp(a.s.py, b.s.py, k),
+      pz: lerp(a.s.pz, b.s.pz, k),
+      yaw: lerpAng(a.s.yaw, b.s.yaw, k),
+    };
+  }
+  const last = buf[buf.length - 1];
+  const dt = Math.min(t - last.t, EXTRAPOLATE_MAX) / 1000;
+  const s = { ...last.s };
+  // Rumo 0 anda para +Z (sin -> X, cos -> Z), como na física do navio
+  s.sx += Math.sin(s.hd) * s.v * dt;
+  s.sz += Math.cos(s.hd) * s.v * dt;
+  return s;
+}
+
+/** Endereço do WebSocket: `VITE_SERVER_URL` (http(s) ou ws(s)) ou `/ws` no mesmo endereço da página. */
+export function serverUrl(loc: { protocol: string; host: string }, override?: string, room?: string): string | null {
+  let base: string;
+  if (override) {
+    base = override.replace(/^http/, 'ws').replace(/\/+$/, '');
+    if (!/\/ws$/.test(base)) base += '/ws';
+  } else {
+    if (loc.protocol !== 'http:' && loc.protocol !== 'https:') return null;
+    base = `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}/ws`;
+  }
+  return room ? `${base}?room=${encodeURIComponent(room)}` : base;
+}
