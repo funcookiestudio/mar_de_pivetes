@@ -32,7 +32,6 @@ export interface SceneRuntime {
   readonly cameraController: CameraController;
   readonly oceanMesh: THREE.Mesh;
   readonly skyMesh: THREE.Mesh;
-  readonly cloudMesh: THREE.Mesh;
   readonly lensFlare: ProceduralLensFlare;
   readonly farTerrain: FarTerrain;
   /** Construções, vegetação e píer das ilhas desenhadas. */
