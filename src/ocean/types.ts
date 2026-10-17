@@ -15,6 +15,7 @@ export interface OceanUniforms {
   uMeshOffset: { value: THREE.Vector2 };
   uMeshCell: { value: THREE.Vector2 };
   uCellS: { value: number };
+  uFlat: { value: number };
   uSpecGain: { value: number };
   uSpecPow: { value: number };
   uReflK: { value: number };

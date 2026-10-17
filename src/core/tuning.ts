@@ -28,6 +28,7 @@ export const TUNE_DEFS: readonly TuneDef[] = [
   { key: 'bobRoll', label: 'Inclinação lateral', group: 'Balanço dos passos', unit: 'rad', min: 0, max: 0.05, step: 0.0005, def: 0.01 },
   { key: 'bobPitch', label: 'Aceno para baixo', group: 'Balanço dos passos', unit: 'rad', min: 0, max: 0.03, step: 0.0005, def: 0.006 },
   { key: 'bobFreq', label: 'Ritmo (ciclos por metro)', group: 'Balanço dos passos', unit: '', min: 0.5, max: 5, step: 0.1, def: 2.4 },
+  { key: 'flatWater', label: 'Estilo: 1 = low poly (triângulos), 0 = liso', group: 'Mar', unit: '', min: 0, max: 1, step: 1, def: 1 },
   { key: 'specGain', label: 'Brilho do sol na água', group: 'Mar', unit: '', min: 0, max: 6, step: 0.1, def: 2.2 },
   { key: 'specPow', label: 'Nitidez do brilho', group: 'Mar', unit: '', min: 20, max: 600, step: 10, def: 260 },
   { key: 'reflK', label: 'Força do reflexo do céu', group: 'Mar', unit: 'x', min: 0, max: 2, step: 0.05, def: 1 },

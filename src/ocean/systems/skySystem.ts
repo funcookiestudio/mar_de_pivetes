@@ -8,6 +8,7 @@ export const skySystem: SceneSystem = {
     // Desloca o mar procedural infinito para acompanhar a câmera, em saltos de 2 células do reticulado: os vértices
     // ficam fixos no mundo entre os saltos (andar não faz os triângulos tremerem) e o salto cai em cima da grade.
     // Ajustes do mar vindos do painel de debug (F4)
+    rt.uniforms.uFlat.value = TUNING.flatWater > 0.5 ? 1 : 0;
     rt.uniforms.uSpecGain.value = TUNING.specGain;
     rt.uniforms.uSpecPow.value = TUNING.specPow;
     rt.uniforms.uReflK.value = TUNING.reflK;
