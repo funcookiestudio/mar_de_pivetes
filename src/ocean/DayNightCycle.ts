@@ -41,6 +41,8 @@ export class DayNightCycle {
   public isPlaying: boolean;
   public dayDurationSec: number;
   public moonPhase: number;
+  /** Escala da neblina vinda da distância de renderização (1 = padrão; ver `fogScaleFor`). */
+  public fogScale = 1;
 
   constructor(
     uniforms: OceanUniforms,
@@ -149,7 +151,7 @@ export class DayNightCycle {
 
     // Nevoeiro: mais límpido à noite para as ilhas manterem silhuetas sólidas contra o céu
     this.lights.fog.color.copy(this.uniforms.uHor.value);
-    this.lights.fog.density = THREE.MathUtils.lerp(0.0022, 0.0043, dayFactor);
+    this.lights.fog.density = THREE.MathUtils.lerp(0.0022, 0.0043, dayFactor) * this.fogScale;
 
     this.updateLightPositions(cameraWorldPos);
   }

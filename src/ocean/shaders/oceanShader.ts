@@ -62,6 +62,7 @@ uniform vec3 uDeep, uShal, uMoonC;
 uniform float uLit;
 uniform float uFogActive;
 uniform float uFogDensity;
+uniform float uRefl;
 uniform float uUnder;
 uniform vec3 uUnderC;
 uniform float uWaterK, uWaterT;
@@ -143,13 +144,15 @@ void main() {
   float cloudShadow = mix(1.0, 0.68, cloudDensity * uLit * su);
   body *= cloudShadow;
 
-  vec3 c = mix(body, sky(R), fr);
+  // Reflexo do céu (desligado nos Ajustes: nem calcula o céu)
+  vec3 c = body;
+  if (uRefl > 0.5) c = mix(body, sky(R), fr);
 
   // Brilho especular do Sol e da Lua (com atenuação sutil sob sombra de nuvem)
   float specOcclusion = mix(1.0, 0.45, cloudDensity * su);
   float nh = max(dot(N, normalize(L + V)), 0.0);
   float nm = max(dot(N, normalize(Lm + V)), 0.0);
-  c += uSunC * su * (pow(nh, 260.0) * 2.2 + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, 220.0) * 3.0;
+  c += (uSunC * su * (pow(nh, 260.0) * 2.2 + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, 220.0) * 3.0) * uRefl;
 
   // Variação de ruído por polígono
   c *= 0.93 + 0.14 * vR;

@@ -1,5 +1,14 @@
 import React from 'react';
-import { GraphicsSettings, resetGraphicsSettings, applyPreset } from '../../core/graphicsSettings';
+import {
+  GraphicsSettings,
+  resetGraphicsSettings,
+  applyPreset,
+  RENDER_DISTANCE_MIN,
+  RENDER_DISTANCE_MAX,
+  DEFAULT_RENDER_DISTANCE,
+  SHADOW_DISTANCE_MIN,
+  SHADOW_DISTANCE_MAX
+} from '../../core/graphicsSettings';
 
 export interface GraphicsTabProps {
   graphics: GraphicsSettings;
@@ -8,6 +17,10 @@ export interface GraphicsTabProps {
 }
 
 const ISLAND_DETAIL_LABEL = { low: 'BAIXO', medium: 'MÉDIO', high: 'ALTO' } as const;
+const SHADOW_LABEL = { low: 'DESLIGADAS', medium: 'MÉDIA', high: 'ALTA', ultra: 'ULTRA' } as const;
+const SHADOW_DESC = { low: 'Sem sombras', medium: 'Mapa 1024', high: 'Mapa 2048', ultra: 'Mapa 4096' } as const;
+const btn = (on: boolean) =>
+  `py-1.5 px-2 rounded-xl text-[10px] font-bold cursor-pointer ${on ? 'bg-[#ffc247] text-black' : 'bg-white/10'}`;
 
 export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphicsSetting, showToast }: GraphicsTabProps) => (
     <div className="space-y-4">
@@ -57,19 +70,23 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
             {graphics.renderDistance}m
           </span>
         </div>
+        <p className="text-[10px] text-white/60 -mt-1">
+          Até onde aparecem as construções das ilhas; a vegetação e a neblina acompanham. Abaixo de 400m as ilhas
+          vizinhas da Ilha Pirata somem.
+        </p>
         <input
           type="range"
-          min="400"
-          max="2000"
+          min={RENDER_DISTANCE_MIN}
+          max={RENDER_DISTANCE_MAX}
           step="50"
           value={graphics.renderDistance}
           onChange={(e) => updateGraphicsSetting('renderDistance', parseInt(e.target.value, 10))}
           className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
         />
         <div className="flex justify-between text-[9px] text-white/40">
-          <span>400m (Leve)</span>
-          <span>1000m (Padrão)</span>
-          <span>2000m (Horizonte)</span>
+          <span>{RENDER_DISTANCE_MIN}m (Leve)</span>
+          <span>{DEFAULT_RENDER_DISTANCE}m (Padrão)</span>
+          <span>{RENDER_DISTANCE_MAX}m (Horizonte)</span>
         </div>
       </div>
 
@@ -103,14 +120,15 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
         <div className="flex items-center gap-2 border-b border-white/10 pb-2">
           <span className="text-lg">🌊</span>
           <h4 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
-            Qualidade de Ondas & Hidrodinâmica
+            Qualidade das Ondas
           </h4>
         </div>
+        <p className="text-[10px] text-white/60 -mt-1">Densidade da malha do mar: mais alta, ondas mais lisas e mais custo.</p>
         <div className="grid grid-cols-3 gap-2">
           {[
-            { val: 1, label: 'Baixa', desc: 'Simples' },
+            { val: 1, label: 'Baixa', desc: 'Malha leve' },
             { val: 2, label: 'Média', desc: 'Padrão' },
-            { val: 3, label: 'Alta', desc: 'Detalhada' }
+            { val: 3, label: 'Alta', desc: 'Malha densa' }
           ].map((w) => (
             <button
               key={w.val}
@@ -138,7 +156,10 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
         </div>
         <div className="space-y-3">
           <label className="flex items-center justify-between text-xs cursor-pointer">
-            <span className="font-medium text-white/90">Antialiasing (FXAA)</span>
+            <span className="font-medium text-white/90">
+              Antialiasing (MSAA)
+              <span className="block text-[9px] text-white/50 font-normal">Vale ao recarregar a página</span>
+            </span>
             <input
               type="checkbox"
               checked={graphics.antialias}
@@ -165,11 +186,11 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
             />
           </label>
           <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
-            <span className="font-medium text-white/90">Sombras de Contato</span>
+            <span className="font-medium text-white/90">Mostrar FPS</span>
             <input
               type="checkbox"
-              checked={graphics.contactShadows}
-              onChange={(e) => updateGraphicsSetting('contactShadows', e.target.checked)}
+              checked={graphics.showFps}
+              onChange={(e) => updateGraphicsSetting('showFps', e.target.checked)}
               className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
             />
           </label>
@@ -179,16 +200,71 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
       <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
               <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Qualidade das Sombras</h4>
-              <span className="text-[10px] text-white/70">{graphics.shadowQuality.toUpperCase()}</span>
+              <span className="text-[10px] text-white/70">{SHADOW_LABEL[graphics.shadowQuality]}</span>
           </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(['low', 'medium', 'high', 'ultra'] as const).map(q => (
+                  <button key={q} onClick={() => updateGraphicsSetting('shadowQuality', q)} className={btn(graphics.shadowQuality === q)}>
+                      {SHADOW_LABEL[q]}
+                      <span className="block text-[9px] opacity-75 font-normal">{SHADOW_DESC[q]}</span>
+                  </button>
+              ))}
+          </div>
+          <div className="flex items-center justify-between pt-2 border-t border-white/10">
+              <span className="text-xs font-medium text-white/90">Distância das Sombras</span>
+              <span className="font-mono text-sm font-bold text-[#ffd400]">{graphics.shadowDistance}m</span>
+          </div>
+          <p className="text-[10px] text-white/60 -mt-1">Até onde, em volta de você, as sombras aparecem. Mais longe, sombra menos nítida.</p>
+          <input
+            type="range"
+            min={SHADOW_DISTANCE_MIN}
+            max={SHADOW_DISTANCE_MAX}
+            step="10"
+            value={graphics.shadowDistance}
+            onChange={(e) => updateGraphicsSetting('shadowDistance', parseInt(e.target.value, 10))}
+            className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+          />
+          <div className="flex justify-between text-[9px] text-white/40">
+            <span>{SHADOW_DISTANCE_MIN}m (Nítida)</span>
+            <span>{SHADOW_DISTANCE_MAX}m (Longe)</span>
+          </div>
+          <div className="flex items-center justify-between pt-2 border-t border-white/10">
+              <span className="text-xs font-medium text-white/90">Suavidade das Sombras</span>
+              <span className="font-mono text-sm font-bold text-[#ffd400]">{Math.round(graphics.shadowSoftness * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.1"
+            value={graphics.shadowSoftness}
+            onChange={(e) => updateGraphicsSetting('shadowSoftness', parseFloat(e.target.value))}
+            className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+          />
+      </div>
+
+      <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-md">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h4 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">Reflexo da Água</h4>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+              {([['off', 'Desligado'], ['sky', 'Céu e sol']] as const).map(([v, label]) => (
+                  <button key={v} onClick={() => updateGraphicsSetting('reflection', v)} className={btn(graphics.reflection === v)}>
+                      {label}
+                  </button>
+              ))}
+          </div>
+      </div>
+
+      <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">FPS Máximo</h4>
+          </div>
+          <p className="text-[10px] text-white/60 -mt-1">30 economiza bateria e esquenta menos o celular.</p>
           <div className="grid grid-cols-3 gap-2">
-              {(['low', 'medium', 'high'] as const).map(q => (
-                  <button
-                      key={q}
-                      onClick={() => updateGraphicsSetting('shadowQuality', q)}
-                      className={`py-1.5 px-2 rounded-xl text-[10px] font-bold ${graphics.shadowQuality === q ? 'bg-[#ffc247] text-black' : 'bg-white/10'}`}
-                  >
-                      {q.toUpperCase()}
+              {([[30, '30'], [60, '60'], [0, 'Sem limite']] as const).map(([v, label]) => (
+                  <button key={v} onClick={() => updateGraphicsSetting('maxFps', v)} className={btn(graphics.maxFps === v)}>
+                      {label}
                   </button>
               ))}
           </div>

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRAPHICS, subscribeGraphicsSettings, type IslandDetail } from '../../core/graphicsSettings';
+import { DEFAULT_RENDER_DISTANCE, GRAPHICS, subscribeGraphicsSettings, type IslandDetail } from '../../core/graphicsSettings';
 import { HAZARDS, moveCollider, WORLD_COLLIDERS, WORLD_INTERIORS, type Collider, type Hazard } from './colliders';
 import { CAVEIRA, KRAKEN, LUA, PIRATE_OUTPOST, toWorld, VOLCANO, type Landmark } from './landmarks';
 import { buildPirateDetails } from './pirateDetails';
@@ -9,9 +9,10 @@ import { applyDetail, buildPirateVegetation } from './pirateVegetation';
 
 /**
  * Além disso (m) da câmera as construções da ilha somem (o relevo continua no terreno distante). A neblina do dia
- * esconde quase tudo além de ~450 m; as ilhas em volta da Ilha Pirata (a `RING` m) ficam dentro.
+ * esconde quase tudo além de ~450 m; as ilhas em volta da Ilha Pirata (a `RING` m) ficam dentro. É o padrão: o
+ * jogador muda em Ajustes → Gráficos (`renderDistance`), e a vegetação e os enfeites seguem na mesma proporção.
  */
-export const PROPS_VISIBLE_DIST = 650;
+export const PROPS_VISIBLE_DIST = DEFAULT_RENDER_DISTANCE;
 /**
  * Vegetação (arbustos, árvores, pedras) só até esta distância (m) do centro da ilha: da Ilha Pirata as vizinhas
  * aparecem só com o relevo e as construções, e a vegetação delas vem chegando perto.
@@ -27,6 +28,12 @@ export const ISLAND_LOAD_DIST = 1300;
 /** Espera (ms) antes da primeira ilha e entre uma e outra. */
 const IDLE_FIRST_MS = 3000;
 const IDLE_GAP_MS = 1500;
+
+/** Distâncias de visibilidade (m) para uma distância de renderização escolhida, proporcionais às padrão. */
+export function islandVisibleDistances(renderDistance: number): { props: number; vegetation: number; details: number } {
+  const k = renderDistance / PROPS_VISIBLE_DIST;
+  return { props: renderDistance, vegetation: VEGETATION_VISIBLE_DIST * k, details: DETAILS_VISIBLE_DIST * k };
+}
 
 /** Ilha montada depois da abertura, em arquivo à parte (o relevo dela já está no terreno desde o início). */
 interface PendingIsland {
@@ -96,6 +103,7 @@ export class IslandProps {
   private readonly unsubscribe: () => void;
   private disposed = false;
   private idleHandle: number | null = null;
+  private dist = islandVisibleDistances(GRAPHICS.renderDistance);
 
   constructor() {
     this.group.name = 'island_props';
@@ -105,6 +113,7 @@ export class IslandProps {
     this.setDetail(this.level);
     this.unsubscribe = subscribeGraphicsSettings((g) => {
       if (g.islandDetail && g.islandDetail !== this.level) this.setDetail(g.islandDetail);
+      this.dist = islandVisibleDistances(g.renderDistance);
     });
     this.scheduleIdle();
   }
@@ -219,14 +228,16 @@ export class IslandProps {
   /** Anima e esconde o que está longe da câmera. `t` em segundos. */
   update(camX: number, camZ: number, t: number, night = 0): void {
     // Chegando perto de uma ilha que ainda não veio: baixa agora
+    // Com a distância de renderização no máximo, baixa antes de a ilha entrar na vista
+    const loadDist = Math.max(ISLAND_LOAD_DIST, this.dist.props + 200);
     for (const p of this.pending) {
-      if (!p.started && Math.hypot(camX - p.landmark.x, camZ - p.landmark.z) < ISLAND_LOAD_DIST) void this.start(p);
+      if (!p.started && Math.hypot(camX - p.landmark.x, camZ - p.landmark.z) < loadDist) void this.start(p);
     }
     for (const isl of this.islands) {
       const d = Math.hypot(camX - isl.landmark.x, camZ - isl.landmark.z);
-      isl.root.visible = d < PROPS_VISIBLE_DIST;
-      isl.vegetation.visible = d < VEGETATION_VISIBLE_DIST;
-      isl.details.visible = d < DETAILS_VISIBLE_DIST && this.level !== 'low';
+      isl.root.visible = d < this.dist.props;
+      isl.vegetation.visible = d < this.dist.vegetation;
+      isl.details.visible = d < this.dist.details && this.level !== 'low';
       if (isl.root.visible) isl.animate(t, night);
     }
   }
