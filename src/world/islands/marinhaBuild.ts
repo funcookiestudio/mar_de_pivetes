@@ -26,9 +26,11 @@ export function buildMarinhaIsland(): IslandBuild {
   const colliders: Collider[] = [];
   const fort = buildFort(c);
   buildTown(c);
-  fort.posts.push(...buildRing(c));
+  const ring = buildRing(c);
+  fort.posts.push(...ring.posts);
   buildPeople(c, fort);
   cliffSpires(c);
+  root.userData.ring = ring;
   root.add(fort.flag, fort.glow);
   const mesh = new T.Mesh(out.build(), propMaterial());
   mesh.name = 'marinha_props';
