@@ -79,6 +79,10 @@ uniform float uUnder;
 uniform vec3 uUnderC;
 uniform float uWaterK, uWaterT;
 
+float sparkHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
 /**
  * A superfície vista de baixo (mergulhando). Dentro da janela de Snell (~48,6° da vertical) a água é quase
  * transparente: o céu, o navio e as ilhas aparecem lá fora, com o brilho do sol na borda das ondas. Fora dela a água
@@ -181,11 +185,11 @@ void main() {
   // (não muda quando a câmera anda) e some com a distância, onde viraria ruído.
   vec2 sg = vW.xz * 2.4;
   vec2 sc = floor(sg);
-  float sr = hash(sc);
+  float sr = sparkHash(sc);
   float sPh = fract(sr * 91.7 + uT * (0.35 + sr * 0.5));
   float sBlink = pow(max(1.0 - abs(sPh - 0.5) * 2.0, 0.0), 6.0);
   vec2 sf = fract(sg) - 0.5;
-  float sDot = smoothstep(0.30, 0.04, length(sf - (vec2(hash(sc + 3.1), hash(sc + 7.7)) - 0.5) * 0.5));
+  float sDot = smoothstep(0.30, 0.04, length(sf - (vec2(sparkHash(sc + 3.1), sparkHash(sc + 7.7)) - 0.5) * 0.5));
   float sOn = step(0.82, sr) * (1.0 - smoothstep(35.0, 95.0, distance(cameraPosition, vW)));
   // Mais faíscas nas encostas que miram o sol e nas cristas
   float sTilt = 0.35 + 0.65 * smoothstep(0.55, 1.0, nh);
