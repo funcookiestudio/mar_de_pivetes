@@ -3,6 +3,7 @@ import { cameraState, playerState } from '../../core/state';
 import { archipelagoTerrain } from '../../world/archipelago';
 import { SeabedLife } from '../../world/sea/seabedLife';
 import { waveHeightAt } from '../../world/ocean';
+import { approach, VIEW_BLEND } from '../../player/viewBlend';
 import type { SceneRuntime, SceneSystem } from './types';
 
 /** Cor da água rasa e funda (linear), de dia; à noite escurece com `uLit`. */
@@ -71,6 +72,10 @@ export function seabedLifeInstance(): SeabedLife | null {
   return fx ? fx.sea : null;
 }
 let under = false;
+/** Mistura da neblina d'água (0 fora, 1 dentro): entra e sai em alguns décimos de segundo em vez de piscar. */
+let wetMix = 0;
+/** Neblina d'água do último quadro embaixo (para ir sumindo depois de voltar à tona). */
+let wetDensity = underwaterFogDensity(0);
 const _col = new THREE.Color();
 const _dir = new THREE.Vector3();
 
@@ -163,6 +168,19 @@ function setUnder(rt: SceneRuntime, f: Fx, on: boolean): void {
 }
 
 /**
+ * Neblina e fundo entre a de cima (já posta pela iluminação neste quadro) e a d'água (`_col`, `wetDensity`), por
+ * `wetMix`. A superfície vista de baixo (`uUnder`) continua ligada só com os olhos embaixo, sem mexer no Snell window.
+ */
+function applyFog(rt: SceneRuntime, f: Fx): void {
+  const fog = rt.scene.fog as THREE.FogExp2;
+  fog.color.lerp(_col, wetMix);
+  fog.density += (wetDensity - fog.density) * wetMix;
+  rt.uniforms.uFogDensity.value = fog.density * fog.density;
+  toDisplay(fog.color, rt.renderer.toneMappingExposure, rt.uniforms.uUnderC.value);
+  (f.backdrop.material as THREE.MeshBasicMaterial).color.copy(fog.color);
+}
+
+/**
  * Embaixo d'água (mergulhando): neblina azul que escurece com a fundura, o fundo fundo à mostra, a superfície vista
  * por baixo, cáusticas no chão e bolhas. Roda depois da iluminação (que refaz a neblina de cima todo quadro).
  */
@@ -171,7 +189,8 @@ export const underwaterSystem: SceneSystem = {
   update(rt, frame) {
     const cam = rt.cameraWorldPos;
     const hw = waveHeightAt(cam.x, cam.z);
-    const on = cameraState.fpv && playerState.m === 'swim' && playerState.dive && cam.y < hw;
+    // Pelos olhos, não pelo modo: voltando à tona a câmera ainda sobe uns décimos de segundo antes de sair d'água
+    const on = cameraState.fpv && playerState.m === 'swim' && !playerState.onLand && cam.y < hw;
     if (!fx) {
       if (!cameraState.fpv) return;
       fx = makeFx(rt);
@@ -179,16 +198,18 @@ export const underwaterSystem: SceneSystem = {
     if (on !== under) setUnder(rt, fx, on);
     // A vida do fundo aparece mergulhando e também de fora, pela água transparente (em primeira pessoa, perto do mar)
     fx.sea.update(cameraState.fpv && cam.y < hw + 12, cam.x, cam.y, cam.z, frame.dt);
-    if (!on) return;
+    wetMix = approach(wetMix, on ? 1 : 0, frame.dt, VIEW_BLEND.MIX_TAU);
+    if (!on) {
+      // Acabou de sair: a água escorre da vista em vez de sumir de uma vez
+      if (wetMix > 0.01) applyFog(rt, fx);
+      else wetMix = 0;
+      return;
+    }
 
     const depth = hw - cam.y;
     waterColor(depth, rt.uniforms.uLit.value, _col);
-    const fog = rt.scene.fog as THREE.FogExp2;
-    fog.color.copy(_col);
-    fog.density = underwaterFogDensity(depth);
-    rt.uniforms.uFogDensity.value = fog.density * fog.density;
-    toDisplay(_col, rt.renderer.toneMappingExposure, rt.uniforms.uUnderC.value);
-    (fx.backdrop.material as THREE.MeshBasicMaterial).color.copy(_col);
+    wetDensity = underwaterFogDensity(depth);
+    applyFog(rt, fx);
     fx.backdrop.position.copy(cam);
     rt.lensFlare.group.visible = false;
 

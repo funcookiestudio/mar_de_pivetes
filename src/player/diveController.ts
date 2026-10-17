@@ -6,6 +6,7 @@ import { spawnRipple, spawnSplash } from '../world/weather';
 import { shipModel } from '../ship/ship';
 import { PLAYER_RADIUS, WORLD_COLLIDERS } from '../world/islands/colliders';
 import { DIVE, pushOutOfHull, stepBreath, swimDirection } from './dive';
+import { fpvBlend, stepViewBlend, VIEW_DIVE } from './viewBlend';
 
 const _v = new THREE.Vector3();
 const _push = { x: 0, z: 0 };
@@ -154,8 +155,10 @@ export function updDive(dt: number, camera: THREE.PerspectiveCamera): string | n
   const kick = Math.hypot(playerState.vx, playerState.vz, playerState.vy);
   phase += dt * (1.2 + kick * 2.2);
   roll += (Math.sin(phase) * 0.025 * Math.min(1, kick) - roll) * Math.min(1, dt * 5);
-  camera.position.set(playerState.wx - refX, eye + Math.sin(phase * 2) * 0.02 * Math.min(1, kick), playerState.wz - refZ);
-  camera.rotation.set(fpvView.pit, fpvView.yaw, roll, 'YXZ');
+  // Vindo da superfície, os olhos e a inclinação descem contínuos até o alvo do mergulho
+  const v = stepViewBlend(fpvBlend, VIEW_DIVE, playerState.wx, eye + Math.sin(phase * 2) * 0.02 * Math.min(1, kick), playerState.wz, fpvView.pit, roll, dt);
+  camera.position.set(v.x - refX, v.y, v.z - refZ);
+  camera.rotation.set(v.pit, fpvView.yaw, v.roll, 'YXZ');
 
   if (rescue) return 'Sem fôlego!';
   return `Mergulho · ${Math.max(0, hw - eye).toFixed(1)} m`;
