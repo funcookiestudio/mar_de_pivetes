@@ -1,3 +1,5 @@
+import { CLOUD_BASE, CLOUD_TOP, CLOUD_WIND_X, CLOUD_WIND_Z, CLOUD_RISE } from '../cloudField';
+
 /**
  * Shader do céu procedimental low-poly com gradiente atmosférico,
  * Sol direcional, Lua facetada e estrelas cintilantes.
@@ -79,14 +81,18 @@ export const CLOUD_GLSL = /* glsl */ `
 uniform float uClouds;
 uniform vec3 uCamPos;
 
-const float CLOUD_BASE = 1300.0;
-const float CLOUD_TOP = 2500.0;
-const float CLOUD_MAX_DIST = 26000.0;
+const float CLOUD_BASE = ${CLOUD_BASE.toFixed(1)};
+const float CLOUD_TOP = ${CLOUD_TOP.toFixed(1)};
+const float CLOUD_MAX_DIST = 34000.0;
 
-float ch(vec3 p) {
-  p = fract(p * 0.3183099 + 0.1);
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+// hash inteiro (idêntico ao de cloudField.ts)
+float ch(vec3 i) {
+  uvec3 u = uvec3(ivec3(i));
+  uint h = (u.x * 1597334673u) ^ (u.y * 3812015801u) ^ (u.z * 2798796415u);
+  h = (h ^ (h >> 15u)) * 0x2c1b3c6du;
+  h = (h ^ (h >> 12u)) * 0x297a2d39u;
+  h ^= h >> 15u;
+  return float(h >> 8u) * (1.0 / 16777216.0);
 }
 
 float cn(vec3 x) {
@@ -103,18 +109,18 @@ float cloudCoverage(vec2 xz) {
   return cn(vec3(xz * 0.00028, 7.3)) * 0.65 + cn(vec3(xz * 0.0009, 3.1)) * 0.35;
 }
 
-// detail: 0 = só forma (barato, para a luz), 1 = com erosão das bordas
+// detail: 0 = só forma (barato, para a luz), 1 = erosão completa das bordas; longe cai para 0 (LOD) para não granular
 float cloudDensity(vec3 p, float detail) {
   float h = clamp((p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE), 0.0, 1.0);
-  vec2 wind = vec2(5.0, 2.0) * uT;
-  vec3 q = vec3(p.x + wind.x, p.y + uT * 0.6, p.z + wind.y);
+  vec2 wind = vec2(${CLOUD_WIND_X.toFixed(1)}, ${CLOUD_WIND_Z.toFixed(1)}) * uT;
+  vec3 q = vec3(p.x + wind.x, p.y + uT * ${CLOUD_RISE.toFixed(1)}, p.z + wind.y);
   float cov = cloudCoverage(q.xz);
   float profile = smoothstep(0.0, 0.1, h) * smoothstep(1.0, 0.45, h);
-  float shape = cn(q * 0.0011) * 0.55 + cn(q * 0.0023) * 0.30 + cn(q * 0.0049) * 0.15;
+  float shape = cn(q * 0.0011) * 0.55 + cn(q * 0.0023) * 0.30 + cn(q * 0.0049) * 0.15 * clamp(detail * 2.0, 0.0, 1.0);
   float d = shape * profile - (0.86 - cov * 0.62);
-  if (detail > 0.5 && d > -0.06) {
+  if (detail > 0.0 && d > -0.06) {
     float erosion = cn(q * 0.0072) * 0.65 + cn(q * 0.0145) * 0.35;
-    d -= (1.0 - erosion) * 0.2 * (1.0 - h * 0.35);
+    d -= (1.0 - erosion) * 0.2 * (1.0 - h * 0.35) * detail;
   }
   return clamp(d * 3.4, 0.0, 1.0);
 }
@@ -122,6 +128,27 @@ float cloudDensity(vec3 p, float detail) {
 float hg(float cosA, float g) {
   float g2 = g * g;
   return (1.0 - g2) / (12.566371 * pow(1.0 + g2 - 2.0 * g * cosA, 1.5));
+}
+
+// Raios crepusculares: para cada pixel, quanto da luz do sol sobrevive ao caminho pixel -> sol atravessando a camada
+// de nuvens (amostrada no plano médio). Pixels cujo caminho cruza nuvem ficam escuros, os vizinhos de céu aberto
+// ficam claros: dá os feixes radiais saindo de trás das nuvens.
+float godRays(vec3 d) {
+  float cosA = dot(d, uSunD);
+  float sunVis = smoothstep(-0.02, 0.12, uSunD.y);
+  if (uClouds < 0.5 || cosA < 0.4 || sunVis <= 0.0) return 0.0;
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float tau = 0.0;
+  const int N = 14;
+  for (int k = 0; k < N; k++) {
+    vec3 e = normalize(mix(d, uSunD, (float(k) + jit) / float(N)));
+    float ey = max(e.y, 0.035);
+    float t = min((0.5 * (CLOUD_BASE + CLOUD_TOP) - uCamPos.y) / ey, CLOUD_MAX_DIST);
+    tau += cloudDensity(uCamPos + e * t * (e.y / ey), 0.0);
+  }
+  float open = exp(-tau * 0.42);
+  float beam = pow(cosA, 4.0);
+  return open * beam * sunVis;
 }
 
 vec4 cloudLayer(vec3 d, vec3 baseSky) {
@@ -132,6 +159,8 @@ vec4 cloudLayer(vec3 d, vec3 baseSky) {
   if (t0 >= t1) return vec4(0.0, 0.0, 0.0, 1.0);
 
   const int STEPS = 40;
+  // só ~4 km de profundidade de nuvem: além disso o passo ficaria largo demais (granulado) e a neblina já domina
+  t1 = min(t1, t0 + 4200.0);
   float span = t1 - t0;
   // ruído de intercalação: esconde as camadas do march sem custo extra
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -155,7 +184,7 @@ vec4 cloudLayer(vec3 d, vec3 baseSky) {
     float t = t0 + span * ua * ua;
     float dt = span * (ub * ub - ua * ua);
     vec3 p = uCamPos + d * (t + dt * 0.5);
-    float dens = cloudDensity(p, 1.0);
+    float dens = cloudDensity(p, clamp(1.0 - t / 9000.0, 0.0, 1.0));
     if (dens > 0.004) {
       // profundidade óptica rumo à luz (4 amostras)
       float tau = 0.0;
@@ -203,6 +232,7 @@ void main() {
   // o resto é bloqueado mais forte (nuvem densa esconde o disco, a fina deixa o brilho passar).
   vec3 grad = mix(uHor, uTop, pow(max(d.y, 0.0), 0.5));
   vec3 celestial = max(c - grad, 0.0);
-  gl_FragColor = vec4(grad * cl.a + celestial * cl.a * cl.a * cl.a + cl.rgb, 1.0);
+  vec3 shafts = uSunC * (godRays(d) * 0.42);
+  gl_FragColor = vec4(grad * cl.a + celestial * cl.a * cl.a * cl.a + cl.rgb + shafts, 1.0);
 }
 `;
