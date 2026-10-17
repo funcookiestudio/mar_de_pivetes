@@ -6,6 +6,7 @@ import { SEAS } from '../../core/state';
 import { remoteShipTemplate, SAIL_VERTS, writeSails } from './template';
 import { makeLabel, relabel } from './label';
 import { CHARACTER_LOD, RemoteCharacter } from './remoteCharacter';
+import { sinkPose } from '../../combat/sinking';
 
 /** Distâncias (m) e limites dos navios dos outros. */
 export const REMOTE_LOD = {
@@ -52,6 +53,8 @@ export class RemoteShip {
   z = 0;
   hd = 0;
   v = 0;
+  /** Afundando há tanto tempo (s), ou null navegando. */
+  sinkT: number | null = null;
   private sailK = -1;
   private roll = 0;
   private started = false;
@@ -113,6 +116,13 @@ export class RemoteShip {
       this.started = true;
     }
     roll = Math.max(-0.45, Math.min(0.45, roll));
+    if (this.sinkT !== null) {
+      this.sinkT += dt;
+      const sk = sinkPose(this.sinkT);
+      y += sk.dy;
+      roll += sk.roll;
+      pitch += sk.pitch;
+    }
     this.group.position.set(s.sx, y, s.sz);
     this.group.rotation.set(Math.max(-0.2, Math.min(0.2, pitch)), s.hd, -roll);
 
@@ -163,6 +173,9 @@ export class RemoteShip {
 export class RemoteShips {
   readonly ships = new Map<number, RemoteShip>();
   private order: { ship: RemoteShip; d: number }[] = [];
+  /** A própria vaga e o próprio navio: quem está como tripulante nele aparece no convés dele. */
+  localSlot = -1;
+  localShip: THREE.Object3D | null = null;
 
   constructor(private readonly scene: THREE.Object3D) {}
 
@@ -211,9 +224,20 @@ export class RemoteShips {
       ship.apply(p.s, dt);
       // A bordo o pirata aparece com o navio detalhado; fora dele, pela própria distância
       const aboard = p.s.aboard !== NOT_ABOARD;
-      const dist = aboard ? Math.hypot(p.s.sx - camera.x, p.s.sz - camera.z) : Math.hypot(p.s.px - camera.x, p.s.pz - camera.z);
-      const visible = aboard ? ship.lod === 'detail' : dist < Math.min(CHARACTER_LOD.visible, renderDistance);
-      ship.character.update(p.s, dt, ship.group, this.scene, visible, dist);
+      // Tripulante: no convés do navio de outro (ou no deste jogador)
+      const own = p.s.aboard === p.slot;
+      const host = !aboard || own ? ship : this.ships.get(p.s.aboard);
+      const hostGroup = !aboard || own ? ship.group : p.s.aboard === this.localSlot ? this.localShip : (host?.group ?? null);
+      if (!hostGroup) {
+        ship.character.hide();
+        continue;
+      }
+      const at = hostGroup.position;
+      const dist = aboard ? Math.hypot(at.x - camera.x, at.z - camera.z) : Math.hypot(p.s.px - camera.x, p.s.pz - camera.z);
+      const visible = aboard
+        ? hostGroup === this.localShip || host?.lod === 'detail'
+        : dist < Math.min(CHARACTER_LOD.visible, renderDistance);
+      ship.character.update(p.s, dt, hostGroup, this.scene, visible, dist);
     }
     for (const { ship, d } of this.order) ship.updateLabel(d);
   }

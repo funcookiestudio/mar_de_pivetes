@@ -12,6 +12,9 @@ import { CannonBall, CannonHitResult, HitCallback, DamageCallback, LandCallback,
 import { FXSystem } from './fx';
 import { playCannonSound } from './sfx';
 
+/** Escala do canhão no navio (a mesma de `CANNON_SCALE`), para as balas dos outros terem o mesmo tamanho. */
+const CANNON_SHOT_SCALE = 0.72;
+
 export type ShotCallback = (rig: CannonRig) => void;
 
 export interface CannonRigOptions {
@@ -94,18 +97,37 @@ export class CannonRig {
       m.position.copy(l.p); this.world.add(m);
       this.balls.push({ m, p: l.p.clone(), v, o: l.p.clone(), t: 0, s: u, am: this.ammo, cd: am.cd, dano: c.dano, vn: l.vn, hits: new Set(), bounce: 0, chain: this.ammo === 1, pel: n > 1 });
     }
-    this.recT = 0; this.kick = 0; this.reload = this.rtot = c.rec * am.rec; this.flash = 1;
+    this.recT = 0; this.kick = 0; this.reload = this.rtot = c.rec * am.rec;
     playCannonSound('boom', this.level);
-    this.fl.position.copy(l.p.clone().addScaledVector(l.d, 0.25 * u));
-    for (let i = 0; i < 10; i++) {
-      const pm = new THREE.Mesh(this.pg, new THREE.MeshStandardMaterial({ color: 0xcfcfcf, transparent: true, opacity: 0.7, flatShading: true }));
-      pm.position.copy(l.p).addScaledVector(l.d, 0.1); this.world.add(pm);
-      this.puffs.push({ m: pm, s: u, v: l.d.clone().multiplyScalar((1.5 + Math.random() * 3) * u).add(FXSystem.rv(0.8)), t: 0, life: 1.8 });
-    }
+    this.muzzle(l.p, l.d, u);
     const vp = this.B.localToWorld(new THREE.Vector3(-0.45 * c.cx, 0.2 * c.br, 0));
     for (let i = 0; i < 6; i++) this.fx.spark(vp, FXSystem.rv(3).add(new THREE.Vector3(0, 2, 0)), 0xffd27a, 0.05 * u, 0.5, 6);
     if (this.onShot) this.onShot(this);
     return true;
+  }
+
+  /**
+   * Bala disparada por outro jogador (multiplayer): sem o canhão, só a bala, o clarão e a fumaça na boca (`p`), com a
+   * velocidade `v` que ele mandou. O som só se `audible`.
+   */
+  public fireAt(p: THREE.Vector3, v: THREE.Vector3, ammo: number, audible: boolean): void {
+    const c = this.c, am = AMMO[ammo] ?? AMMO[0], u = c.u * CANNON_SHOT_SCALE;
+    const m = createBallMesh(ammo, u, c.br, false, this.ballM);
+    m.position.copy(p); this.world.add(m);
+    this.balls.push({ m, p: p.clone(), v: v.clone(), o: p.clone(), t: 0, s: u, am: ammo, cd: am.cd, dano: c.dano, vn: v.length(), hits: new Set(), bounce: 0, chain: ammo === 1, pel: false });
+    if (audible) playCannonSound('boom', this.level);
+    this.muzzle(p, v.clone().normalize(), u);
+  }
+
+  /** Clarão e fumaça na boca do cano. */
+  private muzzle(p: THREE.Vector3, d: THREE.Vector3, u: number): void {
+    this.flash = 1;
+    this.fl.position.copy(p).addScaledVector(d, 0.25 * u);
+    for (let i = 0; i < 10; i++) {
+      const pm = new THREE.Mesh(this.pg, new THREE.MeshStandardMaterial({ color: 0xcfcfcf, transparent: true, opacity: 0.7, flatShading: true }));
+      pm.position.copy(p).addScaledVector(d, 0.1); this.world.add(pm);
+      this.puffs.push({ m: pm, s: u, v: d.clone().multiplyScalar((1.5 + Math.random() * 3) * u).add(FXSystem.rv(0.8)), t: 0, life: 1.8 });
+    }
   }
 
   public update(rawDt: number): void {

@@ -3,7 +3,9 @@ import { windSystem } from './windSystem';
 import { helmSystem } from './helmSystem';
 import { shipSystem } from './shipSystem';
 import { remoteShipsSystem } from './remoteShipsSystem';
+import { combatSystem } from './combatSystem';
 import { cameraSystem } from './cameraSystem';
+import { crewSystem } from './crewSystem';
 import { lightingSystem } from './lightingSystem';
 import { telemetrySystem } from './telemetrySystem';
 import { entitiesSystem } from './entitiesSystem';
@@ -25,7 +27,9 @@ export const SCENE_SYSTEMS = [
   helmSystem,
   shipSystem,
   remoteShipsSystem,
+  combatSystem,
   cameraSystem,
+  crewSystem,
   lightingSystem,
   telemetrySystem,
   entitiesSystem,

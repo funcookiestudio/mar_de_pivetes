@@ -14,7 +14,7 @@ const state = (sx: number, sz: number, extra: Partial<NetState> = {}): NetState 
   mode: 0, aboard: 1, px: 0, py: 0, pz: 0, yaw: 0, ...extra,
 });
 const player = (slot: number, sx: number, sz = 0, extra: Partial<NetState> = {}): RemotePlayer => ({
-  slot, name: 'P' + slot, s: state(sx, sz, extra),
+  slot, name: 'P' + slot, s: state(sx, sz, { aboard: slot, ...extra }),
 });
 const cam = new THREE.Vector3();
 const inside = (o: THREE.Object3D, root: THREE.Object3D) => {
@@ -197,5 +197,30 @@ describe('ship/shipContact', () => {
     const d = 10 - me.pz - HULL_CAPSULE.half * 2;
     expect(d).toBeCloseTo(HULL_CAPSULE.radius * 2, 5);
     expect(me.v).toBeLessThan(0.5);
+  });
+
+  it('tripulante: quem está a bordo do navio de outro aparece no convés dele (ou no do próprio jogador)', () => {
+    const scene = new THREE.Scene();
+    const ships = new RemoteShips(scene);
+    const local = new THREE.Group();
+    ships.localSlot = 0;
+    ships.localShip = local;
+    ships.update([player(1, 10), player(2, 40, 0, { aboard: 1, px: 0.5, py: 0.4, pz: 1 })], cam, 0.016, 650);
+    expect(ships.ships.get(2)!.character.rig.root.parent).toBe(ships.ships.get(1)!.group);
+    ships.update([player(1, 10), player(2, 40, 0, { aboard: 0, px: 0.5, py: 0.4, pz: 1 })], cam, 0.016, 650);
+    expect(ships.ships.get(2)!.character.rig.root.parent).toBe(local);
+    ships.dispose();
+  });
+
+  it('afundando: o casco desce e deita', () => {
+    const ships = new RemoteShips(new THREE.Scene());
+    ships.update([player(1, 10)], cam, 0.016, 650);
+    const s = ships.ships.get(1)!;
+    const y0 = s.group.position.y;
+    s.sinkT = 0;
+    for (let i = 0; i < 100; i++) ships.update([player(1, 10)], cam, 0.05, 650);
+    expect(s.group.position.y).toBeLessThan(y0 - 5);
+    expect(Math.abs(s.group.rotation.z)).toBeGreaterThan(0.5);
+    ships.dispose();
   });
 });

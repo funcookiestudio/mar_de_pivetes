@@ -156,6 +156,33 @@ describe('NetClient', () => {
     expect(got).toEqual([['pick', 1, 2, 3, 0]]);
   });
 
+  it('combate: manda a bala com a hora do servidor, guarda a vida de cada um e avisa acertos e renascer', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    const ev: unknown[] = [];
+    c.onShot = (s, from) => ev.push(['shot', from, s.vx]);
+    c.onHit = (slot, hp) => ev.push(['hit', slot, hp]);
+    c.onRevive = (slot) => ev.push(['revive', slot]);
+    c.start();
+    f.sockets[0].open();
+    f.sockets[0].recv(welcome({ players: [{ slot: 0, name: 'Ana', hp: 50 }] }));
+    expect(c.hpOf(0)).toBe(50);
+    expect(c.hpOf()).toBe(100);
+    expect(c.players).toEqual([{ slot: 0, name: 'Ana' }, { slot: 1, name: 'Zé' }]);
+    expect(c.sendShot(1.23456, 2, 3, 20, 5, 0, 0, 1, 0)).toBe(true);
+    const m = f.sockets[0].json().at(-1);
+    expect(m).toMatchObject({ t: 'shot', x: 1.235, vx: 20, am: 0, wx: 1 });
+    expect(typeof m.at).toBe('number');
+    f.sockets[0].recv({ t: 'shot', from: 0, x: 0, y: 0, z: 0, vx: -20, vy: 4, vz: 0, am: 0, wx: 0, wz: 0, at: 1 });
+    f.sockets[0].recv({ t: 'hit', slot: 1, by: 0, hp: 0, x: 0, y: 1, z: 0 });
+    expect(c.hpOf()).toBe(0);
+    // Afundado não atira
+    expect(c.sendShot(0, 0, 0, 1, 1, 1, 0, 0, 0)).toBe(false);
+    f.sockets[0].recv({ t: 'revive', slot: 1, hp: 100 });
+    expect(c.hpOf()).toBe(100);
+    expect(ev).toEqual([['shot', 0, -20], ['hit', 1, 0], ['revive', 1]]);
+  });
+
   it('relógio: mediana das amostras de ping/pong; tempo do mar a partir do epoch', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { CannonLevelConfig } from './levels';
 import { AMMO, TargetPartType } from './ammo';
+import { BALLISTICS, stepBall } from './ballisticsCore';
 
 /** Ambiente dinâmico injetado (mar ondulado, terreno e vento) */
 export interface BallisticsEnv {
@@ -21,9 +22,9 @@ export const DEFAULT_BALLISTICS_ENV: BallisticsEnv = {
 };
 
 export const BAL = {
-  g: 9.8,
-  CD: 0.004,
-  DT: 1 / 120,
+  g: BALLISTICS.g,
+  CD: BALLISTICS.CD,
+  DT: BALLISTICS.DT,
   WY: -4,
   CH: [0.7, 1.0, 1.3] as const,
   UP: new THREE.Vector3(0, 1, 0),
@@ -63,10 +64,8 @@ export function launch(
 
 /** Um subpasso de integração: gravidade e arrasto de ar relativo ao vento */
 export function step(p: THREE.Vector3, v: THREE.Vector3, cd: number, wind: THREE.Vector3 = BAL.wind): void {
-  const rx = v.x - wind.x, ry = v.y - wind.y, rz = v.z - wind.z;
-  const s = Math.hypot(rx, ry, rz) * BAL.CD * cd, D = BAL.DT;
-  v.x -= s * rx * D; v.y += (-BAL.g - s * ry) * D; v.z -= s * rz * D;
-  p.addScaledVector(v, D);
+  // A mesma conta da sala do multiplayer (ballisticsCore)
+  stepBall(p, v, cd, wind.x, wind.y, wind.z);
 }
 
 export interface TrajectorySimulation {

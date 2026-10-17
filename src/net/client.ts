@@ -2,7 +2,9 @@ import {
   BIN,
   decodeStates,
   encodeState,
+  HULL_HP,
   PROTOCOL_VERSION,
+  type Shot,
   type FxKind,
   type NetState,
   type PlayerInfo,
@@ -98,6 +100,14 @@ export class NetClient {
 
   /** Células de terreno que outro jogador mudou. */
   onTerrain: ((coarse: TerrainCell[], fine: TerrainCell[], from: number) => void) | null = null;
+  /** Vida do casco de cada vaga (a sala decide; sem entrada, cheia). */
+  readonly hp = new Map<number, number>();
+  /** Bala de outro jogador (só para mostrar). */
+  onShot: ((s: Shot, from: number) => void) | null = null;
+  /** Um navio (inclusive o próprio) levou uma bala; `hp` 0 é afundando. */
+  onHit: ((slot: number, hp: number, by: number, x: number, y: number, z: number) => void) | null = null;
+  /** Um navio afundado renasceu com a vida cheia. */
+  onRevive: ((slot: number) => void) | null = null;
   /** Efeito de ferramenta de outro jogador (estouro, pá, picareta). */
   onFx: ((k: FxKind, x: number, y: number, z: number, from: number) => void) | null = null;
 
@@ -156,6 +166,21 @@ export class NetClient {
     if (!this.ws || this.status !== 'online') return;
     const r = (v: number) => Math.round(v * 100) / 100;
     this.ws.send(JSON.stringify({ t: 'fx', k, x: r(x), y: r(y), z: r(z) }));
+  }
+
+  /** Vida do casco da vaga (a própria, sem argumento). */
+  hpOf(slot = this.slot): number {
+    return this.hp.get(slot) ?? HULL_HP;
+  }
+
+  /** Manda uma bala disparada pelo próprio navio (boca do canhão, velocidade, munição e vento); false sem conexão. */
+  sendShot(x: number, y: number, z: number, vx: number, vy: number, vz: number, am: number, wx: number, wz: number): boolean {
+    const at = this.serverNow();
+    if (!this.ws || at === null || this.hpOf() <= 0) return false;
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    const shot: Shot = { x: r(x), y: r(y), z: r(z), vx: r(vx), vy: r(vy), vz: r(vz), am, wx: r(wx), wz: r(wz), at: Math.round(at) };
+    this.ws.send(JSON.stringify({ t: 'shot', ...shot }));
+    return true;
   }
 
   /** Hora do servidor (ms) agora, ou null sem conexão. */
@@ -233,6 +258,7 @@ export class NetClient {
     this.slot = -1;
     this.players = [];
     this.buffers.clear();
+    this.hp.clear();
     this.offsets = [];
     if (this.status === 'online') this.setStatus('connecting');
   }
@@ -253,7 +279,9 @@ export class NetClient {
       case 'welcome':
         this.slot = msg.slot;
         this.epoch = msg.epoch;
-        this.players = [...msg.players, { slot: msg.slot, name: this.name }].sort((a, b) => a.slot - b.slot);
+        this.players = [...msg.players.map(({ slot, name }) => ({ slot, name })), { slot: msg.slot, name: this.name }].sort((a, b) => a.slot - b.slot);
+        this.hp.clear();
+        for (const p of msg.players) if (typeof p.hp === 'number') this.hp.set(p.slot, p.hp);
         // Primeira estimativa do relógio (sem contar a ida); os pings refinam
         this.offset = msg.now - this.deps.now();
         this.retries = 0;
@@ -268,11 +296,13 @@ export class NetClient {
         break;
       case 'join':
         this.players = [...this.players.filter((p) => p.slot !== msg.p.slot), msg.p].sort((a, b) => a.slot - b.slot);
+        this.hp.delete(msg.p.slot);
         this.emit();
         break;
       case 'leave':
         this.players = this.players.filter((p) => p.slot !== msg.slot);
         this.buffers.delete(msg.slot);
+        this.hp.delete(msg.slot);
         this.emit();
         break;
       case 'pong':
@@ -284,6 +314,21 @@ export class NetClient {
         break;
       case 'fx':
         this.onFx?.(msg.k, msg.x, msg.y, msg.z, msg.from);
+        break;
+      case 'shot': {
+        const { t: _t, from, ...shot } = msg;
+        this.onShot?.(shot, from);
+        break;
+      }
+      case 'hit':
+        this.hp.set(msg.slot, msg.hp);
+        this.onHit?.(msg.slot, msg.hp, msg.by, msg.x, msg.y, msg.z);
+        this.emit();
+        break;
+      case 'revive':
+        this.hp.set(msg.slot, msg.hp);
+        this.onRevive?.(msg.slot);
+        this.emit();
         break;
       case 'error':
         console.warn(`servidor: ${msg.msg}`);

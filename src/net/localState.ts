@@ -1,5 +1,6 @@
 import { anchorState, fpvView, helmState, playerState, shipState } from '../core/state';
 import { shipModel } from '../ship/ship';
+import { crewState } from './crew';
 import { AIR_BIT, LAND_BIT, MODE, NOT_ABOARD, type NetState } from './protocol';
 
 /**
@@ -13,6 +14,8 @@ export function readLocalState(slot: number): NetState {
   let sail = 0;
   for (const s of shipModel.sails) sail += s.d;
   if (shipModel.sails.length) sail /= shipModel.sails.length;
+  // Tripulante no navio de outro: de pé no convés dele, nas coordenadas dele
+  const crew = crewState.slot >= 0;
   return {
     sx: shipState.px,
     sz: shipState.pz,
@@ -24,12 +27,15 @@ export function readLocalState(slot: number): NetState {
     sail,
     helm: helmState.a,
     anchor: anchorState.d,
-    mode:
-      MODE[playerState.m] | (playerState.m === 'swim' && playerState.onLand ? LAND_BIT : 0) | (airborne ? AIR_BIT : 0),
-    aboard: aboard ? slot : NOT_ABOARD,
-    px: aboard ? fpvView.x : playerState.wx,
-    py: aboard ? fpvView.y : playerState.y,
-    pz: aboard ? fpvView.z : playerState.wz,
-    yaw: fpvView.yaw,
+    mode: crew
+      ? MODE.ship
+      : MODE[playerState.m] |
+        (playerState.m === 'swim' && playerState.onLand ? LAND_BIT : 0) |
+        (airborne ? AIR_BIT : 0),
+    aboard: crew ? crewState.slot : aboard ? slot : NOT_ABOARD,
+    px: crew ? crewState.x : aboard ? fpvView.x : playerState.wx,
+    py: crew ? crewState.y : aboard ? fpvView.y : playerState.y,
+    pz: crew ? crewState.z : aboard ? fpvView.z : playerState.wz,
+    yaw: crew ? crewState.yaw : fpvView.yaw,
   };
 }
