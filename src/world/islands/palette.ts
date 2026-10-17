@@ -25,6 +25,11 @@ export const GROUND = {
   ash: 15,
   scoria: 16,
   moss: 17,
+  // Ilha do Kraken
+  goldSand: 18,
+  goldSandDark: 19,
+  cliffBrown: 20,
+  pit: 21,
 } as const;
 
 export const GROUND_COLORS: Record<number, number> = {
@@ -45,6 +50,10 @@ export const GROUND_COLORS: Record<number, number> = {
   [GROUND.ash]: 0x4b433f,
   [GROUND.scoria]: 0x5a4a40,
   [GROUND.moss]: 0x5b6a2e,
+  [GROUND.goldSand]: 0xe2b867,
+  [GROUND.goldSandDark]: 0xcf9f52,
+  [GROUND.cliffBrown]: 0x8a5b38,
+  [GROUND.pit]: 0x3a2a1c,
 };
 
 const hexToVec3 = (hex: number) => {

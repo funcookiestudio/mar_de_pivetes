@@ -31,8 +31,11 @@ export const PICKAXE = {
 /** Tipo de chão para as ferramentas. */
 export type Soil = 'soil' | 'rock' | 'lava';
 
-/** Chão das ilhas desenhadas (códigos de `GROUND`) que é pedra: rocha, pedra-osso, penhasco, crosta de lava, escória. */
-const ROCK_GROUNDS = new Set([5, 9, 10, 14, 16]);
+/**
+ * Chão das ilhas desenhadas (códigos de `GROUND`) que é pedra: rocha, pedra-osso, penhasco, crosta de lava, escória e
+ * o penhasco marrom do Kraken.
+ */
+const ROCK_GROUNDS = new Set([5, 9, 10, 14, 16, 20]);
 const LAVA_GROUND = 13;
 
 /**

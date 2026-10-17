@@ -53,13 +53,13 @@ export class PropBuilder {
     return this;
   }
 
-  /** Cilindro (ou cone) ligando dois pontos: raio `r1` em a e `r2` em b. */
-  seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r1: number, r2: number, n: number, color: number): this {
+  /** Cilindro (ou cone) ligando dois pontos: raio `r1` em a e `r2` em b; `open` sem as tampas (peças emendadas). */
+  seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r1: number, r2: number, n: number, color: number, open = false): this {
     const d = this.v.set(bx - ax, by - ay, bz - az);
     const L = d.length();
     this.q.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
     this.m.compose(new T.Vector3((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), this.q, this.s.set(1, 1, 1));
-    return this.addMatrix(new T.CylinderGeometry(r2, r1, L, n), this.m, color);
+    return this.addMatrix(new T.CylinderGeometry(r2, r1, L, n, 1, open), this.m, color);
   }
 
   /** Posições (x, y, z por vértice, três por triângulo) do que já foi montado. */

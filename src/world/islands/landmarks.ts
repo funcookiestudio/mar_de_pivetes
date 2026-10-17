@@ -1,6 +1,7 @@
 import { ss as sstep } from './islandMath';
 import { caveiraGround, caveiraHeight, caveiraShoreRadius } from './caveiraIsland';
 import { luaGround, luaHeight, luaShoreRadius } from './luaIsland';
+import { krakenGround, krakenHeight, krakenShoreRadius } from './krakenIsland';
 import { volcanoGround, volcanoHeight, volcanoShoreRadius } from './volcanoIsland';
 import { BERTH, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
 import { GROUND } from './palette';
@@ -108,7 +109,26 @@ export const VOLCANO: Landmark = {
   reach: 150,
 };
 
-export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA, LUA, VOLCANO];
+/**
+ * Ilha do Kraken: a ~1,1 km da partida, à direita (do lado da Caveira, mais aberta). Girada para a praia sul (com os
+ * tentáculos entrando no mar e o naufrágio na areia) ficar de frente para quem vem do posto pirata.
+ */
+const KRAKEN_BEARING = 1.25;
+export const KRAKEN: Landmark = {
+  id: 'kraken',
+  x: Math.round(1100 * Math.sin(KRAKEN_BEARING)),
+  z: Math.round(1100 * Math.cos(KRAKEN_BEARING)),
+  // o +z local (a praia sul) aponta para (sin ry, cos ry) = direção da partida
+  ry: KRAKEN_BEARING + Math.PI,
+  height: krakenHeight,
+  ground: krakenGround,
+  shore: krakenShoreRadius,
+  blend: [1.9, 2.5],
+  clear: 3.8,
+  reach: 230,
+};
+
+export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA, LUA, VOLCANO, KRAKEN];
 
 /** Coordenadas locais da ilha `L` para o ponto do mundo (x, z). */
 export function toLocal(L: Landmark, x: number, z: number): [number, number] {
