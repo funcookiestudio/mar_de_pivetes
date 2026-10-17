@@ -29,15 +29,19 @@ void waves(vec2 p, float t, out vec3 d, out float J) {
 
 /**
  * Normal suave da superfície de Gerstner em p (a mesma soma de ondas de waves()): a inclinação de cada onda em x e z e a
- * compressão do chop em y. Dá a água lisa e contínua, sem facetas por triângulo.
+ * compressão do chop em y. Dá a água lisa e contínua, sem facetas por triângulo. spacing é o espaçamento (m) da
+ * malha ali: as ondas que a grade não consegue amostrar saem da normal.
  */
-vec3 waveNormal(vec2 p, float t) {
+vec3 waveNormal(vec2 p, float t, float spacing) {
   float nx = 0.0, nz = 0.0, ny = 1.0;
   for (int i = 0; i < 6; i++) {
     vec2 D = uWa[i].xy;
     float k = uWa[i].z;
-    float A = uWb[i].x * uH;
-    float s = uWb[i].y * uC * min(uH, 1.0);
+    // Ondas curtas demais para a grade (comprimento < ~4 espaçamentos) sairiam sorteadas por vértice, e a malha
+    // andando faria esse ruído cintilar: somem aos poucos com a distância
+    float keep = smoothstep(2.0 * spacing, 6.0 * spacing, 6.2831853 / k);
+    float A = uWb[i].x * uH * keep;
+    float s = uWb[i].y * uC * min(uH, 1.0) * keep;
     float ph = k * dot(D, p) - uWa[i].w * t;
     float cs = cos(ph);
     nx -= D.x * k * A * cs;
