@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GRAPHICS, subscribeGraphicsSettings, type IslandDetail } from '../../core/graphicsSettings';
-import { HAZARDS, moveCollider, WORLD_COLLIDERS, type Collider, type Hazard } from './colliders';
+import { HAZARDS, moveCollider, WORLD_COLLIDERS, WORLD_INTERIORS, type Collider, type Hazard } from './colliders';
 import { CAVEIRA, KRAKEN, LUA, PIRATE_OUTPOST, toWorld, VOLCANO, type Landmark } from './landmarks';
 import { buildPirateDetails } from './pirateDetails';
 import { buildPirateDock } from './pirateDock';
@@ -59,6 +59,8 @@ export interface IslandBuild {
   animate(t: number, night: number): void;
   /** Zonas de perigo (locais), como o lago de lava. */
   hazards?: Hazard[];
+  /** Interiores (locais): dentro de casas e do farol, onde os olhos se adaptam ao escuro. */
+  interiors?: Collider[];
 }
 
 function buildPirateIsland(): IslandBuild {
@@ -68,15 +70,16 @@ function buildPirateIsland(): IslandBuild {
   const dock = buildPirateDock();
   const root = new THREE.Group();
   root.name = 'island_pirate';
-  root.add(dock.mesh, outpost.mesh, outpost.fire, outpost.lights, vegetation, details.group);
+  root.add(dock.mesh, outpost.mesh, outpost.fire, outpost.fireLight, outpost.lights, vegetation, details.group);
   return {
     landmark: PIRATE_OUTPOST,
     root,
     vegetation,
     details: details.group,
     colliders: [...outpost.colliders, ...dock.colliders, ...details.colliders],
+    interiors: outpost.interiors,
     animate: (t, night) => {
-      animateFire(outpost.fire, t);
+      animateFire(outpost.fire, outpost.fireLight, t, night);
       lightLanterns(outpost.lights, night);
     },
   };
@@ -190,8 +193,10 @@ export class IslandProps {
   /** Colisores no mundo: os fixos e só as árvores e pedras visíveis no nível de detalhe atual. */
   private registerColliders(): void {
     WORLD_COLLIDERS.clear();
+    WORLD_INTERIORS.clear();
     HAZARDS.length = 0;
     for (const isl of this.islands) {
+      for (const k of isl.interiors ?? []) WORLD_INTERIORS.add(moveCollider(k, isl.landmark.x, 0, isl.landmark.z, isl.landmark.ry));
       for (const h of isl.hazards ?? []) {
         const [x, z] = toWorld(isl.landmark, h.x, h.z);
         HAZARDS.push({ ...h, x, z });
@@ -234,6 +239,7 @@ export class IslandProps {
     }
     this.unsubscribe();
     WORLD_COLLIDERS.clear();
+    WORLD_INTERIORS.clear();
     HAZARDS.length = 0;
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;

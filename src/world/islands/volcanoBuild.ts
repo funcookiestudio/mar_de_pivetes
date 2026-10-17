@@ -59,6 +59,8 @@ function lighthouse(g: Ground): { b: PropBuilder; top: number; glow: THREE.Mesh 
   // Base de pedra até o chão e piso
   b.add(prism(R + 0.5, floor - lo + 0.5), 0, (floor + lo - 0.5) / 2, 0, 0x8b8576);
   b.collideCyl(R + 0.5, lo - 0.5, floor, 0, 0);
+  // Dentro da torre: os olhos se adaptam ao escuro
+  b.interior(2 * a - 0.5, 2 * a - 0.5, floor, floor + wallH, 0, 0);
   b.add(prism(R - 0.2, 0.05), 0, floor + 0.02, 0, 0x7a6a56);
   // Paredes em faixas vermelhas e brancas; porta (+z) e janelas que giram com a altura
   const band = 1.2;
@@ -286,6 +288,7 @@ export function buildVolcanoIsland(): IslandBuild {
     vegetation,
     details,
     colliders,
+    interiors: out.interiors,
     hazards: [{ x: CRATER.x, z: CRATER.z, r: CRATER.lavaR, y: CRATER.lavaY, label: 'Lava!' }],
     animate(t) {
       smoke.forEach((q, i) => {

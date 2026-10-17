@@ -39,11 +39,15 @@ const FIRE = { x: 0, z: 3 };
 export interface PirateOutpost {
   mesh: THREE.Mesh;
   fire: THREE.Mesh;
+  /** Luz da fogueira (tremula; mais forte à noite, ver `animateFire`). */
+  fireLight: THREE.PointLight;
   /** Vidros das lanternas (luz própria, mais forte à noite; ver `lightLanterns`). */
   lights: THREE.Mesh;
   occupied: Occupied;
   /** Colisores em coordenadas locais da ilha. */
   colliders: Collider[];
+  /** Interiores das casas e do forte (locais). */
+  interiors: Collider[];
   /** Altura do pátio do forte (onde ficam os canhões). */
   fortY: number;
 }
@@ -284,6 +288,9 @@ export function buildPirateOutpost(): PirateOutpost {
   const fire = new T.Mesh(new T.ConeGeometry(0.5, 1.4, 5), new T.MeshBasicMaterial({ color: 0xff8a2a }));
   fire.name = 'pirate_campfire';
   fire.position.set(FIRE.x, groundY(FIRE.x, FIRE.z) + 0.75, FIRE.z);
+  const fireLight = new T.PointLight(0xff8a3a, 0, 18, 1.3);
+  fireLight.name = 'pirate_campfire_light';
+  fireLight.position.set(FIRE.x, fire.position.y + 0.5, FIRE.z);
 
   // Vidros das lanternas: luz própria (não dependem da luz do sol); `lightLanterns` aumenta o brilho à noite
   const lights = new T.Mesh(glow.build(), new T.MeshBasicMaterial({ vertexColors: true }));
@@ -292,7 +299,7 @@ export function buildPirateOutpost(): PirateOutpost {
   // A vila com uma faixa em volta da paliçada e a clareira do forte também ficam livres de vegetação
   occ.push([0, 2, 19.5]);
   occ.push([FORT.x, FORT.z, 10]);
-  return { mesh, fire, lights, occupied: occ, colliders: out.colliders, fortY: fy };
+  return { mesh, fire, fireLight, lights, occupied: occ, colliders: out.colliders, interiors: out.interiors, fortY: fy };
 }
 
 /** A vegetação não nasce sobre construções, na praça nem nas trilhas. */
@@ -308,7 +315,13 @@ export function lightLanterns(lights: THREE.Mesh, night: number): void {
   (lights.material as THREE.MeshBasicMaterial).color.setScalar(k);
 }
 
-/** Chama tremulando (t em segundos). */
-export function animateFire(fire: THREE.Mesh, t: number): void {
-  fire.scale.y = 1 + 0.25 * Math.sin(t * 13);
+/** Força da luz da fogueira de dia e à noite (a chama tremula em volta dela). */
+export const FIRE_LIGHT = { day: 2.5, night: 9 };
+
+/** Chama e luz tremulando (t em segundos; `night` de 0 a 1). */
+export function animateFire(fire: THREE.Mesh, light: THREE.PointLight, t: number, night: number): void {
+  const flick = Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3 + 1.7) * 0.4;
+  fire.scale.y = 1 + 0.25 * flick;
+  const n = Math.min(1, Math.max(0, night));
+  light.intensity = (FIRE_LIGHT.day + (FIRE_LIGHT.night - FIRE_LIGHT.day) * n) * (1 + 0.12 * flick);
 }
