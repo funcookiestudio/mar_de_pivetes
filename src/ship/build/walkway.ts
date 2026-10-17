@@ -4,7 +4,7 @@ import type { buildHull } from './hull';
 import type { buildDecks } from './decks';
 import { CABIN, CABIN_FURNITURE, cabinFloorAt, type buildCabin } from './cabin';
 import { HATCH } from './decks';
-import { HOLD, HOLD_CARGO, hatchLadderY } from './hold';
+import { HOLD, hatchLadderY } from './hold';
 import type { buildStairs } from './stairs';
 import type { buildStern } from './stern';
 import type { buildHelmStation } from './helmStation';
@@ -27,7 +27,7 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
   /* Caminhada: altura do chão, degraus, amurada e obstáculos */
   const gy = (x: number, z: number, curY = 0.35) => {
     const ax = Math.abs(x);
-    // Escada do alçapão: desce do convés (borda de vante do vão) até o piso do porão (borda de ré)
+    // Escada do alçapão: desce do convés (borda de ré do vão) até o piso do porão (borda de vante)
     if (ax < HATCH.x && z >= HATCH.z0 && z <= HATCH.z1) return hatchLadderY(z);
     // Porão: abaixo do convés, entre as anteparas
     if (curY < -0.6 && z > HOLD.aft && z < HOLD.fwd) return HOLD.floor;
@@ -64,11 +64,8 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
     // O mastro de mezena não vara o teto da cabine, deixando o salão desimpedido
   ];
 
-  /** Móveis da cabine e carga do porão: caixas [centro x, centro z, meia largura, meia profundidade, altura do piso]. */
-  const boxes = [
-    ...Object.values(CABIN_FURNITURE).map((f) => [f.x, f.z, f.hw, f.hd, CABIN.floor]),
-    ...Object.values(HOLD_CARGO).map((f) => [f.x, f.z, f.hw, f.hd, HOLD.floor]),
-  ];
+  /** Móveis da cabine: caixas [centro x, centro z, meia largura, meia profundidade, altura do piso]. */
+  const boxes = Object.values(CABIN_FURNITURE).map((f) => [f.x, f.z, f.hw, f.hd, CABIN.floor]);
   /** Raio do jogador contra os móveis. */
   const BODY = 0.2;
   /** Algo bloqueia o jogador em (x, z) com os pés em y? */
