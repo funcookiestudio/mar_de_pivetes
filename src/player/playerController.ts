@@ -796,7 +796,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     playerState.vx = playerState.vz = playerState.vy = 0;
     playerState.wet = true;
   } else if (curTerH >= ILHAS.SEA - 0.4 && playerState.wet && jump) {
-    playerState.vy = 4.2;
+    playerState.vy = 4.5;
     playerState.wet = false;
   } else if (playerState.wet && !onLand && !playerState.dive && diveDownHeld() && canDiveAt(playerState.wx, playerState.wz)) {
     // Mergulho de pato: afunda de cabeça a partir da superfície
@@ -979,7 +979,7 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
     if (!interactionState.grab && (keys.Space || interactionState.tJump)) {
       const inCabin = fpvView.z < -2.40 && fpvView.y < 1.25;
       const inHold = fpvView.y < -0.6;
-      playerState.vy = inHold ? 1.2 : inCabin ? 2.6 : 4.8;
+      playerState.vy = inHold ? 1.29 : inCabin ? 2.79 : 5.15;
       playerState.air = true;
     }
   }
