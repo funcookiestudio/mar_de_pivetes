@@ -1,0 +1,54 @@
+import * as THREE from 'three';
+import type { Collider } from './colliders';
+import { landmarkGroundY } from './groundMesh';
+import type { IslandBuild } from './islandProps';
+import { MARINHA } from './landmarks';
+import { buildFort, waveFlag } from './marinhaFort';
+import type { Ctx, Occupied } from './marinhaKit';
+import { buildMarinhaDetails, buildMarinhaVegetation, cliffSpires } from './marinhaNature';
+import { buildPeople } from './marinhaPeople';
+import { buildTown } from './marinhaTown';
+import { PropBuilder, propMaterial } from './propMesh';
+import { seeded } from './seeded';
+
+const T = THREE;
+
+/** Posto da Marinha montado em coordenadas locais (ver `marinhaIsland.ts`). */
+export function buildMarinhaIsland(): IslandBuild {
+  const { rnd, R, jit } = seeded(17);
+  const groundY = landmarkGroundY(MARINHA);
+  const out = new PropBuilder();
+  const occ: Occupied = [];
+  const c: Ctx = { out, occ, groundY, rnd, R, jit };
+  const root = new T.Group();
+  root.name = 'island_marinha';
+  const colliders: Collider[] = [];
+  const fort = buildFort(c);
+  buildTown(c);
+  buildPeople(c, fort);
+  cliffSpires(c);
+  root.add(fort.flag, fort.sails, fort.glow);
+  const mesh = new T.Mesh(out.build(), propMaterial());
+  mesh.name = 'marinha_props';
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  root.add(mesh);
+  colliders.push(...out.colliders);
+  const vegetation = buildMarinhaVegetation(c);
+  const details = buildMarinhaDetails(c);
+  root.add(vegetation, details);
+  const glowMat = fort.glow.material as THREE.MeshBasicMaterial;
+  return {
+    landmark: MARINHA,
+    root,
+    vegetation,
+    details,
+    colliders,
+    interiors: out.interiors,
+    animate(t, night) {
+      waveFlag(fort.flag, fort.flagBase, t);
+      fort.sails.rotation.z = -t * 0.35;
+      glowMat.opacity = 0.35 + 0.6 * night;
+    },
+  };
+}

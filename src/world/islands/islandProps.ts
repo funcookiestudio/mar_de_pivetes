@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DEFAULT_RENDER_DISTANCE, GRAPHICS, subscribeGraphicsSettings, type IslandDetail } from '../../core/graphicsSettings';
 import { HAZARDS, moveCollider, WORLD_COLLIDERS, WORLD_INTERIORS, type Collider, type Hazard } from './colliders';
-import { CAVEIRA, KRAKEN, LUA, PIRATE_OUTPOST, toWorld, VOLCANO, type Landmark } from './landmarks';
+import { CAVEIRA, KRAKEN, LUA, MARINHA, PIRATE_OUTPOST, toWorld, VOLCANO, type Landmark } from './landmarks';
 import { buildPirateDetails } from './pirateDetails';
 import { buildPirateDock } from './pirateDock';
 import { animateFire, buildPirateOutpost, lightLanterns } from './pirateOutpost';
@@ -49,6 +49,7 @@ const LAZY_ISLANDS: { name: string; landmark: Landmark; load: () => Promise<Isla
   { name: 'Lua Minguante', landmark: LUA, load: () => import('./luaBuild').then((m) => m.buildLuaIsland()) },
   { name: 'Vulcão', landmark: VOLCANO, load: () => import('./volcanoBuild').then((m) => m.buildVolcanoIsland()) },
   { name: 'Kraken', landmark: KRAKEN, load: () => import('./krakenBuild').then((m) => m.buildKrakenIsland()) },
+  { name: 'Posto da Marinha', landmark: MARINHA, load: () => import('./marinhaBuild').then((m) => m.buildMarinhaIsland()) },
 ];
 
 /** Uma ilha desenhada montada em coordenadas locais, pronta para ser posta no mundo pelo seu marco. */
