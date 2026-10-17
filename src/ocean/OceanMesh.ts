@@ -24,58 +24,58 @@ export function initWaveUniforms(uniforms: OceanUniforms): void {
   });
 }
 
+/** Espaçamento (m) da grade no centro da malha; o mar só se desloca em múltiplos de 2x isso. */
+export const oceanCellSize = (gridSegments: number, extent: number = 420): number => (0.25 * extent) / (gridSegments / 2);
+
 /**
- * Cria a malha do oceano com grade deformada não-uniforme
- * (mais densa próximo ao centro e espaçada até o horizonte).
+ * Cria a malha do oceano: grade densa e regular no centro (cada vértice tem um índice de reticulado `aL`) que vai
+ * espaçando até o horizonte. O mar só anda em saltos de 2 células, então os vértices ficam parados no mundo enquanto
+ * a câmera caminha (sem o "glitch" de triângulos). O jitter low-poly é calculado no shader pelo índice mundial.
  */
 export function createOceanGeometry(gridSegments: number = 160, extent: number = 420): THREE.BufferGeometry {
-  let seed = 1337;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
+  const half = gridSegments / 2;
+  const cell = oceanCellSize(gridSegments, extent);
+  const core = Math.floor(half / 2);
+  const outer = extent - core * cell;
+  const a = (cell * (half - core)) / outer;
+  const axis = (idx: number): number => {
+    const m = Math.abs(idx);
+    if (m <= core) return idx * cell;
+    const t = (m - core) / (half - core);
+    return Math.sign(idx) * (core * cell + outer * (a * t + (1 - a) * t * t * t));
   };
-
-  const warp = (u: number) => extent * (0.25 * u + 0.75 * u * u * u);
-  const V: number[] = [];
-
-  for (let i = 0; i <= gridSegments; i++) {
-    for (let j = 0; j <= gridSegments; j++) {
-      const u = (i + (rnd() - 0.5) * 0.7 - gridSegments / 2) / (gridSegments / 2);
-      const v = (j + (rnd() - 0.5) * 0.7 - gridSegments / 2) / (gridSegments / 2);
-      V.push(warp(u), warp(v));
-    }
-  }
+  const jitterW = (i: number, j: number): number => {
+    const m = Math.max(Math.abs(i), Math.abs(j));
+    return m <= core - 6 ? 1 : m >= core ? 0 : (core - m) / 6;
+  };
 
   const positions: number[] = [];
   const centroids: number[] = [];
-  const getIndex = (i: number, j: number) => (i * (gridSegments + 1) + j) * 2;
+  const lattice: number[] = [];
 
-  const pushTriangle = (a: number, b: number, c: number) => {
-    let cx = 0;
-    let cz = 0;
-    [a, b, c].forEach((k) => {
-      positions.push(V[k], 0, V[k + 1]);
-      cx += V[k] / 3;
-      cz += V[k + 1] / 3;
-    });
-    for (let m = 0; m < 3; m++) {
+  const pushTriangle = (v: [number, number][]) => {
+    const cx = (axis(v[0][0]) + axis(v[1][0]) + axis(v[2][0])) / 3;
+    const cz = (axis(v[0][1]) + axis(v[1][1]) + axis(v[2][1])) / 3;
+    for (const [i, j] of v) {
+      positions.push(axis(i), 0, axis(j));
       centroids.push(cx, cz);
+      lattice.push(i, j, jitterW(i, j));
     }
   };
 
-  for (let i = 0; i < gridSegments; i++) {
-    for (let j = 0; j < gridSegments; j++) {
-      const a = getIndex(i, j);
-      const b = getIndex(i + 1, j);
-      const c = getIndex(i, j + 1);
-      const d = getIndex(i + 1, j + 1);
-
-      if (rnd() < 0.5) {
-        pushTriangle(a, b, d);
-        pushTriangle(a, d, c);
+  for (let i = -half; i < half; i++) {
+    for (let j = -half; j < half; j++) {
+      const a0: [number, number] = [i, j];
+      const b0: [number, number] = [i + 1, j];
+      const c0: [number, number] = [i, j + 1];
+      const d0: [number, number] = [i + 1, j + 1];
+      // Diagonal por paridade (período 2): continua igual quando a malha salta 2 células
+      if (((i ^ j) & 1) === 0) {
+        pushTriangle([a0, b0, d0]);
+        pushTriangle([a0, d0, c0]);
       } else {
-        pushTriangle(a, b, c);
-        pushTriangle(b, d, c);
+        pushTriangle([a0, b0, c0]);
+        pushTriangle([b0, d0, c0]);
       }
     }
   }
@@ -83,6 +83,8 @@ export function createOceanGeometry(gridSegments: number = 160, extent: number =
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
   geometry.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(centroids), 2));
+  geometry.setAttribute('aL', new THREE.BufferAttribute(new Float32Array(lattice), 3));
+  geometry.userData.cell = cell;
 
   return geometry;
 }
@@ -91,6 +93,7 @@ export function createOceanMesh(uniforms: OceanUniforms, waveQuality = 2): THREE
   initWaveUniforms(uniforms);
   const geometry = createOceanGeometry(oceanSegmentsFor(waveQuality));
   geometry.userData.segments = oceanSegmentsFor(waveQuality);
+  uniforms.uCellS.value = geometry.userData.cell;
 
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -120,6 +123,7 @@ export function applyOceanGraphics(
     mesh.geometry.dispose();
     mesh.geometry = createOceanGeometry(seg);
     mesh.geometry.userData.segments = seg;
+    uniforms.uCellS.value = mesh.geometry.userData.cell;
   }
   uniforms.uRefl.value = g.reflection === 'off' ? 0 : 1;
 }

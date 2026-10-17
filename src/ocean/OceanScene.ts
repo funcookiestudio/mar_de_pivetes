@@ -191,6 +191,8 @@ export class OceanScene implements SceneRuntime {
       uC: { value: options.choppiness ?? 0.85 },
       uF: { value: options.foam ?? 1.0 },
       uMeshOffset: { value: new THREE.Vector2(0, 0) },
+      uMeshCell: { value: new THREE.Vector2(0, 0) },
+      uCellS: { value: 1.3125 },
       uLit: { value: 1 },
       uNight: { value: 0 },
       uTop: { value: new THREE.Color() },
