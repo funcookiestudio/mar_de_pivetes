@@ -27,6 +27,7 @@ const ok = {
   'caveiraBuild-FFFF.js': 15,
   'luaBuild-GGGG.js': 11,
   'volcanoBuild-HHHH.js': 11,
+  'krakenBuild-IIII.js': 14,
 };
 
 describe('scripts/checkBundleSize', () => {

@@ -10,7 +10,7 @@ describe('world/islands: ilhas longe da partida sob demanda', () => {
   it('a abertura monta só a Ilha Pirata; as outras ficam pendentes', () => {
     const props = new IslandProps();
     expect(props.islands.map((i) => i.landmark)).toEqual([PIRATE_OUTPOST]);
-    expect(props.pendingCount).toBe(3);
+    expect(props.pendingCount).toBe(4);
     props.dispose();
   });
 
