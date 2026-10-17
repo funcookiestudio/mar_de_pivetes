@@ -60,15 +60,6 @@ export class DayNightCycle {
     this.setTime(this.hour);
   }
 
-  /** Intensidade do sol sem nuvens e fração da luz que passa por elas (0..1, ver `sunTransmittance`). */
-  private sunBaseIntensity = 0;
-  private sunOcclusion = 1;
-
-  public setSunOcclusion(v: number): void {
-    this.sunOcclusion = v;
-    this.lights.sun.intensity = this.sunBaseIntensity * v;
-  }
-
   public setMoonPhase(phase: number): void {
     this.moonPhase = ((phase % 1.0) + 1.0) % 1.0;
     if (this.uniforms.uMoonPhase) {
@@ -140,8 +131,7 @@ export class DayNightCycle {
 
     // Ajuste das luzes e do fog na cena com calibragem física
     this.lights.sun.color.copy(this.uniforms.uSunC.value);
-    this.sunBaseIntensity = 1.4 * THREE.MathUtils.smoothstep(sunElev, -0.04, 0.18);
-    this.lights.sun.intensity = this.sunBaseIntensity * this.sunOcclusion;
+    this.lights.sun.intensity = 1.4 * THREE.MathUtils.smoothstep(sunElev, -0.04, 0.18);
 
     // Luz da lua prateada e direcional sólida (sem tons azulados fantasmagóricos)
     this.lights.moon.color.set('#c2d4f2');
