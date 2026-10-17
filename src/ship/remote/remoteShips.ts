@@ -1,0 +1,261 @@
+import * as THREE from 'three';
+import { NOT_ABOARD, type NetState } from '../../net/protocol';
+import { INTERP_DELAY, type RemotePlayer } from '../../net/client';
+import { waveHeightAt } from '../../world/ocean';
+import { SEAS } from '../../core/state';
+import { remoteShipTemplate, SAIL_VERTS, writeSails } from './template';
+
+/** Distâncias (m) e limites dos navios dos outros. */
+export const REMOTE_LOD = {
+  /** Até aqui o navio é desenhado com detalhe (com folga para não piscar na fronteira). */
+  detail: 250,
+  hysteresis: 15,
+  /** No máximo tantos navios detalhados (os mais próximos). */
+  maxDetailed: 8,
+  /** Nome visível até aqui; some aos poucos nos últimos metros. */
+  label: 150,
+  labelFade: 40,
+};
+
+export type RemoteLod = 'detail' | 'far' | 'hidden';
+
+const LAG = INTERP_DELAY / 1000;
+const _cam = new THREE.Vector3();
+
+/** Inclinação das ondas sob o casco (as mesmas contas do navio local, sem a mola). */
+function waveTilt(x: number, z: number, hd: number, t: number): { y: number; pitch: number; roll: number } {
+  const ch = Math.cos(hd), sh = Math.sin(hd);
+  const hw = (lx: number, lz: number) => waveHeightAt(x + lx * ch + lz * sh, z - lx * sh + lz * ch, t);
+  const hb = hw(0, 5.2), hs = hw(0, -5.2), hp = hw(-2.2, 0), ht = hw(2.2, 0);
+  return { y: hw(0, 0), pitch: -Math.atan2(hb - hs, 10.4), roll: Math.atan2(hp - ht, 4.4) };
+}
+
+function makeLabel(name: string): THREE.Sprite {
+  const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  const ctx = canvas?.getContext('2d') ?? null;
+  let map: THREE.Texture | null = null;
+  if (canvas && ctx) {
+    canvas.width = 256;
+    canvas.height = 64;
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.strokeText(name, 128, 32, 248);
+    ctx.fillStyle = '#ffe9b0';
+    ctx.fillText(name, 128, 32, 248);
+    map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+  }
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false }));
+  sprite.renderOrder = 10;
+  sprite.center.set(0.5, 0);
+  return sprite;
+}
+
+const capsuleGeo = new THREE.CapsuleGeometry(0.3, 1.1, 2, 6);
+const capsuleMat = new THREE.MeshLambertMaterial({ color: 0xc9884a });
+const cableGeo = new THREE.CylinderGeometry(0.04, 0.04, 1, 4, 1, true);
+const cableMat = new THREE.MeshLambertMaterial({ color: 0x3a2a1a });
+
+/** Navio de outro jogador: detalhado (peças compartilhadas), simples (2 malhas) ou escondido. */
+export class RemoteShip {
+  readonly group = new THREE.Group();
+  readonly detail = new THREE.Group();
+  readonly far: THREE.Mesh;
+  readonly sails: THREE.Mesh;
+  readonly cable: THREE.Mesh;
+  readonly label: THREE.Sprite;
+  /** Marcador do personagem fora do navio (o pirata vem na fase 5). */
+  readonly body: THREE.Mesh;
+  lod: RemoteLod = 'hidden';
+  name: string;
+  /** Pose suavizada, para a colisão. */
+  x = 0;
+  z = 0;
+  hd = 0;
+  v = 0;
+  private sailK = -1;
+  private roll = 0;
+  private started = false;
+
+  constructor(readonly slot: number, name: string) {
+    this.name = name;
+    const t = remoteShipTemplate();
+    for (const p of t.parts) {
+      const m = new THREE.Mesh(p.geometry, p.material);
+      m.matrixAutoUpdate = false;
+      m.matrix.copy(p.matrix);
+      this.detail.add(m);
+    }
+    this.far = new THREE.Mesh(t.far.geometry, t.far.material);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SAIL_VERTS * 3), 3));
+    this.sails = new THREE.Mesh(g, t.sailMaterial);
+    this.cable = new THREE.Mesh(cableGeo, cableMat);
+    this.cable.visible = false;
+    this.label = makeLabel(name);
+    this.body = new THREE.Mesh(capsuleGeo, capsuleMat);
+    this.body.visible = false;
+    this.group.rotation.order = 'YXZ';
+    this.group.add(this.detail, this.far, this.sails, this.cable);
+    this.group.visible = false;
+    this.label.visible = false;
+  }
+
+  setName(name: string): void {
+    if (name === this.name) return;
+    this.name = name;
+    const old = this.label.material;
+    const fresh = makeLabel(name);
+    this.label.material = fresh.material;
+    old.map?.dispose();
+    old.dispose();
+  }
+
+  setLod(lod: RemoteLod): void {
+    this.lod = lod;
+    this.group.visible = lod !== 'hidden';
+    this.detail.visible = lod === 'detail';
+    this.far.visible = lod === 'far';
+  }
+
+  /** Pose a partir do estado suavizado e das ondas locais (o relógio do mar é o mesmo). */
+  apply(s: NetState, dt: number): void {
+    const t = SEAS.wt;
+    this.x = s.sx;
+    this.z = s.sz;
+    this.hd = s.hd;
+    this.v = s.v;
+    let y = s.sy, pitch = s.pitch, roll = s.heel;
+    if (this.lod === 'detail') {
+      // O estado é de ~120 ms atrás: troca a onda daquele instante pela de agora, no mesmo ponto
+      const now = waveTilt(s.sx, s.sz, s.hd, t);
+      const then = waveTilt(s.sx, s.sz, s.hd, t - LAG);
+      y += now.y - then.y;
+      pitch += now.pitch - then.pitch;
+      const k = this.started ? Math.min(1, dt * 4) : 1;
+      this.roll += (Math.max(-0.15, Math.min(0.15, now.roll)) - this.roll) * k;
+      roll += this.roll;
+      this.started = true;
+    }
+    roll = Math.max(-0.45, Math.min(0.45, roll));
+    this.group.position.set(s.sx, y, s.sz);
+    this.group.rotation.set(Math.max(-0.2, Math.min(0.2, pitch)), s.hd, -roll);
+
+    const k = Math.round(s.sail * 50) / 50;
+    if (k !== this.sailK) {
+      this.sailK = k;
+      const pos = this.sails.geometry.attributes.position as THREE.BufferAttribute;
+      writeSails(pos.array as Float32Array, k);
+      pos.needsUpdate = true;
+      this.sails.geometry.computeVertexNormals();
+      this.sails.geometry.computeBoundingSphere();
+    }
+    this.sails.visible = s.sail > 0.02;
+
+    // Âncora lançada: um cabo da proa até a água
+    this.cable.visible = this.lod === 'detail' && s.anchor > 0.5;
+    if (this.cable.visible) {
+      this.cable.position.set(0, 0.2, 5.2);
+      this.cable.scale.set(1, 2.6, 1);
+    }
+
+    this.label.position.set(s.sx, y + 12, s.sz);
+    const off = s.aboard === NOT_ABOARD;
+    this.body.visible = off && this.group.visible;
+    if (off) this.body.position.set(s.px, s.py + 0.85, s.pz);
+  }
+
+  /** Nome pelo tamanho e opacidade da distância; some além de `REMOTE_LOD.label`. */
+  updateLabel(dist: number): void {
+    const { label, labelFade } = REMOTE_LOD;
+    const a = dist >= label ? 0 : Math.min(1, (label - dist) / labelFade);
+    this.label.visible = a > 0 && this.group.visible;
+    if (!this.label.visible) return;
+    (this.label.material as THREE.SpriteMaterial).opacity = a;
+    const h = THREE.MathUtils.clamp(dist * 0.035, 0.8, 4);
+    this.label.scale.set(h * 4, h, 1);
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    this.label.removeFromParent();
+    this.body.removeFromParent();
+    this.sails.geometry.dispose();
+    const lm = this.label.material as THREE.SpriteMaterial;
+    lm.map?.dispose();
+    lm.dispose();
+  }
+}
+
+/** Os navios de todos os outros jogadores da sala. */
+export class RemoteShips {
+  readonly ships = new Map<number, RemoteShip>();
+  private order: { ship: RemoteShip; d: number }[] = [];
+
+  constructor(private readonly scene: THREE.Object3D) {}
+
+  update(players: RemotePlayer[], camera: THREE.Vector3, dt: number, renderDistance: number): void {
+    const seen = new Set<number>();
+    this.order.length = 0;
+    for (const p of players) {
+      seen.add(p.slot);
+      let ship = this.ships.get(p.slot);
+      if (!ship) {
+        ship = new RemoteShip(p.slot, p.name);
+        this.ships.set(p.slot, ship);
+        this.scene.add(ship.group, ship.label, ship.body);
+      }
+      ship.setName(p.name);
+      if (!p.s) {
+        ship.setLod('hidden');
+        ship.updateLabel(Infinity);
+        ship.body.visible = false;
+        continue;
+      }
+      const d = Math.hypot(p.s.sx - camera.x, p.s.sz - camera.z);
+      this.order.push({ ship, d });
+    }
+    for (const [slot, ship] of this.ships) {
+      if (!seen.has(slot)) {
+        ship.dispose();
+        this.ships.delete(slot);
+      }
+    }
+
+    this.order.sort((a, b) => a.d - b.d);
+    let detailed = 0;
+    for (const { ship, d } of this.order) {
+      const limit = REMOTE_LOD.detail + (ship.lod === 'detail' ? REMOTE_LOD.hysteresis : -REMOTE_LOD.hysteresis);
+      let lod: RemoteLod = 'hidden';
+      if (d < limit && detailed < REMOTE_LOD.maxDetailed) {
+        lod = 'detail';
+        detailed++;
+      } else if (d < renderDistance) lod = 'far';
+      ship.setLod(lod);
+    }
+    for (const p of players) {
+      const ship = this.ships.get(p.slot);
+      if (!ship || !p.s) continue;
+      ship.apply(p.s, dt);
+    }
+    for (const { ship, d } of this.order) ship.updateLabel(d);
+  }
+
+  /** Navios visíveis (para a colisão). */
+  active(): RemoteShip[] {
+    return [...this.ships.values()].filter((s) => s.lod !== 'hidden');
+  }
+
+  dispose(): void {
+    for (const s of this.ships.values()) s.dispose();
+    this.ships.clear();
+  }
+}
+
+/** Posição da câmera no mundo (a câmera pode estar presa ao navio). */
+export function cameraXZ(camera: THREE.Camera): THREE.Vector3 {
+  return camera.getWorldPosition(_cam);
+}
