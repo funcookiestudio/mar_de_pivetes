@@ -8,12 +8,13 @@ import { join } from 'node:path';
 const KB = 1024;
 // Prefixo do arquivo -> teto em bytes (sem comprimir).
 const BUDGETS = [
-  // A montagem da Caveira, da Lua, do Vulcão e do Kraken vai em arquivos à parte, baixados depois da abertura (402,3 kB aqui).
+  // A montagem da Caveira, da Lua, do Vulcão, do Kraken e do Posto da Marinha vai em arquivos à parte, baixados depois da abertura (402,3 kB aqui).
   { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 460 * KB },
   { prefix: 'caveiraBuild-', ext: '.js', label: 'Ilha da Caveira (sob demanda)', maxBytes: 30 * KB },
   { prefix: 'luaBuild-', ext: '.js', label: 'Ilha da Lua (sob demanda)', maxBytes: 25 * KB },
   { prefix: 'volcanoBuild-', ext: '.js', label: 'Ilha do Vulcão (sob demanda)', maxBytes: 25 * KB },
   { prefix: 'krakenBuild-', ext: '.js', label: 'Ilha do Kraken (sob demanda)', maxBytes: 30 * KB },
+  { prefix: 'marinhaBuild-', ext: '.js', label: 'Posto da Marinha (sob demanda)', maxBytes: 60 * KB },
   { prefix: 'vendor-three-', ext: '.js', label: 'three', maxBytes: 820 * KB },
   { prefix: 'vendor-react-', ext: '.js', label: 'react', maxBytes: 250 * KB },
   { prefix: 'SettingsModal-', ext: '.js', label: 'painel de ajustes (sob demanda)', maxBytes: 55 * KB },

@@ -28,6 +28,7 @@ const ok = {
   'luaBuild-GGGG.js': 11,
   'volcanoBuild-HHHH.js': 11,
   'krakenBuild-IIII.js': 14,
+  'marinhaBuild-JJJJ.js': 40,
 };
 
 describe('scripts/checkBundleSize', () => {

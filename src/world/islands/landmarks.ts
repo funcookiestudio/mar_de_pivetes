@@ -4,6 +4,7 @@ import { luaGround, luaHeight, luaShoreRadius } from './luaIsland';
 import { krakenGround, krakenHeight, krakenShoreRadius } from './krakenIsland';
 import { volcanoGround, volcanoHeight, volcanoShoreRadius } from './volcanoIsland';
 import { BERTH, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
+import { MARINHA_REACH, marinhaGround, marinhaHeight, marinhaShoreRadius } from './marinhaIsland';
 import { GROUND } from './palette';
 
 /**
@@ -139,7 +140,26 @@ export const KRAKEN: Landmark = {
   reach: 230,
 };
 
-export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA, LUA, VOLCANO, KRAKEN];
+/**
+ * Posto da Marinha: num segundo anel, bem à frente da proa e um pouco à esquerda, mais longe que as outras (`MARINHA_RING`
+ * m da Ilha Pirata). Girado para o porto (+z local) ficar de frente para a Ilha Pirata.
+ */
+export const MARINHA_RING = 580;
+const MARINHA_BEARING = -0.3;
+export const MARINHA: Landmark = {
+  id: 'marinha',
+  x: Math.round(PIRATE_OUTPOST.x + MARINHA_RING * Math.sin(MARINHA_BEARING)),
+  z: Math.round(PIRATE_OUTPOST.z + MARINHA_RING * Math.cos(MARINHA_BEARING)),
+  ry: MARINHA_BEARING + Math.PI,
+  height: marinhaHeight,
+  ground: marinhaGround,
+  shore: marinhaShoreRadius,
+  blend: [1.8, 2.4],
+  clear: 3.2,
+  reach: MARINHA_REACH,
+};
+
+export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA, LUA, VOLCANO, KRAKEN, MARINHA];
 
 /** Coordenadas locais da ilha `L` para o ponto do mundo (x, z). */
 export function toLocal(L: Landmark, x: number, z: number): [number, number] {
