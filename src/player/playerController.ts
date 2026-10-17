@@ -5,6 +5,7 @@ import { shipState, interactionState, playerState, cameraState, anchorState, hel
 import { waveHeightAt, getWaveDisplacement } from '../world/ocean';
 import { ILHAS } from '../world/archipelago';
 import { shipModel } from '../ship/ship';
+import { gazeDir, pickByGaze } from './gaze';
 import { cam, canvasEl } from '../core/renderer';
 import { spawnRipple, spawnSplash } from '../world/weather';
 import { Audio } from '../core/audio';
@@ -340,18 +341,18 @@ export const aimPt = (it: any) =>
     ? it.pos
     : shipModel.sails.find((x) => x.rg === it.rg)?.rop[it.k > 0 ? 0 : 1]?.position || it.pos;
 
+const _gaze = { x: 0, y: 0, z: -1 };
+/** Posições das peças interativas do navio (coordenadas do navio), na ordem de `shipModel.inter` (fixas: guardadas uma vez). */
+let interPos: THREE.Vector3[] | null = null;
+const _interPos = () => (interPos ??= shipModel.inter.map((it) => it.pos));
+
 export function updInter(dt: number): void {
   if (!interactionState.grab) {
-    let b: any = null, bd = 1.0;
-    for (const it of shipModel.inter) {
-      const dx = it.pos.x - fpvView.x, dz = it.pos.z - fpvView.z;
-      const d = Math.hypot(dx, dz);
-      const dot = -Math.sin(fpvView.yaw) * (dx / (d || 1)) - Math.cos(fpvView.yaw) * (dz / (d || 1));
-      if (d < bd && Math.abs(it.pos.y - fpvView.y) < 2 && dot > 0.4) {
-        bd = d;
-        b = it;
-      }
-    }
+    // A peça mirada pelo centro da tela, dentro do alcance (não só a mais perto: as talhas lado a lado ficam todas
+    // acessíveis e nada se pega de longe)
+    gazeDir(fpvView.yaw, fpvView.pit, _gaze);
+    const gi = pickByGaze(_interPos(), fpvView.x, fpvView.y + 1.65, fpvView.z, _gaze);
+    const b: any = gi >= 0 ? shipModel.inter[gi] : null;
     let ld: any = null;
     const s = fpvView.x < 0 ? -1 : 1;
     const dotL = -Math.sin(fpvView.yaw) * s;

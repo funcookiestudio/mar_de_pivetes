@@ -4,7 +4,7 @@ import type { buildHull } from './hull';
 import type { buildDecks } from './decks';
 import { CABIN, CABIN_FURNITURE, cabinFloorAt, type buildCabin } from './cabin';
 import { HATCH } from './decks';
-import { HOLD, hatchLadderY } from './hold';
+import { HOLD, hatchLadderY, holdCeilingAt, holdFloorAt } from './hold';
 import type { buildStairs } from './stairs';
 import type { buildStern } from './stern';
 import type { buildHelmStation } from './helmStation';
@@ -29,8 +29,8 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
     const ax = Math.abs(x);
     // Escada do alçapão: desce do convés (borda de ré do vão) até o piso do porão (borda de vante)
     if (ax < HATCH.x && z >= HATCH.z0 && z <= HATCH.z1) return hatchLadderY(z);
-    // Porão: abaixo do convés, entre as anteparas
-    if (curY < -0.6 && z > HOLD.aft && z < HOLD.fwd) return HOLD.floor;
+    // Porão: abaixo do convés (o piso sobe com o fundo do casco nas pontas)
+    if (curY < -0.6 && z > HOLD.stern && z < HOLD.bow) return holdFloorAt(z);
 
     // Escadas de acesso laterais ao tombadilho (unidas à malha lateral do casco, entre z = -1.35 e z = -2.42)
     if (z <= -1.35 && z >= -2.42) {
@@ -88,8 +88,10 @@ export function buildWalkway(c: ReturnType<typeof buildBase> & ReturnType<typeof
       if (z < -5.7 || z > BOW_LIMIT) return 0;
       const y = gy(x, z, curY);
       const prevY = gy(px, pz, curY);
-      // No porão, as anteparas de ré e de vante fecham o espaço
-      if (curY < -0.6 && (z < HOLD.aft + 0.2 || z > HOLD.fwd - 0.2)) return 0;
+      // No porão anda-se de pé só onde cabe: sob a frente da cabine e rumo à proa o teto fica baixo demais
+      if (curY < -0.6 && (z < HOLD.aft || z > HOLD.fwd)) return 0;
+      const underHatch = Math.abs(x) < HATCH.x && z >= HATCH.z0 && z <= HATCH.z1;
+      if (curY < -0.6 && !underHatch && holdCeilingAt(z) - y < 1.72) return 0;
       // Nada de cair por um vão (o alçapão só se desce pela escada)
       if (prevY - y > 0.5) return 0;
 
