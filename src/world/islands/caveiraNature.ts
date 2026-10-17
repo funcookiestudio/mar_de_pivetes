@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { cylCollider, type Collider } from './colliders';
-import { caveiraHeight as H, caveiraPathDistance, LAKE, SKULL } from './caveiraIsland';
+import { caveiraHeight as H, caveiraPathDistance, caveiraTrailDistance, LAKE, SKULL } from './caveiraIsland';
 import { hyp } from './islandMath';
-import { instanced, palmGeometry, type Inst, spaceOut } from './pirateVegetation';
+import { instanced, palmGeometry, rockGeometry, spireGeometry, type Inst, spaceOut } from './pirateVegetation';
 import { PropBuilder, propMaterial } from './propMesh';
 import { seeded } from './seeded';
 
 const T = THREE;
 
 /** Quantidades do modelo (densidade cheia; o nível de detalhe mostra uma fração). */
-export const CAVEIRA_VEG = { bushes: 180, jungleTrees: 0, mangroves: 0, ferns: 0, palms: 30, rocks: 250 };
-export const CAVEIRA_DETAILS = { femurs: 55, skulls: 26, shells: 140, logs: 20, seaweed: 150, corals: 170 };
+export const CAVEIRA_VEG = { bushes: 44, jungleTrees: 0, mangroves: 0, ferns: 0, palms: 24, rocks: 200, spires: 12 };
+export const CAVEIRA_DETAILS = { femurs: 55, skulls: 26, shells: 140, logs: 20, corals: 170 };
 
 /** Áreas ocupadas (x, z, raio) por peças do posto: a vegetação não nasce nelas. */
 export type Occupied = [number, number, number][];
@@ -63,19 +63,21 @@ export function buildCaveiraVegetation(occ: Occupied, groundY: (x: number, z: nu
     group.add(im);
   };
 
+  // Arbustos pequenos e espaçados, junto às trilhas e às margens do lago
   const GR = [0x2c7a2a, 0x3a8c30, 0x276b25, 0x4a9a35, 0x5cb43e];
   const bushes: Inst[] = [];
   const bushesAt: [number, number][] = [];
-  for (let t = 0; bushes.length < CAVEIRA_VEG.bushes * 2 && t < 90000; t++) {
+  for (let t = 0; bushes.length < CAVEIRA_VEG.bushes * 2 && t < 120000; t++) {
     const x = R(-46, 52);
     const z = R(-38, 30);
     const h = H(x, z);
-    if (h < 1.9 || slope(x, z) > 1 || !free(x, z, 1.2) || rnd() > 0.75) continue;
-    if (!spaceOut(bushesAt, x, z, 3.5)) continue;
-    const s = R(1.2, 2.4);
+    const near = caveiraTrailDistance(x, z);
+    if (h < 1.9 || slope(x, z) > 0.8 || !free(x, z, 1) || near > 10 || rnd() > 0.7) continue;
+    if (!spaceOut(bushesAt, x, z, 4)) continue;
+    const s = R(0.55, 1.05);
     const gy = groundY(x, z);
-    bushes.push({ p: [x, gy + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.12) });
-    bushes.push({ p: [x + R(-1, 1), gy + s * 0.95, z + R(-1, 1)], s: [s * 0.65, s * 0.6, s * 0.65], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.12) });
+    bushes.push({ p: [x, gy + s * 0.3, z], s: [s, s * 0.8, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.12) });
+    bushes.push({ p: [x + R(-0.4, 0.4), gy + s * 0.7, z + R(-0.4, 0.4)], s: [s * 0.6, s * 0.55, s * 0.6], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.12) });
   }
   const bushMesh = instanced(new T.IcosahedronGeometry(1, 0), plain, bushes, false, 'caveira_bushes');
   bushMesh.userData.step = 2;
@@ -120,51 +122,89 @@ export function buildCaveiraVegetation(occ: Occupied, groundY: (x: number, z: nu
   }
   group.add(instanced(new T.ConeGeometry(0.6, 1.1, 5), plain, ferns, false, 'caveira_ferns'));
 
+  // Palmeiras: poucas, em grupos escolhidos (cauda de areia, margem do lago, trilha leste, atol)
+  const PALM_SPOTS: [number, number, number, number][] = [
+    [-14, 17, 3, 5],
+    [-6, 8, 2, 4],
+    [14, 12, 2, 4],
+    [26, 8, 3, 5],
+    [34, 24, 2, 5],
+    [40, 34, 2, 5],
+    [-22, 4, 2, 4],
+    [16, -2, 2, 3],
+    [-8, -14, 2, 4],
+    [30, -14, 2, 4],
+  ];
   const palms: Inst[] = [];
   const palmCol: Collider[] = [];
   const palmsAt: [number, number][] = [];
-  for (let t = 0; palms.length < CAVEIRA_VEG.palms && t < 80000; t++) {
-    const x = R(-46, 52);
-    const z = R(-38, 46);
-    const h = H(x, z);
-    if (h < 0.6 || h > 6 || !free(x, z, 0.8) || slope(x, z) > 0.8 || rnd() > (h > 2.4 ? 0.08 : 0.5)) continue;
-    if (!spaceOut(palmsAt, x, z, 6)) continue;
-    const s = R(0.8, 1.4);
-    const gy = groundY(x, z);
-    palms.push({ p: [x, gy - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });
-    palmCol.push(cylCollider(x, z, 0.28 * s, gy - 0.5, gy + 4.6 * s));
+  for (const [cx, cz, n, spread] of PALM_SPOTS) {
+    let placed = 0;
+    for (let t = 0; placed < n && palms.length < CAVEIRA_VEG.palms && t < 500; t++) {
+      const x = cx + R(-spread, spread);
+      const z = cz + R(-spread, spread);
+      const h = H(x, z);
+      if (h < 0.6 || h > 6 || !free(x, z, 0.8) || slope(x, z) > 0.8 || !spaceOut(palmsAt, x, z, 3)) continue;
+      const s = R(0.85, 1.45);
+      const gy = groundY(x, z);
+      palms.push({ p: [x, gy - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });
+      palmCol.push(cylCollider(x, z, 0.28 * s, gy - 0.5, gy + 4.6 * s));
+      placed++;
+    }
   }
   withColliders(instanced(palmGeometry(), propMaterial(), palms, true, 'caveira_palms'), palmCol);
 
-  // Pedras: anel ao redor da caveira, encostas e arrebentação
-  const rocks: Inst[] = [];
-  const rockCol: Collider[] = [];
+  // Pedras: anel ao redor da caveira, encostas e arrebentação. Três formatos irregulares e tons de pedra variados.
+  const TONES = [0x8a8574, 0x7d7868, 0x948b78, 0x6d6a60, 0x9a9588];
+  const shapes = [rockGeometry(61), rockGeometry(67, 0.75), rockGeometry(71, 1.35)];
+  const lists: Inst[][] = [[], [], []];
+  const cols: Collider[][] = [[], [], []];
+  let nRocks = 0;
   const rock = (x: number, y: number, z: number, s: number, sy: number, c: number) => {
-    rocks.push({ p: [x, y, z], s: [s, s * sy, s], ry: rnd() * 6, c });
-    rockCol.push(cylCollider(x, z, 0.75 * s, y - s, y + 0.8 * s * sy));
+    const k = (rnd() * 3) | 0;
+    lists[k].push({ p: [x, y, z], s: [s, s * sy, s], ry: rnd() * 6, c });
+    cols[k].push(cylCollider(x, z, 0.75 * s, y - s, y + 0.8 * s * sy));
+    nRocks++;
   };
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 26; i++) {
     const a = R(0, 6.28);
     const r = R(12, 17);
     const x = SKULL.x + Math.cos(a) * r;
     const z = SKULL.z + Math.sin(a) * r;
     // a frente da caveira (a trilha chega por ali) fica livre
     if (z > SKULL.z + 9 && Math.abs(x - SKULL.x) < 4) continue;
-    rock(x, groundY(x, z), z, R(1.2, 3), 0.8, jit(0x8a8574, 0.25));
+    rock(x, groundY(x, z), z, R(1.2, 2.8), 0.8, jit(TONES[(rnd() * 5) | 0], 0.14));
   }
-  for (let t = 0; rocks.length < 110 && t < 20000; t++) {
+  for (let t = 0; nRocks < 90 && t < 40000; t++) {
     const x = R(-46, 52);
     const z = R(-38, 32);
     const h = H(x, z);
-    if (h > 2.5 && slope(x, z) > 0.75 && free(x, z, 0)) rock(x, groundY(x, z), z, R(1.2, 3), 0.8, jit(0x6d6a60, 0.25));
+    const s = R(0.9, 2.6);
+    if (h > 2.5 && slope(x, z) > 0.7 && free(x, z, 0) && caveiraTrailDistance(x, z) > 0.75 * s + 1) rock(x, groundY(x, z), z, s, R(0.7, 1.5), jit(TONES[(rnd() * 5) | 0], 0.14));
   }
-  for (let t = 0; rocks.length < CAVEIRA_VEG.rocks && t < 30000; t++) {
+  for (let t = 0; nRocks < CAVEIRA_VEG.rocks && t < 30000; t++) {
     const x = R(-48, 52);
     const z = R(-40, 48);
     const h = H(x, z);
-    if (h > -1.2 && h < 0.5) rock(x, 0.05, z, R(0.5, 1.6), 0.6, jit(0x8d8e86, 0.2));
+    if (h > -1.2 && h < 0.5) rock(x, 0.05, z, R(0.5, 1.6), 0.6, jit(TONES[(rnd() * 5) | 0], 0.14));
   }
-  withColliders(instanced(new T.DodecahedronGeometry(1, 0), plain, rocks, false, 'caveira_rocks'), rockCol);
+  shapes.forEach((g, k) => withColliders(instanced(g, plain, lists[k], true, k === 0 ? 'caveira_rocks' : `caveira_rocks_${k}`), cols[k]));
+
+  // Espinhaços: rochedos altos e afunilados nas cristas das colinas
+  const spires: Inst[] = [];
+  const spireCol: Collider[] = [];
+  for (let t = 0; spires.length < CAVEIRA_VEG.spires && t < 60000; t++) {
+    const x = R(-46, 52);
+    const z = R(-40, 20);
+    const h = H(x, z);
+    const s = R(1.1, 2);
+    if (h > 6.5 && slope(x, z) > 0.7 && free(x, z, s * 0.8) && caveiraTrailDistance(x, z) > 3 + s) {
+      const gy = groundY(x, z);
+      spires.push({ p: [x, gy - 0.6, z], s: [s, s * R(0.9, 1.5), s], ry: rnd() * 6, c: jit(TONES[(rnd() * 5) | 0], 0.12) });
+      spireCol.push(cylCollider(x, z, 0.8 * s, gy - 1, gy + 2.2 * s));
+    }
+  }
+  withColliders(instanced(spireGeometry(79), propMaterial(), spires, true, 'caveira_spires'), spireCol);
   return group;
 }
 
@@ -212,7 +252,6 @@ export function buildCaveiraDetails(groundY: (x: number, z: number) => number): 
   const SH = [0xf2a0b0, 0xf4efe0, 0xf29a4a, 0xd9473a];
   tag(instanced(new T.IcosahedronGeometry(1, 0), plain, scatter(CAVEIRA_DETAILS.shells, -45, 50, -38, 46, (h) => h > 0.6 && h < 1.7, (x, z, _h, gy) => ({ p: [x, gy + 0.1, z], s: [R(0.15, 0.35), R(0.08, 0.2), R(0.15, 0.35)], ry: rnd() * 6, c: jit(SH[(rnd() * 4) | 0], 0.1) })), false, 'caveira_shells'));
   tag(instanced(new T.CylinderGeometry(0.2, 0.25, 1, 6).rotateZ(Math.PI / 2), plain, scatter(CAVEIRA_DETAILS.logs, -45, 50, -38, 46, (h) => h > 0.7 && h < 1.7, (x, z, _h, gy) => ({ p: [x, gy + 0.2, z], s: [R(1.5, 3.6), 1, 1], ry: rnd() * 6, c: jit(0x8b7a60, 0.25) })), false, 'caveira_logs'));
-  tag(instanced(new T.ConeGeometry(0.14, 1.1, 4), plain, scatter(CAVEIRA_DETAILS.seaweed, -48, 52, -40, 48, (h) => h > -2 && h < -0.2, (x, z, h) => ({ p: [x, h + 0.5, z], s: [1, R(0.7, 1.5), 1], ry: rnd() * 6, c: jit(rnd() > 0.5 ? 0x2f5a2a : 0x3d6f2e, 0.2) })), false, 'caveira_seaweed'));
 
   const coral = new PropBuilder();
   for (let i = 0; i < 6; i++) coral.add(new T.ConeGeometry(0.16, 1, 5), R(-0.4, 0.4), 0.5, R(-0.4, 0.4), 0xffffff, R(-0.5, 0.5), 0, R(-0.5, 0.5));

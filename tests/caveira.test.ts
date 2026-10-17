@@ -91,7 +91,8 @@ describe('world/islands: colisão da Caveira', () => {
     const m = new THREE.Matrix4();
     for (const name of ['caveira_palms', 'caveira_bushes']) {
       const im = isl.vegetation.getObjectByName(name) as import('three').InstancedMesh;
-      expect(im.count, name).toBeGreaterThan(20);
+      // pouca vegetação: algumas palmeiras em pontos escolhidos e arbustos pequenos
+      expect(im.count, name).toBeGreaterThan(name === 'caveira_palms' ? 8 : 20);
       for (let i = 0; i < im.count; i++) {
         im.getMatrixAt(i, m);
         const [x, z] = [m.elements[12], m.elements[14]];

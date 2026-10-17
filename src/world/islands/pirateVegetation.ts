@@ -101,7 +101,7 @@ const PALM_CLUSTERS: [number, number, number, number][] = [
 ];
 
 /** Rocha irregular de baixo poli: dodecaedro com os vértices deslocados (cada pedra sai com cara própria). */
-function rockGeometry(seed: number, squash = 1): THREE.BufferGeometry {
+export function rockGeometry(seed: number, squash = 1): THREE.BufferGeometry {
   const { R } = seeded(seed);
   const g = new T.DodecahedronGeometry(1, 0);
   const p = g.attributes.position;
@@ -117,7 +117,7 @@ function rockGeometry(seed: number, squash = 1): THREE.BufferGeometry {
 }
 
 /** Rochedo alto e afunilado (seis faces, ponta irregular): os espinhaços das montanhas. */
-function spireGeometry(seed: number): THREE.BufferGeometry {
+export function spireGeometry(seed: number): THREE.BufferGeometry {
   const { R } = seeded(seed);
   const b = new PropBuilder();
   b.seg(0, 0, 0, R(-0.15, 0.15), 1.6, R(-0.15, 0.15), 1, 0.62, 6, 0xffffff);

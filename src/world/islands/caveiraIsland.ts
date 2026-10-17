@@ -1,4 +1,4 @@
-import { g2, hyp, nz, ss } from './islandMath';
+import { g2, hyp, nz, ridge, ss, vnoise } from './islandMath';
 import { GROUND } from './palette';
 
 /**
@@ -28,7 +28,37 @@ function islandField(x: number, z: number): number {
   return Math.max(bodyField(x, z), tail, ring) + nz(x * 0.5, z * 0.5) * 0.03;
 }
 
-/** Altura do terreno (mesma forma do modelo). */
+/** Colinas da selva: centro, raio, altura e "dureza". Dentro do corpo da ilha, em volta do lago e da caveira (platô de 5 m ao norte). */
+const HILLS: [number, number, number, number, number][] = [
+  [-15, -9, 6, 9, 0.8], // serra a oeste do lago
+  [-6, -19, 6, 7, 0.85], // contraforte à esquerda da caveira
+  [22, -12, 6, 8, 0.85], // morro a leste, de frente para o atol
+  [28, -22, 6, 6.5, 0.85],
+  [-21, 3, 5, 5, 0.9],
+];
+
+/** Relevo das colinas (antes da máscara do corpo da ilha): cumes com cristas, lascas e patamares largos. */
+function hills(x: number, z: number): number {
+  let sum = 0;
+  let w = 0;
+  for (const [cx, cz, s, a, p] of HILLS) {
+    const g = g2(x, z, cx, cz, s);
+    sum += a * Math.pow(g, p);
+    w = Math.max(w, g);
+  }
+  if (w < 0.02) return sum;
+  const r = 0.55 * ridge(x * 0.09 - 2.4, z * 0.09 + 6.1) + 0.3 * ridge(x * 0.2 + 7.7, z * 0.2 - 3.9) + 0.15 * ridge(x * 0.45 - 1.2, z * 0.45 + 9.6);
+  let h = sum + (r - 0.5) * 4.6 * ss(0.08, 0.7, w);
+  if (h > 3) {
+    const st = 1.9 + 0.5 * vnoise(x * 0.07 + 5, z * 0.07);
+    const q = h / st;
+    const f = q - Math.floor(q);
+    h += (ss(0.15, 0.85, f) - f) * st * 0.4 * ss(3, 8, h);
+  }
+  return h;
+}
+
+/** Altura do terreno (mesma forma do modelo, com colinas, cristas e ondulação). */
 export function caveiraHeight(x: number, z: number): number {
   const e = islandField(x, z);
   if (e < 0.1) {
@@ -39,9 +69,13 @@ export function caveiraHeight(x: number, z: number): number {
   let h =
     ss(0.1, 0.28, e) * 1.4 +
     nz(x * 0.6, z * 0.6) * 0.1 +
-    4.5 * ss(0.38, 0.7, em) * (1 + 0.6 * nz(x * 0.2, z * 0.2)) +
-    (4 * g2(x, z, -8, -14, 9) + 3 * g2(x, z, 24, -4, 8)) * ss(0.3, 0.5, em);
+    3.2 * ss(0.38, 0.7, em) * (1 + 0.5 * nz(x * 0.2, z * 0.2)) +
+    (vnoise(x * 0.1 + 3, z * 0.1 - 8) - 0.5) * 1.1 * ss(0.38, 0.7, em) +
+    hills(x, z) * ss(0.1, 0.38, em);
   h -= 5.5 * g2(x, z, LAKE.x, LAKE.z, 6) * ss(0.3, 0.5, em);
+  // Trilhas: leito levemente rebaixado, com bordas suaves
+  const td = caveiraTrailDistance(x, z);
+  if (td < 2.6 && h > 0.5) h -= 0.2 * (1 - ss(0.6, 2.6, td));
   // Platô sob a caveira
   h += (5 - h) * ss(22, 12, hyp(x - SKULL.x, z - SKULL.z));
   // O fundo do lago fica acima do mar (o lago tem a própria água)
@@ -49,13 +83,20 @@ export function caveiraHeight(x: number, z: number): number {
   return h;
 }
 
-/** Trilhas: da praia até a caveira, passando pelos totens, e o ramal até o lago. */
-const PATHS: [number, number][][] = [
+/**
+ * Trilhas: da praia até a caveira, passando pelos totens; o ramal até o lago; o da cauda de areia (naufrágio) e o que
+ * contorna o morro leste.
+ */
+export const TRAILS: [number, number][][] = [
   [[8, -11], [9, -5], [8, 0], [7, 6], [8, 12]],
   [[8, -3], [2, -4], [-2, -4]],
+  [[7, 6], [1, 8], [-5, 8], [-11, 8], [-17, 13], [-22, 18]],
+  [[8, -5], [16, -4], [23, -5], [29, -10], [32, -16]],
 ];
+const PATHS = TRAILS;
 
-export function caveiraPathDistance(x: number, z: number): number {
+/** Distância até a trilha mais próxima, sem ruído. */
+export function caveiraTrailDistance(x: number, z: number): number {
   let d = 99;
   for (const p of PATHS) {
     for (let i = 0; i < p.length - 1; i++) {
@@ -67,7 +108,11 @@ export function caveiraPathDistance(x: number, z: number): number {
       d = Math.min(d, hyp(x - a - t * vx, z - b - t * vz));
     }
   }
-  return d + nz(x * 0.8, z * 0.8) * 0.25;
+  return d;
+}
+
+export function caveiraPathDistance(x: number, z: number): number {
+  return caveiraTrailDistance(x, z) + nz(x * 0.8, z * 0.8) * 0.25;
 }
 
 /** Material do chão (regras de cor do modelo). `slope` ≈ tan do ângulo. */

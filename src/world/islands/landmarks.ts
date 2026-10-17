@@ -5,6 +5,7 @@ import { krakenGround, krakenHeight, krakenShoreRadius } from './krakenIsland';
 import { volcanoGround, volcanoHeight, volcanoShoreRadius } from './volcanoIsland';
 import { BERTH, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
 import { MARINHA_REACH, marinhaGround, marinhaHeight, marinhaShoreRadius } from './marinhaIsland';
+import { caveiraColor } from './caveiraColor';
 import { pirateColor } from './pirateColor';
 import { GROUND, GROUND_COLORS } from './palette';
 
@@ -80,6 +81,7 @@ export const CAVEIRA: Landmark = {
   ry: CAVEIRA_BEARING - Math.PI,
   height: caveiraHeight,
   ground: caveiraGround,
+  color: caveiraColor,
   shore: caveiraShoreRadius,
   blend: [1.8, 2.4],
   // A elipse da ilha é estreita num eixo: limpa um anel mais largo para nenhuma ilha procedural encostar no atol
