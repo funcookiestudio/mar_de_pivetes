@@ -132,7 +132,7 @@ function burySections(n: number, S: TentacleSample[], total: number): void {
     if (i) at += hyp(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z);
     arc.push(at);
   }
-  let k = S.findIndex((q) => hyp(q.x - HEAD.x, q.z - HEAD.z) >= BURY_FROM_HEAD);
+  const k = S.findIndex((q) => hyp(q.x - HEAD.x, q.z - HEAD.z) >= BURY_FROM_HEAD);
   if (k < 0) return;
   const spans: [number, number][] = [];
   let pos = arc[k] + R(0, 3);

@@ -106,11 +106,12 @@ export function sampleWind(x: number, z: number, out?: WindSample): WindSample {
 const _s = {} as WindSample;
 
 /**
- * Chame uma vez por frame ANTES de updShipPhysics.
+ * Chame uma vez por frame ANTES de updShipPhysics. Com `at` (relógio da sala, em s), as viradas e rajadas seguem
+ * esse tempo em vez de avançar sozinhas, para todos na sala terem o mesmo vento.
  * Retorna os valores prontos para passar à física: (vwx, vwz, wang).
  */
-export function updWind(dt: number, shipX: number, shipZ: number) {
-  WIND.t += dt;
+export function updWind(dt: number, shipX: number, shipZ: number, at: number | null = null) {
+  WIND.t = at ?? WIND.t + dt;
   const t = WIND.t;
 
   if (WIND_CFG.auto) {

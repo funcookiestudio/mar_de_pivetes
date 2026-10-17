@@ -11,7 +11,7 @@ export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
     // Número da build (contagem de commits) embutido no jogo; veja src/core/buildInfo.ts
-    define: buildDefines(),
+    define: { ...buildDefines(), __NET__: JSON.stringify(!singleFile) },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

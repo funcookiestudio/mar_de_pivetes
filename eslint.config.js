@@ -30,8 +30,8 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    // Scripts de linha de comando (rodam no Node e escrevem no terminal de propósito).
-    files: ['scripts/**/*.{js,mjs}'],
+    // Scripts de linha de comando e o servidor (rodam no Node/Bun e escrevem no terminal de propósito).
+    files: ['scripts/**/*.{js,mjs,ts}', 'server/**/*.ts'],
     languageOptions: { globals: { ...globals.node } },
     rules: { 'no-console': 'off' },
   },

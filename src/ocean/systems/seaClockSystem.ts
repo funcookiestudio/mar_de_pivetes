@@ -1,6 +1,7 @@
 import { SEAS } from '../../core/state';
 import { setWaveHeading } from '../../world/ocean';
 import { stepSwellHeading, windSeaFactor } from '../../world/wind';
+import { sharedSeaTime, waveTime } from '../../net/seaClock';
 import { DEFAULT_WAVE_PARAMS } from '../OceanMesh';
 import type { SceneSystem } from './types';
 
@@ -9,8 +10,10 @@ export const seaClockSystem: SceneSystem = {
   name: 'seaClock',
   update(rt, frame) {
     const { dt } = frame;
-    // Atualiza tempo de animação das ondas
-    rt.uniforms.uT.value += dt;
+    // Atualiza tempo de animação das ondas (conectado: o relógio da sala, igual para todos)
+    const shared = sharedSeaTime();
+    if (shared !== null) rt.uniforms.uT.value = waveTime(shared);
+    else rt.uniforms.uT.value += dt;
     SEAS.wt = rt.uniforms.uT.value;
 
     // Altura: o controle do jogador é a base; o vento (com inércia) aumenta ou reduz

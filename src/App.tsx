@@ -4,6 +4,9 @@ import { OceanUI } from './components/OceanUI';
 import { PerfOverlay } from './components/PerfOverlay';
 import { FpsCounter } from './components/FpsCounter';
 import { BuildBadge } from './components/BuildBadge';
+import { OnlineHud } from './components/OnlineHud';
+import { startNet, stopNet } from './net/net';
+import type { NetClient } from './net/client';
 import { TuningPanel } from './components/TuningPanel';
 import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
@@ -69,6 +72,13 @@ export default function App() {
       clearInterval(interval);
       clearInterval(repairInterval);
     };
+  }, []);
+
+  // Multiplayer: conecta se a página veio de um servidor (sem servidor, o jogo segue sozinho)
+  const [net, setNet] = useState<NetClient | null>(null);
+  useEffect(() => {
+    setNet(startNet());
+    return () => stopNet();
   }, []);
 
   useEffect(() => {
@@ -283,6 +293,7 @@ export default function App() {
       <PerfOverlay />
       <FpsCounter />
       <BuildBadge />
+      <OnlineHud client={net} />
       <TuningPanel />
     </div>
   );
