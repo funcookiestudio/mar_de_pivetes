@@ -132,6 +132,16 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
 - **Nome**: o do navio continua 12 m acima dele; quem está fora do navio ganha o próprio nome sobre a cabeça, até 60 m.
 - Por jogador: 5 desenhos do pirata (+ o navio). Com 15 outros, até 75 desenhos a mais; ainda falta medir no aparelho.
 
+### Onde cada um nasce
+
+Todos começam no mesmo píer, então cada vaga da sala tem o próprio lugar de partida (`src/net/spawn.ts`): a vaga 0 fica
+no píer e as outras num leque à frente dele, em anéis de 45 m a 165 m (±75° em volta do rumo do píer), com pelo menos
+26 m entre dois lugares e mar fundo em volta (−6 m no centro, −3 m a 9 m dele). Como as vagas são únicas, quem entra
+junto não nasce no mesmo lugar, mesmo sem ver o outro ainda. Ao entrar, o jogo espera até 1 s pelo estado dos outros;
+se já houver um navio a menos de 26 m do lugar da vaga, vai para o próximo lugar livre. Só muda de lugar quem ainda
+está no píer (a menos de 20 m): quem reconecta depois de sair navegando fica onde está. O salto vai com o bit de
+renascer, para a sala aceitar.
+
 ### Desempenho (S10+)
 
 Cada navio de outro jogador é mais um modelo para desenhar: no máximo ~8 navios de perto, versões simplificadas de
