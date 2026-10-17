@@ -84,16 +84,17 @@ async function walker() {
 }
 
 describe('world/islands: montagem do Posto da Marinha', () => {
-  it('monta com colisores, vegetação e enfeites e anima bandeira, moinho e farol', async () => {
+  it('monta com colisores, vegetação e enfeites e anima a bandeira e o farol, sem moinho', async () => {
     const w = await walker();
     expect(w.isl.colliders.length).toBeGreaterThan(200);
     expect(w.isl.vegetation.children.length).toBeGreaterThan(3);
     expect(w.isl.root.getObjectByName('marinha_flag')).toBeTruthy();
-    const sails = w.isl.root.getObjectByName('marinha_sails')!;
+    expect(w.isl.root.getObjectByName('marinha_sails')).toBeUndefined();
+    const glow = (w.isl.root.getObjectByName('marinha_lantern') as import('three').Mesh).material as import('three').MeshBasicMaterial;
     w.isl.animate(1, 0);
-    const a = sails.rotation.z;
+    const a = glow.opacity;
     w.isl.animate(2, 1);
-    expect(sails.rotation.z).not.toBe(a);
+    expect(glow.opacity).toBeGreaterThan(a);
   }, 60000);
 
   it('sobe a pé pela trilha leste até o platô', async () => {

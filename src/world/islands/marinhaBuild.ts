@@ -7,6 +7,7 @@ import { buildFort, waveFlag } from './marinhaFort';
 import type { Ctx, Occupied } from './marinhaKit';
 import { buildMarinhaDetails, buildMarinhaVegetation, cliffSpires } from './marinhaNature';
 import { buildPeople } from './marinhaPeople';
+import { buildRing } from './marinhaRing';
 import { buildTown } from './marinhaTown';
 import { PropBuilder, propMaterial } from './propMesh';
 import { seeded } from './seeded';
@@ -25,9 +26,10 @@ export function buildMarinhaIsland(): IslandBuild {
   const colliders: Collider[] = [];
   const fort = buildFort(c);
   buildTown(c);
+  fort.posts.push(...buildRing(c));
   buildPeople(c, fort);
   cliffSpires(c);
-  root.add(fort.flag, fort.sails, fort.glow);
+  root.add(fort.flag, fort.glow);
   const mesh = new T.Mesh(out.build(), propMaterial());
   mesh.name = 'marinha_props';
   mesh.castShadow = true;
@@ -47,7 +49,6 @@ export function buildMarinhaIsland(): IslandBuild {
     interiors: out.interiors,
     animate(t, night) {
       waveFlag(fort.flag, fort.flagBase, t);
-      fort.sails.rotation.z = -t * 0.35;
       glowMat.opacity = 0.35 + 0.6 * night;
     },
   };

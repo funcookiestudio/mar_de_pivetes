@@ -10,7 +10,7 @@ import { propMaterial, PropBuilder } from './propMesh';
 const T = THREE;
 
 /** Quantidades (densidade cheia; o nível de detalhe mostra uma fração). */
-export const MARINHA_VEG = { bushes: 1500, palms: 105, jungle: 210, cliffRocks: 120, shoreRocks: 120 };
+export const MARINHA_VEG = { bushes: 420, palms: 38, jungle: 62, cliffRocks: 70, shoreRocks: 90 };
 export const MARINHA_DETAILS = { shells: 140, pebbles: 90, corals: 230, logs: 14 };
 
 /** Contorno do platô (mesmo de `marinhaIsland.ts`), para não plantar nada no pátio. */
