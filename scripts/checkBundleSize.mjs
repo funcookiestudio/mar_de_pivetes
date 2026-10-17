@@ -20,7 +20,7 @@ const BUDGETS = [
   { prefix: 'SettingsModal-', ext: '.js', label: 'painel de ajustes (sob demanda)', maxBytes: 55 * KB },
   { prefix: 'index-', ext: '.css', label: 'estilos', maxBytes: 65 * KB },
 ];
-const TOTAL_JS_MAX = 1515 * KB; // +15 kB: navios dos outros jogadores (multiplayer, fase 4)
+const TOTAL_JS_MAX = 1525 * KB; // +10 kB: personagens dos outros jogadores (multiplayer, fase 5); antes +15 kB: navios (fase 4)
 
 const dir = process.argv[2] ?? 'dist/assets';
 const files = readdirSync(dir);

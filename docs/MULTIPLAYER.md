@@ -107,8 +107,30 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
 - Posição, rumo, adernamento e caturro do estado suavizado; a onda daquele instante é trocada pela de agora no mesmo
   ponto (o relógio do mar é o mesmo), sem tremor.
 - Colisão: cápsula no plano por casco (`src/ship/physics/shipContact.ts`); só o navio local é empurrado.
-- Fora do navio, o personagem é uma cápsula (o pirata vem na fase 5). Sistema `remoteShipsSystem`, logo depois do
-  navio local; sem conexão não faz nada.
+- O personagem é o pirata da fase 5 (abaixo). Sistema `remoteShipsSystem`, logo depois do navio local; sem conexão não
+  faz nada.
+
+### Personagens dos outros (fase 5)
+
+- **Modelo** (`pirateModel.ts`): pirata low poly de ~1,85 m (camisa, colete, faixa, bota, tricórnio, barba e tapa-olho)
+  em 5 malhas (tronco com cabeça e chapéu, dois braços, duas pernas) com cor por vértice, 264 triângulos. Geometrias e
+  material são compartilhados entre todos os piratas, então cada um custa 5 desenhos. Sem luzes, sem sombra própria.
+- **Estado novo, sem mudar o pacote**: o byte de modo ganhou dois bits, `LAND_BIT` (0x40, de pé no chão, em terra ou
+  vadeando) e `AIR_BIT` (0x20, pulando ou caindo), ao lado do `RESPAWN_BIT`. `mode & MODE_MASK` é o modo. Jogos antigos
+  não mandam os bits e aparecem nadando; por isso `PROTOCOL_VERSION` continua 1.
+- **Ação** (`piratePose.ts`, lógica pura): deduzida do modo, dos bits e da velocidade que o receptor mede no próprio
+  personagem suavizado (horizontal e vertical, nas coordenadas do navio a bordo e do mundo fora): `idle`, `walk`,
+  `run` (≥ 3,8 m/s), `air`, `swim`, `tread` (boiando parado), `climb`. Trocar de navio ou de modo zera a velocidade
+  (a base das coordenadas muda), sem pulo falso.
+- **Animação**: tudo procedural, em ângulos das juntas. A fase de andar e de subir anda pela distância (passo sem
+  escorregar; 1 ciclo a cada 1,4 + 0,25·v m; na escada, a cada 0,9 m de subida); nadar, boiar e respirar andam pelo
+  tempo. Nadando o tronco gira nos quadris até ficar quase deitado (crawl, braços em círculo); o pirata fica com os
+  quadris na água porque o `py` de quem nada já é o dos pés (olhos 65 cm acima da onda).
+- **Onde fica** (`remoteCharacter.ts`): a bordo ou na escada é filho do grupo do navio (posição nas coordenadas do
+  navio, giro do olhar no referencial dele); fora é filho da cena (mundo). A bordo só aparece com o navio detalhado
+  (até 250 m); fora, até 160 m. O corpo gira para onde o jogador olha (suavizado).
+- **Nome**: o do navio continua 12 m acima dele; quem está fora do navio ganha o próprio nome sobre a cabeça, até 60 m.
+- Por jogador: 5 desenhos do pirata (+ o navio). Com 15 outros, até 75 desenhos a mais; ainda falta medir no aparelho.
 
 ### Desempenho (S10+)
 
@@ -121,7 +143,7 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
 2. **Railway**: servidor Bun e a conexão no jogo; relógio, vento e hora iguais para todos; quem está online. *(feita)*
 3. **Cloudflare**: Worker, Durable Object e configuração; o CI compila as duas versões. *(feita)*
 4. **Navios dos outros**: navegando, suavizados, com nome e colisão simples entre navios. *(feita)*
-5. **Personagens dos outros**: modelo do pirata e animações (parado, andando, nadando, subindo escada).
+5. **Personagens dos outros**: modelo do pirata e animações (parado, andando, nadando, subindo escada). *(feita)*
 6. **Terreno compartilhado**: pá, picareta e bomba sincronizadas e salvas no servidor.
 7. **Combate e tripulação**: canhões entre jogadores (a sala confere os acertos com a mesma balística do jogo), dano e
    afundamento; entrar como tripulante no navio de outro.

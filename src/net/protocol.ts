@@ -82,6 +82,12 @@ export type ServerMsg =
 export const MODE = { ship: 0, swim: 1, climb: 2 } as const;
 /** Bit no byte de modo: o jogador acabou de renascer, a posição pode saltar. */
 export const RESPAWN_BIT = 0x80;
+/** Bit no byte de modo: de pé no chão (em terra ou vadeando), não nadando. */
+export const LAND_BIT = 0x40;
+/** Bit no byte de modo: no ar (pulando ou caindo). */
+export const AIR_BIT = 0x20;
+/** Os bits do modo propriamente dito (`MODE`); o resto são os bits de estado acima. */
+export const MODE_MASK = 0x0f;
 /** `aboard` quando o personagem não está em navio nenhum. */
 export const NOT_ABOARD = 255;
 
