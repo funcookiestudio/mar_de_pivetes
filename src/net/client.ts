@@ -3,9 +3,12 @@ import {
   decodeStates,
   encodeState,
   PROTOCOL_VERSION,
+  type FxKind,
   type NetState,
   type PlayerInfo,
   type ServerMsg,
+  type TerrainCell,
+  type WorldData,
 } from './protocol';
 
 /**
@@ -87,6 +90,17 @@ export class NetClient {
   private respawn = false;
   private listeners = new Set<() => void>();
 
+  /** Conta as entradas na sala: muda a cada `welcome` (o mundo da sala deve ser aplicado de novo). */
+  session = 0;
+  /** Espelho do terreno da sala (o que veio ao entrar, mais o que mudou depois, inclusive o que este jogador mandou). */
+  private readonly worldCoarse = new Map<number, TerrainCell>();
+  private readonly worldFine = new Map<number, TerrainCell>();
+
+  /** Células de terreno que outro jogador mudou. */
+  onTerrain: ((coarse: TerrainCell[], fine: TerrainCell[], from: number) => void) | null = null;
+  /** Efeito de ferramenta de outro jogador (estouro, pá, picareta). */
+  onFx: ((k: FxKind, x: number, y: number, z: number, from: number) => void) | null = null;
+
   constructor(
     private readonly url: string,
     private readonly deps: NetDeps,
@@ -117,6 +131,31 @@ export class NetClient {
   /** O próximo estado leva o aviso de renascimento (a posição pode saltar). */
   markRespawn(): void {
     this.respawn = true;
+  }
+
+  /** Manda células de terreno mudadas pelo próprio jogador (valores absolutos); false sem conexão. */
+  sendTerrain(coarse: TerrainCell[], fine: TerrainCell[]): boolean {
+    if (!this.ws || this.status !== 'online') return false;
+    this.ws.send(JSON.stringify({ t: 'terrain', coarse, fine }));
+    this.mergeWorld(coarse, fine);
+    return true;
+  }
+
+  /** O terreno da sala como está agora (para aplicar inteiro: ao entrar ou quando o terreno local é recriado). */
+  worldSnapshot(): WorldData {
+    return { edits: [...this.worldCoarse.values()], fine: [...this.worldFine.values()] };
+  }
+
+  private mergeWorld(coarse: readonly TerrainCell[], fine: readonly TerrainCell[]): void {
+    for (const c of coarse) this.worldCoarse.set(c[0], c);
+    for (const c of fine) this.worldFine.set(c[0], c);
+  }
+
+  /** Manda um efeito de ferramenta para os outros verem e ouvirem. */
+  sendFx(k: FxKind, x: number, y: number, z: number): void {
+    if (!this.ws || this.status !== 'online') return;
+    const r = (v: number) => Math.round(v * 100) / 100;
+    this.ws.send(JSON.stringify({ t: 'fx', k, x: r(x), y: r(y), z: r(z) }));
   }
 
   /** Hora do servidor (ms) agora, ou null sem conexão. */
@@ -218,6 +257,10 @@ export class NetClient {
         // Primeira estimativa do relógio (sem contar a ida); os pings refinam
         this.offset = msg.now - this.deps.now();
         this.retries = 0;
+        this.worldCoarse.clear();
+        this.worldFine.clear();
+        this.mergeWorld(msg.world.edits, msg.world.fine);
+        this.session++;
         this.setStatus('online');
         this.emit();
         this.ping(0);
@@ -234,6 +277,13 @@ export class NetClient {
         break;
       case 'pong':
         this.onPong(msg.c, msg.s);
+        break;
+      case 'terrain':
+        this.mergeWorld(msg.coarse, msg.fine);
+        this.onTerrain?.(msg.coarse, msg.fine, msg.from);
+        break;
+      case 'fx':
+        this.onFx?.(msg.k, msg.x, msg.y, msg.z, msg.from);
         break;
       case 'error':
         console.warn(`servidor: ${msg.msg}`);

@@ -6,7 +6,7 @@
  */
 
 /** Sobe a cada mudança incompatível no formato: jogo e servidor de versões diferentes não conversam. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** Jogadores por sala ("mar"). */
 export const MAX_PLAYERS = 16;
 /** Intervalo (ms) entre os pacotes de estado que o servidor manda a cada jogador. */
@@ -23,6 +23,12 @@ export const TERRAIN_REACH = 30;
 export const TERRAIN_MAX_CELLS = 600;
 /** Limites dos valores de uma célula de terreno: desvio de altura (m), terra exposta e queimado (0..1). */
 export const TERRAIN_LIMITS = { dMin: -6, dMax: 4 };
+/** Efeitos das ferramentas que os outros veem e ouvem: estouro da bomba (com cratera, sem ela, na água), pá e picareta. */
+export const FX_KINDS = ['boom', 'blast', 'splash', 'dig', 'fill', 'pick'] as const;
+export type FxKind = (typeof FX_KINDS)[number];
+/** Distância máxima (m) entre o jogador e o efeito que ele manda (a bomba voa mais longe que o alcance da pá). */
+export const FX_REACH = 45;
+
 /** Tamanho máximo do nome do jogador. */
 export const NAME_MAX = 20;
 /** Lado (m) das células do terreno grosso e do detalhe fino (iguais aos do `archipelago.ts` e `fineTerrain.ts`). */
@@ -56,7 +62,8 @@ export interface PlayerInfo {
 export type ClientMsg =
   | { t: 'hello'; v: number; name: string }
   | { t: 'ping'; c: number }
-  | { t: 'terrain'; coarse: TerrainCell[]; fine: TerrainCell[] };
+  | { t: 'terrain'; coarse: TerrainCell[]; fine: TerrainCell[] }
+  | { t: 'fx'; k: FxKind; x: number; y: number; z: number };
 
 // ---- JSON: servidor → jogo ----
 export type ServerMsg =
@@ -74,6 +81,7 @@ export type ServerMsg =
   | { t: 'leave'; slot: number }
   | { t: 'pong'; c: number; s: number }
   | { t: 'terrain'; from: number; coarse: TerrainCell[]; fine: TerrainCell[] }
+  | { t: 'fx'; from: number; k: FxKind; x: number; y: number; z: number }
   | { t: 'error'; code: 'full' | 'version' | 'bad'; msg: string };
 
 // ---- Binário: estado de navio e personagem ----

@@ -40,7 +40,7 @@ testada com uma conexão de mentira (`tests/netRoom.test.ts`).
 ### Mensagens
 
 - **JSON** para o que é raro: `hello`, `welcome` (vaga, hora, relógio do mar, quem está, mundo salvo), `join`, `leave`,
-  `ping`/`pong`, `terrain`, `error`.
+  `ping`/`pong`, `terrain`, `fx`, `error`.
 - **Binário** para o estado, 36 bytes por jogador:
   - navio: posição, altura, rumo, velocidade, adernamento, caturro, pano, leme, âncora;
   - personagem: modo, navio em que está, posição (no mundo ou nas coordenadas do navio) e rumo do olhar.
@@ -132,6 +132,24 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
 - **Nome**: o do navio continua 12 m acima dele; quem está fora do navio ganha o próprio nome sobre a cabeça, até 60 m.
 - Por jogador: 5 desenhos do pirata (+ o navio). Com 15 outros, até 75 desenhos a mais; ainda falta medir no aparelho.
 
+### Terreno compartilhado (fase 6)
+
+- **Ao entrar**, o mundo salvo da sala (`welcome.world`) substitui as alterações locais do terreno (o que alguém cavou
+  sozinho antes de conectar some). O cliente guarda um espelho do mundo da sala (o que veio ao entrar, mais o que
+  chega e o que ele mesmo manda), e o sistema `terrainNet` aplica o espelho inteiro quando a entrada é nova ou o
+  terreno local foi recriado (reinício da cena), então nada se perde entre a chegada da mensagem e o primeiro quadro.
+- **O que este jogador muda**: o terreno avisa as chaves das células grossas (`modifyArea`) e finas (`modifyFine`)
+  tocadas por pá, picareta, bomba ou casco raspando o fundo. O `TerrainOutbox` (`src/net/terrainSync.ts`) junta e
+  manda o valor atual de cada uma, uma mensagem a cada 130 ms no máximo (a sala aceita 8 por segundo) e até 600 células
+  por mensagem (uma bomba pode ir em duas). Célula a mais de 29 m de onde a sala vê o jogador não vai (a sala recusaria
+  a mensagem inteira e contaria como erro).
+- **O que os outros mudam** chega em `terrain` e é aplicado com `applyCells` (grava e redesenha só os chunks tocados,
+  sem avisar de volta: não há eco).
+- **Efeitos** (`fx`, mensagem nova, `PROTOCOL_VERSION` 2): estouro da bomba (com cratera, sem ela, na água), pá
+  (cavar, aterrar) e picareta. A sala repassa se o efeito está a até 45 m de quem mandou, no máximo 8 por segundo. Quem
+  recebe mostra partículas e onda de choque até 200 m e toca o som até 70 m (`remoteFx`, sem mexer no relevo).
+- Sem conexão, os ganchos saem e o terreno volta a ser só de quem joga.
+
 ### Onde cada um nasce
 
 Todos começam no mesmo píer, então cada vaga da sala tem o próprio lugar de partida (`src/net/spawn.ts`): a vaga 0 fica
@@ -154,6 +172,6 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
 3. **Cloudflare**: Worker, Durable Object e configuração; o CI compila as duas versões. *(feita)*
 4. **Navios dos outros**: navegando, suavizados, com nome e colisão simples entre navios. *(feita)*
 5. **Personagens dos outros**: modelo do pirata e animações (parado, andando, nadando, subindo escada). *(feita)*
-6. **Terreno compartilhado**: pá, picareta e bomba sincronizadas e salvas no servidor.
+6. **Terreno compartilhado**: pá, picareta e bomba sincronizadas e salvas no servidor. *(feita)*
 7. **Combate e tripulação**: canhões entre jogadores (a sala confere os acertos com a mesma balística do jogo), dano e
    afundamento; entrar como tripulante no navio de outro.

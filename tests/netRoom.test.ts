@@ -6,6 +6,7 @@ import {
   decodeStates,
   encodeState,
   encodeStates,
+  FX_REACH,
   INTEREST_RADIUS,
   MAX_PLAYERS,
   MODE,
@@ -194,6 +195,40 @@ describe('server/core: sala', () => {
     r.clear();
     r.room.tick();
     expect(r.bins('a')[0].list[0].s.aboard).toBe(NOT_ABOARD);
+  });
+
+  it('efeito de ferramenta: repassado aos outros se for perto de quem mandou; tipo inválido conta como erro', async () => {
+    const r = await setup();
+    r.join('a');
+    r.join('b');
+    // Sem estado ainda: ignorado
+    r.room.message('a', JSON.stringify({ t: 'fx', k: 'boom', x: 0, y: 0, z: 0 }));
+    expect(r.json('b').some((m) => m.t === 'fx')).toBe(false);
+    r.room.message('a', encodeState(state({ sx: 0, sz: 0, aboard: NOT_ABOARD, mode: MODE.swim, px: 10, pz: 10 })));
+    r.clear();
+    r.room.message('a', JSON.stringify({ t: 'fx', k: 'boom', x: 30, y: 2, z: 10 }));
+    expect(r.json('b')).toEqual([{ t: 'fx', from: 0, k: 'boom', x: 30, y: 2, z: 10 }]);
+    expect(r.json('a').some((m) => m.t === 'fx')).toBe(false);
+    // Longe demais: some em silêncio
+    r.clear();
+    r.room.message('a', JSON.stringify({ t: 'fx', k: 'dig', x: 10 + FX_REACH + 1, y: 0, z: 10 }));
+    expect(r.json('b')).toEqual([]);
+    expect(r.json('a')).toEqual([]);
+    // Tipo desconhecido ou número inválido
+    r.room.message('a', JSON.stringify({ t: 'fx', k: 'nuke', x: 10, y: 0, z: 10 }));
+    expect(r.json('a').at(-1)).toMatchObject({ t: 'error', code: 'bad' });
+    r.room.message('a', JSON.stringify({ t: 'fx', k: 'dig', x: 'a', y: 0, z: 10 }));
+    expect(r.json('a').at(-1)).toMatchObject({ t: 'error', code: 'bad' });
+  });
+
+  it('efeitos: no máximo 8 por segundo', async () => {
+    const r = await setup();
+    r.join('a');
+    r.join('b');
+    r.room.message('a', encodeState(state({ sx: 0, sz: 0 })));
+    r.clear();
+    for (let i = 0; i < 20; i++) r.room.message('a', JSON.stringify({ t: 'fx', k: 'dig', x: 1, y: 0, z: 1 }));
+    expect(r.json('b').filter((m) => m.t === 'fx').length).toBe(8);
   });
 
   it('terreno: perto do jogador é aplicado, repassado e salvo; longe é recusado; valores são presos', async () => {

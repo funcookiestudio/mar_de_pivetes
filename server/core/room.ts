@@ -4,6 +4,8 @@ import {
   decodeState,
   encodeStates,
   FINE_CELL,
+  FX_KINDS,
+  FX_REACH,
   INTEREST_RADIUS,
   MAX_PLAYERS,
   MAX_SPEED,
@@ -54,8 +56,8 @@ export const HELLO_TIMEOUT = 10_000;
 export const SAVE_EVERY = 5_000;
 /** Renascer libera um salto de posição no máximo a cada tanto tempo (ms). */
 export const RESPAWN_EVERY = 5_000;
-/** Limites de mensagens por segundo (estado e terreno) e quantas mensagens erradas derrubam a conexão. */
-export const RATE = { state: 30, terrain: 8 };
+/** Limites de mensagens por segundo (estado, terreno e efeitos) e quantas mensagens erradas derrubam a conexão. */
+export const RATE = { state: 30, terrain: 8, fx: 8 };
 export const MAX_STRIKES = 5;
 
 /** Códigos de fechamento (faixa livre do WebSocket). */
@@ -69,7 +71,7 @@ interface Peer {
   stateAt: number;
   respawnAt: number;
   /** Mensagens no segundo atual, por tipo. */
-  bucket: { t: number; state: number; terrain: number };
+  bucket: { t: number; state: number; terrain: number; fx: number };
   strikes: number;
 }
 
@@ -122,7 +124,7 @@ export class Room {
       state: null,
       stateAt: 0,
       respawnAt: -Infinity,
-      bucket: { t: 0, state: 0, terrain: 0 },
+      bucket: { t: 0, state: 0, terrain: 0, fx: 0 },
       strikes: 0,
     });
   }
@@ -174,6 +176,7 @@ export class Room {
       return;
     }
     if (msg.t === 'terrain') return this.onTerrain(p, msg.coarse, msg.fine);
+    if (msg.t === 'fx') return this.onFx(p, msg);
     this.strike(p, 'tipo desconhecido');
   }
 
@@ -266,10 +269,22 @@ export class Room {
     this.broadcast({ t: 'terrain', from: p.info!.slot, coarse: a, fine: b }, p.conn);
   }
 
+  /** Efeito de ferramenta (estouro, pá, picareta): só repassa, se for perto de quem mandou. */
+  private onFx(p: Peer, msg: { k: unknown; x: unknown; y: unknown; z: unknown }): void {
+    if (!this.allow(p, 'fx')) return;
+    if (!p.state) return;
+    const { k, x, y, z } = msg;
+    const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    if (!FX_KINDS.includes(k as never) || !ok(x) || !ok(y) || !ok(z)) return this.strike(p, 'efeito inválido');
+    const [px, pz] = where(p.state);
+    if (Math.hypot(x - px, z - pz) > FX_REACH) return;
+    this.broadcast({ t: 'fx', from: p.info!.slot, k: k as (typeof FX_KINDS)[number], x, y, z }, p.conn);
+  }
+
   /** Limite de mensagens por segundo; o que passa é descartado em silêncio. */
-  private allow(p: Peer, kind: 'state' | 'terrain'): boolean {
+  private allow(p: Peer, kind: 'state' | 'terrain' | 'fx'): boolean {
     const sec = Math.floor(this.host.now() / 1000);
-    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0 };
+    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0, fx: 0 };
     return ++p.bucket[kind] <= RATE[kind];
   }
 
