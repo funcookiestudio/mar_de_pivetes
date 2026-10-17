@@ -55,12 +55,6 @@ export function setupInputs(sys: FishingSystem): () => void {
       return;
     }
 
-    if (/^[0-9]$/.test(e.key)) {
-      e.preventDefault();
-      sys.equipRod(+e.key);
-      return;
-    }
-
     if (e.code === 'Space' && sys.equipped) {
       e.preventDefault();
       if (sys.state === 'catch') {

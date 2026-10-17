@@ -16,6 +16,8 @@ import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
 import { CANNON_CTRL, ELEV_MAX } from '../combat/cannon/cannonState';
 import { adjustAim } from '../combat/cannon/cannonAim';
 import { BODY_HEIGHT, hazardAt, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
+import { teleportTarget } from './teleportSpots';
+import { showOrderToast } from '../ui/radial/orderToast';
 import { DIVE, stepBreath } from './dive';
 import { canDiveAt, diveDownHeld, startDive, updDive } from './diveController';
 import { approach, fpvBlend, resetViewBlend, stepViewBlend, VIEW_AIR, VIEW_BLEND, VIEW_SWIM, VIEW_WALK } from './viewBlend';
@@ -78,7 +80,54 @@ let swimMix = 0;
 // Elementos HUD de interação
 const E$ = (id: string) => document.getElementById(id);
 
+let teleportKeysOn = false;
+let pendingTeleport = -1;
+
+/** Teclas 0 a 4 pedem o teletransporte (0 = posto pirata); a troca acontece no próximo quadro, em `applyTeleport`. */
+function listenTeleportKeys(): void {
+  if (teleportKeysOn) return;
+  teleportKeysOn = true;
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || GAME.state !== 'PLAY' || !GAME.canControl) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (!/^Digit[0-9]$|^Numpad[0-9]$/.test(e.code)) return;
+    e.preventDefault();
+    pendingTeleport = +e.code.slice(-1);
+  });
+}
+
+/** Leva o jogador a pé para o destino pedido (se houver): fora do navio, de pé em terra, olhando para o centro da ilha. */
+export function applyTeleport(camera: THREE.PerspectiveCamera, scene: THREE.Scene): void {
+  if (pendingTeleport < 0) return;
+  const idx = pendingTeleport;
+  pendingTeleport = -1;
+  const t = teleportTarget(idx);
+  if (!t) return;
+  if (!cameraState.fpv) setFpv(true, camera);
+  if (playerState.m === 'climb') interactionState.grab = null;
+  playerState.m = 'swim';
+  playerState.dive = false;
+  playerState.air = false;
+  playerState.wet = false;
+  playerState.onLand = true;
+  playerState.o2 = 1;
+  playerState.wx = t.x;
+  playerState.wz = t.z;
+  playerState.y = t.y;
+  playerState.vx = playerState.vz = playerState.vy = 0;
+  fpvView.yaw = Math.atan2(t.x - t.cx, t.z - t.cz);
+  fpvView.pit = 0;
+  resetViewBlend(fpvBlend);
+  swimMix = 0;
+  interactionState.grab = null;
+  scene.add(camera);
+  camera.rotation.order = 'YXZ';
+  showOrderToast(`📍 ${t.name}`);
+}
+
 export function initHudEventListeners(): void {
+  listenTeleportKeys();
   const gb = E$('gb'), gj = E$('gj'), gq = E$('gq'), gdec = E$('gdec'), ginc = E$('ginc');
 
   if (gb) {
