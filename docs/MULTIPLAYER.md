@@ -167,14 +167,14 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
 - **Vida e afundamento**: 100 por casco (vai no `welcome` de quem entra). Em 0 o navio afunda (`sinking.ts`: deita e
   desce 9 m em 5 s; cada jogo anima o próprio e os dos outros), não atira nem leva bala; 7 s depois a sala manda
   `revive`, a vida volta cheia e o salto seguinte é aceito: o jogo põe o navio na vaga livre (`spawn.ts`), como ao
-  entrar. Quem tomou a bala treme a câmera. Barra "Casco" no alto da tela, só conectado.
+  entrar. Quem tomou a bala treme a câmera. Conectado, a vida que a sala decide aparece no anel de casco da bússola.
 - **Tripulante** (só de passageiro): nadando colado ao costado de um navio de outro (detalhado, até 1,4 m da borda),
   [E] sobe a bordo. Lá anda no convés (as mesmas contas de convés do próprio navio, o modelo é o mesmo) e vai junto
   com o navio; pular sai pela borda e volta a nadar. O estado vai com `aboard` = vaga daquele navio e a posição nas
   coordenadas dele; a sala aceita se o navio existe e a posição cabe no convés (|x| ≤ 3,5 m, |z| ≤ 8 m), senão volta
   para o próprio. Quem vê desenha o pirata no convés daquele navio (inclusive no próprio navio de quem vê). Se o
   navio afunda ou some, o tripulante cai na água.
-- **Sem conexão**, os ganchos saem: o canhão volta a ser só deste jogador, sem barra nem dano.
+- **Sem conexão**, os ganchos saem: o canhão volta a ser só deste jogador, sem dano da sala.
 - `PROTOCOL_VERSION` 3.
 
 **Falta (depois da fase 7):** tripulante usar leme, velas e canhões do navio do outro (hoje só vai junto); a sala
