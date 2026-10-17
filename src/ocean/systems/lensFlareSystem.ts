@@ -1,4 +1,5 @@
 import { debugProfiler, DEBUG_FLAGS } from '../../core/debugProfiler';
+import { GRAPHICS } from '../../core/graphicsSettings';
 import type { SceneSystem } from './types';
 
 /** Lens flare procedural com teste de oclusão. */
@@ -6,8 +7,8 @@ export const lensFlareSystem: SceneSystem = {
   name: 'lensFlare',
   update(rt, frame) {
     const { dt } = frame;
-    // Atualiza sistema de Lens Flare procedural com teste de oclusão por raycast
-    if (DEBUG_FLAGS.lensFlare) {
+    // Atualiza sistema de Lens Flare procedural com teste de oclusão por raycast (desligado nos Ajustes: fica escondido)
+    if (DEBUG_FLAGS.lensFlare && GRAPHICS.lensFlare) {
       const t0LensFlare = performance.now();
       rt.lensFlare.update(
         rt.camera,

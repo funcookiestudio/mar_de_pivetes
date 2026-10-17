@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { oceanVertexShader, oceanFragmentShader } from './shaders/oceanShader';
 import { OceanUniforms } from './types';
+import { oceanSegmentsFor, type GraphicsSettings } from '../core/graphicsSettings';
 
 export const DEFAULT_WAVE_PARAMS = [
   { angle: 0.3, length: 70, amplitude: 1.6, steepness: 0.30 },
@@ -86,9 +87,10 @@ export function createOceanGeometry(gridSegments: number = 160, extent: number =
   return geometry;
 }
 
-export function createOceanMesh(uniforms: OceanUniforms): THREE.Mesh {
+export function createOceanMesh(uniforms: OceanUniforms, waveQuality = 2): THREE.Mesh {
   initWaveUniforms(uniforms);
-  const geometry = createOceanGeometry();
+  const geometry = createOceanGeometry(oceanSegmentsFor(waveQuality));
+  geometry.userData.segments = oceanSegmentsFor(waveQuality);
 
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -102,4 +104,22 @@ export function createOceanMesh(uniforms: OceanUniforms): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   return mesh;
+}
+
+/**
+ * Ajustes do mar: a qualidade das ondas troca a densidade da grade (recria a malha só quando muda) e o reflexo
+ * liga/desliga o céu e o brilho do sol na água.
+ */
+export function applyOceanGraphics(
+  mesh: THREE.Mesh,
+  uniforms: OceanUniforms,
+  g: Pick<GraphicsSettings, 'waveQuality' | 'reflection'>
+): void {
+  const seg = oceanSegmentsFor(g.waveQuality);
+  if (mesh.geometry.userData.segments !== seg) {
+    mesh.geometry.dispose();
+    mesh.geometry = createOceanGeometry(seg);
+    mesh.geometry.userData.segments = seg;
+  }
+  uniforms.uRefl.value = g.reflection === 'off' ? 0 : 1;
 }

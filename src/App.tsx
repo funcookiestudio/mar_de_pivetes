@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { OceanScene, NavTelemetry, TerrainStats } from './ocean/OceanScene';
 import { OceanUI } from './components/OceanUI';
 import { PerfOverlay } from './components/PerfOverlay';
+import { FpsCounter } from './components/FpsCounter';
 import { BuildBadge } from './components/BuildBadge';
 import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
@@ -279,6 +280,7 @@ export default function App() {
         onZoomCamera={handleZoomCamera}
       />
       <PerfOverlay />
+      <FpsCounter />
       <BuildBadge />
     </div>
   );

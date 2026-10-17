@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { OceanUniforms } from './types';
-import { createOceanMesh } from './OceanMesh';
+import { applyOceanGraphics, createOceanMesh } from './OceanMesh';
+import { applySunShadow } from './sunShadow';
+import { FrameLimiter } from '../core/frameLimiter';
 import { createSkyDome } from './SkyDome';
 import { createClouds } from './Clouds';
 import { DayNightCycle } from './DayNightCycle';
@@ -31,7 +33,7 @@ import { buildShipCannons } from '../ship/model/cannons';
 import { setupCannonInput } from '../ui/cannonInput';
 import { AimGuide } from '../combat/cannon/aimGuide';
 import { resetGameServices } from '../core/services';
-import { GRAPHICS, subscribeGraphicsSettings } from '../core/graphicsSettings';
+import { GRAPHICS, fogScaleFor, subscribeGraphicsSettings } from '../core/graphicsSettings';
 import { SCENE_SYSTEMS, type FrameState, type SceneRuntime } from './systems';
 import { setupPerfMetrics, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfMetrics';
 
@@ -94,6 +96,9 @@ export class OceanScene implements SceneRuntime {
   /** Nova resolução escolhida nos Ajustes; só é aplicada no início do próximo quadro, antes do render. */
   private pendingPixelRatio: number | null = null;
   private terrainCounter = 0;
+  /** Teto de FPS escolhido nos Ajustes. */
+  private frameLimiter = new FrameLimiter(GRAPHICS.maxFps);
+  private sun!: THREE.DirectionalLight;
   public telemetryTimer = 0;
   public cameraWorldPos = new THREE.Vector3();
   public cameraWorldDir = new THREE.Vector3();
@@ -140,7 +145,8 @@ export class OceanScene implements SceneRuntime {
       powerPreference: 'high-performance'
     });
     this.renderer.shadowMap.enabled = GRAPHICS.shadowQuality !== 'low';
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCF (o PCFSoft saiu do three): a suavidade vem de `shadow.radius`
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     // A resolução é fixa: a que o jogador escolheu nos Ajustes, limitada pelo aparelho. O jogo nunca a reduz sozinho.
@@ -161,8 +167,8 @@ export class OceanScene implements SceneRuntime {
     this.scene = new THREE.Scene();
     this.scene.add(worldScene);
     this.camera = cam;
-    const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
-    const fog = new THREE.FogExp2(0xffffff, getFogDensity(GRAPHICS.renderDistance));
+    // A densidade vem do ciclo dia/noite (escalada pela distância de renderização)
+    const fog = new THREE.FogExp2(0xffffff, 0.0043);
     this.scene.fog = fog;
 
     setupPerfMetrics({
@@ -213,6 +219,7 @@ export class OceanScene implements SceneRuntime {
       uGreenFlash: { value: 0.0 },
       uFogActive: { value: 1.0 },
       uFogDensity: { value: fog.density * fog.density },
+      uRefl: { value: GRAPHICS.reflection === 'off' ? 0 : 1 },
       uUnder: { value: 0 },
       uUnderC: { value: new THREE.Color() },
       uCaustic: { value: 1 },
@@ -232,10 +239,11 @@ export class OceanScene implements SceneRuntime {
     // 4. Luzes
     const sun = new THREE.DirectionalLight(0xffffff, 1);
     sun.castShadow = true;
-    sun.shadow.mapSize.width = 2048;
-    sun.shadow.mapSize.height = 2048;
     sun.shadow.camera.near = 0.5;
     sun.shadow.camera.far = 2000;
+    // Mapa, alcance e suavidade conforme os Ajustes
+    applySunShadow(sun, GRAPHICS);
+    this.sun = sun;
     
     const moon = new THREE.DirectionalLight(0x9db8ff, 0);
     const hemi = new THREE.HemisphereLight(0xffffff, 0x1a5a70, 0.6);
@@ -246,7 +254,7 @@ export class OceanScene implements SceneRuntime {
     this.skyMesh = createSkyDome(this.uniforms);
     this.scene.add(this.skyMesh);
 
-    this.oceanMesh = createOceanMesh(this.uniforms);
+    this.oceanMesh = createOceanMesh(this.uniforms, GRAPHICS.waveQuality);
     this.scene.add(this.oceanMesh);
 
     this.cloudMesh = createClouds(14);
@@ -321,13 +329,15 @@ export class OceanScene implements SceneRuntime {
     this.unsubscribeGraphics = subscribeGraphicsSettings((g) => {
       // Nova escolha de resolução: aplicada no início do próximo quadro (sem quadro vazio).
       this.pendingPixelRatio = Math.min(g.pixelRatio, this.maxPixelRatio);
-      this.renderer.shadowMap.enabled = g.shadowQuality !== 'low';
-      if (this.scene.fog) {
-        const getFogDensity = (dist: number) => Math.max(0.0007, 2.2 / Math.max(300, dist));
-        (this.scene.fog as THREE.FogExp2).density = getFogDensity(g.renderDistance);
-      }
+      // Ligar/desligar as sombras (com recompilação dos materiais) fica em debugFlagsSystem
+      applySunShadow(this.sun, g);
+      applyOceanGraphics(this.oceanMesh, this.uniforms, g);
+      this.frameLimiter.maxFps = g.maxFps;
+      // Neblina do dia/noite acompanha a distância (a densidade é recalculada já, mesmo com o tempo parado)
+      this.dayNightCycle.fogScale = fogScaleFor(g.renderDistance);
+      this.dayNightCycle.setTime(this.dayNightCycle.hour, this.cameraWorldPos);
       if (this.cloudMesh) this.cloudMesh.visible = g.cloudsAndSky;
-      if (this.lensFlare) this.lensFlare.group.visible = g.lensFlare;
+      if (this.lensFlare && !g.lensFlare) this.lensFlare.group.visible = false;
     });
 
     setCanvas(this.renderer.domElement);
@@ -346,6 +356,8 @@ export class OceanScene implements SceneRuntime {
       options.dayDurationSec ?? 100
     );
     this.dayNightCycle.isPlaying = options.autoTime ?? true;
+    this.dayNightCycle.fogScale = fogScaleFor(GRAPHICS.renderDistance);
+    this.dayNightCycle.setTime(this.dayNightCycle.hour);
 
     // 7. Controlador de Câmera
     this.cameraController = new CameraController(this.camera, this.renderer.domElement, {
@@ -476,8 +488,13 @@ export class OceanScene implements SceneRuntime {
   }
 
   private startLoop(): void {
-    const loop = () => {
+    const loop = (now: number) => {
       if (this.isDestroyed) return;
+      // Teto de FPS: quadro cedo demais é pulado (o relógio do jogo só anda nos quadros desenhados)
+      if (!this.frameLimiter.shouldRender(now)) {
+        this.animationFrameId = requestAnimationFrame(loop);
+        return;
+      }
       perfBeginFrame();
 
       // Troca de resolução pedida nos Ajustes: aplicada aqui, antes de qualquer desenho, para o buffer novo

@@ -45,6 +45,8 @@ export interface OceanUniforms {
   uTerrainHeightmapReady: { value: number };
   uFogActive: { value: number };
   uFogDensity: { value: number };
+  /** Reflexo do céu e do sol no mar (1 = ligado, 0 = desligado nos Ajustes). */
+  uRefl: { value: number };
   /** 1 com a câmera embaixo d'água (mergulho). */
   uUnder: { value: number };
   /** Cor da água embaixo d'água, já na saída da tela (o shader do mar não passa pelo tone mapping). */
