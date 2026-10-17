@@ -4,7 +4,7 @@ import type { NetClient } from '../../net/client';
 import { pickSpawn } from '../../net/spawn';
 import { HULL_HP, SINK_MS, type Shot } from '../../net/protocol';
 import { crewState, leaveCrew } from '../../net/crew';
-import { shipState } from '../../core/state';
+import { GAME, shipState } from '../../core/state';
 import { shipModel } from '../../ship/ship';
 import { CannonRig, type ShotCallback } from '../../combat/cannon/rig';
 import { createGameBallisticsEnv } from '../../combat/cannonEnv';
@@ -32,7 +32,6 @@ let remoteEnv: ReturnType<typeof createGameBallisticsEnv> | null = null;
 let shotHook: ShotCallback | null = null;
 /** O próprio navio afundando há tanto tempo (s), ou null. */
 let sinkT: number | null = null;
-let hud: HTMLDivElement | null = null;
 let hudHp = -1;
 
 const _a = new THREE.Vector3();
@@ -112,7 +111,7 @@ function unbind(): void {
   bound = null;
   shotHook = null;
   sinkT = null;
-  if (hud) hud.style.display = 'none';
+  hudHp = -1;
 }
 
 /** Liga (ou desliga, sem conexão) os canhões do próprio navio à sala. */
@@ -123,32 +122,17 @@ function hookRigs(rt: SceneRuntime): void {
   }
 }
 
+/** A vida do casco que a sala decide aparece no anel da bússola (o mesmo `GAME.hp`, 0..100), só quando muda. */
 function updateHud(c: NetClient): void {
-  if (!hud) {
-    hud = document.createElement('div');
-    hud.id = 'hull-hp';
-    hud.setAttribute('aria-label', 'Casco');
-    Object.assign(hud.style, {
-      position: 'fixed', top: '8px', left: '50%', transform: 'translateX(-50%)', width: '140px', height: '14px',
-      border: '1px solid rgba(255,255,255,0.7)', borderRadius: '7px', background: 'rgba(0,0,0,0.45)', overflow: 'hidden',
-      pointerEvents: 'none', zIndex: '20', font: '10px/14px sans-serif', color: '#fff', textAlign: 'center',
-    });
-    hud.innerHTML = '<div style="position:absolute;inset:0;width:100%;background:#3fb950"></div><span style="position:relative"></span>';
-    document.body.appendChild(hud);
-  }
-  hud.style.display = '';
   const hp = c.hpOf();
   if (hp === hudHp) return;
   hudHp = hp;
-  const bar = hud.firstElementChild as HTMLDivElement;
-  bar.style.width = `${(100 * hp) / HULL_HP}%`;
-  bar.style.background = hp > 50 ? '#3fb950' : hp > 25 ? '#d29922' : '#f85149';
-  (hud.lastElementChild as HTMLSpanElement).textContent = hp > 0 ? `Casco ${hp}` : 'Afundando…';
+  GAME.hp = Math.round((100 * hp) / HULL_HP);
 }
 
 /**
  * Combate entre jogadores: as balas do próprio navio vão à sala, as dos outros chegam e são desenhadas; a sala decide
- * os acertos, e aqui ficam o efeito, o afundamento (do próprio e dos outros), o renascer e a barra de vida. Sem
+ * os acertos, e aqui ficam o efeito, o afundamento (do próprio e dos outros), o renascer e a vida no anel da bússola. Sem
  * conexão não faz nada (o canhão volta a ser só deste jogador).
  */
 export const combatSystem: SceneSystem = {
