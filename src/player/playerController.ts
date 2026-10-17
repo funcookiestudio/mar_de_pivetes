@@ -16,6 +16,7 @@ import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
 import { CANNON_CTRL, ELEV_MAX } from '../combat/cannon/cannonState';
 import { adjustAim } from '../combat/cannon/cannonAim';
 import { BODY_HEIGHT, hazardAt, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
+import { TUNING } from '../core/tuning';
 import { teleportTarget } from './teleportSpots';
 import { showOrderToast } from '../ui/radial/orderToast';
 import { DIVE, stepBreath } from './dive';
@@ -79,12 +80,12 @@ let walkBobAmt = 0;
  */
 export function walkBob(dt: number, speed: number, grounded: boolean): { dy: number; roll: number; pit: number } {
   walkBobAmt = approach(walkBobAmt, grounded && speed > 0.3 ? Math.min(1.3, 0.7 + speed * 0.15) : 0, dt, 0.1);
-  walkBobPhase += dt * speed * 2.4;
+  walkBobPhase += dt * speed * TUNING.bobFreq;
   const step = Math.sin(walkBobPhase * 2);
   return {
-    dy: step * 0.07 * walkBobAmt,
-    roll: Math.sin(walkBobPhase) * 0.02 * walkBobAmt,
-    pit: Math.sin(walkBobPhase * 2 + 1.2) * 0.012 * walkBobAmt,
+    dy: step * TUNING.bobHeight * walkBobAmt,
+    roll: Math.sin(walkBobPhase) * TUNING.bobRoll * walkBobAmt,
+    pit: Math.sin(walkBobPhase * 2 + 1.2) * TUNING.bobPitch * walkBobAmt,
   };
 }
 let swimRoll = 0;
@@ -745,7 +746,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   playerState.onLand = onLand && playerState.wet;
 
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
-  const sp = isSprinting ? (onLand ? 4.75 : 3.75) : onLand ? 2.75 : 2.1;
+  const sp = isSprinting ? (onLand ? TUNING.runSpeed : TUNING.swimFastSpeed) : onLand ? TUNING.walkSpeed : TUNING.swimSpeed;
   const sn = Math.sin(fpvView.yaw), cs = Math.cos(fpvView.yaw);
   const k = playerState.wet ? 1 : 0.25;
   let mvx = (-sn * f + cs * r) * sp * k;
@@ -829,7 +830,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   if (playerState.wet) {
     playerState.y += (targetY - playerState.y) * Math.min(1, dt * 10);
   } else {
-    playerState.vy -= 16.0 * dt;
+    playerState.vy -= TUNING.gravityLand * dt;
     playerState.y += playerState.vy * dt;
     if (playerState.y <= targetY) {
       const impact = playerState.vy;
@@ -863,7 +864,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     playerState.vx = playerState.vz = playerState.vy = 0;
     playerState.wet = true;
   } else if (curTerH >= ILHAS.SEA - 0.4 && playerState.wet && jump) {
-    playerState.vy = 4.5;
+    playerState.vy = TUNING.jumpLand;
     playerState.wet = false;
   } else if (playerState.wet && !onLand && !playerState.dive && diveDownHeld() && canDiveAt(playerState.wx, playerState.wz)) {
     // Mergulho de pato: afunda de cabeça a partir da superfície
@@ -1023,7 +1024,7 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
 
   const W = shipModel.walk;
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
-  const sp = isSprinting ? 4.25 : 2.4;
+  const sp = isSprinting ? TUNING.shipRunSpeed : TUNING.shipWalkSpeed;
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.dy,
       r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.dx;
   if (interactionState.grab) f = r = 0;
@@ -1054,13 +1055,13 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
     if (!interactionState.grab && (keys.Space || interactionState.tJump)) {
       const inCabin = fpvView.z < -2.40 && fpvView.y < 1.25;
       const inHold = fpvView.y < -0.6;
-      playerState.vy = inHold ? 1.29 : inCabin ? 2.79 : 5.15;
+      playerState.vy = inHold ? 1.29 : inCabin ? 2.79 : TUNING.jumpShip;
       playerState.air = true;
     }
   }
 
   if (playerState.air) {
-    playerState.vy -= 11 * dt;
+    playerState.vy -= TUNING.gravityShip * dt;
     fpvView.y += playerState.vy * dt;
     // Teto da cabine do capitão: limita altura do salto no interior (teto a y = 2.55)
     if (fpvView.z < -2.40 && fpvView.y < 1.25 && fpvView.y > 0.88) {

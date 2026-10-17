@@ -11,9 +11,9 @@ describe('player: balanço ao caminhar', () => {
       maxDy = Math.max(maxDy, Math.abs(b.dy));
       maxRoll = Math.max(maxRoll, Math.abs(b.roll));
     }
-    expect(maxDy).toBeGreaterThan(0.04);
-    expect(maxDy).toBeLessThan(0.12);
-    expect(maxRoll).toBeGreaterThan(0.01);
+    expect(maxDy).toBeGreaterThan(0.02);
+    expect(maxDy).toBeLessThan(0.06);
+    expect(maxRoll).toBeGreaterThan(0.005);
     let rest = 0;
     for (let i = 0; i < 120; i++) rest = Math.abs(walkBob(1 / 60, 0, true).dy);
     expect(rest).toBeLessThan(0.002);

@@ -78,6 +78,7 @@ uniform float uRefl;
 uniform float uUnder;
 uniform vec3 uUnderC;
 uniform float uWaterK, uWaterT;
+uniform float uSpecGain, uSpecPow, uReflK, uSlopeK;
 
 /**
  * A superfície vista de baixo (mergulhando). Dentro da janela de Snell (~48,6° da vertical) a água é quase
@@ -113,7 +114,7 @@ void main() {
   }
 
   // Normal suave da onda (Gerstner): sem ondulação fina por cima, que de longe virava um padrão de ruído feio
-  vec3 N = normalize(vNrm);
+  vec3 N = normalize(vec3(vNrm.x * uSlopeK, vNrm.y, vNrm.z * uSlopeK));
   N = normalize(N);
   if (N.y < 0.0) N = -N;
 
@@ -132,7 +133,7 @@ void main() {
   float ndm = max(dot(N, Lm), 0.0) * mu;
 
   // Fresnel para reflexão do céu
-  float fr = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  float fr = clamp((0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) * uReflK, 0.0, 1.0);
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
 
@@ -167,9 +168,9 @@ void main() {
   float nm = max(dot(N, normalize(Lm + V)), 0.0);
   // O brilho fica mais largo onde a normal varia rápido na tela (longe, cristas): evita o pisca-pisca do especular fino
   float nVar = clamp(length(fwidth(N)) * 10.0, 0.0, 1.0);
-  float sunShine = mix(260.0, 40.0, nVar);
+  float sunShine = mix(uSpecPow, 40.0, nVar);
   float moonShine = mix(220.0, 36.0, nVar);
-  float sunGain = mix(2.2, 0.9, nVar);
+  float sunGain = mix(uSpecGain, uSpecGain * 0.4, nVar);
   c += (uSunC * su * (pow(nh, sunShine) * sunGain + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, moonShine) * 3.0 * mix(1.0, 0.4, nVar)) * uRefl;
 
   // Variação suave de tom

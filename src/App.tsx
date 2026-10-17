@@ -4,6 +4,7 @@ import { OceanUI } from './components/OceanUI';
 import { PerfOverlay } from './components/PerfOverlay';
 import { FpsCounter } from './components/FpsCounter';
 import { BuildBadge } from './components/BuildBadge';
+import { TuningPanel } from './components/TuningPanel';
 import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
@@ -282,6 +283,7 @@ export default function App() {
       <PerfOverlay />
       <FpsCounter />
       <BuildBadge />
+      <TuningPanel />
     </div>
   );
 }
