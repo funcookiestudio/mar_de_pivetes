@@ -1,0 +1,209 @@
+/**
+ * Protocolo do multiplayer, comum ao jogo e ao servidor (Railway e Cloudflare usam o mesmo núcleo, `server/core`).
+ *
+ * Mensagens raras (entrar, sair, relógio, terreno) vão em JSON; o estado de navio e personagem, que vai e volta
+ * várias vezes por segundo, vai em binário compacto. Nada aqui depende do navegador, do Node ou dos Workers.
+ */
+
+/** Sobe a cada mudança incompatível no formato: jogo e servidor de versões diferentes não conversam. */
+export const PROTOCOL_VERSION = 1;
+/** Jogadores por sala ("mar"). */
+export const MAX_PLAYERS = 16;
+/** Intervalo (ms) entre os pacotes de estado que o servidor manda a cada jogador. */
+export const TICK_MS = 100;
+/** Raio (m) em volta de cada jogador dentro do qual ele recebe o estado dos outros (cobre o anel de ilhas). */
+export const INTEREST_RADIUS = 700;
+/** Mais rápido que isto (m/s) entre dois estados é teleporte: o estado é recusado. */
+export const MAX_SPEED = 40;
+/** Folga (m) somada ao deslocamento permitido entre dois estados (onda, atraso da rede). */
+export const MOVE_SLACK = 6;
+/** Distância máxima (m) entre o jogador e uma célula de terreno que ele alterou. */
+export const TERRAIN_REACH = 30;
+/** Células por mensagem de terreno (uma bomba mexe em umas 250 do detalhe fino). */
+export const TERRAIN_MAX_CELLS = 600;
+/** Limites dos valores de uma célula de terreno: desvio de altura (m), terra exposta e queimado (0..1). */
+export const TERRAIN_LIMITS = { dMin: -6, dMax: 4 };
+/** Tamanho máximo do nome do jogador. */
+export const NAME_MAX = 20;
+/** Lado (m) das células do terreno grosso e do detalhe fino (iguais aos do `archipelago.ts` e `fineTerrain.ts`). */
+export const COARSE_CELL = 2;
+export const FINE_CELL = 0.5;
+
+/** Chave de célula de terreno (a mesma do `archipelago.ts` e do `FineLayer`) para índices (i, j) e de volta. */
+export const cellKey = (i: number, j: number): number => (i + 1e6) * 2e6 + (j + 1e6);
+export function cellIndex(key: number): [number, number] {
+  const j = (key % 2e6) - 1e6;
+  const i = Math.round((key - (j + 1e6)) / 2e6) - 1e6;
+  return [i, j];
+}
+
+/** Uma célula alterada: [chave, desvio de altura, terra exposta, queimado]. */
+export type TerrainCell = [number, number, number, number];
+
+/** Alterações do terreno da sala, no mesmo formato que o jogo já salva (`edits` grosso e `fine` detalhado). */
+export interface WorldData {
+  edits: TerrainCell[];
+  fine: TerrainCell[];
+}
+
+export interface PlayerInfo {
+  /** Vaga na sala (0..MAX_PLAYERS−1): identifica o jogador nos pacotes binários. */
+  slot: number;
+  name: string;
+}
+
+// ---- JSON: jogo → servidor ----
+export type ClientMsg =
+  | { t: 'hello'; v: number; name: string }
+  | { t: 'ping'; c: number }
+  | { t: 'terrain'; coarse: TerrainCell[]; fine: TerrainCell[] };
+
+// ---- JSON: servidor → jogo ----
+export type ServerMsg =
+  | {
+      t: 'welcome';
+      v: number;
+      slot: number;
+      /** Hora do servidor (ms) e o início do relógio do mar da sala: ondas, vento e hora do dia saem dele. */
+      now: number;
+      epoch: number;
+      players: PlayerInfo[];
+      world: WorldData;
+    }
+  | { t: 'join'; p: PlayerInfo }
+  | { t: 'leave'; slot: number }
+  | { t: 'pong'; c: number; s: number }
+  | { t: 'terrain'; from: number; coarse: TerrainCell[]; fine: TerrainCell[] }
+  | { t: 'error'; code: 'full' | 'version' | 'bad'; msg: string };
+
+// ---- Binário: estado de navio e personagem ----
+
+/** Modo do personagem (o mesmo de `playerState.m`). */
+export const MODE = { ship: 0, swim: 1, climb: 2 } as const;
+/** Bit no byte de modo: o jogador acabou de renascer, a posição pode saltar. */
+export const RESPAWN_BIT = 0x80;
+/** `aboard` quando o personagem não está em navio nenhum. */
+export const NOT_ABOARD = 255;
+
+export interface NetState {
+  /** Navio: posição (m), altura do casco, rumo (rad), velocidade (m/s), adernamento e caturro (rad). */
+  sx: number;
+  sz: number;
+  sy: number;
+  hd: number;
+  v: number;
+  heel: number;
+  pitch: number;
+  /** Pano içado (0..1), leme (−1..1) e âncora lançada (0..1). */
+  sail: number;
+  helm: number;
+  anchor: number;
+  /** Modo do personagem (`MODE`), com `RESPAWN_BIT` quando renasceu. */
+  mode: number;
+  /** Vaga do navio em que o personagem está (`NOT_ABOARD` fora de navio). */
+  aboard: number;
+  /** Personagem: no mundo, ou nas coordenadas do navio quando a bordo; rumo do olhar (rad). */
+  px: number;
+  py: number;
+  pz: number;
+  yaw: number;
+}
+
+/** Bytes de um estado. */
+export const STATE_BYTES = 35;
+/** Primeiro byte das mensagens binárias. */
+export const BIN = { state: 1, states: 2 } as const;
+
+const ANG = 32767 / Math.PI;
+const wrap = (a: number) => {
+  const t = (a + Math.PI) % (2 * Math.PI);
+  return (t < 0 ? t + 2 * Math.PI : t) - Math.PI;
+};
+const i16 = (v: number) => Math.max(-32768, Math.min(32767, Math.round(v)));
+const u8 = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+
+function writeState(dv: DataView, o: number, s: NetState): void {
+  dv.setFloat32(o, s.sx, true);
+  dv.setFloat32(o + 4, s.sz, true);
+  dv.setInt16(o + 8, i16(s.sy * 100), true);
+  dv.setInt16(o + 10, i16(wrap(s.hd) * ANG), true);
+  dv.setInt16(o + 12, i16(s.v * 100), true);
+  dv.setInt16(o + 14, i16(wrap(s.heel) * ANG), true);
+  dv.setInt16(o + 16, i16(wrap(s.pitch) * ANG), true);
+  dv.setUint8(o + 18, u8(s.sail * 255));
+  dv.setInt8(o + 19, Math.max(-127, Math.min(127, Math.round(s.helm * 127))));
+  dv.setUint8(o + 20, u8(s.anchor * 255));
+  dv.setUint8(o + 21, s.mode & 0xff);
+  dv.setUint8(o + 22, s.aboard & 0xff);
+  dv.setFloat32(o + 23, s.px, true);
+  dv.setFloat32(o + 27, s.pz, true);
+  dv.setInt16(o + 31, i16(s.py * 100), true);
+  dv.setInt16(o + 33, i16(wrap(s.yaw) * ANG), true);
+}
+
+function readState(dv: DataView, o: number): NetState {
+  return {
+    sx: dv.getFloat32(o, true),
+    sz: dv.getFloat32(o + 4, true),
+    sy: dv.getInt16(o + 8, true) / 100,
+    hd: dv.getInt16(o + 10, true) / ANG,
+    v: dv.getInt16(o + 12, true) / 100,
+    heel: dv.getInt16(o + 14, true) / ANG,
+    pitch: dv.getInt16(o + 16, true) / ANG,
+    sail: dv.getUint8(o + 18) / 255,
+    helm: dv.getInt8(o + 19) / 127,
+    anchor: dv.getUint8(o + 20) / 255,
+    mode: dv.getUint8(o + 21),
+    aboard: dv.getUint8(o + 22),
+    px: dv.getFloat32(o + 23, true),
+    pz: dv.getFloat32(o + 27, true),
+    py: dv.getInt16(o + 31, true) / 100,
+    yaw: dv.getInt16(o + 33, true) / ANG,
+  };
+}
+
+/** Jogo → servidor: o próprio estado. */
+export function encodeState(s: NetState): Uint8Array {
+  const b = new Uint8Array(1 + STATE_BYTES);
+  b[0] = BIN.state;
+  writeState(new DataView(b.buffer), 1, s);
+  return b;
+}
+
+/** Lê o estado mandado pelo jogo; null se o pacote não tem o tamanho certo ou traz número inválido. */
+export function decodeState(b: Uint8Array): NetState | null {
+  if (b.length !== 1 + STATE_BYTES || b[0] !== BIN.state) return null;
+  const s = readState(new DataView(b.buffer, b.byteOffset, b.byteLength), 1);
+  for (const v of [s.sx, s.sz, s.px, s.pz]) if (!Number.isFinite(v) || Math.abs(v) > 1e6) return null;
+  return s;
+}
+
+/** Servidor → jogo: hora do servidor e os estados dos outros jogadores por perto, cada um com a vaga. */
+export function encodeStates(now: number, list: { slot: number; s: NetState }[]): Uint8Array {
+  const b = new Uint8Array(2 + 8 + list.length * (1 + STATE_BYTES));
+  const dv = new DataView(b.buffer);
+  b[0] = BIN.states;
+  b[1] = list.length;
+  dv.setFloat64(2, now, true);
+  let o = 10;
+  for (const { slot, s } of list) {
+    b[o] = slot;
+    writeState(dv, o + 1, s);
+    o += 1 + STATE_BYTES;
+  }
+  return b;
+}
+
+export function decodeStates(b: Uint8Array): { now: number; list: { slot: number; s: NetState }[] } | null {
+  if (b.length < 10 || b[0] !== BIN.states) return null;
+  const n = b[1];
+  if (b.length !== 10 + n * (1 + STATE_BYTES)) return null;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const list: { slot: number; s: NetState }[] = [];
+  let o = 10;
+  for (let k = 0; k < n; k++) {
+    list.push({ slot: b[o], s: readState(dv, o + 1) });
+    o += 1 + STATE_BYTES;
+  }
+  return { now: dv.getFloat64(2, true), list };
+}
