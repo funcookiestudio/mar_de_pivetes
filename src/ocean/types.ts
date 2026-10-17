@@ -37,6 +37,10 @@ export interface OceanUniforms {
   uPlayerYaw: { value: number };
   uPlayerInWater: { value: number };
   uCamDir: { value: THREE.Vector3 };
+  /** Nuvens volumétricas do céu: 1 = ligadas. */
+  uClouds: { value: number };
+  /** Posição mundial da câmera: ancora as nuvens no mundo. */
+  uCamPos: { value: THREE.Vector3 };
   uMoonScale: { value: number };
   uMoonDiskC: { value: THREE.Color };
   uMoonPhase: { value: number };

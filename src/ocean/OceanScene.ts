@@ -4,7 +4,6 @@ import { applyOceanGraphics, createOceanMesh } from './OceanMesh';
 import { applySunShadow } from './sunShadow';
 import { FrameLimiter } from '../core/frameLimiter';
 import { createSkyDome } from './SkyDome';
-import { createClouds } from './Clouds';
 import { DayNightCycle } from './DayNightCycle';
 import { CameraController } from './CameraController';
 import { shipModel } from '../ship/ship';
@@ -82,7 +81,6 @@ export class OceanScene implements SceneRuntime {
 
   readonly oceanMesh: THREE.Mesh;
   public skyMesh: THREE.Mesh;
-  public cloudMesh: THREE.Mesh;
 
   public dayNightCycle: DayNightCycle;
   public cameraController: CameraController;
@@ -215,6 +213,8 @@ export class OceanScene implements SceneRuntime {
       uPlayerYaw: { value: 0 },
       uPlayerInWater: { value: 0 },
       uCamDir: { value: new THREE.Vector3(0, 0, -1) },
+      uClouds: { value: GRAPHICS.cloudsAndSky ? 1 : 0 },
+      uCamPos: { value: new THREE.Vector3() },
       uMoonScale: { value: 1.0 },
       uMoonDiskC: { value: new THREE.Color('#a8c0ff') },
       uMoonPhase: { value: 0.55 },
@@ -258,10 +258,6 @@ export class OceanScene implements SceneRuntime {
 
     this.oceanMesh = createOceanMesh(this.uniforms, GRAPHICS.waveQuality);
     this.scene.add(this.oceanMesh);
-
-    this.cloudMesh = createClouds(14);
-    this.cloudMesh.visible = GRAPHICS.cloudsAndSky;
-    this.scene.add(this.cloudMesh);
 
     // Inicializa o terreno procedural infinito com deformação
     this.scene.add(createArchipelagoMesh());
@@ -338,7 +334,7 @@ export class OceanScene implements SceneRuntime {
       // Neblina do dia/noite acompanha a distância (a densidade é recalculada já, mesmo com o tempo parado)
       this.dayNightCycle.fogScale = fogScaleFor(g.renderDistance);
       this.dayNightCycle.setTime(this.dayNightCycle.hour, this.cameraWorldPos);
-      if (this.cloudMesh) this.cloudMesh.visible = g.cloudsAndSky;
+      this.uniforms.uClouds.value = g.cloudsAndSky ? 1 : 0;
       if (this.lensFlare && !g.lensFlare) this.lensFlare.group.visible = false;
     });
 
@@ -734,7 +730,5 @@ export class OceanScene implements SceneRuntime {
     this.skyMesh.geometry.dispose();
     (this.skyMesh.material as THREE.Material).dispose();
 
-    this.cloudMesh.geometry.dispose();
-    (this.cloudMesh.material as THREE.Material).dispose();
   }
 }

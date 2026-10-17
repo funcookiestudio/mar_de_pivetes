@@ -68,6 +68,118 @@ vec3 sky(vec3 d) {
 }
 `;
 
+
+/**
+ * Nuvens volumétricas procedurais (estilo cúmulos de Red Dead Redemption 2): ray march numa camada de nuvens
+ * ancorada no mundo, ruído 3D em fbm (forma) + erosão de alta frequência (bordas), base chata e topo estufado.
+ * Luz: Beer-Lambert + "powder" (miolo escuro, borda clara) + fase Henyey-Greenstein de dois lóbulos (borda prateada
+ * contra o sol), cor do sol/crepúsculo e ambiente do céu. Só entra no domo do céu (o reflexo do mar não paga o custo).
+ */
+export const CLOUD_GLSL = /* glsl */ `
+uniform float uClouds;
+uniform vec3 uCamPos;
+
+const float CLOUD_BASE = 1300.0;
+const float CLOUD_TOP = 2500.0;
+const float CLOUD_MAX_DIST = 26000.0;
+
+float ch(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float cn(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(ch(i), ch(i + vec3(1, 0, 0)), f.x), mix(ch(i + vec3(0, 1, 0)), ch(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(ch(i + vec3(0, 0, 1)), ch(i + vec3(1, 0, 1)), f.x), mix(ch(i + vec3(0, 1, 1)), ch(i + vec3(1, 1, 1)), f.x), f.y),
+    f.z);
+}
+
+float cloudCoverage(vec2 xz) {
+  return cn(vec3(xz * 0.00028, 7.3)) * 0.65 + cn(vec3(xz * 0.0009, 3.1)) * 0.35;
+}
+
+// detail: 0 = só forma (barato, para a luz), 1 = com erosão das bordas
+float cloudDensity(vec3 p, float detail) {
+  float h = clamp((p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE), 0.0, 1.0);
+  vec2 wind = vec2(5.0, 2.0) * uT;
+  vec3 q = vec3(p.x + wind.x, p.y + uT * 0.6, p.z + wind.y);
+  float cov = cloudCoverage(q.xz);
+  float profile = smoothstep(0.0, 0.1, h) * smoothstep(1.0, 0.45, h);
+  float shape = cn(q * 0.0011) * 0.55 + cn(q * 0.0023) * 0.30 + cn(q * 0.0049) * 0.15;
+  float d = shape * profile - (0.86 - cov * 0.62);
+  if (detail > 0.5 && d > -0.06) {
+    float erosion = cn(q * 0.0105) * 0.65 + cn(q * 0.023) * 0.35;
+    d -= (1.0 - erosion) * 0.2 * (1.0 - h * 0.35);
+  }
+  return clamp(d * 3.4, 0.0, 1.0);
+}
+
+float hg(float cosA, float g) {
+  float g2 = g * g;
+  return (1.0 - g2) / (12.566371 * pow(1.0 + g2 - 2.0 * g * cosA, 1.5));
+}
+
+vec4 cloudLayer(vec3 d, vec3 baseSky) {
+  if (uClouds < 0.5 || d.y < 0.012) return vec4(0.0, 0.0, 0.0, 1.0);
+
+  float t0 = (CLOUD_BASE - uCamPos.y) / d.y;
+  float t1 = min((CLOUD_TOP - uCamPos.y) / d.y, CLOUD_MAX_DIST);
+  if (t0 >= t1) return vec4(0.0, 0.0, 0.0, 1.0);
+
+  const int STEPS = 26;
+  float dt = (t1 - t0) / float(STEPS);
+  // ruído de intercalação: esconde as camadas do march sem custo extra
+  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float t = t0 + dt * jitter;
+
+  float sunVis = smoothstep(-0.14, 0.1, uSunD.y);
+  vec3 L = normalize(mix(uMoonD, uSunD, sunVis));
+  vec3 lightCol = uSunC * 2.4 * sunVis + uMoonDiskC * 0.22 * uNight * (1.0 - sunVis);
+  float cosA = dot(d, L);
+  float phase = mix(hg(cosA, -0.25), hg(cosA, 0.62), 0.55) * 12.566371 * 0.42 + 0.35;
+
+  vec3 ambTop = mix(uTop, vec3(0.82, 0.88, 1.0), 0.35) * (0.55 + 0.45 * (1.0 - uNight));
+  vec3 ambBot = mix(uHor, uTop, 0.35) * 0.42;
+
+  float trans = 1.0;
+  vec3 col = vec3(0.0);
+
+  for (int i = 0; i < STEPS; i++) {
+    vec3 p = uCamPos + d * t;
+    float dens = cloudDensity(p, 1.0);
+    if (dens > 0.004) {
+      // profundidade óptica rumo à luz (4 amostras)
+      float tau = 0.0;
+      for (int j = 1; j <= 4; j++) {
+        tau += cloudDensity(p + L * (float(j) * float(j) * 38.0), 0.0);
+      }
+      float beer = exp(-tau * 1.15);
+      float powder = 1.0 - exp(-dens * 4.5);
+      float h = clamp((p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE), 0.0, 1.0);
+      vec3 amb = mix(ambBot, ambTop, smoothstep(0.0, 0.85, h));
+      vec3 lit = lightCol * (beer * (0.55 + 0.9 * powder) * phase) + amb * (0.55 + 0.45 * exp(-tau * 0.5));
+      float a = 1.0 - exp(-dens * dt * 0.0042);
+      col += trans * a * lit;
+      trans *= 1.0 - a;
+      if (trans < 0.03) { trans = 0.0; break; }
+    }
+    t += dt;
+  }
+
+  // perspectiva aérea: nuvens longe se dissolvem na cor do horizonte, e somem rente ao horizonte
+  float far = 1.0 - exp(-t0 * 0.000055);
+  vec3 haze = baseSky;
+  col = mix(col, haze * (1.0 - trans), far * 0.85);
+  float horizonFade = smoothstep(0.012, 0.12, d.y);
+  return vec4(col * horizonFade, 1.0 - (1.0 - trans) * horizonFade);
+}
+`;
+
 export const skyVertexShader = /* glsl */ `
 varying vec3 vD;
 void main() {
@@ -79,7 +191,11 @@ void main() {
 export const skyFragmentShader = /* glsl */ `
 varying vec3 vD;
 ${SKY_GLSL}
+${CLOUD_GLSL}
 void main() {
-  gl_FragColor = vec4(sky(normalize(vD)), 1.0);
+  vec3 d = normalize(vD);
+  vec3 c = sky(d);
+  vec4 cl = cloudLayer(d, c);
+  gl_FragColor = vec4(c * cl.a + cl.rgb, 1.0);
 }
 `;
