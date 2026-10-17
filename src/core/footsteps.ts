@@ -14,6 +14,8 @@ export interface GroundInfo {
   ground: number;
   /** Terra exposta por escavação (0..1). */
   dirt: number;
+  /** Pisando em construção (píer, assoalho) acima do terreno. */
+  onStructure: boolean;
 }
 
 /** Abaixo disto o pé já pisa na água (m acima do nível do mar). */
@@ -26,6 +28,7 @@ const DIRT_GROUNDS = new Set<number>([GROUND.village, GROUND.path, GROUND.swamp,
 
 /** Superfície pisada, pela mesma regra das cores do relevo. */
 export function stepSurface(g: GroundInfo): StepSurface {
+  if (g.onStructure) return 'wood';
   if (g.h < WADE_HEIGHT) return 'water';
   if (g.soil === 'rock' || g.soil === 'lava') return 'stone';
   if (g.ground) {

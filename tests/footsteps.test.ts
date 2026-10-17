@@ -8,6 +8,7 @@ const ground = (over: Partial<GroundInfo>): GroundInfo => ({
   soil: 'soil',
   ground: 0,
   dirt: 0,
+  onStructure: false,
   ...over,
 });
 
@@ -19,6 +20,10 @@ describe('footsteps: superfície pisada', () => {
     expect(stepSurface(ground({ h: 15, soil: 'rock' }))).toBe('stone');
     expect(stepSurface(ground({ h: 0.05 }))).toBe('water');
     expect(stepSurface(ground({ h: -0.3 }))).toBe('water');
+  });
+
+  it('construção vence o terreno e a água debaixo dela', () => {
+    expect(stepSurface(ground({ h: -2, onStructure: true }))).toBe('wood');
   });
 
   it('usa o material das ilhas desenhadas', () => {
