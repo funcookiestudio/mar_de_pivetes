@@ -70,7 +70,7 @@ function buildPirateIsland(): IslandBuild {
   const dock = buildPirateDock();
   const root = new THREE.Group();
   root.name = 'island_pirate';
-  root.add(dock.mesh, outpost.mesh, outpost.fire, outpost.fireLight, outpost.lights, vegetation, details.group);
+  root.add(dock.object, outpost.mesh, outpost.fire, outpost.fireLight, outpost.lights, vegetation, details.group);
   return {
     landmark: PIRATE_OUTPOST,
     root,
