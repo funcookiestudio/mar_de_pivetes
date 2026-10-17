@@ -6,6 +6,7 @@ import { waveHeightAt, getWaveDisplacement } from '../world/ocean';
 import { ILHAS } from '../world/archipelago';
 import { shipModel } from '../ship/ship';
 import { gazeDir, pickByGaze } from './gaze';
+import { setLantern } from '../ship/lantern';
 import { cam, canvasEl } from '../core/renderer';
 import { spawnRipple, spawnSplash } from '../world/weather';
 import { Audio } from '../core/audio';
@@ -386,9 +387,7 @@ export function updInter(dt: number): void {
       }
       if (interactionState.near.t === 'lantern') {
         const lant = shipModel.lanterns[interactionState.near.index];
-        lant.on = !lant.on;
-        lant.light.intensity = lant.on ? 1.6 : 0;
-        lant.mat.emissiveIntensity = lant.on ? 0.9 : 0.05;
+        setLantern(lant, !lant.on);
         interactionState.ePrev = hold;
         return;
       }

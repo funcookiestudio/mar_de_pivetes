@@ -145,6 +145,21 @@ export class ColliderSet {
     return false;
   }
 
+  /** (x, y, z) está dentro de algum volume (sem a folga da borda)? */
+  contains(x: number, z: number, y: number): boolean {
+    const list = this.near(x, z);
+    if (!list) return false;
+    for (const k of list) {
+      if (y < k.y0 || y > k.y1) continue;
+      const dx = x - k.x;
+      const dz = z - k.z;
+      if (k.hz < 0) {
+        if (dx * dx + dz * dz <= k.hx * k.hx) return true;
+      } else if (Math.abs(dx * k.c - dz * k.s) <= k.hx && Math.abs(dx * k.s + dz * k.c) <= k.hz) return true;
+    }
+    return false;
+  }
+
   /** Base mais baixa sobre (x, z) que fique acima de `minY` (o teto de quem nada por baixo); +∞ se não houver. */
   bottomAt(x: number, z: number, minY: number): number {
     const list = this.near(x, z);
@@ -228,6 +243,9 @@ export class ColliderSet {
 
 /** Colisores de todas as ilhas desenhadas, em coordenadas do mundo (preenchido por `IslandProps`). */
 export const WORLD_COLLIDERS = new ColliderSet();
+
+/** Interiores de todas as ilhas (casas, farol), em coordenadas do mundo (preenchido por `IslandProps`). */
+export const WORLD_INTERIORS = new ColliderSet();
 
 /** Zona de perigo (lago de lava...): disco no mundo com a superfície em `y`. Quem afunda nele é jogado para fora. */
 export interface Hazard {

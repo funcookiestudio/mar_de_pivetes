@@ -1,6 +1,7 @@
 import { anchorState, ladderState, cameraState, GAME, interactionState, BACKPACK_SIZE } from '../../core/state';
 import { setFpv } from '../../player/playerController';
 import { shipModel } from '../../ship/ship';
+import { setLantern } from '../../ship/lantern';
 import { fishingSystem, RODS, CAP } from '../../world/fishing';
 import { bestiaryStore } from '../bestiaryStore';
 import { playerEquipment } from '../../ship/playerEquipment';
@@ -81,11 +82,7 @@ export const MENUS: Record<string, any> = {
           if (shipModel && shipModel.lanterns) {
             const anyOn = shipModel.lanterns.some((l: any) => l.on);
             const targetOn = !anyOn;
-            shipModel.lanterns.forEach((l: any) => {
-              l.on = targetOn;
-              if (l.light) l.light.intensity = targetOn ? 1.6 : 0;
-              if (l.mat) l.mat.emissiveIntensity = targetOn ? 0.9 : 0.05;
-            });
+            shipModel.lanterns.forEach((l) => setLantern(l, targetOn));
             showOrderToast('Capitão ordenou: Modo Furtivo ' + (anyOn ? 'ATIVADO (luzes apagadas)' : 'DESATIVADO (luzes acesas)'));
           }
           closeRadialMenu();
@@ -323,11 +320,7 @@ export const MENUS: Record<string, any> = {
           if (shipModel && shipModel.lanterns) {
             const anyOn = shipModel.lanterns.some((l: any) => l.on);
             const targetOn = !anyOn;
-            shipModel.lanterns.forEach((l: any) => {
-              l.on = targetOn;
-              if (l.light) l.light.intensity = targetOn ? 1.6 : 0;
-              if (l.mat) l.mat.emissiveIntensity = targetOn ? 0.9 : 0.05;
-            });
+            shipModel.lanterns.forEach((l) => setLantern(l, targetOn));
             showOrderToast('Capitão ordenou: Modo Furtivo ' + (anyOn ? 'ATIVADO (luzes apagadas)' : 'DESATIVADO (luzes acesas)'));
           }
           closeRadialMenu();

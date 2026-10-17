@@ -204,6 +204,7 @@ export function buildHouse(o: HouseSpec): PropBuilder {
 
   // Escada da porta até o chão
   if (o.stairs !== false) stairs(b, 0, d / 2 + porch + (stilts ? 0.2 : 0.15), 1.3, floor, ground, scale(plank, 0.85));
+  b.interior(w - 2 * t, d - 2 * t, floor, floor + h, 0, 0);
   return b;
 }
 

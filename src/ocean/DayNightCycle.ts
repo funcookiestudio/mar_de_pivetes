@@ -17,6 +17,10 @@ const LIT_LEVELS = [0.15, 0.3, 0.55, 0.8, 1.0, 1.0];
 const MOON_COLOR = new THREE.Color('#a8c0ff');
 const MOON_HORIZON_COLOR = new THREE.Color('#f0a568');
 const WHITE_COLOR = new THREE.Color('#ffffff');
+/** Quanto a luz hemisférica cresce dentro de interiores (ver `indoor`). */
+const INDOOR_BOUNCE = 2;
+/** Cor da luz que volta da areia e da madeira, misturada à do mar no chão da luz hemisférica. */
+const WARM_BOUNCE = new THREE.Color('#8a7350');
 
 export interface DayNightCycleLights {
   sun: THREE.DirectionalLight;
@@ -27,6 +31,11 @@ export interface DayNightCycleLights {
 
 export class DayNightCycle {
   private uniforms: OceanUniforms;
+  /**
+   * Quanto (0..1) o jogador está num interior: a luz que entra pela porta e pelas janelas e rebate nas paredes
+   * (luz hemisférica) fica mais forte lá dentro, sem precisar de mais luzes na cena.
+   */
+  public indoor = 0;
   private lights: DayNightCycleLights;
   public hour: number;
   public isPlaying: boolean;
@@ -124,17 +133,18 @@ export class DayNightCycle {
 
     // Luz da lua prateada e direcional sólida (sem tons azulados fantasmagóricos)
     this.lights.moon.color.set('#c2d4f2');
-    this.lights.moon.intensity = 0.42 * moonIntensity;
+    this.lights.moon.intensity = 0.5 * moonIntensity;
 
     // Luz hemisférica: diurna com céu e mar; noturna escura e límpida sem vazamento de ciano
     if (dayFactor > 0.01) {
       this.lights.hemi.color.copy(this.uniforms.uTop.value).lerp(WHITE_COLOR, 0.25 * dayFactor);
-      this.lights.hemi.groundColor.copy(this.uniforms.uDeep.value);
-      this.lights.hemi.intensity = 0.10 + 0.55 * dayFactor;
+      // Luz que volta de baixo: o mar, misturado a um pouco de areia e madeira (clareia interiores e sombras)
+      this.lights.hemi.groundColor.copy(this.uniforms.uDeep.value).lerp(WARM_BOUNCE, 0.35 * dayFactor);
+      this.lights.hemi.intensity = (0.16 + 0.64 * dayFactor) * (1 + INDOOR_BOUNCE * this.indoor);
     } else {
       this.lights.hemi.color.copy(this.uniforms.uTop.value).multiplyScalar(0.35);
       this.lights.hemi.groundColor.set('#030712');
-      this.lights.hemi.intensity = 0.08;
+      this.lights.hemi.intensity = 0.12 * (1 + INDOOR_BOUNCE * this.indoor);
     }
 
     // Nevoeiro: mais límpido à noite para as ilhas manterem silhuetas sólidas contra o céu
