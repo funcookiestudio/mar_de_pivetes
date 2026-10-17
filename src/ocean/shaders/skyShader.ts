@@ -113,7 +113,7 @@ float cloudDensity(vec3 p, float detail) {
   float shape = cn(q * 0.0011) * 0.55 + cn(q * 0.0023) * 0.30 + cn(q * 0.0049) * 0.15;
   float d = shape * profile - (0.86 - cov * 0.62);
   if (detail > 0.5 && d > -0.06) {
-    float erosion = cn(q * 0.0072) * 0.65 + cn(q * 0.0145) * 0.35;
+    float erosion = cn(q * 0.0105) * 0.65 + cn(q * 0.023) * 0.35;
     d -= (1.0 - erosion) * 0.2 * (1.0 - h * 0.35);
   }
   return clamp(d * 3.4, 0.0, 1.0);
@@ -131,10 +131,11 @@ vec4 cloudLayer(vec3 d, vec3 baseSky) {
   float t1 = min((CLOUD_TOP - uCamPos.y) / d.y, CLOUD_MAX_DIST);
   if (t0 >= t1) return vec4(0.0, 0.0, 0.0, 1.0);
 
-  const int STEPS = 40;
-  float span = t1 - t0;
+  const int STEPS = 26;
+  float dt = (t1 - t0) / float(STEPS);
   // ruído de intercalação: esconde as camadas do march sem custo extra
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float t = t0 + dt * jitter;
 
   float sunVis = smoothstep(-0.14, 0.1, uSunD.y);
   vec3 L = normalize(mix(uMoonD, uSunD, sunVis));
@@ -149,12 +150,7 @@ vec4 cloudLayer(vec3 d, vec3 baseSky) {
   vec3 col = vec3(0.0);
 
   for (int i = 0; i < STEPS; i++) {
-    // passos mais densos perto (onde a nuvem é grande na tela) e mais largos longe
-    float ua = (float(i) + jitter) / float(STEPS);
-    float ub = (float(i) + 1.0 + jitter) / float(STEPS);
-    float t = t0 + span * ua * ua;
-    float dt = span * (ub * ub - ua * ua);
-    vec3 p = uCamPos + d * (t + dt * 0.5);
+    vec3 p = uCamPos + d * t;
     float dens = cloudDensity(p, 1.0);
     if (dens > 0.004) {
       // profundidade óptica rumo à luz (4 amostras)
@@ -172,6 +168,7 @@ vec4 cloudLayer(vec3 d, vec3 baseSky) {
       trans *= 1.0 - a;
       if (trans < 0.03) { trans = 0.0; break; }
     }
+    t += dt;
   }
 
   // perspectiva aérea: nuvens longe se dissolvem na cor do horizonte, e somem rente ao horizonte
@@ -199,10 +196,6 @@ void main() {
   vec3 d = normalize(vD);
   vec3 c = sky(d);
   vec4 cl = cloudLayer(d, c);
-  // Sol, lua, estrelas e seus halos ficam ATRÁS das nuvens: só o gradiente do céu atravessa a nuvem de forma linear;
-  // o resto é bloqueado mais forte (nuvem densa esconde o disco, a fina deixa o brilho passar).
-  vec3 grad = mix(uHor, uTop, pow(max(d.y, 0.0), 0.5));
-  vec3 celestial = max(c - grad, 0.0);
-  gl_FragColor = vec4(grad * cl.a + celestial * cl.a * cl.a * cl.a + cl.rgb, 1.0);
+  gl_FragColor = vec4(c * cl.a + cl.rgb, 1.0);
 }
 `;
