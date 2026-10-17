@@ -16,6 +16,7 @@ import { adjustAim } from '../combat/cannon/cannonAim';
 import { BODY_HEIGHT, hazardAt, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
 import { DIVE, stepBreath } from './dive';
 import { canDiveAt, diveDownHeld, startDive, updDive } from './diveController';
+import { approach, fpvBlend, resetViewBlend, stepViewBlend, VIEW_AIR, VIEW_BLEND, VIEW_SWIM, VIEW_WALK } from './viewBlend';
 
 const T = THREE;
 const _v = new T.Vector3();
@@ -69,6 +70,8 @@ let swimPitch = 0;
 /** Velocidade das braçadas na superfície (com inércia: o impulso vem a cada puxada). */
 let strokeVx = 0;
 let strokeVz = 0;
+/** Quanto do nado está valendo (0 em terra, 1 nadando): o balanço da braçada entra e sai aos poucos. */
+let swimMix = 0;
 
 // Elementos HUD de interação
 const E$ = (id: string) => document.getElementById(id);
@@ -519,6 +522,9 @@ export function goOverboard(wdx: number, wdz: number, camera: THREE.PerspectiveC
   playerState.m = 'swim';
   playerState.air = true;
   playerState.wet = false;
+  // Sai do navio já na posição certa: a câmera muda de pai, nada a misturar
+  resetViewBlend(fpvBlend);
+  swimMix = 0;
   if (playerState.vy <= 0) playerState.vy = 1.2;
   playerState.vx = shipState.svx + wdx;
   playerState.vz = shipState.svz + wdz;
@@ -677,6 +683,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   const k = playerState.wet ? 1 : 0.25;
   let mvx = (-sn * f + cs * r) * sp * k;
   let mvz = (-cs * f - sn * r) * sp * k;
+  swimMix = approach(swimMix, playerState.wet && !onLand ? 1 : 0, dt, VIEW_BLEND.MIX_TAU);
   if (playerState.wet && !onLand) {
     // Braçadas: cada puxada dá um impulso e a água freia aos poucos (sem arrancar nem parar de uma vez)
     const surge = 0.8 + 0.42 * Math.max(0, Math.sin(swimStrokePhase));
@@ -686,6 +693,9 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     mvx = strokeVx;
     mvz = strokeVz;
   } else {
+    // Saindo da água a pé: a velocidade do nado passa para a de caminhar em vez de mudar de uma vez
+    mvx += (strokeVx - mvx) * swimMix;
+    mvz += (strokeVz - mvz) * swimMix;
     strokeVx = mvx;
     strokeVz = mvz;
   }
@@ -777,7 +787,9 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   const jump = !!(keys.Space || interactionState.tJump);
   // Nadando junto ao píer (ou a uma pedra, um degrau): pular sobe na beirada
   const ledge = playerState.wet && !onLand ? ledgeAhead(playerState.wx, playerState.wz, sn, cs, hw) : null;
+  let climbedOut = false;
   if (ledge && jump) {
+    climbedOut = true;
     playerState.wx = ledge.x;
     playerState.wz = ledge.z;
     playerState.y = ledge.y;
@@ -868,14 +880,16 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   }
 
   // Hidrodinâmica da visão: ciclo de braçadas e inclinação com as ondas
+  let mode = VIEW_WALK, eyeY = playerState.y + 1.65, pit = fpvView.pit, rollZ = 0;
   if (!onLand) {
     if (l > 0.08) {
       swimStrokePhase += dt * (keys.ShiftLeft || keys.ShiftRight ? 7.2 : 4.8);
     } else {
       swimStrokePhase += dt * 1.8;
     }
-    const strokeDip = l > 0.08 ? Math.sin(swimStrokePhase) * 0.05 : Math.sin(swimStrokePhase) * 0.025;
-    const strokeRoll = l > 0.08 ? Math.cos(swimStrokePhase) * 0.035 : 0;
+    // O balanço entra aos poucos ao cair na água ou vir andando do raso
+    const strokeDip = (l > 0.08 ? Math.sin(swimStrokePhase) * 0.05 : Math.sin(swimStrokePhase) * 0.025) * swimMix;
+    const strokeRoll = l > 0.08 ? Math.cos(swimStrokePhase) * 0.035 * swimMix : 0;
 
     // Declividade da onda nos olhos do nadador
     const sampleDist = 0.6;
@@ -890,9 +904,10 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
       swimRoll += ((targetSlopeRoll + strokeRoll) - swimRoll) * Math.min(1, dt * 7);
 
       // Linha d'água autêntica: olhos a ~16 cm da água com leve oscilação de braçada
-      const eyeY = hw + 0.16 + strokeDip;
-      camera.position.set(playerState.wx - curRefX, eyeY, playerState.wz - curRefZ);
-      camera.rotation.set(fpvView.pit + swimPitch, fpvView.yaw, swimRoll, 'YXZ');
+      mode = VIEW_SWIM;
+      eyeY = hw + 0.16 + strokeDip;
+      pit = fpvView.pit + swimPitch;
+      rollZ = swimRoll;
 
       if (l > 0.15) {
         if (Math.random() < dt * 2.5) {
@@ -903,15 +918,24 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
       // Queda física no ar: câmera acompanha a altitude real de queda do jogador
       swimPitch += (0 - swimPitch) * Math.min(1, dt * 10);
       swimRoll += (0 - swimRoll) * Math.min(1, dt * 10);
-      camera.position.set(playerState.wx - curRefX, playerState.y + 1.65, playerState.wz - curRefZ);
-      camera.rotation.set(fpvView.pit, fpvView.yaw, 0, 'YXZ');
+      mode = VIEW_AIR;
     }
   } else {
     swimPitch += (0 - swimPitch) * Math.min(1, dt * 8);
     swimRoll += (0 - swimRoll) * Math.min(1, dt * 8);
-    camera.position.set(playerState.wx - curRefX, playerState.y + 1.65, playerState.wz - curRefZ);
-    camera.rotation.set(fpvView.pit, fpvView.yaw, 0, 'YXZ');
+    if (!playerState.wet) mode = VIEW_AIR;
   }
+  // Subiu na beirada neste quadro: já de pé em cima dela (a câmera sobe da água até lá na transição)
+  if (climbedOut) {
+    mode = VIEW_WALK;
+    eyeY = playerState.y + 1.65;
+    pit = fpvView.pit;
+    rollZ = 0;
+  }
+  // Troca de modo (pisar no raso, cair n'água, subir no píer, voltar à tona): a câmera vai contínua ao novo alvo
+  const v = stepViewBlend(fpvBlend, mode, playerState.wx, eyeY, playerState.wz, pit, rollZ, dt);
+  camera.position.set(v.x - curRefX, v.y, v.z - curRefZ);
+  camera.rotation.set(v.pit, fpvView.yaw, v.roll, 'YXZ');
 
   const msg = performance.now() < hazardMsgUntil ? hazardMsg : nearLad ? 'Escada [E]' : boardSide ? 'Embarcar [E]' : ledge ? 'Subir [Pular]' : curTerH >= ILHAS.SEA ? 'Na ilha' : canDiveAt(playerState.wx, playerState.wz) ? 'Na água · Mergulhar [C]' : 'Na água';
   hudMode(msg, nearLad ? 'Escada' : boardSide ? 'Embarcar' : null);
