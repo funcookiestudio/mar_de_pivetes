@@ -253,3 +253,16 @@ describe('server/core: sala', () => {
     expect(r.json('b').filter((m) => m.t === 'terrain').length).toBe(8);
   });
 });
+
+describe('Room.restore (Durable Object acordando)', () => {
+  it('volta com a mesma vaga e nome, sem avisar ninguém; vaga repetida fica sem apresentação', async () => {
+    const r = await setup();
+    r.room.restore('a', { slot: 3, name: 'Ana' });
+    r.room.restore('b', { slot: 3, name: 'Bia' });
+    expect(r.room.peerInfo('a')).toEqual({ slot: 3, name: 'Ana' });
+    expect(r.room.peerInfo('b')).toBeNull();
+    expect(r.sent.size).toBe(0);
+    r.join('c');
+    expect(r.json('c')[0]).toMatchObject({ t: 'welcome', slot: 0, players: [{ slot: 3, name: 'Ana' }] });
+  });
+});

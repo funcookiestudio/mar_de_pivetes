@@ -20,7 +20,7 @@ sem nada de plataforma (`server/core`), e cada hospedagem é só uma camada fina
 | Sala | `server/core/room.ts` | Entrada e saída, relógio do mar, repasse de estados, terreno, salvamento |
 | Salas | `server/core/hub.ts` | Várias salas num processo (Railway): cria sob demanda, guarda o que chega antes de carregar, salva e descarta a vazia |
 | Railway | `server/railway.ts` | Servidor Bun: serve a página e o WebSocket em `/ws`; mundo em SQLite num volume |
-| Cloudflare | `server/cloudflare.ts` (fase 3) | Worker serve a página; cada sala é um Durable Object (WebSocket com hibernação, SQLite próprio) |
+| Cloudflare | `server/cloudflare.ts` | Worker serve a página; cada sala é um Durable Object (WebSocket com hibernação, SQLite próprio) |
 | Rede no jogo | `src/net/client.ts`, `src/net/net.ts` | Conecta em `/ws` no mesmo endereço da página, sincroniza o relógio e aplica o que chega |
 
 A sala só conversa com uma interface pequena (`RoomHost`: mandar, fechar, hora; `RoomStorage`: ler e gravar) e é
@@ -70,6 +70,20 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
   aponta para um Volume; sem ele o mundo zera a cada deploy.
 - Limites: mensagem de até 64 KB, 8 conexões por IP.
 
+### Cloudflare (fase 3)
+
+- `server/cloudflare.ts` + `wrangler.toml`: o Worker serve `dist/` pelos Static Assets (rota desconhecida cai na
+  página), `/health` e `/ws?room=<nome>` (mesma regra de nome). Cada sala é um Durable Object `RoomDO`
+  (`idFromName(sala)`) com a mesma `Room`.
+- WebSocket com hibernação: o id e a vaga de cada conexão ficam no attachment do WebSocket; se o objeto é recriado,
+  ele relê o mundo (`blockConcurrencyWhile`) e volta as conexões com `Room.restore` (o último estado se perde, o
+  próximo é aceito). O tique é um alarme a cada 100 ms enquanto há conexões; sem ninguém, salva e para.
+- Mundo no storage do próprio objeto (backend SQLite, `new_sqlite_classes`), chaves `world` e `epoch`.
+- Diferenças da Railway: sem limite de conexões por IP; o objeto não hiberna enquanto há gente (o alarme acorda).
+- Publicar (dono do projeto, uma vez por máquina): `bun add -g wrangler` (ou `npx wrangler`), `wrangler login`, depois
+  `bun run build:cf && wrangler deploy`. Nenhum segredo fica no repositório.
+- `bun run check:server` empacota o Worker e o servidor da Railway (faz parte do `bun run check`).
+
 ### No jogo (fase 2)
 
 - Conecta em `/ws` no mesmo endereço da página (ou `VITE_SERVER_URL`); não conecta no arquivo único (`SINGLE_FILE=1`),
@@ -92,7 +106,7 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
 
 1. **Núcleo**: protocolo e sala, testados sem plataforma. *(feita)*
 2. **Railway**: servidor Bun e a conexão no jogo; relógio, vento e hora iguais para todos; quem está online. *(feita)*
-3. **Cloudflare**: Worker, Durable Object e configuração; o CI compila as duas versões.
+3. **Cloudflare**: Worker, Durable Object e configuração; o CI compila as duas versões. *(feita)*
 4. **Navios dos outros**: navegando, suavizados, com nome e colisão simples entre navios.
 5. **Personagens dos outros**: modelo do pirata e animações (parado, andando, nadando, subindo escada).
 6. **Terreno compartilhado**: pá, picareta e bomba sincronizadas e salvas no servidor.

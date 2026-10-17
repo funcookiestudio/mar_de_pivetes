@@ -127,6 +127,22 @@ export class Room {
     });
   }
 
+  /** Quem a conexão é (null se ainda não se apresentou ou não existe). */
+  peerInfo(conn: ConnId): PlayerInfo | null {
+    return this.peers.get(conn)?.info ?? null;
+  }
+
+  /**
+   * Reabre uma conexão que já existia (Durable Object recriado depois de hibernar): volta com a mesma vaga e nome, sem
+   * avisar ninguém. O último estado se perdeu; o próximo que chegar é aceito.
+   */
+  restore(conn: ConnId, info: PlayerInfo | null): void {
+    this.open(conn);
+    const p = this.peers.get(conn)!;
+    const taken = info && [...this.peers.values()].some((q) => q.info?.slot === info.slot);
+    if (info && !taken && info.slot >= 0 && info.slot < MAX_PLAYERS) p.info = { slot: info.slot, name: cleanName(info.name, info.slot) };
+  }
+
   /** A conexão caiu ou foi fechada. */
   closed(conn: ConnId): void {
     const p = this.peers.get(conn);
