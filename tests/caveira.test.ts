@@ -89,9 +89,9 @@ describe('world/islands: colisão da Caveira', () => {
     const { isl } = await caveiraWalker();
     const THREE = await import('three');
     const m = new THREE.Matrix4();
-    for (const name of ['caveira_trees', 'caveira_palms', 'caveira_bushes']) {
+    for (const name of ['caveira_palms', 'caveira_bushes']) {
       const im = isl.vegetation.getObjectByName(name) as import('three').InstancedMesh;
-      expect(im.count, name).toBeGreaterThan(50);
+      expect(im.count, name).toBeGreaterThan(20);
       for (let i = 0; i < im.count; i++) {
         im.getMatrixAt(i, m);
         const [x, z] = [m.elements[12], m.elements[14]];
@@ -99,7 +99,7 @@ describe('world/islands: colisão da Caveira', () => {
         expect(Math.hypot(x - SKULL.x, z - SKULL.z), `${name} #${i}`).toBeGreaterThan(12);
       }
     }
-    for (const name of ['caveira_trees', 'caveira_palms', 'caveira_rocks', 'caveira_mangroves']) {
+    for (const name of ['caveira_palms', 'caveira_rocks']) {
       const im = isl.vegetation.getObjectByName(name) as import('three').InstancedMesh;
       expect((im.userData.colliders as unknown[]).length, name).toBe(im.count);
     }

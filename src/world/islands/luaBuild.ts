@@ -5,7 +5,7 @@ import { hyp, ss } from './islandMath';
 import type { IslandBuild } from './islandProps';
 import { LUA } from './landmarks';
 import { luaHeight as H } from './luaIsland';
-import { instanced, palmGeometry, type Inst } from './pirateVegetation';
+import { instanced, palmGeometry, type Inst, spaceOut } from './pirateVegetation';
 import { PropBuilder, propMaterial } from './propMesh';
 import { seeded } from './seeded';
 import { TiltBuilder } from './tilted';
@@ -14,7 +14,7 @@ const T = THREE;
 const PI = Math.PI;
 
 /** Quantidades do modelo (densidade cheia; o nível de detalhe mostra uma fração). */
-export const LUA_VEG = { bushes: 1500, tufts: 320, palms: 190, rocks: 150 };
+export const LUA_VEG = { bushes: 140, tufts: 0, palms: 30, rocks: 150 };
 export const LUA_DETAILS = { planks: 50, logs: 22, shells: 140, beach: 190, seaweed: 140, corals: 150 };
 
 /** As duas metades do galeão: popa tombada na água da baía e proa encalhada na praia (posição, giro, inclinação). */
@@ -237,11 +237,13 @@ function buildLuaVegetation(groundY: (x: number, z: number) => number, rnd: Rng,
 
   const GR = [0x3f9a30, 0x4aa638, 0x358a2b, 0x5cb43e, 0x2f7a27];
   const bushes: Inst[] = [];
+  const bushesAt: [number, number][] = [];
   for (let t = 0; bushes.length < LUA_VEG.bushes * 2 && t < 70000; t++) {
     const x = R(-42, 40);
     const z = R(-36, 30);
     const h = H(x, z);
     if (h < 2.1 || slope(x, z) > 1 || rnd() > 0.8 || nearWreck(x, z, 1)) continue;
+    if (!spaceOut(bushesAt, x, z, 3.5)) continue;
     const s = R(1.2, 2.4);
     const gy = groundY(x, z);
     bushes.push({ p: [x, gy + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.12) });
@@ -262,11 +264,13 @@ function buildLuaVegetation(groundY: (x: number, z: number) => number, rnd: Rng,
 
   const palms: Inst[] = [];
   const palmCol: Collider[] = [];
+  const palmsAt: [number, number][] = [];
   for (let t = 0; palms.length < LUA_VEG.palms && t < 60000; t++) {
     const x = R(-42, 40);
     const z = R(-36, 30);
     const h = H(x, z);
     if (h < 1.3 || h > 6 || slope(x, z) > 0.8 || rnd() > (h > 2 ? 0.7 : 0.1) || nearWreck(x, z, 1)) continue;
+    if (!spaceOut(palmsAt, x, z, 6)) continue;
     const s = R(0.8, 1.4);
     const gy = groundY(x, z);
     palms.push({ p: [x, gy - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });

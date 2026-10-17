@@ -4,7 +4,7 @@ import { landmarkGroundY } from './groundMesh';
 import { hyp } from './islandMath';
 import type { IslandBuild } from './islandProps';
 import { VOLCANO } from './landmarks';
-import { instanced, palmGeometry, type Inst } from './pirateVegetation';
+import { instanced, palmGeometry, type Inst, spaceOut } from './pirateVegetation';
 import { PropBuilder, propMaterial } from './propMesh';
 import { seeded } from './seeded';
 import { buildHouse, DOOR_H, DOOR_W, stairs, wall, type Opening } from './structures';
@@ -15,7 +15,7 @@ const T = THREE;
 const PI = Math.PI;
 
 /** Quantidades do modelo (densidade cheia; o nível de detalhe mostra uma fração). */
-export const VOLCANO_VEG = { bushes: 3200, palms: 230, rocks: 220 };
+export const VOLCANO_VEG = { bushes: 180, palms: 30, rocks: 220 };
 export const VOLCANO_DETAILS = { logs: 18, shells: 90, pebbles: 40, corals: 170 };
 
 /** Farol: centro, apótema da torre octogonal, altura das paredes e da galeria no alto. */
@@ -332,11 +332,13 @@ function buildVolcanoVegetation(occ: Occupied, groundY: Ground, rnd: Rng, R: Ran
 
   const GR = [0x2c7a2a, 0x3a8c30, 0x276b25, 0x4a9a35];
   const bushes: Inst[] = [];
+  const bushesAt: [number, number][] = [];
   for (let t = 0; bushes.length < VOLCANO_VEG.bushes * 2 && t < 90000; t++) {
     const x = R(-64, 58);
     const z = R(-34, 30);
     const h = H(x, z);
     if (h < 1.7 || h > 11 || slope(x, z) > 1 || !isFree(occ, x, z, 1.2) || rnd() > 0.75) continue;
+    if (!spaceOut(bushesAt, x, z, 3.5)) continue;
     const s = R(1.3, 2.5);
     const gy = groundY(x, z);
     bushes.push({ p: [x, gy + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 4) | 0], 0.12) });
@@ -348,11 +350,13 @@ function buildVolcanoVegetation(occ: Occupied, groundY: Ground, rnd: Rng, R: Ran
 
   const palms: Inst[] = [];
   const palmCol: Collider[] = [];
+  const palmsAt: [number, number][] = [];
   for (let t = 0; palms.length < VOLCANO_VEG.palms && t < 80000; t++) {
     const x = R(-64, 58);
     const z = R(-34, 30);
     const h = H(x, z);
     if (h < 0.6 || h > 9 || !isFree(occ, x, z, 0.8) || slope(x, z) > 0.8 || rnd() > (h > 1.6 ? 0.8 : 0.03)) continue;
+    if (!spaceOut(palmsAt, x, z, 6)) continue;
     const s = R(0.8, 1.4);
     const gy = groundY(x, z);
     palms.push({ p: [x, gy - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });

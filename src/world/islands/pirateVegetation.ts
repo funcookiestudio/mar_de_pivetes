@@ -12,9 +12,17 @@ const T = THREE;
 /**
  * Vegetação da Ilha Pirata (do modelo): arbustos, palmeiras e pedras, em malhas instanciadas (uma chamada de desenho
  * por tipo), na densidade cheia do modelo. O nível "Detalhe das ilhas" dos Ajustes mostra só uma parte das instâncias
- * (`applyDetail`), sem reconstruir nada; só as palmeiras projetam sombra.
+ * (`applyDetail`), sem reconstruir nada; só as palmeiras projetam sombra. A vegetação é rala de propósito (poucos
+ * arbustos e palmeiras, bem espaçados).
  */
-export const VEG_BUDGET = { bushes: 2200, palms: 260, cliffRocks: 110, shoreRocks: 140 };
+export const VEG_BUDGET = { bushes: 80, palms: 30, cliffRocks: 110, shoreRocks: 140 };
+
+/** Aceita (x, z) só se estiver a `d` m ou mais dos pontos já aceitos em `placed` (e o registra): espalha sem amontoar. */
+export function spaceOut(placed: [number, number][], x: number, z: number, d: number): boolean {
+  for (const [px, pz] of placed) if (hyp(x - px, z - pz) < d) return false;
+  placed.push([x, z]);
+  return true;
+}
 
 /** Fração das instâncias mostrada em cada nível de detalhe. */
 export const DETAIL_FRACTION: Record<IslandDetail, number> = { low: 0.3, medium: 0.6, high: 1 };
@@ -83,11 +91,13 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
 
   const GR = [0x3f9a30, 0x4aa638, 0x358a2b, 0x5cb43e, 0x2f7a27];
   const bushes: Inst[] = [];
+  const bushesAt: [number, number][] = [];
   for (let t = 0; bushes.length < VEG_BUDGET.bushes * 2 && t < 120000; t++) {
     const x = R(-64, 62);
     const z = R(-54, 38);
     const h = H(x, z);
     if (h < sandLine(x, z) + 0.15 || !isFree(occ, x, z, 1.2) || slope(x, z) > 0.9 || rnd() > Math.min(1, 0.3 + h / 7)) continue;
+    if (!spaceOut(bushesAt, x, z, 3.5)) continue;
     const s = R(1.5, 2.8) * (h > 6 ? 1.2 : 1);
     const gy = groundY(x, z);
     bushes.push({ p: [x, gy + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
@@ -100,11 +110,13 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
   // Troncos das palmeiras e pedras bloqueiam o jogador (colisores na mesma ordem das instâncias, ver `IslandProps`)
   const palmCol: Collider[] = [];
   const palms: Inst[] = [];
+  const palmsAt: [number, number][] = [];
   for (let t = 0; palms.length < VEG_BUDGET.palms && t < 80000; t++) {
     const x = R(-64, 62);
     const z = R(-54, 38);
     const h = H(x, z);
     if (h < 0.4 || h > 8 || !isFree(occ, x, z, 0.8) || slope(x, z) > 0.8 || rnd() > (h < sandLine(x, z) + 2.5 ? 0.9 : 0.18)) continue;
+    if (!spaceOut(palmsAt, x, z, 6)) continue;
     const s = R(0.8, 1.4);
     const gy = groundY(x, z);
     palms.push({ p: [x, gy - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });
