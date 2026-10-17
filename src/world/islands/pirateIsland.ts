@@ -1,4 +1,4 @@
-import { g2, hyp, nz, ss } from './islandMath';
+import { g2, hyp, nz, ridge, ss, vnoise } from './islandMath';
 import { GROUND } from './palette';
 
 /**
@@ -6,16 +6,55 @@ import { GROUND } from './palette';
  * x para leste, z para o sul; a vila fica perto da origem e o píer sai para +z, rumo ao mar aberto.
  */
 
-/** Altura do terreno da ilha em coordenadas locais (mesma forma do modelo). */
+/** Colinas da ilha: centro, raio, altura e "dureza" (expoente: menor = base larga e encosta mais íngreme no alto). */
+const HILLS: [number, number, number, number, number][] = [
+  [-27, -16, 13, 18, 0.8], // maciço principal, a noroeste
+  [-15, -27, 9, 8, 0.85], // espigão que desce do maciço para o fundo da ilha
+  [3, -31, 12, 12, 0.85], // morro do fundo
+  [31, -25, 9, 8.5, 0.85], // cabeça rochosa em volta do forte
+  [43, -17, 6, 8, 0.8], // penhasco a leste
+  [-40, -1, 7, 8, 0.85], // pontão a oeste
+  [-8, -22, 8, 8, 0.85],
+  [-46, -12, 6, 7, 0.9],
+];
+
+/** Relevo das colinas (antes das máscaras de costa e das áreas planas), em metros. */
+function hills(x: number, z: number): number {
+  let sum = 0;
+  let w = 0;
+  for (const [cx, cz, s, a, p] of HILLS) {
+    const g = g2(x, z, cx, cz, s);
+    sum += a * Math.pow(g, p);
+    w = Math.max(w, g);
+  }
+  if (w < 0.02) return sum;
+  // Cristas e lascas: ruído em cristas em três escalas, mais forte no alto das colinas
+  const r = 0.55 * ridge(x * 0.085 + 3.1, z * 0.085 - 1.7) + 0.3 * ridge(x * 0.19 - 5.2, z * 0.19 + 2.4) + 0.15 * ridge(x * 0.43 + 8.8, z * 0.43 - 6.3);
+  let h = sum + (r - 0.5) * 4.6 * ss(0.08, 0.7, w);
+  // Patamares: o alto das colinas sobe em degraus largos (paredões e saliências), sem virar escada regular
+  if (h > 3) {
+    const st = 1.9 + 0.5 * vnoise(x * 0.07, z * 0.07);
+    const q = h / st;
+    const f = q - Math.floor(q);
+    h += (ss(0.15, 0.85, f) - f) * st * 0.4 * ss(3, 8, h);
+  }
+  return h;
+}
+
+/** Altura do terreno da ilha em coordenadas locais. */
 export function pirateHeight(x: number, z: number): number {
   const e = 1 - hyp(x / 54, (z + 6) / 30) + nz(x * 0.5, z * 0.5) * 0.035 - 0.55 * g2(x, z, 16, 30, 9);
   let h = e < 0.13 ? e * 8 - 1.04 : ss(0.13, 0.35, e) * 1.8;
   const m = ss(0, 0.2, e);
-  const hl = 18 * g2(x, z, -26, -14, 15) + 13 * g2(x, z, 2, -31, 13) + 9 * g2(x, z, 30, -22, 9) + 5 * g2(x, z, -38, 2, 8) + 6 * g2(x, z, -8, -22, 8);
-  h += hl * m + (hl > 2 ? nz(x * 1.3, z * 1.3) * 1.1 * m : 0);
+  // Ondulação suave nas baixadas (nada de chão de mesa) e as colinas
+  h += (vnoise(x * 0.09 + 11, z * 0.09 - 4) - 0.5) * 0.9 * ss(0.2, 0.5, e) + (vnoise(x * 0.23, z * 0.23) - 0.5) * 0.25 * ss(0.2, 0.5, e);
+  h += hills(x, z) * m;
   // Praça da vila plana e platô do forte
   h += (1.5 - h) * ss(19, 14, hyp(x, z - 2));
   h += (9.5 - h) * ss(8, 5, hyp(x - 30, z + 22));
+  // Trilhas: leito levemente rebaixado, com bordas suaves
+  const pd = trailDistance(x, z);
+  if (pd < 2.6 && h > 0.3) h -= 0.2 * (1 - ss(0.6, 2.6, pd));
   // Rampa da trilha do forte: sobe por igual do portão dos fundos até a escada do forte
   const [d, t] = alongPath(FORT_TRAIL, x, z);
   if (d < 2.8) h += (1.5 + 7.9 * t - h) * ss(2.8, 1.4, d);
@@ -49,23 +88,21 @@ function alongPath(p: [number, number][], x: number, z: number): [number, number
   return [best, at];
 }
 
-/** Trilhas: do portão da vila ao píer e a do forte. */
-const PATHS: [number, number][][] = [[[0, 14], [0, 24]], FORT_TRAIL];
+/** Trilhas: do portão da vila ao píer, a do forte, a da praia oeste (beira da mata) e o ramal leste, que sai da do forte. */
+export const WEST_TRAIL: [number, number][] = [[0, 17], [-8, 17], [-14, 16], [-22, 13.5], [-30, 10], [-36, 8]];
+export const EAST_TRAIL: [number, number][] = [[9.5, -8.3], [16, -5], [23, -3], [30, -3.5], [36, -5], [38.5, -8]];
+const PATHS: [number, number][][] = [[[0, 14], [0, 24]], FORT_TRAIL, WEST_TRAIL, EAST_TRAIL];
+
+/** Distância até a trilha mais próxima, sem ruído (o relevo e as bordas suaves usam esta). */
+export function trailDistance(x: number, z: number): number {
+  let d = 99;
+  for (const p of PATHS) d = Math.min(d, alongPath(p, x, z)[0]);
+  return d;
+}
 
 /** Distância até a trilha mais próxima (com a borda irregular do modelo). */
 export function pathDistance(x: number, z: number): number {
-  let d = 99;
-  for (const p of PATHS) {
-    for (let i = 0; i < p.length - 1; i++) {
-      const [a, b] = p[i];
-      const [c, e] = p[i + 1];
-      const vx = c - a;
-      const vz = e - b;
-      const t = Math.max(0, Math.min(1, ((x - a) * vx + (z - b) * vz) / (vx * vx + vz * vz)));
-      d = Math.min(d, hyp(x - a - t * vx, z - b - t * vz));
-    }
-  }
-  return d + nz(x * 0.8, z * 0.8) * 0.25;
+  return trailDistance(x, z) + nz(x * 0.8, z * 0.8) * 0.25;
 }
 
 /** Até onde vai a areia da praia (mais larga na praia leste). */

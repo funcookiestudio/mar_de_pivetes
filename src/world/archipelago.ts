@@ -3,7 +3,7 @@ import { clamp } from '../core/math';
 import { Audio } from '../core/audio';
 import { perfCount } from '../debug/perfMetrics';
 import { shadeColor, tmpColor } from './terrain/terrainColor';
-import { landmarkGround } from './islands/landmarks';
+import { landmarkColor, landmarkGround } from './islands/landmarks';
 import { GROUND_COLORS } from './islands/palette';
 import type { TerrainWorldState } from './terrain/worldState';
 import { TerrainEffects } from './terrain/terrainEffects';
@@ -240,12 +240,17 @@ export class ArchipelagoTerrainManager {
           const avgBase = (ch.base[x] + ch.base[y] + ch.base[z]) / 3;
 
           shadeColor(avgH, slope, avgD, avgB, variation, avgBase);
-          // Ilhas desenhadas: cores do modelo (onde o jogador não cavou nem queimou).
+          // Ilhas desenhadas: cores do modelo (onde o jogador não cavou nem queimou). As que têm cor contínua recebem uma
+          // cor por vértice (a mistura entre grama, areia, terra e rocha fica suave dentro do triângulo).
+          let smooth: number[] | null = null;
           if (avgD < 0.05 && avgB < 0.05) {
             const wx = (x0 + ((t[q] % W) + (t[q + 1] % W) + (t[q + 2] % W)) / 3) * CELL;
             const wz = (z0 + (((t[q] / W) | 0) + ((t[q + 1] / W) | 0) + ((t[q + 2] / W) | 0)) / 3) * CELL;
             const g = landmarkGround(wx, wz, avgH, slope);
-            if (g) tmpColor.setHex(GROUND_COLORS[g]).multiplyScalar(0.9 + 0.04 * variation);
+            if (g) {
+              smooth = this.smoothGround(t[q], t[q + 1], t[q + 2], x0, z0, hh);
+              if (!smooth) tmpColor.setHex(GROUND_COLORS[g]).multiplyScalar(0.9 + 0.04 * variation);
+            }
           }
 
           for (let m = 0; m < 3; m++) {
@@ -253,6 +258,7 @@ export class ArchipelagoTerrainManager {
             pos[p] = (v % W) * CELL;
             pos[p + 1] = hh[v];
             pos[p + 2] = ((v / W) | 0) * CELL;
+            if (smooth) tmpColor.setHex(smooth[m]).multiplyScalar(0.97 + 0.015 * variation);
 
             col[p] = tmpColor.r;
             col[p + 1] = tmpColor.g;
@@ -267,6 +273,25 @@ export class ArchipelagoTerrainManager {
     ch.geo.attributes.color.needsUpdate = true;
     ch.geo.computeVertexNormals();
     ch.geo.computeBoundingSphere();
+  }
+
+  /**
+   * Cores contínuas (0xRRGGBB) dos três vértices (índices do chunk) de um triângulo de ilha desenhada, ou null se a ilha
+   * não tem cor contínua. A inclinação de cada vértice vem das alturas vizinhas (inclusive de outros chunks), então
+   * duas malhas vizinhas dão a mesma cor na emenda.
+   */
+  private smoothGround(a: number, b: number, c: number, x0: number, z0: number, hh: Float32Array): number[] | null {
+    const out: number[] = [];
+    for (const v of [a, b, c]) {
+      const i = x0 + (v % W);
+      const j = z0 + ((v / W) | 0);
+      const gx = (this.vertexHeight(i + 1, j) - this.vertexHeight(i - 1, j)) / (2 * CELL);
+      const gz = (this.vertexHeight(i, j + 1) - this.vertexHeight(i, j - 1)) / (2 * CELL);
+      const col = landmarkColor(i * CELL, j * CELL, hh[v], Math.hypot(gx, gz));
+      if (col < 0) return null;
+      out.push(col);
+    }
+    return out;
   }
 
   private chunkHasFine(ch: ChunkData): boolean {

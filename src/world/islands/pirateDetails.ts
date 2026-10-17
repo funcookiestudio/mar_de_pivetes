@@ -9,13 +9,12 @@ import { seeded } from './seeded';
 const T = THREE;
 
 /**
- * Detalhes de perto da Ilha Pirata, além do modelo: capim, flores, conchas, estrelas-do-mar, troncos trazidos pelo mar,
- * caranguejos, algas na beira d'água, pedrinhas nas trilhas, e peças do posto (barcos a remo, canhões no forte,
+ * Detalhes de perto da Ilha Pirata, além do modelo: conchas, estrelas-do-mar, troncos trazidos pelo mar,
+ * caranguejos, pedrinhas nas trilhas, e peças do posto (barcos a remo, canhões no forte,
  * lanternas, poço, varal de redes, placa). Só aparecem perto da ilha (ver `IslandProps`).
  */
-export const DETAIL_BUDGET = { tufts: 1800, flowers: 500, shells: 220, starfish: 60, logs: 26, crabs: 14, kelp: 160, pebbles: 380 };
+export const DETAIL_BUDGET = { shells: 220, starfish: 60, logs: 26, crabs: 14, pebbles: 520 };
 
-const slope = (x: number, z: number) => hyp(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2;
 const sandLine = (x: number, z: number) => 1 + 1.8 * Math.min(1, Math.max(0, (x - 14) / 16)) * Math.min(1, Math.max(0, (z + 16) / 10));
 
 interface Inst {
@@ -98,23 +97,6 @@ export function buildPirateDetails(occ: Occupied, fortY: number): { group: THREE
     return out;
   };
 
-  // Capim alto em tufos sobre a grama (não na praia, nem nas encostas de pedra)
-  const tufts = scatter(
-    DETAIL_BUDGET.tufts,
-    (x, z, h) => h > sandLine(x, z) + 0.2 && h < 14 && slope(x, z) < 0.8 && isFree(occ, x, z, 0.3),
-    (x, z, h) => ({ x, y: h + 0.25, z, sx: R(0.5, 1), sy: R(0.6, 1.2), sz: R(0.5, 1), ry: rnd() * 6, c: jit(rnd() > 0.5 ? 0x9ab04a : 0x7ea23e, 0.15) }),
-  );
-  group.add(instanced(new T.ConeGeometry(0.35, 1, 5), plain, tufts, 'pirate_tufts'));
-
-  // Flores pelos campos
-  const FL = [0xf2d14e, 0xe86a8a, 0xf4efe0, 0xb05ac0, 0xf29a4a];
-  const flowers = scatter(
-    DETAIL_BUDGET.flowers,
-    (x, z, h) => h > sandLine(x, z) + 0.3 && h < 10 && slope(x, z) < 0.6 && isFree(occ, x, z, 0.2),
-    (x, z, h) => ({ x, y: h + 0.18, z, sx: 1, sy: 0.8, sz: 1, ry: rnd() * 6, c: jit(FL[(rnd() * FL.length) | 0], 0.1) }),
-  );
-  group.add(instanced(new T.IcosahedronGeometry(0.13, 0), plain, flowers, 'pirate_flowers'));
-
   // Praia: conchas, estrelas-do-mar, troncos, caranguejos
   const onSand = (x: number, z: number, h: number) => h > 0.15 && h < sandLine(x, z) && !(z > 21 && x > -15 && x < 13) && isFree(occ, x, z, 0.2);
   const SH = [0xf2a0b0, 0xf4efe0, 0xf29a4a, 0xd9473a];
@@ -123,9 +105,6 @@ export function buildPirateDetails(occ: Occupied, fortY: number): { group: THREE
   const logGeo = new T.CylinderGeometry(0.2, 0.25, 1, 6).rotateZ(Math.PI / 2);
   group.add(instanced(logGeo, plain, scatter(DETAIL_BUDGET.logs, (x, z, h) => h > 0.4 && h < sandLine(x, z) + 0.3 && isFree(occ, x, z, 1.5), (x, z, h) => ({ x, y: h + 0.18, z, sx: R(1.5, 3.4), sy: 1, sz: 1, ry: rnd() * 6, c: jit(0x8b7a60, 0.25) })), 'pirate_logs'));
   group.add(instanced(new T.IcosahedronGeometry(1, 0), plain, scatter(DETAIL_BUDGET.crabs, onSand, (x, z, h) => ({ x, y: h + 0.1, z, sx: 0.3, sy: 0.18, sz: 0.24, ry: rnd() * 6, c: jit(0xd9473a, 0.2) })), 'pirate_crabs'));
-  // Algas jogadas na beira d'água
-  group.add(instanced(new T.BoxGeometry(1, 1, 1), plain, scatter(DETAIL_BUDGET.kelp, (x, z, h) => h > -0.05 && h < 0.6 && !(z > 21 && x > -15 && x < 13), (x, z, h) => ({ x, y: Math.max(h, 0) + 0.03, z, sx: R(0.4, 1.2), sy: 0.04, sz: R(0.1, 0.3), ry: rnd() * 6, c: jit(0x3c4a2a, 0.3) })), 'pirate_kelp'));
-
   // Pedrinhas soltas ao longo das trilhas
   const pebbles = scatter(
     DETAIL_BUDGET.pebbles,

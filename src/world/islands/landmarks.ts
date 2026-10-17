@@ -5,7 +5,8 @@ import { krakenGround, krakenHeight, krakenShoreRadius } from './krakenIsland';
 import { volcanoGround, volcanoHeight, volcanoShoreRadius } from './volcanoIsland';
 import { BERTH, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
 import { MARINHA_REACH, marinhaGround, marinhaHeight, marinhaShoreRadius } from './marinhaIsland';
-import { GROUND } from './palette';
+import { pirateColor } from './pirateColor';
+import { GROUND, GROUND_COLORS } from './palette';
 
 /**
  * Ilhas desenhadas ("marcos") encaixadas no relevo procedural. Cada uma tem a própria função de altura em coordenadas
@@ -21,6 +22,11 @@ export interface Landmark {
   height: (lx: number, lz: number) => number;
   /** Material do chão (ver `palette.ts`); 0 = cor padrão do jogo. */
   ground: (lx: number, lz: number, h: number, slope: number) => number;
+  /**
+   * Cor contínua do chão (0xRRGGBB, −1 = nenhuma), calculada por vértice: transições suaves entre materiais. Sem ela, o
+   * chão usa a cor do código de `ground`, uma por triângulo.
+   */
+  color?: (lx: number, lz: number, h: number, slope: number) => number;
   /** 1 na linha da costa; a ilha vale até `blend[0]`, mistura até `blend[1]` e afunda o procedural até `clear`. */
   shore: (lx: number, lz: number) => number;
   blend: [number, number];
@@ -45,6 +51,7 @@ export const PIRATE_OUTPOST: Landmark = {
   ry: 0,
   height: pirateHeight,
   ground: pirateGround,
+  color: pirateColor,
   shore: pirateShoreRadius,
   blend: [1.8, 2.4],
   clear: 3.2,
@@ -230,4 +237,41 @@ export function applyLandmarks(x: number, z: number, h: number): number {
     h = Math.max(FLOOR, L.height(lx, lz)) * w + h * (1 - w);
   }
   return h;
+}
+
+/**
+ * Cor contínua do chão no ponto do mundo (x, z), para as ilhas que têm `color` (por vértice, mistura suave); −1 nas
+ * demais e onde o chão não é da ilha.
+ */
+export function landmarkColor(x: number, z: number, h: number, slope: number): number {
+  for (const L of LANDMARKS) {
+    const dx = x - L.x;
+    const dz = z - L.z;
+    if (dx * dx + dz * dz > L.reach * L.reach) continue;
+    const [lx, lz] = toLocal(L, x, z);
+    if (L.shore(lx, lz) >= L.blend[0]) continue;
+    return L.color ? L.color(lx, lz, h, slope) : -1;
+  }
+  return -1;
+}
+
+/**
+ * Cor do chão para o terreno distante (por vértice): 0 = padrão do jogo; senão 0xRRGGBB + 1 (a cor contínua da ilha, ou a
+ * do material do chão, para as ilhas sem `color`).
+ */
+export function landmarkFarColor(x: number, z: number, h: number, slope: number): number {
+  for (const L of LANDMARKS) {
+    const dx = x - L.x;
+    const dz = z - L.z;
+    if (dx * dx + dz * dz > L.reach * L.reach) continue;
+    const [lx, lz] = toLocal(L, x, z);
+    if (L.shore(lx, lz) >= L.blend[0]) continue;
+    if (L.color) {
+      const c = L.color(lx, lz, h, slope);
+      return c < 0 ? 0 : c + 1;
+    }
+    const g = L.ground(lx, lz, h, slope);
+    return g ? GROUND_COLORS[g] + 1 : 0;
+  }
+  return 0;
 }

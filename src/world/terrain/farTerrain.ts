@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { archipelagoTerrain, CELL, getTerrainSeedOffset } from '../archipelago';
 import { createFarTerrainMaterial, FarTerrainUniforms } from './farTerrainMaterial';
-import { landmarkGround } from '../islands/landmarks';
+import { landmarkFarColor } from '../islands/landmarks';
 
 /** Floats por vértice em `aFar`: altura, inclinação e material do chão. */
 export const FAR_STRIDE = 3;
@@ -213,7 +213,7 @@ class FarLevel {
     const slope = Math.sqrt(gx * gx + gz * gz);
     out[v * FAR_STRIDE] = w[c];
     out[v * FAR_STRIDE + 1] = slope;
-    out[v * FAR_STRIDE + 2] = landmarkGround((this.ox + this.vi[v]) * this.cell, (this.oz + this.vj[v]) * this.cell, w[c], slope);
+    out[v * FAR_STRIDE + 2] = landmarkFarColor((this.ox + this.vi[v]) * this.cell, (this.oz + this.vj[v]) * this.cell, w[c], slope);
   }
 
   private writeAttribute(): void {

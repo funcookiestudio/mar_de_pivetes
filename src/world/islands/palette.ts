@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 
 /**
  * Materiais do chão das ilhas desenhadas (cores dos modelos). O código 0 deixa a cor padrão do jogo. O terreno perto
@@ -61,17 +60,19 @@ export const GROUND_COLORS: Record<number, number> = {
   [GROUND.taupeMoss]: 0x6f9a3c,
 };
 
-const hexToVec3 = (hex: number) => {
-  const c = new THREE.Color(hex);
-  return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
-};
-
-/** Trecho GLSL: `groundColor(code, base)` devolve a cor do material ou `base` quando o código é 0. */
+/**
+ * Trecho GLSL: `groundColor(code, base)` devolve a cor do chão das ilhas desenhadas ou `base` quando o código é 0.
+ * O código de cada vértice é a cor 0xRRGGBB + 1 (exata em float32), já misturada na CPU (ver `landmarkFarColor`).
+ */
 export const PALETTE_GLSL = `
 vec3 groundColor(float code, vec3 base) {
   if (code < 0.5) return base;
-  ${Object.entries(GROUND_COLORS)
-    .map(([k, hex]) => `if (code < ${Number(k) + 0.5}) return ${hexToVec3(hex)};`)
-    .join('\n  ')}
-  return base;
+  float v = code - 1.0;
+  float r = floor(v / 65536.0);
+  v -= r * 65536.0;
+  float g = floor(v / 256.0);
+  float b = v - g * 256.0;
+  vec3 c = vec3(r, g, b) / 255.0;
+  // sRGB → linear, como THREE.Color faz com os códigos hexadecimais
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }`;

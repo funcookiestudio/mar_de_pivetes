@@ -87,9 +87,14 @@ describe('world/islands: construções e vegetação do posto pirata', () => {
     const outpost = buildPirateOutpost();
     const veg = buildPirateVegetation(outpost.occupied);
     const byName = Object.fromEntries((veg.children as import('three').InstancedMesh[]).map((m) => [m.name, m]));
-    expect(byName.pirate_bushes.count).toBe(VEG_BUDGET.bushes * 2);
-    expect(byName.pirate_palms.count).toBe(VEG_BUDGET.palms);
-    expect(byName.pirate_rocks.count).toBe(VEG_BUDGET.cliffRocks + VEG_BUDGET.shoreRocks);
+    // pouca vegetação: poucas palmeiras em pontos escolhidos e arbustos pequenos
+    expect(byName.pirate_bushes.count).toBeGreaterThan(30);
+    expect(byName.pirate_bushes.count).toBeLessThanOrEqual(VEG_BUDGET.bushes * 2);
+    expect(byName.pirate_palms.count).toBeGreaterThan(15);
+    expect(byName.pirate_palms.count).toBeLessThanOrEqual(VEG_BUDGET.palms);
+    const rockCount = [byName.pirate_rocks, byName.pirate_rocks_1, byName.pirate_rocks_2].reduce((n, r) => n + r.count, 0);
+    expect(rockCount).toBe(VEG_BUDGET.cliffRocks + VEG_BUDGET.shoreRocks);
+    expect(byName.pirate_spires.count).toBeGreaterThan(0);
     const m = new (await import('three')).Matrix4();
     for (const name of ['pirate_bushes', 'pirate_palms']) {
       const im = byName[name];
@@ -127,7 +132,7 @@ describe('world/islands: enfeites de perto e nível de detalhe', () => {
         for (let i = 0; i < a.length; i += 3) expect(inHull(a[i], a[i + 2]), `${o.name}`).toBe(false);
       }
     });
-    expect(n).toBeGreaterThan(3000);
+    expect(n).toBeGreaterThan(500);
   });
 
   it('o nível "Detalhe das ilhas" muda a densidade sem reconstruir, e os enfeites somem de longe', async () => {
@@ -136,13 +141,15 @@ describe('world/islands: enfeites de perto e nível de detalhe', () => {
     const props = new IslandProps();
     const find = (name: string) => props.group.getObjectByName(name) as import('three').InstancedMesh;
     props.setDetail('high');
-    expect(find('pirate_bushes').count).toBe(VEG_BUDGET.bushes * 2);
-    expect(find('pirate_tufts').count).toBeGreaterThan(1000);
+    const bushes = find('pirate_bushes').userData.total as number;
+    const palms = find('pirate_palms').userData.total as number;
+    expect(find('pirate_bushes').count).toBe(bushes);
+    // sem capim, flores nem algas: a vegetação é só palmeiras e arbustos
+    for (const gone of ['pirate_tufts', 'pirate_flowers', 'pirate_kelp']) expect(find(gone), gone).toBeUndefined();
     props.setDetail('medium');
-    expect(find('pirate_bushes').count).toBe(Math.round((VEG_BUDGET.bushes * 2 * 0.6) / 2) * 2);
+    expect(find('pirate_bushes').count).toBe(Math.round((bushes * 0.6) / 2) * 2);
     props.setDetail('low');
-    expect(find('pirate_palms').count).toBe(Math.round(VEG_BUDGET.palms * 0.3));
-    expect(find('pirate_tufts').count).toBe(0);
+    expect(find('pirate_palms').count).toBe(Math.round(palms * 0.3));
     const details = props.group.getObjectByName('pirate_details')!;
     const pirate = details.parent!;
     props.setDetail('high');

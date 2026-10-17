@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hyp } from './islandMath';
 import { cylCollider, type Collider } from './colliders';
 import { groundY, isFree, type Occupied } from './pirateOutpost';
-import { pirateHeight as H } from './pirateIsland';
+import { pirateHeight as H, trailDistance } from './pirateIsland';
 import { propMaterial, PropBuilder } from './propMesh';
 import { seeded } from './seeded';
 import type { IslandDetail } from '../../core/graphicsSettings';
@@ -10,12 +10,12 @@ import type { IslandDetail } from '../../core/graphicsSettings';
 const T = THREE;
 
 /**
- * Vegetação da Ilha Pirata (do modelo): arbustos, palmeiras e pedras, em malhas instanciadas (uma chamada de desenho
+ * Vegetação e pedras da Ilha Pirata: poucas palmeiras em pontos escolhidos, pequenos arbustos e rochedos, em malhas instanciadas (uma chamada de desenho
  * por tipo), na densidade cheia do modelo. O nível "Detalhe das ilhas" dos Ajustes mostra só uma parte das instâncias
  * (`applyDetail`), sem reconstruir nada; só as palmeiras projetam sombra. A vegetação é rala de propósito (poucos
  * arbustos e palmeiras, bem espaçados).
  */
-export const VEG_BUDGET = { bushes: 80, palms: 30, cliffRocks: 110, shoreRocks: 140 };
+export const VEG_BUDGET = { bushes: 64, palms: 30, cliffRocks: 95, shoreRocks: 70, spires: 12 };
 
 /** Aceita (x, z) só se estiver a `d` m ou mais dos pontos já aceitos em `placed` (e o registra): espalha sem amontoar. */
 export function spaceOut(placed: [number, number][], x: number, z: number, d: number): boolean {
@@ -83,76 +83,164 @@ export function palmGeometry(): THREE.BufferGeometry {
   return b.build();
 }
 
+/** Grupos de palmeiras: centro (x, z), quantas e espalhamento (m). Poucas, em pontos escolhidos: praias, cais e forte. */
+const PALM_CLUSTERS: [number, number, number, number][] = [
+  [32, -4, 5, 6],
+  [41, -9, 3, 4],
+  [27, 4, 3, 5],
+  [-36, 6, 3, 5],
+  [-30, 14, 3, 4],
+  [-18, 20, 2, 4],
+  [24, -13, 3, 4],
+  [37, -26, 2, 4],
+  [4, -20, 3, 5],
+  [-14, -12, 2, 4],
+  [-43, -3, 2, 4],
+  [-8, 21, 2, 4],
+  [20, 18, 2, 4],
+];
+
+/** Rocha irregular de baixo poli: dodecaedro com os vértices deslocados (cada pedra sai com cara própria). */
+function rockGeometry(seed: number, squash = 1): THREE.BufferGeometry {
+  const { R } = seeded(seed);
+  const g = new T.DodecahedronGeometry(1, 0);
+  const p = g.attributes.position;
+  const moved = new Map<string, [number, number, number]>();
+  for (let i = 0; i < p.count; i++) {
+    const key = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+    let d = moved.get(key);
+    if (!d) moved.set(key, (d = [R(-0.22, 0.22), R(-0.18, 0.18), R(-0.22, 0.22)]));
+    p.setXYZ(i, p.getX(i) + d[0], (p.getY(i) + d[1]) * squash, p.getZ(i) + d[2]);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Rochedo alto e afunilado (seis faces, ponta irregular): os espinhaços das montanhas. */
+function spireGeometry(seed: number): THREE.BufferGeometry {
+  const { R } = seeded(seed);
+  const b = new PropBuilder();
+  b.seg(0, 0, 0, R(-0.15, 0.15), 1.6, R(-0.15, 0.15), 1, 0.62, 6, 0xffffff);
+  b.seg(0, 1.6, 0, R(-0.2, 0.2), 2.8, R(-0.2, 0.2), 0.62, 0.3, 5, 0xe4e4e4);
+  b.add(new T.DodecahedronGeometry(0.34, 0), R(-0.1, 0.1), 2.95, R(-0.1, 0.1), 0xf0f0f0);
+  return b.build();
+}
+
+const ROCK_TONES = [0x9a9588, 0x8a8a82, 0xa39a88, 0x7d7b72, 0x948a78];
+
 export function buildPirateVegetation(occ: Occupied): THREE.Group {
   const { rnd, R, jit } = seeded(23);
   const group = new T.Group();
   group.name = 'pirate_vegetation';
   const plain = new T.MeshStandardMaterial({ flatShading: true, roughness: 0.9, metalness: 0 });
 
-  const GR = [0x3f9a30, 0x4aa638, 0x358a2b, 0x5cb43e, 0x2f7a27];
+  // Arbustos pequenos, em tufos de poucas folhas junto às trilhas, às praias de grama e às pedras
+  const GR = [0x3f9a30, 0x4aa638, 0x358a2b, 0x5cb43e];
   const bushes: Inst[] = [];
-  const bushesAt: [number, number][] = [];
-  for (let t = 0; bushes.length < VEG_BUDGET.bushes * 2 && t < 120000; t++) {
-    const x = R(-64, 62);
-    const z = R(-54, 38);
+  const clumps: [number, number][] = [];
+  for (let t = 0; clumps.length < 24 && t < 60000; t++) {
+    const x = R(-60, 58);
+    const z = R(-50, 34);
     const h = H(x, z);
-    if (h < sandLine(x, z) + 0.15 || !isFree(occ, x, z, 1.2) || slope(x, z) > 0.9 || rnd() > Math.min(1, 0.3 + h / 7)) continue;
-    if (!spaceOut(bushesAt, x, z, 3.5)) continue;
-    const s = R(1.5, 2.8) * (h > 6 ? 1.2 : 1);
-    const gy = groundY(x, z);
-    bushes.push({ p: [x, gy + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
-    bushes.push({ p: [x + R(-1, 1), gy + s * 0.95, z + R(-1, 1)], s: [s * 0.65, s * 0.6, s * 0.65], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.1) });
+    const near = trailDistance(x, z);
+    if (h < sandLine(x, z) + 0.6 || h > 9 || slope(x, z) > 0.55 || near < 1.8 || (near > 6 && rnd() > 0.2) || !isFree(occ, x, z, 1.5)) continue;
+    if (clumps.some(([cx, cz]) => hyp(x - cx, z - cz) < 7)) continue;
+    clumps.push([x, z]);
+  }
+  for (const [cx, cz] of clumps) {
+    for (let k = 0; k < 5 && bushes.length < VEG_BUDGET.bushes * 2; k++) {
+      const x = cx + R(-2.2, 2.2);
+      const z = cz + R(-2.2, 2.2);
+      if (H(x, z) < sandLine(x, z) + 0.4 || slope(x, z) > 0.7 || trailDistance(x, z) < 1.5 || !isFree(occ, x, z, 0.5)) continue;
+      const s = R(0.55, 1.05);
+      const gy = groundY(x, z);
+      bushes.push({ p: [x, gy + s * 0.3, z], s: [s, s * 0.8, s], ry: rnd() * 6, c: jit(GR[(rnd() * 4) | 0], 0.12) });
+      bushes.push({ p: [x + R(-0.4, 0.4), gy + s * 0.7, z + R(-0.4, 0.4)], s: [s * 0.6, s * 0.55, s * 0.6], ry: rnd() * 6, c: jit(GR[(rnd() * 4) | 0], 0.12) });
+    }
   }
   const bushMesh = instanced(new T.IcosahedronGeometry(1, 0), plain, bushes, false, 'pirate_bushes');
   bushMesh.userData.step = 2;
   group.add(bushMesh);
 
-  // Troncos das palmeiras e pedras bloqueiam o jogador (colisores na mesma ordem das instâncias, ver `IslandProps`)
+  // Palmeiras: só nos grupos escolhidos; troncos bloqueiam o jogador (colisores na mesma ordem das instâncias, ver `IslandProps`)
   const palmCol: Collider[] = [];
   const palms: Inst[] = [];
-  const palmsAt: [number, number][] = [];
-  for (let t = 0; palms.length < VEG_BUDGET.palms && t < 80000; t++) {
-    const x = R(-64, 62);
-    const z = R(-54, 38);
-    const h = H(x, z);
-    if (h < 0.4 || h > 8 || !isFree(occ, x, z, 0.8) || slope(x, z) > 0.8 || rnd() > (h < sandLine(x, z) + 2.5 ? 0.9 : 0.18)) continue;
-    if (!spaceOut(palmsAt, x, z, 6)) continue;
-    const s = R(0.8, 1.4);
-    const gy = groundY(x, z);
-    palms.push({ p: [x, gy - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });
-    palmCol.push(cylCollider(x, z, 0.28 * s, gy - 0.5, gy + 4.6 * s));
+  for (const [cx, cz, n, spread] of PALM_CLUSTERS) {
+    let placed = 0;
+    for (let t = 0; placed < n && palms.length < VEG_BUDGET.palms && t < 400; t++) {
+      const x = cx + R(-spread, spread);
+      const z = cz + R(-spread, spread);
+      const h = H(x, z);
+      if (h < 0.4 || h > 8 || !isFree(occ, x, z, 0.8) || slope(x, z) > 0.7 || trailDistance(x, z) < 1.8) continue;
+      if (palms.some((q) => hyp(x - q.p[0], z - q.p[2]) < 2.4)) continue;
+      const s = R(0.85, 1.45);
+      const gy = groundY(x, z);
+      palms.push({ p: [x, gy - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });
+      palmCol.push(cylCollider(x, z, 0.28 * s, gy - 0.5, gy + 4.6 * s));
+      placed++;
+    }
   }
   const palmMesh = instanced(palmGeometry(), propMaterial(), palms, true, 'pirate_palms');
   palmMesh.userData.colliders = palmCol;
   group.add(palmMesh);
 
-  const rockCol: Collider[] = [];
-  const rocks: Inst[] = [];
-  for (let t = 0; rocks.length < VEG_BUDGET.cliffRocks && t < 20000; t++) {
+  // Rochedos: blocos nas encostas e no pé das montanhas, e pedras da arrebentação. Três formas, tons de pedra variados.
+  const rockShape = [rockGeometry(31), rockGeometry(37, 0.75), rockGeometry(41, 1.35)];
+  const lists: Inst[][] = [[], [], []];
+  const cols: Collider[][] = [[], [], []];
+  const addRock = (x: number, y: number, z: number, s: number, sy: number, low: number) => {
+    const k = (rnd() * 3) | 0;
+    lists[k].push({ p: [x, y, z], s: [s, s * sy, s], ry: rnd() * 6, c: jit(ROCK_TONES[(rnd() * ROCK_TONES.length) | 0], 0.14) });
+    cols[k].push(cylCollider(x, z, 0.75 * s, low, y + 0.65 * s * sy));
+  };
+  let nCliff = 0;
+  for (let t = 0; nCliff < VEG_BUDGET.cliffRocks && t < 60000; t++) {
     const x = R(-62, 60);
     const z = R(-52, 36);
     const h = H(x, z);
-    const s = R(1.5, 3.5);
-    // Pedras do penhasco longe das trilhas (o colisor tem 0,75·s de raio)
-    if (h > 2 && slope(x, z) > 0.6 && isFree(occ, x, z, 0.75 * s + 0.6)) {
+    const s = R(0.9, 2.8);
+    // encostas e pé das montanhas, longe das trilhas (o colisor tem 0,75·s de raio)
+    if (h > 1.6 && slope(x, z) > 0.7 && trailDistance(x, z) > 0.75 * s + 1 && isFree(occ, x, z, 0.75 * s + 0.6)) {
       const gy = groundY(x, z);
-      rocks.push({ p: [x, gy, z], s: [s, s * 0.8, s], ry: rnd() * 6, c: jit(0x8d8e86, 0.2) });
-      rockCol.push(cylCollider(x, z, 0.75 * s, gy - s, gy + 0.65 * s));
+      addRock(x, gy - s * 0.1, z, s, R(0.7, 1.5), gy - s);
+      nCliff++;
     }
   }
-  for (let t = 0; rocks.length < VEG_BUDGET.cliffRocks + VEG_BUDGET.shoreRocks && t < 30000; t++) {
+  let nShore = 0;
+  for (let t = 0; nShore < VEG_BUDGET.shoreRocks && t < 40000; t++) {
     const x = R(-62, 60);
     const z = R(-50, 36);
     const h = H(x, z);
     // pedras da arrebentação, longe do cais (o modelo também deixava o píer livre)
     if (h > -1.5 && h < 0.4 && !(z > 21 && x > -17 && x < 20) && (x < 5 || rnd() < 0.3)) {
-      const s = R(0.7, 1.9);
-      rocks.push({ p: [x, 0.05, z], s: [s, s * 0.6, s], ry: rnd() * 6, c: jit(0x8d8e86, 0.2) });
-      rockCol.push(cylCollider(x, z, 0.75 * s, -3, 0.05 + 0.5 * s));
+      addRock(x, 0.05, z, R(0.7, 2.1), 0.6, -3);
+      nShore++;
     }
   }
-  const rockMesh = instanced(new T.DodecahedronGeometry(1, 0), plain, rocks, false, 'pirate_rocks');
-  rockMesh.userData.colliders = rockCol;
-  group.add(rockMesh);
+  // Uma malha instanciada por formato (a primeira se chama `pirate_rocks`; o orçamento é a soma das três)
+  lists.forEach((l, k) => {
+    const im = instanced(rockShape[k], plain, l, true, k === 0 ? 'pirate_rocks' : `pirate_rocks_${k}`);
+    im.userData.colliders = cols[k];
+    group.add(im);
+  });
+
+  // Espinhaços: rochedos altos e afunilados nas cristas e paredões das montanhas
+  const spires: Inst[] = [];
+  const spireCol: Collider[] = [];
+  const spireGeo = spireGeometry(53);
+  for (let t = 0; spires.length < VEG_BUDGET.spires && t < 60000; t++) {
+    const x = R(-56, 52);
+    const z = R(-44, 12);
+    const h = H(x, z);
+    const s = R(1.1, 2.0);
+    if (h > 8 && slope(x, z) > 0.8 && trailDistance(x, z) > 3 + s && isFree(occ, x, z, s * 0.8)) {
+      const gy = groundY(x, z);
+      spires.push({ p: [x, gy - 0.6, z], s: [s, s * R(0.9, 1.5), s], ry: rnd() * 6, c: jit(ROCK_TONES[(rnd() * ROCK_TONES.length) | 0], 0.12) });
+      spireCol.push(cylCollider(x, z, 0.8 * s, gy - 1, gy + 2.2 * s));
+    }
+  }
+  const spireMesh = instanced(spireGeo, propMaterial(), spires, true, 'pirate_spires');
+  spireMesh.userData.colliders = spireCol;
+  group.add(spireMesh);
   return group;
 }
