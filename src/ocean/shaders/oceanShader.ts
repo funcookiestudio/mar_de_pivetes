@@ -79,8 +79,32 @@ uniform float uUnder;
 uniform vec3 uUnderC;
 uniform float uWaterK, uWaterT;
 
-float sparkHash(vec2 p) {
+uniform vec4 uWa[6];
+
+float foamHash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float foamNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(foamHash(i), foamHash(i + vec2(1.0, 0.0)), f.x),
+             mix(foamHash(i + vec2(0.0, 1.0)), foamHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+/**
+ * Espuma das cristas: o vF (por vértice) diz onde a onda quebra; aqui ele ganha forma de manchas alongadas na direção
+ * das ondas, com bordas macias, que andam devagar. De longe a textura some e fica só o vF, sem padrão de ruído.
+ */
+float crestFoam(float f, vec2 xz, float t, float dist) {
+  if (f < 0.02) return 0.0;
+  vec2 D = normalize(uWa[0].xy);
+  vec2 P = vec2(-D.y, D.x);
+  vec2 q = vec2(dot(xz, D) * 0.07 - t * 0.25, dot(xz, P) * 0.5);
+  float n = 0.6 * foamNoise(q) + 0.4 * foamNoise(q * 2.3 + 7.1);
+  float near = 1.0 - smoothstep(45.0, 110.0, dist);
+  float edge = f + (n - 0.5) * 0.9 * near;
+  return smoothstep(0.32, 0.6, edge) * smoothstep(0.02, 0.22, f);
 }
 
 /**
@@ -181,20 +205,6 @@ void main() {
   float sunGain = mix(2.2, 0.9, nVar);
   c += (uSunC * su * (pow(nh, sunShine) * sunGain + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, moonShine) * 3.0 * mix(1.0, 0.4, nVar)) * uRefl;
 
-  // Cintilação: faíscas brancas espalhadas pela água, cada uma piscando na sua fase. Sorteio por célula do mundo
-  // (não muda quando a câmera anda) e some com a distância, onde viraria ruído.
-  vec2 sg = vW.xz * 2.4;
-  vec2 sc = floor(sg);
-  float sr = sparkHash(sc);
-  float sPh = fract(sr * 91.7 + uT * (0.35 + sr * 0.5));
-  float sBlink = pow(max(1.0 - abs(sPh - 0.5) * 2.0, 0.0), 6.0);
-  vec2 sf = fract(sg) - 0.5;
-  float sDot = smoothstep(0.30, 0.04, length(sf - (vec2(sparkHash(sc + 3.1), sparkHash(sc + 7.7)) - 0.5) * 0.5));
-  float sOn = step(0.82, sr) * (1.0 - smoothstep(35.0, 95.0, distance(cameraPosition, vW)));
-  // Mais faíscas nas encostas que miram o sol e nas cristas
-  float sTilt = 0.35 + 0.65 * smoothstep(0.55, 1.0, nh);
-  c += (vec3(1.0, 0.98, 0.92) * su * uLit + uMoonC * mu * 0.8) * sBlink * sDot * sOn * sTilt * 1.5 * uRefl;
-
   // Variação suave de tom
   c *= 0.96 + 0.08 * vR;
 
@@ -212,7 +222,7 @@ void main() {
   float shorelineFoam = computeShorelineFoam(vW, uT);
 
   // Espuma total unificada (ondas naturais + contato de casco + esteira + nadador + arrebentação)
-  float totalFoam = vF + contactFoam + wakeFoam + playerFoam + shorelineFoam;
+  float totalFoam = crestFoam(max(vF, smoothstep(0.66, 0.88, vN) * 0.95 * uF), vW.xz, uT, distance(cameraPosition, vW)) + contactFoam + wakeFoam + playerFoam + shorelineFoam;
 
   // Aplicação da coloração e iluminação do chunk unificado de espuma
   c = applyUnifiedFoam(c, totalFoam, N, L, Lm, uSunC, uMoonC, uLit, su, mu, ndl, ndm);
