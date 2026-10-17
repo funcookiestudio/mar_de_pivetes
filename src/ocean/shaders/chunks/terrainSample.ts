@@ -15,6 +15,8 @@ float sampleTerrainHeight(vec2 worldXZ) {
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
     return -24.0; // Alto mar além da cobertura do heightmap
   }
-  return texture2D(uTerrainHeightmap, uv).r;
+  // Funde com o mar aberto nos últimos 4% da borda: sem um quadrado de cor da água que anda com o jogador
+  float edge = max(abs(uv.x - 0.5), abs(uv.y - 0.5));
+  return mix(texture2D(uTerrainHeightmap, uv).r, -24.0, smoothstep(0.46, 0.5, edge));
 }
 `;

@@ -10,7 +10,12 @@ float h3(vec3 p) {
   return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
 
-vec3 sky(vec3 d) {
+/**
+ * detail 1 = céu completo (domo); 0 = versão para o reflexo na água: sem estrelas, disco do sol, raio verde nem disco
+ * da lua. Esses detalhes duros, vistos por uma superfície ondulada, viram pontinhos que piscam; o brilho do sol e da lua
+ * na água vem do especular, calculado à parte.
+ */
+vec3 skyCore(vec3 d, float detail) {
   float h = max(d.y, 0.0);
   vec3 c = mix(uHor, uTop, pow(h, 0.5));
   float s = max(dot(d, uSunD), 0.0);
@@ -18,11 +23,11 @@ vec3 sky(vec3 d) {
   // Halo solar reativo ao olhar da câmera (intensifica quando o jogador olha para o sol)
   float sunLook = max(dot(uCamDir, uSunD), 0.0);
   float sunHaloBoost = 1.0 + pow(sunLook, 4.0) * 2.2;
-  float sunDisc = smoothstep(0.9995, 0.9999, s) * 4.5 * smoothstep(-0.06, 0.03, d.y);
+  float sunDisc = smoothstep(0.9995, 0.9999, s) * 4.5 * smoothstep(-0.06, 0.03, d.y) * detail;
   c += uSunC * (pow(s, 6.0) * 0.28 * sunHaloBoost + pow(s, 42.0) * 0.45 * sunHaloBoost + sunDisc);
 
   // Fenômeno óptico náutico: Raio Verde (Green Flash) no último instante do pôr do sol sobre o mar
-  if (uGreenFlash > 0.0) {
+  if (detail > 0.5 && uGreenFlash > 0.0) {
     float flashArea = smoothstep(0.9992, 0.99995, s) * smoothstep(-0.012, 0.015, d.y) * smoothstep(0.04, 0.012, d.y);
     vec3 emeraldColor = vec3(0.08, 0.98, 0.42);
     c += emeraldColor * flashArea * uGreenFlash * 4.0;
@@ -34,7 +39,7 @@ vec3 sky(vec3 d) {
   float r = h3(floor(d * 190.0));
   float moonProximity = max(m, 0.0);
   float starFade = (1.0 - smoothstep(0.82, 0.992, moonProximity) * 0.92);
-  c += vec3(0.9, 0.95, 1.0) * step(0.9965, r) * (0.6 + 0.4 * sin(uT * 3.0 + r * 90.0)) * uNight * smoothstep(0.02, 0.25, d.y) * starFade;
+  c += vec3(0.9, 0.95, 1.0) * step(0.9965, r) * (0.6 + 0.4 * sin(uT * 3.0 + r * 90.0)) * uNight * smoothstep(0.02, 0.25, d.y) * starFade * detail;
 
   // Lua com escala dinâmica no horizonte (ilusão de ótica da lua gigante) e cor aquecida no nascente
   vec3 t1 = normalize(cross(uMoonD, vec3(0.0, 1.0, 0.0)));
@@ -43,7 +48,7 @@ vec3 sky(vec3 d) {
   vec2 uv = vec2(dot(d, t1), dot(d, t2)) / moonRadius;
   float r2 = dot(uv, uv);
 
-  if (m > 0.0 && r2 < 1.0) {
+  if (detail > 0.5 && m > 0.0 && r2 < 1.0) {
     // Cálculo do terminador tridimensional da fase lunar (0.0=Nova, 0.25=Crescente, 0.5=Cheia, 0.75=Minguante)
     float phaseRad = uMoonPhase * 6.2831853;
     vec3 phaseLightDir = normalize(vec3(sin(phaseRad), 0.0, -cos(phaseRad)));
@@ -66,6 +71,9 @@ vec3 sky(vec3 d) {
   c += uMoonDiskC * pow(max(m, 0.0), 50.0) * 0.35 * uNight * moonHaloBoost * phaseFullness * smoothstep(-0.1, 0.1, d.y);
   return c;
 }
+
+vec3 sky(vec3 d) { return skyCore(d, 1.0); }
+vec3 skyRefl(vec3 d) { return skyCore(d, 0.0); }
 `;
 
 

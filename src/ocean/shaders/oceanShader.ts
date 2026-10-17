@@ -27,31 +27,31 @@ void main() {
   vec2 jit = (vec2(hash(wi), hash(wi + vec2(37.1, 11.7))) - 0.5) * 0.7 * uCellS * aL.z;
   vec2 worldPos = position.xz + jit + uMeshOffset;
   // Tudo por vértice e interpolado: água lisa, sem manchas por triângulo
-  vec2 worldCentroid = worldPos;
 
-  vec3 d, dc, dl;
-  float J, Jc, Jl;
+  vec3 d, dl;
+  float J, Jl;
   waves(worldPos, uT, d, J);
-  waves(worldCentroid, uT, dc, Jc);
-  waves(worldCentroid, uT - 1.4, dl, Jl);
+  waves(worldPos, uT - 1.4, dl, Jl);
 
   float sV = shoalAt(worldPos);
-  float sC = shoalAt(worldCentroid);
   d *= sV;   J  = mix(1.0, J,  sV);
-  dc *= sC;  Jc = mix(1.0, Jc, sC);
-  dl *= sC;  Jl = mix(1.0, Jl, sC);
+  dl *= sV;  Jl = mix(1.0, Jl, sV);
+  vec3 dc = d;
+  float Jc = J;
 
   vec3 p = vec3(worldPos.x + d.x, d.y, worldPos.y + d.z);
 
   vW = p;
-  vec3 wn = waveNormal(worldPos, uT);
+  // espaçamento aproximado da malha no vértice: a grade do centro e o quanto ela abre com a distância
+  float gridStep = uCellS + 0.035 * distance(cameraPosition.xz, worldPos);
+  vec3 wn = waveNormal(worldPos, uT, gridStep);
   vNrm = vec3(wn.x * sV, 1.0 + (wn.y - 1.0) * sV, wn.z * sV);
 
   float hn = clamp(dc.y / (3.6 * uH + 0.001) * 0.5 + 0.5, 0.0, 1.0);
   // Variação suave e lenta no lugar do sorteio por polígono
   float r = 0.5 + 0.5 * sin(worldPos.x * 0.093 + sin(worldPos.y * 0.071) * 2.0) * sin(worldPos.y * 0.083 + 1.3);
   float f = smoothstep(0.72, 0.32, Jc) * smoothstep(0.3, 0.72, hn + (r - 0.5) * 0.35);
-  float tr = smoothstep(0.62, 0.28, Jl) * 0.6 * step(0.4, r);
+  float tr = smoothstep(0.62, 0.28, Jl) * 0.6 * smoothstep(0.35, 0.45, r);
 
   vF = clamp(max(f, tr) * uF * 1.35, 0.0, 1.0);
   vN = hn;
@@ -116,7 +116,9 @@ void main() {
   vec3 N = normalize(vNrm);
   vec2 rp = vW.xz;
   float rt = uT;
-  N.xz += 0.05 * vec2(
+  // A ondulação fina some com a distância (de longe viraria só ruído cintilando)
+  float rippleFade = 1.0 - smoothstep(40.0, 150.0, distance(cameraPosition, vW));
+  N.xz += 0.05 * rippleFade * vec2(
     sin(rp.x * 1.9 + rp.y * 0.8 + rt * 1.4) + 0.7 * sin(rp.x * 3.3 - rp.y * 2.1 - rt * 1.9),
     cos(rp.y * 2.1 - rp.x * 0.7 + rt * 1.2) + 0.7 * cos(rp.y * 3.7 + rp.x * 1.6 - rt * 1.7));
   N = normalize(N);
@@ -164,13 +166,18 @@ void main() {
 
   // Reflexo do céu (desligado nos Ajustes: nem calcula o céu)
   vec3 c = body;
-  if (uRefl > 0.5) c = mix(body, sky(R), fr);
+  if (uRefl > 0.5) c = mix(body, skyRefl(R), fr);
 
   // Brilho especular do Sol e da Lua (com atenuação sutil sob sombra de nuvem)
   float specOcclusion = mix(1.0, 0.45, cloudDensity * su);
   float nh = max(dot(N, normalize(L + V)), 0.0);
   float nm = max(dot(N, normalize(Lm + V)), 0.0);
-  c += (uSunC * su * (pow(nh, 260.0) * 2.2 + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, 220.0) * 3.0) * uRefl;
+  // O brilho fica mais largo onde a normal varia rápido na tela (longe, cristas): evita o pisca-pisca do especular fino
+  float nVar = clamp(length(fwidth(N)) * 10.0, 0.0, 1.0);
+  float sunShine = mix(260.0, 40.0, nVar);
+  float moonShine = mix(220.0, 36.0, nVar);
+  float sunGain = mix(2.2, 0.9, nVar);
+  c += (uSunC * su * (pow(nh, sunShine) * sunGain + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, moonShine) * 3.0 * mix(1.0, 0.4, nVar)) * uRefl;
 
   // Variação suave de tom
   c *= 0.96 + 0.08 * vR;
