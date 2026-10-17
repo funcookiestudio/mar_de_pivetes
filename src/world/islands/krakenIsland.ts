@@ -14,9 +14,10 @@ export const KRAKEN_SIZE = { rx: 56, rz: 44, plateau: 4.6 };
 
 /**
  * Crânio: centro no chão (local) e altura `y` do chão sob ele, altura do centro da cabeça acima do chão (`cy`),
- * semieixos do corpo (lado, alto, frente) e quanto a cúpula do manto cresce para cima e para trás.
+ * semieixos do corpo (lado, alto, frente), quanto a cúpula do manto cresce para cima e para trás e quanto o crânio
+ * (~20 m de altura) está enterrado no platô (`sink`, 25%).
  */
-export const HEAD = { x: 0, z: -15, y: KRAKEN_SIZE.plateau, cy: 9.5, ax: 10, ay: 10, az: 9.5, mantle: 4.5 };
+export const HEAD = { x: 0, z: -15, y: KRAKEN_SIZE.plateau, cy: 9.5, ax: 10, ay: 10, az: 9.5, mantle: 4.5, sink: 5 };
 
 /** Buracos escuros no platô (centro e raio); o primeiro, logo à frente da base da cabeça. */
 export const PITS: [number, number, number][] = [
@@ -29,25 +30,25 @@ export const PITS: [number, number, number][] = [
 
 /**
  * Os oito braços (pontos de controle x, z e quanto o osso sobe acima do chão, m), da base da cabeça para a ponta. A
- * curva passa por todos os pontos (Catmull-Rom). Saem de dentro da cabeça, a uns 3,5 m do chão, e descem.
+ * curva passa por todos os pontos (Catmull-Rom). Saem de dentro da cabeça (enterrada), a uns 1,2 m do chão. `lift` negativo enterra o osso no chão; positivo o levanta.
  */
 export const TENTACLES: [number, number, number][][] = [
   // noroeste: ao longo do lado norte, com um arco, e desce pelo oeste
-  [[-5, -17, 3.5], [-13, -21, 1.2], [-23, -27, 0], [-32, -31, 2.4], [-40, -28, 0], [-45, -20, 0], [-47, -12, 0]],
+  [[-5, -17, 1.2], [-13, -21, 1.2], [-23, -27, -1], [-32, -31, 2.4], [-40, -28, -1.2], [-45, -20, -0.8], [-47, -12, 0]],
   // oeste e sudoeste: o mais comprido, atravessa a ilha, passa pelo naufrágio e entra no mar
-  [[-5, -13, 3.5], [-12, -11, 1], [-20, -10, 0], [-29, -9, 1.2], [-36, -2, 0], [-41, 8, 0], [-45, 18, 0], [-50, 29, 0], [-55, 40, 0], [-59, 49, 0]],
+  [[-5, -13, 1.2], [-12, -11, -2.2], [-20, -10, -1], [-29, -9, 2.2], [-36, -2, -1.2], [-41, 8, 0], [-45, 18, 0], [-50, 29, 0], [-55, 40, 0], [-59, 49, 0]],
   // sul: desce a praia e entra no mar
-  [[1, -10, 3.5], [3, -3, 1], [5, 5, 0], [8, 13, 1], [11, 22, 0], [13, 33, 0], [15, 44, 0], [17, 52, 0], [19, 59, 0]],
+  [[1, -10, 1.2], [3, -3, 1], [5, 5, -1], [8, 13, 1], [11, 22, 0], [13, 33, 0], [15, 44, 0], [17, 52, 0], [19, 59, 0]],
   // sudeste: até o mar
-  [[4, -12, 3.5], [12, -5, 1], [23, 3, 0], [32, 13, 0], [38, 22, 0.8], [43, 31, 0], [48, 42, 0], [51, 50, 0]],
+  [[4, -12, 1.2], [12, -5, -2.2], [23, 3, 1.6], [32, 13, 2], [38, 22, 0.8], [43, 31, 0], [48, 42, 0], [51, 50, 0]],
   // leste: com um arco no platô, até a beira do penhasco na água
-  [[5, -15, 3.5], [14, -13, 1], [24, -13, 0], [35, -17, 1.6], [45, -16, 0], [52, -10, 0], [56, -1, 0], [58, 6, 0]],
+  [[5, -15, 1.2], [14, -13, 1], [24, -13, 1.4], [35, -17, 1.6], [45, -16, -0.9], [52, -10, 0], [56, -1, 0], [58, 6, 0]],
   // nordeste: arco alto e desce
-  [[4, -18, 3.5], [14, -24, 1], [23, -28, 0], [30, -32, 3.6], [36, -30, 3], [39, -25, 0], [41, -21, 0]],
+  [[4, -18, 1.2], [14, -24, 1], [23, -28, 0], [30, -32, 3.6], [36, -30, 3], [39, -25, 0], [41, -21, 0]],
   // norte: sobe em arco logo atrás da cabeça
-  [[2, -19, 3.5], [5, -27, 4.6], [10, -32, 3.2], [15, -34, 0], [20, -33, 0]],
+  [[2, -19, 1.2], [5, -27, 4.6], [10, -32, 3.2], [15, -34, -1], [20, -33, -1]],
   // atrás da cabeça, para noroeste
-  [[-2, -19, 3.5], [-6, -27, 2], [-9, -34, 0], [-15, -38, 0]],
+  [[-2, -19, 1.2], [-6, -27, 2], [-9, -34, -1.1], [-15, -38, 0]],
 ];
 
 /** Raio do braço (m) na fração `s` (0 na cabeça, 1 na ponta). */

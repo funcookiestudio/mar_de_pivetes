@@ -81,7 +81,7 @@ describe('world/islands: esqueleto e naufrágios da Ilha do Kraken', () => {
     const a = mesh.geometry.attributes.position.array;
     let top = -99;
     for (let i = 0; i < a.length; i += 3) if (Math.hypot(a[i] - HEAD.x, a[i + 2] - HEAD.z) < 12) top = Math.max(top, a[i + 1]);
-    expect(top - HEAD.y).toBeGreaterThan(17); // cúpula alta, como na imagem
+    expect(top - HEAD.y).toBeGreaterThan(14); // cúpula alta, com 25% do crânio enterrado
     // Olhando por uma órbita, de fora para o centro, não há casca no caminho até o lado de dentro
     const C = headCenter();
     for (const e of EYE_DIRS) {
