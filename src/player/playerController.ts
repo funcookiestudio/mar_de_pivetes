@@ -678,7 +678,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   playerState.onLand = onLand && playerState.wet;
 
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
-  const sp = isSprinting ? (onLand ? 3.8 : 3.0) : onLand ? 2.2 : 1.7;
+  const sp = isSprinting ? (onLand ? 4.75 : 3.75) : onLand ? 2.75 : 2.1;
   const sn = Math.sin(fpvView.yaw), cs = Math.cos(fpvView.yaw);
   const k = playerState.wet ? 1 : 0.25;
   let mvx = (-sn * f + cs * r) * sp * k;
@@ -948,7 +948,7 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
 
   const W = shipModel.walk;
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
-  const sp = isSprinting ? 3.4 : 1.9;
+  const sp = isSprinting ? 4.25 : 2.4;
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.dy,
       r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.dx;
   if (interactionState.grab) f = r = 0;
