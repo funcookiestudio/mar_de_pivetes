@@ -97,6 +97,19 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
   painel continuam de cada jogador; o tempo das ondas dá a volta a cada 4 h (precisão do float32 no shader).
 - Selo "online · n/16" ao lado do número da build; tocando, a lista de nomes e o campo para trocar o nome.
 
+### Navios dos outros (fase 4)
+
+- `src/ship/remote/`: um molde feito uma vez do navio local (peças estáticas fundidas com a cor no vértice: madeira,
+  metais e um por brilho; sem luzes, escadas nem cordas que se mexem) e compartilhado por todos os navios remotos. Cada
+  navio só tem as próprias velas (36 vértices, pano recebido) e o nome (sprite, até 150 m).
+- Perto (até 250 m, no máximo 8): 4 desenhos (~11,6 mil triângulos). Longe: 2 desenhos (96 triângulos). Além da
+  distância de desenho (`renderDistance`): escondido.
+- Posição, rumo, adernamento e caturro do estado suavizado; a onda daquele instante é trocada pela de agora no mesmo
+  ponto (o relógio do mar é o mesmo), sem tremor.
+- Colisão: cápsula no plano por casco (`src/ship/physics/shipContact.ts`); só o navio local é empurrado.
+- Fora do navio, o personagem é uma cápsula (o pirata vem na fase 5). Sistema `remoteShipsSystem`, logo depois do
+  navio local; sem conexão não faz nada.
+
 ### Desempenho (S10+)
 
 Cada navio de outro jogador é mais um modelo para desenhar: no máximo ~8 navios de perto, versões simplificadas de
@@ -107,7 +120,7 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
 1. **Núcleo**: protocolo e sala, testados sem plataforma. *(feita)*
 2. **Railway**: servidor Bun e a conexão no jogo; relógio, vento e hora iguais para todos; quem está online. *(feita)*
 3. **Cloudflare**: Worker, Durable Object e configuração; o CI compila as duas versões. *(feita)*
-4. **Navios dos outros**: navegando, suavizados, com nome e colisão simples entre navios.
+4. **Navios dos outros**: navegando, suavizados, com nome e colisão simples entre navios. *(feita)*
 5. **Personagens dos outros**: modelo do pirata e animações (parado, andando, nadando, subindo escada).
 6. **Terreno compartilhado**: pá, picareta e bomba sincronizadas e salvas no servidor.
 7. **Combate e tripulação**: canhões entre jogadores (a sala confere os acertos com a mesma balística do jogo), dano e

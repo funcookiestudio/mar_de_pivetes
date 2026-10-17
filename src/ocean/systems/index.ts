@@ -2,6 +2,7 @@ import { seaClockSystem } from './seaClockSystem';
 import { windSystem } from './windSystem';
 import { helmSystem } from './helmSystem';
 import { shipSystem } from './shipSystem';
+import { remoteShipsSystem } from './remoteShipsSystem';
 import { cameraSystem } from './cameraSystem';
 import { lightingSystem } from './lightingSystem';
 import { telemetrySystem } from './telemetrySystem';
@@ -22,6 +23,7 @@ export const SCENE_SYSTEMS = [
   windSystem,
   helmSystem,
   shipSystem,
+  remoteShipsSystem,
   cameraSystem,
   lightingSystem,
   telemetrySystem,
