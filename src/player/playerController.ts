@@ -16,6 +16,8 @@ import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
 import { CANNON_CTRL, ELEV_MAX } from '../combat/cannon/cannonState';
 import { adjustAim } from '../combat/cannon/cannonAim';
 import { BODY_HEIGHT, hazardAt, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
+import { teleportTarget } from './teleportSpots';
+import { showOrderToast } from '../ui/radial/orderToast';
 import { DIVE, stepBreath } from './dive';
 import { canDiveAt, diveDownHeld, startDive, updDive } from './diveController';
 import { approach, fpvBlend, resetViewBlend, stepViewBlend, VIEW_AIR, VIEW_BLEND, VIEW_SWIM, VIEW_WALK } from './viewBlend';
@@ -78,7 +80,54 @@ let swimMix = 0;
 // Elementos HUD de interação
 const E$ = (id: string) => document.getElementById(id);
 
+let teleportKeysOn = false;
+let pendingTeleport = -1;
+
+/** Teclas 0 a 4 pedem o teletransporte (0 = posto pirata); a troca acontece no próximo quadro, em `applyTeleport`. */
+function listenTeleportKeys(): void {
+  if (teleportKeysOn) return;
+  teleportKeysOn = true;
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || GAME.state !== 'PLAY' || !GAME.canControl) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (!/^Digit[0-9]$|^Numpad[0-9]$/.test(e.code)) return;
+    e.preventDefault();
+    pendingTeleport = +e.code.slice(-1);
+  });
+}
+
+/** Leva o jogador a pé para o destino pedido (se houver): fora do navio, de pé em terra, olhando para o centro da ilha. */
+export function applyTeleport(camera: THREE.PerspectiveCamera, scene: THREE.Scene): void {
+  if (pendingTeleport < 0) return;
+  const idx = pendingTeleport;
+  pendingTeleport = -1;
+  const t = teleportTarget(idx);
+  if (!t) return;
+  if (!cameraState.fpv) setFpv(true, camera);
+  if (playerState.m === 'climb') interactionState.grab = null;
+  playerState.m = 'swim';
+  playerState.dive = false;
+  playerState.air = false;
+  playerState.wet = false;
+  playerState.onLand = true;
+  playerState.o2 = 1;
+  playerState.wx = t.x;
+  playerState.wz = t.z;
+  playerState.y = t.y;
+  playerState.vx = playerState.vz = playerState.vy = 0;
+  fpvView.yaw = Math.atan2(t.x - t.cx, t.z - t.cz);
+  fpvView.pit = 0;
+  resetViewBlend(fpvBlend);
+  swimMix = 0;
+  interactionState.grab = null;
+  scene.add(camera);
+  camera.rotation.order = 'YXZ';
+  showOrderToast(`📍 ${t.name}`);
+}
+
 export function initHudEventListeners(): void {
+  listenTeleportKeys();
   const gb = E$('gb'), gj = E$('gj'), gq = E$('gq'), gdec = E$('gdec'), ginc = E$('ginc');
 
   if (gb) {
@@ -678,7 +727,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   playerState.onLand = onLand && playerState.wet;
 
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
-  const sp = isSprinting ? (onLand ? 3.8 : 3.0) : onLand ? 2.2 : 1.7;
+  const sp = isSprinting ? (onLand ? 4.75 : 3.75) : onLand ? 2.75 : 2.1;
   const sn = Math.sin(fpvView.yaw), cs = Math.cos(fpvView.yaw);
   const k = playerState.wet ? 1 : 0.25;
   let mvx = (-sn * f + cs * r) * sp * k;
@@ -796,7 +845,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     playerState.vx = playerState.vz = playerState.vy = 0;
     playerState.wet = true;
   } else if (curTerH >= ILHAS.SEA - 0.4 && playerState.wet && jump) {
-    playerState.vy = 4.2;
+    playerState.vy = 4.5;
     playerState.wet = false;
   } else if (playerState.wet && !onLand && !playerState.dive && diveDownHeld() && canDiveAt(playerState.wx, playerState.wz)) {
     // Mergulho de pato: afunda de cabeça a partir da superfície
@@ -948,7 +997,7 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
 
   const W = shipModel.walk;
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
-  const sp = isSprinting ? 3.4 : 1.9;
+  const sp = isSprinting ? 4.25 : 2.4;
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.dy,
       r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.dx;
   if (interactionState.grab) f = r = 0;
@@ -979,7 +1028,7 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
     if (!interactionState.grab && (keys.Space || interactionState.tJump)) {
       const inCabin = fpvView.z < -2.40 && fpvView.y < 1.25;
       const inHold = fpvView.y < -0.6;
-      playerState.vy = inHold ? 1.2 : inCabin ? 2.6 : 4.8;
+      playerState.vy = inHold ? 1.29 : inCabin ? 2.79 : 5.15;
       playerState.air = true;
     }
   }

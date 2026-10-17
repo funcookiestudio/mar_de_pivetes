@@ -6,7 +6,7 @@ import type { IslandBuild } from './islandProps';
 import { HEAD, krakenHeight as H, krakenShoreRadius, pitWeight, tentacleClearance } from './krakenIsland';
 import { BONE, buildArms, buildHead, mix } from './krakenSkeleton';
 import { KRAKEN } from './landmarks';
-import { instanced, palmGeometry, type Inst } from './pirateVegetation';
+import { instanced, palmGeometry, type Inst, spaceOut } from './pirateVegetation';
 import { PropBuilder, propMaterial } from './propMesh';
 import { seeded } from './seeded';
 import { TiltBuilder } from './tilted';
@@ -15,8 +15,8 @@ const T = THREE;
 const PI = Math.PI;
 
 /** Quantidades (densidade cheia; o nível de detalhe mostra uma fração). */
-export const KRAKEN_VEG = { palms: 22, bushes: 110, rocks: 150, cliffRocks: 120, shoreRocks: 100 };
-export const KRAKEN_DETAILS = { shells: 90, pebbles: 60, tufts: 300, bones: 50, seaweed: 50, kelp: 260, corals: 150, reefRocks: 140 };
+export const KRAKEN_VEG = { palms: 22, bushes: 70, rocks: 150, cliffRocks: 120, shoreRocks: 100 };
+export const KRAKEN_DETAILS = { shells: 90, pebbles: 60, tufts: 0, bones: 50, seaweed: 50, kelp: 260, corals: 150, reefRocks: 140 };
 
 /**
  * Os dois naufrágios: a chalupa tombada na praia sudoeste (popa arrancada, mastro quebrado) e a que afundou a leste,
@@ -231,12 +231,14 @@ function buildKrakenVegetation(occ: Occupied, gy: Ground, rnd: Rng, R: Range, ji
   const palms: Inst[] = [];
   const palmCol: Collider[] = [];
   const placed: [number, number][] = [];
+  const palmsAt: [number, number][] = [];
   for (let t = 0; palms.length < KRAKEN_VEG.palms && t < 40000; t++) {
     const x = R(-60, 60);
     const z = R(-48, 48);
     const r = krakenShoreRadius(x, z);
     const h = H(x, z);
     if (r < 0.7 || r > 0.93 || h < 0.9 || slope(x, z) > 0.7 || !isFree(occ, x, z, 1.6)) continue;
+    if (!spaceOut(palmsAt, x, z, 6)) continue;
     if (placed.some(([px, pz]) => hyp(x - px, z - pz) < 7)) continue;
     placed.push([x, z]);
     const s = R(0.9, 1.35);
@@ -251,11 +253,13 @@ function buildKrakenVegetation(occ: Occupied, gy: Ground, rnd: Rng, R: Range, ji
   // Arbustos baixos e secos espalhados pelo platô
   const GR = [0x6b7a35, 0x7d8a3c, 0x5a6b2e, 0x8a8a40, 0x4f6a2a];
   const bushes: Inst[] = [];
+  const bushesAt: [number, number][] = [];
   for (let t = 0; bushes.length < KRAKEN_VEG.bushes * 2 && t < 60000; t++) {
     const x = R(-56, 56);
     const z = R(-44, 44);
     const h = H(x, z);
     if (h < 1.6 || slope(x, z) > 0.6 || pitWeight(x, z) > 0.2 || !isFree(occ, x, z, 0.8) || rnd() > 0.5) continue;
+    if (!spaceOut(bushesAt, x, z, 3.5)) continue;
     const s = R(0.4, 0.9);
     const g = gy(x, z);
     bushes.push({ p: [x, g + s * 0.3, z], s: [s, s * 0.7, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.12) });

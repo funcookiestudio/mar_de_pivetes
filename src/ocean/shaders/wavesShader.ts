@@ -27,6 +27,26 @@ void waves(vec2 p, float t, out vec3 d, out float J) {
   J = (1.0 + jxx) * (1.0 + jzz) - jxz * jxz;
 }
 
+/**
+ * Normal suave da superfície de Gerstner em p (a mesma soma de ondas de waves()): a inclinação de cada onda em x e z e a
+ * compressão do chop em y. Dá a água lisa e contínua, sem facetas por triângulo.
+ */
+vec3 waveNormal(vec2 p, float t) {
+  float nx = 0.0, nz = 0.0, ny = 1.0;
+  for (int i = 0; i < 6; i++) {
+    vec2 D = uWa[i].xy;
+    float k = uWa[i].z;
+    float A = uWb[i].x * uH;
+    float s = uWb[i].y * uC * min(uH, 1.0);
+    float ph = k * dot(D, p) - uWa[i].w * t;
+    float cs = cos(ph);
+    nx -= D.x * k * A * cs;
+    nz -= D.y * k * A * cs;
+    ny -= s * sin(ph);
+  }
+  return vec3(nx, ny, nz);
+}
+
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }

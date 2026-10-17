@@ -1,5 +1,6 @@
 import { g2, hyp, nz, ss } from './islandMath';
 import { GROUND } from './palette';
+import { seeded } from './seeded';
 
 /**
  * Ilha do Kraken: platô de areia dourada com penhascos de rocha marrom nas bordas (mais altos a oeste e a leste),
@@ -108,7 +109,47 @@ export function sampleTentacle(n: number): TentacleSample[] {
     out.push({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, lift: a.lift + (b.lift - a.lift) * f, r, s });
     at += Math.max(1, r * 2.2);
   }
+  burySections(n, out, total);
   return out;
+}
+
+/** Distância mínima (m) do crânio até onde um braço pode mergulhar, e o comprimento (m) de cada trecho enterrado. */
+const BURY_FROM_HEAD = 15;
+const BURY_LEN: [number, number] = [5, 8];
+/** Até esta distância (m) do centro do crânio os braços ficam sob ele; daí a subida é gradual, ao longo de 9 m. */
+const HEAD_CLEAR = 15;
+
+/**
+ * Enterra trechos de cada braço, de forma orgânica: a partir de uns 5 m fora do crânio (o crânio tem ~10 m de raio),
+ * o osso mergulha por 5 a 8 m e volta à superfície; entre um mergulho e o próximo há um trecho à mostra, de 10 a 18 m
+ * (ondulações bem espaçadas), e alguns trechos não mergulham. Sorteio fixo por braço (a ilha sai sempre igual).
+ */
+function burySections(n: number, S: TentacleSample[], total: number): void {
+  const { rnd, R } = seeded(4099 + n * 131);
+  const arc: number[] = [];
+  let at = 0;
+  for (let i = 0; i < S.length; i++) {
+    if (i) at += hyp(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z);
+    arc.push(at);
+  }
+  let k = S.findIndex((q) => hyp(q.x - HEAD.x, q.z - HEAD.z) >= BURY_FROM_HEAD);
+  if (k < 0) return;
+  const spans: [number, number][] = [];
+  let pos = arc[k] + R(0, 3);
+  while (pos < arc[arc.length - 1] - 2 && pos < total) {
+    const len = R(BURY_LEN[0], BURY_LEN[1]);
+    if (rnd() < 0.7) spans.push([pos, pos + len]);
+    pos += len + R(10, 18);
+  }
+  for (let i = 0; i < S.length; i++) {
+    let w = 0;
+    for (const [a, b] of spans) w = Math.max(w, ss(a, a + 1.6, arc[i]) * (1 - ss(b - 1.6, b, arc[i])));
+    // Fundo: o topo do osso fica abaixo do chão
+    S[i].lift -= w * (S[i].r * 1.7 + 0.2);
+    // Perto do crânio o braço passa por baixo dele (o fundo do crânio fica ~2 m abaixo do chão), não por dentro
+    const under = 1 - ss(HEAD_CLEAR - 9, HEAD_CLEAR, hyp(S[i].x - HEAD.x, S[i].z - HEAD.z));
+    S[i].lift += under * (-(HEAD.sink - 3 + 1.6 * S[i].r) - S[i].lift);
+  }
 }
 
 /** Pontos (a cada ~0,5 m) de todos os braços numa grade de 8 m, para a busca do mais próximo olhar só a vizinhança. */

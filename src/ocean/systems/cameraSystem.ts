@@ -1,7 +1,7 @@
 import { ILHAS } from '../../world/archipelago';
 import { shipState, cameraState, fpvView, camJoy, interactionState, playerState } from '../../core/state';
 import { CONTROLS } from '../../core/controlSettings';
-import { updFPV } from '../../player/playerController';
+import { applyTeleport, updFPV } from '../../player/playerController';
 import { updDiveHud } from '../../player/diveController';
 import type { SceneSystem } from './types';
 
@@ -10,6 +10,7 @@ export const cameraSystem: SceneSystem = {
   name: 'camera',
   update(rt, frame) {
     const { dt } = frame;
+    applyTeleport(rt.camera, rt.scene);
     // Atualiza posição da câmera: órbita ao redor do navio ou controle FPV
     if (!cameraState.fpv) {
       // Analógico / Arraste da câmera controla a órbita

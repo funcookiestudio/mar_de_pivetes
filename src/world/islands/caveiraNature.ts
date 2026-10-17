@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { cylCollider, type Collider } from './colliders';
 import { caveiraHeight as H, caveiraPathDistance, LAKE, SKULL } from './caveiraIsland';
 import { hyp } from './islandMath';
-import { instanced, palmGeometry, type Inst } from './pirateVegetation';
+import { instanced, palmGeometry, type Inst, spaceOut } from './pirateVegetation';
 import { PropBuilder, propMaterial } from './propMesh';
 import { seeded } from './seeded';
 
 const T = THREE;
 
 /** Quantidades do modelo (densidade cheia; o nível de detalhe mostra uma fração). */
-export const CAVEIRA_VEG = { bushes: 2600, jungleTrees: 150, mangroves: 34, ferns: 420, palms: 260, rocks: 250 };
+export const CAVEIRA_VEG = { bushes: 180, jungleTrees: 0, mangroves: 0, ferns: 0, palms: 30, rocks: 250 };
 export const CAVEIRA_DETAILS = { femurs: 55, skulls: 26, shells: 140, logs: 20, seaweed: 150, corals: 170 };
 
 /** Áreas ocupadas (x, z, raio) por peças do posto: a vegetação não nasce nelas. */
@@ -65,11 +65,13 @@ export function buildCaveiraVegetation(occ: Occupied, groundY: (x: number, z: nu
 
   const GR = [0x2c7a2a, 0x3a8c30, 0x276b25, 0x4a9a35, 0x5cb43e];
   const bushes: Inst[] = [];
+  const bushesAt: [number, number][] = [];
   for (let t = 0; bushes.length < CAVEIRA_VEG.bushes * 2 && t < 90000; t++) {
     const x = R(-46, 52);
     const z = R(-38, 30);
     const h = H(x, z);
     if (h < 1.9 || slope(x, z) > 1 || !free(x, z, 1.2) || rnd() > 0.75) continue;
+    if (!spaceOut(bushesAt, x, z, 3.5)) continue;
     const s = R(1.2, 2.4);
     const gy = groundY(x, z);
     bushes.push({ p: [x, gy + s * 0.4, z], s: [s, s * 0.85, s], ry: rnd() * 6, c: jit(GR[(rnd() * 5) | 0], 0.12) });
@@ -120,11 +122,13 @@ export function buildCaveiraVegetation(occ: Occupied, groundY: (x: number, z: nu
 
   const palms: Inst[] = [];
   const palmCol: Collider[] = [];
+  const palmsAt: [number, number][] = [];
   for (let t = 0; palms.length < CAVEIRA_VEG.palms && t < 80000; t++) {
     const x = R(-46, 52);
     const z = R(-38, 46);
     const h = H(x, z);
     if (h < 0.6 || h > 6 || !free(x, z, 0.8) || slope(x, z) > 0.8 || rnd() > (h > 2.4 ? 0.08 : 0.5)) continue;
+    if (!spaceOut(palmsAt, x, z, 6)) continue;
     const s = R(0.8, 1.4);
     const gy = groundY(x, z);
     palms.push({ p: [x, gy - 0.15, z], s: [s, s, s], ry: rnd() * 6.28, c: jit(0xffffff, 0.25) });
