@@ -112,15 +112,8 @@ void main() {
     discard;
   }
 
-  // Normal suave da onda mais uma ondulação fina que corre pela superfície (brilho do sol quebrado, natural)
+  // Normal suave da onda (Gerstner): sem ondulação fina por cima, que de longe virava um padrão de ruído feio
   vec3 N = normalize(vNrm);
-  vec2 rp = vW.xz;
-  float rt = uT;
-  // A ondulação fina some com a distância (de longe viraria só ruído cintilando)
-  float rippleFade = 1.0 - smoothstep(40.0, 150.0, distance(cameraPosition, vW));
-  N.xz += 0.05 * rippleFade * vec2(
-    sin(rp.x * 1.9 + rp.y * 0.8 + rt * 1.4) + 0.7 * sin(rp.x * 3.3 - rp.y * 2.1 - rt * 1.9),
-    cos(rp.y * 2.1 - rp.x * 0.7 + rt * 1.2) + 0.7 * cos(rp.y * 3.7 + rp.x * 1.6 - rt * 1.7));
   N = normalize(N);
   if (N.y < 0.0) N = -N;
 
