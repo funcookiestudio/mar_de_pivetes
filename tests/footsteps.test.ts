@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepSurface, StrideTracker, strideLength, type GroundInfo } from '../src/core/footsteps';
+import { bobFootfall, stepSurface, type GroundInfo } from '../src/core/footsteps';
 import { renderFootstep, STEP_SURFACES, STEP_VARIANTS } from '../src/core/footstepSynth';
 import { GROUND } from '../src/world/islands/palette';
 
@@ -34,30 +34,31 @@ describe('footsteps: superfície pisada', () => {
   });
 });
 
-describe('footsteps: passada', () => {
-  it('passo mais longo quanto mais rápido', () => {
-    expect(strideLength(5)).toBeGreaterThan(strideLength(2));
-  });
-
-  it('dá um passo a cada passada, alternando os pés', () => {
-    const t = new StrideTracker();
-    const feet: string[] = [];
-    for (let i = 0; i < 100; i++) {
-      const f = t.advance(0.05, 2.75);
-      if (f) feet.push(f);
+describe('footsteps: sincronia com o balanço da câmera', () => {
+  it('o passo cai no ponto mais baixo da cabeça, um por meio ciclo', () => {
+    const dy = (phase: number) => Math.sin(phase * 2);
+    const falls: number[] = [];
+    let prev = 0;
+    for (let i = 1; i <= 2000; i++) {
+      const phase = (i / 2000) * 4 * Math.PI; // dois ciclos completos
+      if (bobFootfall(prev, phase)) falls.push(phase);
+      prev = phase;
     }
-    // 5 m a ~0,93 m por passo
-    expect(feet.length).toBe(5);
-    expect(feet[0]).not.toBe(feet[1]);
-    expect(feet[0]).toBe(feet[2]);
+    expect(falls.length).toBe(4);
+    for (const phase of falls) expect(dy(phase)).toBeLessThan(-0.99);
   });
 
-  it('depois de parar, o primeiro passo demora meia passada', () => {
-    const t = new StrideTracker();
-    t.reset();
-    const stride = strideLength(2.75);
-    expect(t.advance(stride * 0.4, 2.75)).toBeNull();
-    expect(t.advance(stride * 0.2, 2.75)).not.toBeNull();
+  it('alterna os pés e não repete dentro do mesmo meio ciclo', () => {
+    const feet: ('L' | 'R')[] = [];
+    let prev = 0;
+    for (let i = 1; i <= 400; i++) {
+      const phase = (i / 400) * 4 * Math.PI;
+      const f = bobFootfall(prev, phase);
+      if (f) feet.push(f);
+      prev = phase;
+    }
+    expect(feet).toEqual(['L', 'R', 'L', 'R']);
+    expect(bobFootfall(1, 1.1)).toBeNull();
   });
 });
 

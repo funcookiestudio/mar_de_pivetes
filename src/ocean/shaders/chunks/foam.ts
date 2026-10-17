@@ -28,8 +28,8 @@ vec3 applyUnifiedFoam(
     return baseColor;
   }
 
-  // Espuma contínua (os degraus de antes piscavam nas bordas com a água lisa e as ondas andando)
-  float fo = smoothstep(0.04, 0.9, foamClamped);
+  // Low poly: espuma em 3 degraus; liso: contínua (os degraus piscavam nas bordas com a água lisa)
+  float fo = uFlat > 0.5 ? floor(foamClamped * 3.0 + 0.5) / 3.0 : smoothstep(0.04, 0.9, foamClamped);
 
   // Iluminação da espuma: resposta difusa da crista branca iluminada pelo ambiente e fontes celestes
   float lf = 0.08 + 0.62 * lit * ndl + 0.35 * lit + 1.2 * dot(moonC, vec3(0.33)) * ndm;
