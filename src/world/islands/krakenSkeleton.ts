@@ -51,7 +51,7 @@ const NP = 60;
 const SHELL = 0.9;
 
 /** Centro da cabeça (local). */
-export const headCenter = (): V3 => [HEAD.x, HEAD.y + HEAD.cy, HEAD.z];
+export const headCenter = (): V3 => [HEAD.x, HEAD.y + HEAD.cy - HEAD.sink, HEAD.z];
 
 /** Raio do crânio na direção unitária `d`: corpo elíptico, cúpula do manto, base achatada, focinho, órbitas e testa. */
 export function headRadius(d: V3): number {
