@@ -20,24 +20,32 @@ uniform float uF, uT;
 uniform vec2 uMeshOffset;
 uniform vec2 uMeshCell;
 uniform float uCellS;
+uniform float uFlat;
 
 void main() {
   // Jitter low-poly estável: sai do índice mundial do vértice, então não muda quando a câmera anda
   vec2 wi = mod(aL.xy + uMeshCell, 256.0);
   vec2 jit = (vec2(hash(wi), hash(wi + vec2(37.1, 11.7))) - 0.5) * 0.7 * uCellS * aL.z;
   vec2 worldPos = position.xz + jit + uMeshOffset;
-  // Tudo por vértice e interpolado: água lisa, sem manchas por triângulo
+  // Estilo low poly (uFlat): espuma, tom e cor por triângulo, amostrados no centro dele; liso: tudo por vértice
+  bool lowPoly = uFlat > 0.5;
+  vec2 worldCentroid = lowPoly ? aC + uMeshOffset : worldPos;
 
-  vec3 d, dl;
-  float J, Jl;
+  vec3 d, dc, dl;
+  float J, Jc, Jl;
   waves(worldPos, uT, d, J);
-  waves(worldPos, uT - 1.4, dl, Jl);
+  waves(worldCentroid, uT - 1.4, dl, Jl);
 
   float sV = shoalAt(worldPos);
+  float sC = lowPoly ? shoalAt(worldCentroid) : sV;
   d *= sV;   J  = mix(1.0, J,  sV);
-  dl *= sV;  Jl = mix(1.0, Jl, sV);
-  vec3 dc = d;
-  float Jc = J;
+  dl *= sC;  Jl = mix(1.0, Jl, sC);
+  dc = d;
+  Jc = J;
+  if (lowPoly) {
+    waves(worldCentroid, uT, dc, Jc);
+    dc *= sC;  Jc = mix(1.0, Jc, sC);
+  }
 
   vec3 p = vec3(worldPos.x + d.x, d.y, worldPos.y + d.z);
 
@@ -48,10 +56,10 @@ void main() {
   vNrm = vec3(wn.x * sV, 1.0 + (wn.y - 1.0) * sV, wn.z * sV);
 
   float hn = clamp(dc.y / (3.6 * uH + 0.001) * 0.5 + 0.5, 0.0, 1.0);
-  // Variação suave e lenta no lugar do sorteio por polígono
-  float r = 0.5 + 0.5 * sin(worldPos.x * 0.093 + sin(worldPos.y * 0.071) * 2.0) * sin(worldPos.y * 0.083 + 1.3);
+  // Liso: variação suave e lenta; low poly: sorteio por polígono
+  float r = lowPoly ? hash(worldCentroid) : 0.5 + 0.5 * sin(worldPos.x * 0.093 + sin(worldPos.y * 0.071) * 2.0) * sin(worldPos.y * 0.083 + 1.3);
   float f = smoothstep(0.72, 0.32, Jc) * smoothstep(0.3, 0.72, hn + (r - 0.5) * 0.35);
-  float tr = smoothstep(0.62, 0.28, Jl) * 0.6 * smoothstep(0.35, 0.45, r);
+  float tr = smoothstep(0.62, 0.28, Jl) * 0.6 * (lowPoly ? step(0.4, r) : smoothstep(0.35, 0.45, r));
 
   vF = clamp(max(f, tr) * uF * 1.35, 0.0, 1.0);
   vN = hn;
@@ -62,6 +70,7 @@ void main() {
 `;
 
 export const oceanFragmentShader = /* glsl */ `
+uniform float uFlat;
 ${SKY_GLSL}
 ${SHIP_WAKE_GLSL}
 ${SHORELINE_GLSL}
@@ -78,6 +87,7 @@ uniform float uRefl;
 uniform float uUnder;
 uniform vec3 uUnderC;
 uniform float uWaterK, uWaterT;
+uniform float uSpecGain, uSpecPow, uReflK, uSlopeK;
 
 /**
  * A superfície vista de baixo (mergulhando). Dentro da janela de Snell (~48,6° da vertical) a água é quase
@@ -113,7 +123,8 @@ void main() {
   }
 
   // Normal suave da onda (Gerstner): sem ondulação fina por cima, que de longe virava um padrão de ruído feio
-  vec3 N = normalize(vNrm);
+  // Low poly: normal facetada pelas derivadas de tela (uma por triângulo); liso: a normal suave das ondas
+  vec3 N = uFlat > 0.5 ? normalize(cross(dFdx(vW), dFdy(vW))) : normalize(vec3(vNrm.x * uSlopeK, vNrm.y, vNrm.z * uSlopeK));
   N = normalize(N);
   if (N.y < 0.0) N = -N;
 
@@ -132,7 +143,7 @@ void main() {
   float ndm = max(dot(N, Lm), 0.0) * mu;
 
   // Fresnel para reflexão do céu
-  float fr = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  float fr = clamp((0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) * uReflK, 0.0, 1.0);
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
 
@@ -167,13 +178,13 @@ void main() {
   float nm = max(dot(N, normalize(Lm + V)), 0.0);
   // O brilho fica mais largo onde a normal varia rápido na tela (longe, cristas): evita o pisca-pisca do especular fino
   float nVar = clamp(length(fwidth(N)) * 10.0, 0.0, 1.0);
-  float sunShine = mix(260.0, 40.0, nVar);
+  float sunShine = mix(uSpecPow, 40.0, nVar);
   float moonShine = mix(220.0, 36.0, nVar);
-  float sunGain = mix(2.2, 0.9, nVar);
+  float sunGain = mix(uSpecGain, uSpecGain * 0.4, nVar);
   c += (uSunC * su * (pow(nh, sunShine) * sunGain + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, moonShine) * 3.0 * mix(1.0, 0.4, nVar)) * uRefl;
 
-  // Variação suave de tom
-  c *= 0.96 + 0.08 * vR;
+  // Variação de tom: por polígono no low poly, suave no liso
+  c *= uFlat > 0.5 ? 0.93 + 0.14 * vR : 0.96 + 0.08 * vR;
 
   // 1. Espuma de contato do casco na linha d'água (navio parado e navegando)
   float contactFoam = computeHullContactFoam(loc, hw, keelB, sheerS, uT);

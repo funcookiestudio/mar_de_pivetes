@@ -7,6 +7,7 @@ import { BuildBadge } from './components/BuildBadge';
 import { OnlineHud } from './components/OnlineHud';
 import { startNet, stopNet } from './net/net';
 import type { NetClient } from './net/client';
+import { TuningPanel } from './components/TuningPanel';
 import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
@@ -293,6 +294,7 @@ export default function App() {
       <FpsCounter />
       <BuildBadge />
       <OnlineHud client={net} />
+      <TuningPanel />
     </div>
   );
 }
