@@ -73,13 +73,19 @@ let walkBobPhase = 0;
 let walkBobAmt = 0;
 
 /**
- * Leve balanço de quem caminha (no convés ou em terra): a cabeça sobe e desce a cada passo (~3 cm) e inclina de lado a
- * cada dois (~0,5°). O ciclo anda com a velocidade, e o balanço entra e sai aos poucos ao começar e parar.
+ * Balanço de quem caminha (no convés ou em terra): a cabeça sobe e desce a cada passo (~7 cm), acena para baixo a cada
+ * passo (~0,7°) e inclina de lado a cada dois (~1,1°). O ciclo anda com a velocidade, e o balanço entra e sai aos
+ * poucos ao começar e parar.
  */
-function walkBob(dt: number, speed: number, grounded: boolean): { dy: number; roll: number } {
-  walkBobAmt = approach(walkBobAmt, grounded && speed > 0.3 ? Math.min(1.35, 0.6 + speed * 0.2) : 0, dt, 0.12);
+export function walkBob(dt: number, speed: number, grounded: boolean): { dy: number; roll: number; pit: number } {
+  walkBobAmt = approach(walkBobAmt, grounded && speed > 0.3 ? Math.min(1.3, 0.7 + speed * 0.15) : 0, dt, 0.1);
   walkBobPhase += dt * speed * 2.4;
-  return { dy: Math.sin(walkBobPhase * 2) * 0.03 * walkBobAmt, roll: Math.sin(walkBobPhase) * 0.009 * walkBobAmt };
+  const step = Math.sin(walkBobPhase * 2);
+  return {
+    dy: step * 0.07 * walkBobAmt,
+    roll: Math.sin(walkBobPhase) * 0.02 * walkBobAmt,
+    pit: Math.sin(walkBobPhase * 2 + 1.2) * 0.012 * walkBobAmt,
+  };
 }
 let swimRoll = 0;
 let swimPitch = 0;
@@ -986,11 +992,13 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     swimRoll += (0 - swimRoll) * Math.min(1, dt * 8);
     if (!playerState.wet) mode = VIEW_AIR;
   }
-  // Balanço dos passos em terra firme
-  const bobL = walkBob(dt, onLand && !playerState.wet ? curSwimSpeed : 0, Math.abs(playerState.vy) < 0.3);
-  if (onLand && !playerState.wet) {
+  // Balanço dos passos em terra firme (`wet` em terra quer dizer com os pés no chão; fora dele, no ar)
+  const stepping = onLand && playerState.wet && !playerState.dive;
+  const bobL = walkBob(dt, stepping ? curSwimSpeed : 0, stepping);
+  if (stepping) {
     eyeY += bobL.dy;
     rollZ += bobL.roll;
+    pit += bobL.pit;
   }
   // Subiu na beirada neste quadro: já de pé em cima dela (a câmera sobe da água até lá na transição)
   if (climbedOut) {
@@ -1090,6 +1098,6 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
 
   const bobS = walkBob(dt, playerState.air ? 0 : l * sp, !playerState.air);
   camera.position.set(fpvView.x, fpvView.y + 1.65 + bobS.dy, fpvView.z);
-  camera.rotation.set(fpvView.pit, fpvView.yaw, bobS.roll);
+  camera.rotation.set(fpvView.pit + bobS.pit, fpvView.yaw, bobS.roll);
   toWorld();
 }
