@@ -10,6 +10,7 @@ import {
 } from '../debug/perfMetrics';
 import { isAdvancedDebug, setAdvancedDebug, subscribeDebug } from '../core/debugProfiler';
 import { AdvancedPerf } from './perf/AdvancedPerf';
+import { GRAPHICS, saveGraphicsSettings, subscribeGraphicsSettings } from '../core/graphicsSettings';
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 const BTN = 44;
@@ -23,6 +24,28 @@ function formatNumber(num: number): string {
   if (num >= 1000) return (num / 1000).toFixed(1) + 'k';
   return num.toString();
 }
+
+/** Liga e desliga as nuvens volumétricas (o mesmo ajuste do painel de gráficos), para medir o custo delas. */
+const CloudsButton: React.FC = () => {
+  const [on, setOn] = useState(GRAPHICS.cloudsAndSky);
+  useEffect(() => subscribeGraphicsSettings((g) => setOn(g.cloudsAndSky)), []);
+  return (
+    <button
+      id="perf-overlay-clouds-btn"
+      style={ACTION_STYLE(
+        on ? 'rgba(34, 197, 94, 0.3)' : 'rgba(148, 163, 184, 0.2)',
+        on ? 'rgba(34, 197, 94, 0.7)' : 'rgba(148, 163, 184, 0.5)',
+        on ? '#4ade80' : '#cbd5e1',
+      )}
+      onClick={(e) => {
+        e.stopPropagation();
+        saveGraphicsSettings({ ...GRAPHICS, cloudsAndSky: !on });
+      }}
+    >
+      Nuvens: {on ? 'ON' : 'OFF'}
+    </button>
+  );
+};
 
 const Row: React.FC<{ label: string; children: React.ReactNode; color?: string; bold?: boolean }> = ({ label, children, color, bold }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
@@ -364,7 +387,8 @@ export const PerfOverlay: React.FC = () => {
               {clearLabel}
             </button>
           </div>
-          <div style={{ marginTop: 6, display: 'flex' }}>
+          <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
+            <CloudsButton />
             <button
               id="perf-overlay-advanced-btn"
               style={ACTION_STYLE(
