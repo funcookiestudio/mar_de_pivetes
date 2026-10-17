@@ -1,14 +1,20 @@
 import type * as THREE from 'three';
 import { FAR_STRIDE } from '../src/world/terrain/farTerrain';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   baseH,
   getTerrainSeedOffset,
+  setProceduralIslands,
   setTerrainSeedOffset,
   terrainFbm,
   terrainHash,
   terrainNoise,
 } from '../src/world/terrain/heightField';
+
+
+// O gerador de ilhas procedurais está pausado no jogo; aqui ele é ligado para testar o próprio gerador.
+beforeAll(() => setProceduralIslands(true));
+afterAll(() => setProceduralIslands(false));
 
 describe('world/terrain/heightField', () => {
   afterEach(() => setTerrainSeedOffset(0, 0));

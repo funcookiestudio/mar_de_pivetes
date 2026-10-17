@@ -51,14 +51,24 @@ export const PIRATE_OUTPOST: Landmark = {
 };
 
 /**
- * Ilha da Caveira: a ~700 m da partida, um pouco à direita da proa (o navio nasce olhando para +z). Girada para a
- * caveira e a praia ficarem de frente para quem vem do posto pirata.
+ * A Ilha Pirata é a do centro; as outras ficam em volta dela, a `RING` m do centro dela (de centro a centro): perto o
+ * bastante para serem vistas do navio através da neblina do dia, longe o bastante para a vegetação e os enfeites delas
+ * só aparecerem chegando perto (ver `VEGETATION_VISIBLE_DIST`). `bearing` é o rumo a partir da Ilha Pirata (0 = +z, a
+ * proa do navio na partida; positivo para +x).
  */
-const CAVEIRA_BEARING = 0.44;
+export const RING = 340;
+const around = (bearing: number): [number, number] => [
+  Math.round(PIRATE_OUTPOST.x + RING * Math.sin(bearing)),
+  Math.round(PIRATE_OUTPOST.z + RING * Math.cos(bearing)),
+];
+
+/** Ilha da Caveira: à frente e à direita da proa. Girada para a caveira e a praia ficarem de frente para a Ilha Pirata. */
+const CAVEIRA_BEARING = 0.5;
+const [CAVEIRA_X, CAVEIRA_Z] = around(CAVEIRA_BEARING);
 export const CAVEIRA: Landmark = {
   id: 'caveira',
-  x: Math.round(700 * Math.sin(CAVEIRA_BEARING)),
-  z: Math.round(700 * Math.cos(CAVEIRA_BEARING)),
+  x: CAVEIRA_X,
+  z: CAVEIRA_Z,
   ry: CAVEIRA_BEARING - Math.PI,
   height: caveiraHeight,
   ground: caveiraGround,
@@ -70,18 +80,17 @@ export const CAVEIRA: Landmark = {
 };
 
 /**
- * Ilha da Lua Minguante: a ~1,2 km da partida, à esquerda da proa (do lado oposto da Caveira). Girada para a baía
- * do crescente (e o galeão partido dentro dela) ficar de frente para quem vem do posto pirata.
+ * Ilha da Lua Minguante: à esquerda (do lado oposto da Caveira). Girada para a baía do crescente (e o galeão partido
+ * dentro dela) ficar de frente para a Ilha Pirata.
  */
-const LUA_BEARING = -0.6;
-const LUA_X = Math.round(1200 * Math.sin(LUA_BEARING));
-const LUA_Z = Math.round(1200 * Math.cos(LUA_BEARING));
+const LUA_BEARING = -1.0;
+const [LUA_X, LUA_Z] = around(LUA_BEARING);
 export const LUA: Landmark = {
   id: 'lua',
   x: LUA_X,
   z: LUA_Z,
-  // a baía abre para +x local, que no mundo aponta para (cos ry, −sin ry): para a partida
-  ry: Math.atan2(LUA_Z, -LUA_X),
+  // a baía abre para +x local, que no mundo aponta para (cos ry, −sin ry): para a Ilha Pirata
+  ry: Math.atan2(Math.cos(LUA_BEARING), -Math.sin(LUA_BEARING)),
   height: luaHeight,
   ground: luaGround,
   shore: luaShoreRadius,
@@ -91,15 +100,16 @@ export const LUA: Landmark = {
 };
 
 /**
- * Ilha do Vulcão: a ~1,7 km da partida, quase à frente da proa, além das outras duas. Girada para a parte oeste
- * (vila e farol) ficar de frente para quem vem do posto pirata, com o vulcão ao fundo.
+ * Ilha do Vulcão: atrás da Ilha Pirata, à esquerda. Girada para a parte oeste (vila e farol) ficar de frente para a
+ * Ilha Pirata, com o vulcão ao fundo.
  */
-const VOLCANO_BEARING = 0.05;
+const VOLCANO_BEARING = -2.55;
+const [VOLCANO_X, VOLCANO_Z] = around(VOLCANO_BEARING);
 export const VOLCANO: Landmark = {
   id: 'volcano',
-  x: Math.round(1700 * Math.sin(VOLCANO_BEARING)),
-  z: Math.round(1700 * Math.cos(VOLCANO_BEARING)),
-  // o −x local (a vila) aponta para a partida: (−cos ry, sin ry) = direção da partida
+  x: VOLCANO_X,
+  z: VOLCANO_Z,
+  // o −x local (a vila) aponta para a Ilha Pirata: (−cos ry, sin ry) = −(sin b, cos b)
   ry: Math.atan2(-Math.cos(VOLCANO_BEARING), Math.sin(VOLCANO_BEARING)),
   height: volcanoHeight,
   ground: volcanoGround,
@@ -110,15 +120,16 @@ export const VOLCANO: Landmark = {
 };
 
 /**
- * Ilha do Kraken: a ~1,1 km da partida, à direita (do lado da Caveira, mais aberta). Girada para a praia sul (com os
- * tentáculos entrando no mar e o naufrágio na areia) ficar de frente para quem vem do posto pirata.
+ * Ilha do Kraken: atrás da Ilha Pirata, à direita. Girada para a praia sul (com os braços entrando no mar e o
+ * naufrágio na areia) ficar de frente para a Ilha Pirata.
  */
-const KRAKEN_BEARING = 1.25;
+const KRAKEN_BEARING = 2.0;
+const [KRAKEN_X, KRAKEN_Z] = around(KRAKEN_BEARING);
 export const KRAKEN: Landmark = {
   id: 'kraken',
-  x: Math.round(1100 * Math.sin(KRAKEN_BEARING)),
-  z: Math.round(1100 * Math.cos(KRAKEN_BEARING)),
-  // o +z local (a praia sul) aponta para (sin ry, cos ry) = direção da partida
+  x: KRAKEN_X,
+  z: KRAKEN_Z,
+  // o +z local (a praia sul) aponta para (sin ry, cos ry) = −(sin b, cos b)
   ry: KRAKEN_BEARING + Math.PI,
   height: krakenHeight,
   ground: krakenGround,
@@ -168,25 +179,35 @@ export function landmarkGround(x: number, z: number, h: number, slope: number): 
   return GROUND.none;
 }
 
-/** Aplica os marcos sobre a altura procedural `h` no ponto do mundo (x, z). */
+/** Raio de costa de cada marco no ponto da última consulta (∞ fora do alcance), entre as duas passadas abaixo. */
+const shoreAt = new Float64Array(LANDMARKS.length);
+
+/**
+ * Aplica os marcos sobre a altura procedural `h` no ponto do mundo (x, z). Primeiro o relevo procedural afunda em volta
+ * de todos eles (anel de mar navegável); depois cada ilha entra por cima. Assim o anel de mar de uma ilha nunca afunda
+ * a terra de outra vizinha.
+ */
 export function applyLandmarks(x: number, z: number, h: number): number {
-  for (const L of LANDMARKS) {
+  for (let k = 0; k < LANDMARKS.length; k++) {
+    const L = LANDMARKS[k];
     const dx = x - L.x;
     const dz = z - L.z;
+    shoreAt[k] = Infinity;
     if (dx * dx + dz * dz > L.reach * L.reach) continue;
     const [lx, lz] = toLocal(L, x, z);
     const r = L.shore(lx, lz);
+    shoreAt[k] = r;
     if (r >= L.clear) continue;
-    // Afunda suavemente a terra procedural ao redor, para a ilha ficar cercada de mar navegável.
     const clearW = 1 - sstep(L.blend[1], L.clear, r);
-    const hp = h - clearW * Math.max(0, h - CLEAR_DEPTH);
+    h -= clearW * Math.max(0, h - CLEAR_DEPTH);
+  }
+  for (let k = 0; k < LANDMARKS.length; k++) {
+    const L = LANDMARKS[k];
+    const r = shoreAt[k];
+    if (r >= L.blend[1]) continue;
     const w = 1 - sstep(L.blend[0], L.blend[1], r);
-    if (w <= 0) {
-      h = hp;
-      continue;
-    }
-    const hi = Math.max(FLOOR, L.height(lx, lz));
-    h = hi * w + hp * (1 - w);
+    const [lx, lz] = toLocal(L, x, z);
+    h = Math.max(FLOOR, L.height(lx, lz)) * w + h * (1 - w);
   }
   return h;
 }

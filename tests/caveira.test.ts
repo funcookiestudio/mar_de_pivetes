@@ -1,23 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { baseH } from '../src/world/terrain/heightField';
-import { CAVEIRA, SPAWN, toLocal, toWorld } from '../src/world/islands/landmarks';
+import { CAVEIRA, toLocal, toWorld } from '../src/world/islands/landmarks';
 import { caveiraHeight, LAKE, SKULL } from '../src/world/islands/caveiraIsland';
 import { BODY_HEIGHT, ColliderSet, PLAYER_RADIUS, STEP_HEIGHT } from '../src/world/islands/colliders';
 
 describe('world/islands: Ilha da Caveira no mapa', () => {
-  it('fica a ~700 m da partida, com a caveira de frente para quem vem do posto pirata', () => {
-    expect(Math.hypot(CAVEIRA.x - SPAWN.x, CAVEIRA.z - SPAWN.z)).toBeGreaterThan(690);
-    expect(Math.hypot(CAVEIRA.x - SPAWN.x, CAVEIRA.z - SPAWN.z)).toBeLessThan(710);
-    // +z local (para onde a caveira olha) aponta para a partida
-    const [fx, fz] = toWorld(CAVEIRA, 0, 1);
-    const dx = fx - CAVEIRA.x;
-    const dz = fz - CAVEIRA.z;
-    const ex = (SPAWN.x - CAVEIRA.x) / 700;
-    const ez = (SPAWN.z - CAVEIRA.z) / 700;
-    expect(dx * ex + dz * ez).toBeGreaterThan(0.99);
-  });
-
   it('local ↔ mundo são inversas', () => {
     const [x, z] = toWorld(CAVEIRA, 12.5, -7);
     const [lx, lz] = toLocal(CAVEIRA, x, z);

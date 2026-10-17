@@ -59,6 +59,20 @@ export function terrainFbm(x: number, z: number, octaves: number): number {
   return s / n;
 }
 
+/**
+ * Ilhas procedurais: pausadas até segunda ordem. Desligadas, o relevo procedural é só o fundo do mar aberto e
+ * sobram as ilhas desenhadas (`landmarks.ts`). Os testes do gerador ligam de volta com `setProceduralIslands(true)`.
+ */
+let PROCEDURAL_ISLANDS = false;
+
+export function setProceduralIslands(on: boolean): void {
+  PROCEDURAL_ISLANDS = on;
+}
+
+export function proceduralIslands(): boolean {
+  return PROCEDURAL_ISLANDS;
+}
+
 // Ilha mais próxima de um ponto: t = 1 - distância normalizada (>0 em terra) e altura de pico
 const ISLAND = { t: TP.openSea, peak: 0 };
 
@@ -77,6 +91,11 @@ function blobT(dx: number, dz: number, radius: number, ang: number, aspect: numb
  * contínuo entre células e ilhas vizinhas não se tocam, deixando canais navegáveis.
  */
 function islandField(wx: number, wz: number): void {
+  if (!PROCEDURAL_ISLANDS) {
+    ISLAND.t = TP.openSea;
+    ISLAND.peak = 0;
+    return;
+  }
   const cx = Math.floor(wx / TP.islandCell);
   const cz = Math.floor(wz / TP.islandCell);
   const wobble = 1 + (terrainFbm(wx * TP.coastFreq + 91.7, wz * TP.coastFreq - 47.3, 3) - 0.5) * TP.coastWobble;
