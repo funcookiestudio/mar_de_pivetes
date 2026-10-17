@@ -12,6 +12,8 @@ export class PropBuilder {
   private col: number[] = [];
   /** Colisores do que foi montado, nas mesmas coordenadas locais (ver `colliders.ts`). */
   readonly colliders: Collider[] = [];
+  /** Volumes de interior (dentro de casas, do farol...): lá dentro os olhos se adaptam ao escuro (ver `exposureSystem`). */
+  readonly interiors: Collider[] = [];
   private readonly m = new T.Matrix4();
   private readonly q = new T.Quaternion();
   private readonly e = new T.Euler();
@@ -93,6 +95,12 @@ export class PropBuilder {
     return this;
   }
 
+  /** Marca um interior (caixa do piso ao forro), sem malha nem colisão. */
+  interior(w: number, d: number, y0: number, y1: number, x: number, z: number, ry = 0): this {
+    this.interiors.push(boxCollider(x, z, w, d, ry, y0, y1));
+    return this;
+  }
+
   /** Só o colisor (cilindro), sem malha. */
   collideCyl(r: number, y0: number, y1: number, x: number, z: number): this {
     this.colliders.push(cylCollider(x, z, r, y0, y1));
@@ -121,6 +129,7 @@ export class PropBuilder {
     for (let i = 0; i < a.length; i++) this.pos.push(a[i]);
     for (let i = 0; i < other.col.length; i++) this.col.push(other.col[i]);
     for (const k of other.colliders) this.colliders.push(moveCollider(k, x, y, z, ry));
+    for (const k of other.interiors) this.interiors.push(moveCollider(k, x, y, z, ry));
     g.dispose();
     return this;
   }

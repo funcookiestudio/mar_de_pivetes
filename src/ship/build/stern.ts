@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { LanternItem } from '../shipTypes';
+import { LANTERN } from '../lantern';
 import { HOLD, HOLD_LAMP } from './hold';
 import type { buildBase } from './base';
 import type { buildHull } from './hull';
@@ -33,7 +34,7 @@ export function buildStern(c: ReturnType<typeof buildBase> & ReturnType<typeof b
     cyl(0.12, 0.12, 0.02, 6, iron, lx, ly - 0.10, lz, ship);
 
     const lanternGlow = glow.clone() as THREE.MeshStandardMaterial;
-    lanternGlow.emissiveIntensity = initialOn ? 0.9 : 0.05;
+    lanternGlow.emissiveIntensity = initialOn ? LANTERN.glowOn : LANTERN.glowOff;
     mats.push(lanternGlow);
     box(0.16, 0.24, 0.16, lanternGlow, lx, ly, lz, ship);
 
@@ -41,7 +42,7 @@ export function buildStern(c: ReturnType<typeof buildBase> & ReturnType<typeof b
     cyl(0, 0.14, 0.12, 6, gold, lx, ly + 0.18, lz, ship);
     add(new T.SphereGeometry(0.04, 4, 4), gold, lx, ly + 0.25, lz, ship);
 
-    const l = new T.PointLight(0xffaa44, initialOn ? 3.0 : 0, 24);
+    const l = new T.PointLight(LANTERN.color, initialOn ? LANTERN.intensity : 0, LANTERN.distance, LANTERN.decay);
     l.position.set(lx, ly, lz);
     ship.add(l);
 
