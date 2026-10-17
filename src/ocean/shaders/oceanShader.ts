@@ -79,34 +79,6 @@ uniform float uUnder;
 uniform vec3 uUnderC;
 uniform float uWaterK, uWaterT;
 
-uniform vec4 uWa[6];
-
-float foamHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float foamNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(foamHash(i), foamHash(i + vec2(1.0, 0.0)), f.x),
-             mix(foamHash(i + vec2(0.0, 1.0)), foamHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-
-/**
- * Espuma das cristas: o vF (por vértice) diz onde a onda quebra; aqui ele ganha forma de manchas alongadas na direção
- * das ondas, com bordas macias, que andam devagar. De longe a textura some e fica só o vF, sem padrão de ruído.
- */
-float crestFoam(float f, vec2 xz, float t, float dist) {
-  if (f < 0.02) return 0.0;
-  vec2 D = normalize(uWa[0].xy);
-  vec2 P = vec2(-D.y, D.x);
-  vec2 q = vec2(dot(xz, D) * 0.07 - t * 0.25, dot(xz, P) * 0.5);
-  float n = 0.6 * foamNoise(q) + 0.4 * foamNoise(q * 2.3 + 7.1);
-  float near = 1.0 - smoothstep(45.0, 110.0, dist);
-  float edge = f + (n - 0.5) * 0.9 * near;
-  return smoothstep(0.32, 0.6, edge) * smoothstep(0.02, 0.22, f);
-}
-
 /**
  * A superfície vista de baixo (mergulhando). Dentro da janela de Snell (~48,6° da vertical) a água é quase
  * transparente: o céu, o navio e as ilhas aparecem lá fora, com o brilho do sol na borda das ondas. Fora dela a água
@@ -173,14 +145,9 @@ void main() {
 
   body = body * ((0.45 + 0.7 * ndl) * uLit + 0.05) + uMoonC * ndm * 0.22;
 
-  // Translucidez estilo Sea of Thieves: a luz atravessa as cristas e o lado das ondas virado para o sol e acende em
-  // turquesa-esverdeado; o vale fica petróleo escuro. O termo difuso (vN) vale até sem o sol bem atrás da onda.
-  float back = pow(max(dot(normalize(L + N * 0.35), -V), 0.0), 3.0);
-  float glow = smoothstep(0.35, 1.0, vN) * su;
-  vec3 sssCol = vec3(0.10, 0.85, 0.72);
-  body += sssCol * (back * 0.9 + 0.35 * glow) * uLit;
-  // Parede da onda de frente para o sol deixa ver a água por dentro (verde claro), mesmo no meio da onda
-  body += vec3(0.02, 0.30, 0.28) * pow(max(dot(N, L), 0.0), 1.5) * smoothstep(0.1, 0.7, vN) * su * uLit;
+  // Subsurface scattering sutil
+  float sss = pow(max(dot(normalize(L + N * 0.35), -V), 0.0), 3.0) * smoothstep(0.45, 1.0, vN) * su;
+  body += vec3(0.05, 0.55, 0.45) * sss * 0.7 * uLit;
 
   // Sombras orgânicas de nuvens deslizando suavemente pela superfície do mar com o vento
   vec2 cloudCoord = (vW.xz + vec2(uT * 5.2, uT * 2.8)) * 0.0032;
@@ -222,7 +189,7 @@ void main() {
   float shorelineFoam = computeShorelineFoam(vW, uT);
 
   // Espuma total unificada (ondas naturais + contato de casco + esteira + nadador + arrebentação)
-  float totalFoam = crestFoam(max(vF, smoothstep(0.66, 0.88, vN) * 0.95 * uF), vW.xz, uT, distance(cameraPosition, vW)) + contactFoam + wakeFoam + playerFoam + shorelineFoam;
+  float totalFoam = vF + contactFoam + wakeFoam + playerFoam + shorelineFoam;
 
   // Aplicação da coloração e iluminação do chunk unificado de espuma
   c = applyUnifiedFoam(c, totalFoam, N, L, Lm, uSunC, uMoonC, uLit, su, mu, ndl, ndm);
