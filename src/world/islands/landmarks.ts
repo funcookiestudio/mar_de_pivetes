@@ -3,7 +3,7 @@ import { caveiraGround, caveiraHeight, caveiraShoreRadius } from './caveiraIslan
 import { luaGround, luaHeight, luaShoreRadius } from './luaIsland';
 import { krakenGround, krakenHeight, krakenShoreRadius } from './krakenIsland';
 import { volcanoGround, volcanoHeight, volcanoShoreRadius } from './volcanoIsland';
-import { BERTH, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
+import { BERTH, BERTHS, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
 import { MARINHA_REACH, marinhaGround, marinhaHeight, marinhaShoreRadius } from './marinhaIsland';
 import { GROUND } from './palette';
 
@@ -185,6 +185,8 @@ export const SPAWN = {
   z: PIRATE_OUTPOST.z + BERTH.z,
   heading: BERTH.heading,
 };
+/** As vagas do píer no mundo, lado a lado (a primeira é `SPAWN`): onde os jogadores de uma sala nascem primeiro. */
+export const DOCK_SPAWNS = BERTHS.map((b, k) => (k === 0 ? SPAWN : { x: PIRATE_OUTPOST.x + b.x, z: PIRATE_OUTPOST.z + b.z, heading: b.heading }));
 
 /** Material do chão no ponto do mundo (só dentro da ilha propriamente dita, onde ela não se mistura ao mar). */
 export function landmarkGround(x: number, z: number, h: number, slope: number): number {

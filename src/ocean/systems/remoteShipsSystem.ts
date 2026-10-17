@@ -6,7 +6,7 @@ import { shipModel } from '../../ship/ship';
 import { cameraXZ, RemoteShips } from '../../ship/remote/remoteShips';
 import { resolveShipContact } from '../../ship/physics/shipContact';
 import { archipelagoTerrain, ILHAS } from '../../world/archipelago';
-import { SPAWN } from '../../world/islands/landmarks';
+import { DOCK_SPAWNS, SPAWN } from '../../world/islands/landmarks';
 import { waveHeightAt } from '../../world/ocean';
 import type { SceneRuntime, SceneSystem } from './types';
 
@@ -52,7 +52,7 @@ export const remoteShipsSystem: SceneSystem = {
         spawned = true;
         if (Math.hypot(shipState.px - SPAWN.x, shipState.pz - SPAWN.z) < SPAWN_AT_DOCK) {
           const occupied = players.flatMap((p) => (p.s ? [{ x: p.s.sx, z: p.s.sz }] : []));
-          const spot = pickSpawn(c.slot, occupied, (x, z) => ILHAS.tH(x, z), SPAWN);
+          const spot = pickSpawn(c.slot, occupied, (x, z) => ILHAS.tH(x, z), DOCK_SPAWNS);
           placeShip(rt, spot.x, spot.z, spot.heading);
         }
       }

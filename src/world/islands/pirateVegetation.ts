@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hyp } from './islandMath';
 import { cylCollider, type Collider } from './colliders';
 import { groundY, isFree, type Occupied } from './pirateOutpost';
-import { pirateHeight as H } from './pirateIsland';
+import { PIER, pirateHeight as H } from './pirateIsland';
 import { propMaterial, PropBuilder } from './propMesh';
 import { seeded } from './seeded';
 import type { IslandDetail } from '../../core/graphicsSettings';
@@ -145,7 +145,7 @@ export function buildPirateVegetation(occ: Occupied): THREE.Group {
     const z = R(-50, 36);
     const h = H(x, z);
     // pedras da arrebentação, longe do cais (o modelo também deixava o píer livre)
-    if (h > -1.5 && h < 0.4 && !(z > 21 && x > -17 && x < 20) && (x < 5 || rnd() < 0.3)) {
+    if (h > -1.5 && h < 0.4 && !(z > 21 && x > PIER.walk.x0 - 4 && x < PIER.walk.x1 + 2) && (x < 5 || rnd() < 0.3)) {
       const s = R(0.7, 1.9);
       rocks.push({ p: [x, 0.05, z], s: [s, s * 0.6, s], ry: rnd() * 6, c: jit(0x8d8e86, 0.2) });
       rockCol.push(cylCollider(x, z, 0.75 * s, -3, 0.05 + 0.5 * s));
