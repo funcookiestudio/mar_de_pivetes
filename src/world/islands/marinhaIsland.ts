@@ -3,7 +3,7 @@ import { GROUND } from './palette';
 
 /**
  * Posto da Marinha (Outpost Marinha): fortaleza de pedra sobre um platô, com a torre de menagem no centro, a muralha
- * em V virada para o porto, a enseada cercada de píeres e paliçadas, o penhasco a oeste, o farol a leste e a mata
+ * em V virada para o porto, a enseada cercada de píeres, o penhasco a oeste, o farol a leste e a mata
  * ao fundo. Coordenadas locais em metros: x para leste, z para o sul; o porto fica em +z, de frente para quem chega.
  */
 
@@ -119,3 +119,45 @@ export function marinhaShoreRadius(x: number, z: number): number {
 
 /** Alcance máximo (m) da ilha a partir da origem. */
 export const MARINHA_REACH = 250;
+
+/** Centro da ilha para o traçado da muralha externa. */
+const RING_CENTER: [number, number] = [0, -8];
+
+/**
+ * Traçado da muralha externa: acompanha a costa a 2,5 m para dentro da linha de 0,9 m de altura, de 4° em 4°, aberta
+ * só na frente do porto (cais e enseada), entre a torre sudoeste e a torre leste. Devolve a polilinha em ordem.
+ */
+export function coastRing(): [number, number][] {
+  const n = 90;
+  const pts: ([number, number] | null)[] = [];
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    const dx = Math.cos(a);
+    const dz = Math.sin(a);
+    let hit: [number, number] | null = null;
+    for (let r = 100; r > 0; r -= 0.5) {
+      const x = RING_CENTER[0] + dx * r;
+      const z = RING_CENTER[1] + dz * r;
+      if (marinhaHeight(x, z) > 0.9) {
+        hit = [x - dx * 2.5, z - dz * 2.5];
+        break;
+      }
+    }
+    // Frente do porto: cais e enseada ficam abertos
+    pts.push(hit && !(hit[0] > -14 && hit[0] < 41 && hit[1] > 10) ? hit : null);
+  }
+  // Começa logo depois do maior vão
+  let start = 0;
+  for (let k = 0; k < n; k++) if (pts[k] !== null && pts[(k + n - 1) % n] === null) start = k;
+  const out: [number, number][] = [];
+  for (let k = 0; k < n; k++) {
+    const p = pts[(start + k) % n];
+    if (p) out.push(p);
+  }
+  // Enseadas estreitas entre as praias: descarta o ponto que recua muito em relação aos vizinhos
+  const rad = out.map(([x, z]) => Math.hypot(x - RING_CENTER[0], z - RING_CENTER[1]));
+  return out.filter((_, i) => {
+    const near = [-2, -1, 1, 2].map((d) => rad[i + d]).filter((v) => v !== undefined).sort((a, b) => a - b);
+    return rad[i] > 0.78 * near[near.length >> 1];
+  });
+}

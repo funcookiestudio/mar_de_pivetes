@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { alongRy, C, facingRy, merlonGaps, merlons, palisade, PI, localGround, type Ctx } from './marinhaKit';
+import { alongRy, C, facingRy, merlonGaps, merlons, PI, localGround, type Ctx } from './marinhaKit';
 import { DOCK_Y, PLATEAU_Y, WALL } from './marinhaIsland';
-import { PropBuilder, propMaterial } from './propMesh';
+import { PropBuilder } from './propMesh';
 import { DOOR_H, DOOR_W, stairs, wall, type Opening } from './structures';
 
 const T = THREE;
@@ -21,7 +21,6 @@ export interface CannonSpot {
 export interface FortParts {
   flag: THREE.Mesh;
   flagBase: Float32Array;
-  sails: THREE.Mesh;
   glow: THREE.Mesh;
   cannons: CannonSpot[];
   /** Pontos de patrulha na muralha e topos (x, z, y, giro). */
@@ -277,44 +276,6 @@ function keep(c: Ctx): { flag: THREE.Mesh; flagBase: Float32Array; top: number }
   return { flag, flagBase: new Float32Array(geo.attributes.position.array), top };
 }
 
-/** Moinho: torre cônica de pedra clara, capuz de madeira e quatro velas treliçadas (a malha das velas gira). */
-function windmill(c: Ctx, x: number, z: number): THREE.Mesh {
-  const b = new PropBuilder();
-  const y0 = PLATEAU_Y - 0.4;
-  b.solidCyl(1.65, 2.5, 6.5, 8, 0, y0 + 3.25, 0, 0xc9a874);
-  b.box(0.8, 1.9, 0.1, 0, y0 + 1.0, 2.1, 0x4e3320);
-  b.cyl(1.7, 1.75, 0.35, 8, 0, y0 + 6.6, 0, C.woodDark);
-  b.add(new T.ConeGeometry(2.0, 1.9, 8), 0, y0 + 7.7, 0, C.wood);
-  b.seg(0, y0 + 6.9, 0.6, 0, y0 + 6.9, 2.3, 0.28, 0.28, 6, C.woodDark);
-  for (let i = 0; i < 4; i++) b.box(0.45, 0.5, 0.2, 0, y0 + 5.0 - i * 0.9 * 0, 0, 0x7a5232);
-  b.box(0.7, 0.5, 0.1, 0.9, y0 + 4.2, 1.9, 0xe0d8bc).box(0.7, 0.5, 0.1, -0.9, y0 + 2.8, 1.9, 0xe0d8bc);
-  c.out.group(b, x, 0, z, 0);
-  c.occ.push([x, z, 4]);
-  const s = new PropBuilder();
-  s.cyl(0.3, 0.3, 0.5, 6, 0, 0, 0, C.woodDark, 0);
-  for (let k = 0; k < 4; k++) {
-    const arm = new PropBuilder();
-    arm.box(0.22, 6.2, 0.14, 0, 3.4, 0, C.woodDark);
-    arm.box(1.2, 5.0, 0.06, 0.7, 3.6, -0.03, 0xe4dcc4);
-    for (let r = 0; r < 6; r++) arm.box(1.25, 0.08, 0.1, 0.7, 1.2 + r * 0.85, 0.02, C.wood);
-    arm.box(0.08, 5.0, 0.1, 1.28, 3.6, 0.02, C.wood);
-    // gira o braço k em torno do cubo
-    s.group(rotZ(arm, (k * PI) / 2), 0, 0, 0, 0);
-  }
-  const mesh = new T.Mesh(s.build(), propMaterial());
-  mesh.position.set(x, y0 + 6.9, z + 2.55);
-  mesh.name = 'marinha_sails';
-  mesh.castShadow = true;
-  return mesh;
-}
-
-/** Cópia de `b` girada `r` em torno do eixo z (as velas do moinho). */
-function rotZ(b: PropBuilder, r: number): PropBuilder {
-  const out = new PropBuilder();
-  out.groupMatrix(b, new T.Matrix4().makeRotationZ(r));
-  return out;
-}
-
 /** Farol branco da colina leste, com a lanterna âmbar (a luz acende à noite) e um pequeno reduto ameado ao lado. */
 function lighthouse(c: Ctx, x: number, z: number): THREE.Mesh {
   const b = new PropBuilder();
@@ -366,7 +327,7 @@ function pavilion(c: Ctx, x: number, z: number): void {
   c.occ.push([x, z, 3.4]);
 }
 
-/** Muralha em V, torres de canto, torre de menagem, canhões, paliçadas, moinho, farol, pavilhão. */
+/** Muralha em V, torres de canto, torre de menagem, canhões, farol, pavilhão. */
 export function buildFort(c: Ctx): FortParts {
   const cannons: CannonSpot[] = [];
   const posts: FortParts['posts'] = [];
@@ -399,8 +360,7 @@ export function buildFort(c: Ctx): FortParts {
   // Torre de menagem
   const k = keep(c);
   posts.push({ x: KEEP.x + 2.4, y: k.top, z: KEEP.z + 2.0, ry: 0.4 }, { x: KEEP.x + 3.0, y: k.top, z: KEEP.z - 0.5, ry: -0.2 });
-  // Moinho, farol, reduto e pavilhão
-  const sails = windmill(c, 16, -25);
+  // Farol, reduto e pavilhão
   const glow = lighthouse(c, 51, -17);
   redoubt(c, 43, -24);
   pavilion(c, 22, -13);
@@ -408,22 +368,12 @@ export function buildFort(c: Ctx): FortParts {
   squareTower(c, -12, 28, 5.2, DOCK_Y, 8.0, facingRy(10, 6) - 0.3, -3.5, false);
   squareTower(c, 38, 39, 6.4, DOCK_Y, 8.2, 0.3, -5.6);
   squareTower(c, 45, 15, 4.6, DOCK_Y + 0.2, 6.6, -0.5, -3.5, false);
-  // Paliçadas
-  const gy = c.groundY;
-  palisade(c, [[-34, -9], [-32, -16], [-30, -23]], gy, 3.4);
-  // duas fiadas com um vão em frente à porta da torre de menagem
-  palisade(c, [[-15, -4], [-9, -7.5], [-1.5, -8]], gy, 3.4);
-  palisade(c, [[5.5, -8], [12, -8.5], [26, -15]], gy, 3.4);
-  palisade(c, [[44, 12], [40.5, 6], [39, -2], [37, -9]], gy, 3.0);
-  palisade(c, [[36, 36], [30, 35.5], [22, 34.5], [14, 33.5], [8, 33]], gy, 1.6, true);
-  palisade(c, [[-9, 33.5], [-14, 33], [-19, 31]], gy, 1.6, true);
-  palisade(c, [[-2, 32], [-5, 32.8]], gy, 1.6, true);
   // Canhões
   for (const s of cannons) {
     const y = PLATEAU_Y;
     c.out.group(cannon(), s.x, y, s.z, s.ry);
   }
-  return { flag: k.flag, flagBase: k.flagBase, sails, glow, cannons, posts };
+  return { flag: k.flag, flagBase: k.flagBase, glow, cannons, posts };
 }
 
 /** Ondula o pano da bandeira (vento de oeste para leste). */

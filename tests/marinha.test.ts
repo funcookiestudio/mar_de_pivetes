@@ -80,20 +80,21 @@ async function walker() {
     }
     return { x, z, feet, max };
   };
-  return { isl, path };
+  return { isl, path, gy };
 }
 
 describe('world/islands: montagem do Posto da Marinha', () => {
-  it('monta com colisores, vegetação e enfeites e anima bandeira, moinho e farol', async () => {
+  it('monta com colisores, vegetação e enfeites e anima a bandeira e o farol, sem moinho', async () => {
     const w = await walker();
     expect(w.isl.colliders.length).toBeGreaterThan(200);
     expect(w.isl.vegetation.children.length).toBeGreaterThan(3);
     expect(w.isl.root.getObjectByName('marinha_flag')).toBeTruthy();
-    const sails = w.isl.root.getObjectByName('marinha_sails')!;
+    expect(w.isl.root.getObjectByName('marinha_sails')).toBeUndefined();
+    const glow = (w.isl.root.getObjectByName('marinha_lantern') as import('three').Mesh).material as import('three').MeshBasicMaterial;
     w.isl.animate(1, 0);
-    const a = sails.rotation.z;
+    const a = glow.opacity;
     w.isl.animate(2, 1);
-    expect(sails.rotation.z).not.toBe(a);
+    expect(glow.opacity).toBeGreaterThan(a);
   }, 60000);
 
   it('sobe a pé pela trilha leste até o platô', async () => {
@@ -131,4 +132,24 @@ describe('world/islands: montagem do Posto da Marinha', () => {
     ]);
     expect(r.max, JSON.stringify([r.x - x, r.z - z])).toBeGreaterThan(PLATEAU_Y + KEEP.h - 0.4);
   }, 60000);
+
+  it('sobe pela escada de dentro e anda no caminho de ronda da muralha externa, de ponta a ponta', async () => {
+    const w = await walker();
+    const ring = w.isl.root.userData.ring as import('../src/world/islands/marinhaRing').RingResult;
+    expect(ring.entries.length).toBeGreaterThanOrEqual(3);
+    const e = ring.entries[0];
+    // índice do ponto do caminho mais perto da escada
+    let k = 0;
+    ring.walk.forEach((p, i) => {
+      if (Math.hypot(p[0] - e.walk[0], p[1] - e.walk[1]) < Math.hypot(ring.walk[k][0] - e.walk[0], ring.walk[k][1] - e.walk[1])) k = i;
+    });
+    const up = w.path([e.foot, e.walk, ring.walk[k]]);
+    expect(up.feet, 'chegou no alto da muralha').toBeGreaterThan(w.gy(...e.walk) + 3);
+    // anda de ponta a ponta sem ficar preso (nos dois sentidos a partir da escada)
+    const fwd = w.path([e.foot, e.walk, ...ring.walk.slice(k)]);
+    const stop = ring.walk.findIndex((p) => Math.hypot(p[0] - fwd.x, p[1] - fwd.z) < 1.6);
+    expect(Math.hypot(fwd.x - ring.walk[ring.walk.length - 1][0], fwd.z - ring.walk[ring.walk.length - 1][1]), `fim do caminho (adiante): parou perto de ${JSON.stringify(ring.walk[stop])} (ponto ${stop})`).toBeLessThan(3);
+    const back = w.path([e.foot, e.walk, ...ring.walk.slice(0, k + 1).reverse()]);
+    expect(Math.hypot(back.x - ring.walk[0][0], back.z - ring.walk[0][1]), 'início do caminho (atrás)').toBeLessThan(3);
+  }, 120000);
 });
