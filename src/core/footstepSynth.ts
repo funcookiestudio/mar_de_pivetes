@@ -1,0 +1,127 @@
+import { addGrains, addNoiseBand, addThump, finish, makeRng, type Rng } from './footstepDsp';
+
+/**
+ * footstepSynth.ts — Receitas dos passos, uma por superfície. Cada receita monta o som em camadas (ruído filtrado, baque
+ * grave, grãos, estalos) com sons macios e arredondados, para combinar com o visual low poly. A `variant` muda a
+ * semente e as frequências, então os passos seguidos não soam como cópia um do outro.
+ */
+
+export const STEP_SURFACES = ['sand', 'grass', 'dirt', 'stone', 'water', 'wood'] as const;
+export type StepSurface = (typeof STEP_SURFACES)[number];
+
+/** Quantas versões diferentes de cada superfície são renderizadas. */
+export const STEP_VARIANTS = 4;
+
+type Recipe = (buf: Float32Array, sr: number, rng: Rng, v: number) => void;
+
+/** Variação de ±`spread` (fração) em torno de 1. */
+const wob = (rng: Rng, spread: number): number => 1 + (rng() * 2 - 1) * spread;
+
+/** Batida seca e fosca com pedrinhas raspando (sem tinido, para não soar como metal): serve à pedra e à terra. */
+const stoneStep: Recipe = (buf, sr, rng) => {
+  addNoiseBand(buf, sr, rng, { mode: 'bp', fc0: 800 * wob(rng, 0.1), q: 0.9, atk: 0.001, dec: 0.03, amp: 1 });
+  addNoiseBand(buf, sr, rng, {
+    mode: 'lp',
+    fc0: 1900 * wob(rng, 0.1),
+    fc1: 700,
+    sweep: 0.03,
+    q: 0.7,
+    atk: 0.001,
+    dec: 0.045,
+    amp: 0.7,
+  });
+  addThump(buf, sr, { f0: 150 * wob(rng, 0.08), f1: 90, dec: 0.04, amp: 0.55 });
+  addGrains(buf, sr, rng, { count: 6, from: 0.008, to: 0.13, fc: 2600, q: 1, len: 0.005, amp: 0.5, skew: 1.3 });
+};
+
+const RECIPES: Record<StepSurface, { dur: number; make: Recipe }> = {
+  // Areia: "fsh" de grãos secos pisados, sobre um baque surdo e macio
+  sand: {
+    dur: 0.3,
+    make(buf, sr, rng) {
+      addNoiseBand(buf, sr, rng, {
+        mode: 'bp',
+        fc0: 3000 * wob(rng, 0.12),
+        fc1: 2200,
+        sweep: 0.1,
+        q: 0.55,
+        atk: 0.026,
+        dec: 0.085,
+        amp: 1,
+      });
+      addNoiseBand(buf, sr, rng, { mode: 'hp', fc0: 5200, q: 0.7, atk: 0.02, dec: 0.05, amp: 0.25 });
+      addGrains(buf, sr, rng, { count: 7, from: 0.02, to: 0.2, fc: 5200, q: 2, len: 0.004, amp: 0.4, skew: 1.2 });
+      addThump(buf, sr, { f0: 110 * wob(rng, 0.08), f1: 62, dec: 0.055, amp: 0.55 });
+    },
+  },
+  // Grama: "shhk" abafado e granulado, com folhas que escorregam e quase nenhum baque
+  grass: {
+    dur: 0.32,
+    make(buf, sr, rng) {
+      addNoiseBand(buf, sr, rng, {
+        mode: 'bp',
+        fc0: 2600 * wob(rng, 0.1),
+        fc1: 1300,
+        sweep: 0.07,
+        q: 0.8,
+        atk: 0.014,
+        dec: 0.075,
+        amp: 1,
+      });
+      addNoiseBand(buf, sr, rng, { mode: 'lp', fc0: 700, q: 0.7, atk: 0.01, dec: 0.05, amp: 0.45 });
+      addGrains(buf, sr, rng, {
+        count: 14,
+        from: 0.015,
+        to: 0.22,
+        fc: 3800,
+        q: 1.4,
+        len: 0.0035,
+        amp: 0.55,
+        skew: 1.6,
+      });
+      addThump(buf, sr, { f0: 90, f1: 55, dec: 0.045, amp: 0.22 });
+    },
+  },
+  // Terra: o mesmo som da pedra
+  dirt: { dur: 0.24, make: stoneStep },
+  // Pedra: batida seca e fosca, com pedrinhas raspando (sem tinido, para não soar como metal)
+  stone: { dur: 0.24, make: stoneStep },
+  // Madeira (píer e tábuas): pancada maciça e seca, sem eco nem ressonância oca
+  wood: {
+    dur: 0.22,
+    make(buf, sr, rng) {
+      addNoiseBand(buf, sr, rng, { mode: 'bp', fc0: 650 * wob(rng, 0.1), q: 0.9, atk: 0.001, dec: 0.025, amp: 1 });
+      addNoiseBand(buf, sr, rng, { mode: 'bp', fc0: 1300 * wob(rng, 0.1), q: 1.4, atk: 0.0008, dec: 0.012, amp: 0.6 });
+      addThump(buf, sr, { f0: 125 * wob(rng, 0.08), f1: 80, dec: 0.03, amp: 0.7 });
+      addGrains(buf, sr, rng, { count: 2, from: 0.01, to: 0.06, fc: 1800, q: 1, len: 0.004, amp: 0.25 });
+    },
+  },
+  // Água rasa: chape suave, sem borbulhar, com um "sloosh" grave por baixo
+  water: {
+    dur: 0.5,
+    make(buf, sr, rng) {
+      addNoiseBand(buf, sr, rng, {
+        mode: 'bp',
+        fc0: 550,
+        fc1: 1700 * wob(rng, 0.1),
+        sweep: 0.06,
+        q: 1.1,
+        atk: 0.012,
+        dec: 0.1,
+        amp: 1,
+      });
+      addNoiseBand(buf, sr, rng, { mode: 'lp', fc0: 420, q: 0.7, atk: 0.03, dec: 0.15, amp: 0.55 });
+      addThump(buf, sr, { f0: 120, f1: 70, dec: 0.06, amp: 0.2 });
+    },
+  },
+};
+
+/** Renderiza a versão `variant` de um passo na superfície dada: amostras mono entre −1 e 1, pico em 0,9. */
+export function renderFootstep(surface: StepSurface, variant: number, sr = 44100): Float32Array<ArrayBuffer> {
+  const { dur, make } = RECIPES[surface];
+  const buf = new Float32Array(Math.ceil(dur * sr));
+  const seed = STEP_SURFACES.indexOf(surface) * 7919 + variant * 104729 + 17;
+  const rng = makeRng(seed);
+  make(buf, sr, rng, variant);
+  return finish(buf, sr);
+}
