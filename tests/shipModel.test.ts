@@ -5,8 +5,8 @@ import { shipModel } from '../src/ship/ship';
 
 /**
  * Impressão digital do modelo 3D do navio. Foi gerada antes de dividir `ship.ts` em `ship/build/` e prova que a
- * divisão não alterou a geometria. Se você mudar o navio de propósito, atualize os números (última mudança: porão com
- * alçapão e escada, forro e lanterna; convés principal com o vão do alçapão).
+ * divisão não alterou a geometria. Se você mudar o navio de propósito, atualize os números (última mudança: porão
+ * vazio, sem o mastro passante, escada do alçapão virada e uma segunda lanterna pendurada).
  */
 describe('ship/shipModel', () => {
   const stats = { meshes: 0, groups: 0, verts: 0, lights: 0, sumPos: 0, tris: 0, wx: 0, wy: 0, wz: 0, wsq: 0 };
@@ -33,29 +33,29 @@ describe('ship/shipModel', () => {
 
   it('mantém a contagem de malhas, vértices, grupos e luzes', () => {
     // 550 malhas antes de fundir as estáticas por material (mergeStaticMeshes); triângulos e vértices não mudam.
-    expect(stats.meshes).toBe(212);
-    expect(stats.tris).toBe(16846);
-    expect(stats.verts).toBe(28014);
+    expect(stats.meshes).toBe(207);
+    expect(stats.tris).toBe(15074);
+    expect(stats.verts).toBe(23582);
     expect(stats.groups).toBe(9);
-    expect(stats.lights).toBe(7);
+    expect(stats.lights).toBe(8);
   });
 
   it('mantém as posições dos objetos restantes (soma ponderada; as malhas fundidas ficam na origem)', () => {
-    expect(stats.sumPos).toBeCloseTo(269.877, 2);
+    expect(stats.sumPos).toBeCloseTo(277.175, 2);
   });
 
   it('a fusão preserva a geometria em coordenadas de mundo (soma dos vértices igual à do modelo sem fusão)', () => {
-    expect(stats.wx).toBeCloseTo(-2981.094, 2);
-    expect(stats.wy).toBeCloseTo(32873.882, 1);
-    expect(stats.wz).toBeCloseTo(-29066.99, 1);
-    expect(stats.wsq).toBeCloseTo(466815.34, 0);
+    expect(stats.wx).toBeCloseTo(-1027.741, 2);
+    expect(stats.wy).toBeCloseTo(38568.939, 1);
+    expect(stats.wz).toBeCloseTo(-30793.358, 1);
+    expect(stats.wsq).toBeCloseTo(454700.45, 0);
   });
 
   it('expõe as peças interativas e de gameplay', () => {
     expect(shipModel.sails).toHaveLength(5);
     expect(shipModel.rigs).toHaveLength(3);
-    expect(shipModel.inter).toHaveLength(20);
-    expect(shipModel.lanterns).toHaveLength(7);
+    expect(shipModel.inter).toHaveLength(21);
+    expect(shipModel.lanterns).toHaveLength(8);
     expect(shipModel.ladders).toHaveLength(2);
     expect(shipModel.mats).toHaveLength(117);
   });
@@ -120,29 +120,49 @@ describe('ship/shipModel', () => {
     expect(W.ok(0.52, -2.45, 0.52, -2.3, 0.35)).toBeFalsy();
   });
 
-  it('porão: desce-se pela escada do alçapão, anda-se lá embaixo e não se cai pelos lados do vão', async () => {
-    const { HOLD, HOLD_CARGO } = await import('../src/ship/build/hold');
+  it('porão: entra-se pela borda de ré do alçapão, desce-se de frente para vante e anda-se livre lá embaixo', async () => {
+    const { HOLD, HOLD_LAMP } = await import('../src/ship/build/hold');
     const { HATCH } = await import('../src/ship/build/decks');
     const W = shipModel.walk;
-    // Da borda de vante do vão até o piso do porão, passo a passo (nenhum degrau maior que o que se sobe/desce)
-    let z = -0.3;
-    let y = 0.35;
-    while (z > -2.0) {
-      const nz = z - 0.05;
-      expect(W.ok(0, nz, 0, z, y), `z=${nz.toFixed(2)} y=${y.toFixed(2)}`).toBeTruthy();
-      const ny = W.g(0, nz, y);
-      expect(Math.abs(ny - y)).toBeLessThan(0.45);
-      z = nz;
-      y = ny;
+    // Do convés, atrás do vão, até o piso do porão, passo a passo, em qualquer ponto da largura da escada
+    for (const x of [-0.35, 0, 0.35]) {
+      let z = HATCH.z0 - 0.3;
+      let y = 0.35;
+      while (z < HATCH.z1 + 0.8) {
+        const nz = z + 0.05;
+        expect(W.ok(x, nz, x, z, y), `x=${x} z=${nz.toFixed(2)} y=${y.toFixed(2)}`).toBeTruthy();
+        const ny = W.g(x, nz, y);
+        expect(Math.abs(ny - y)).toBeLessThan(0.45);
+        z = nz;
+        y = ny;
+      }
+      expect(y, `x=${x}`).toBeCloseTo(HOLD.floor);
     }
-    expect(y).toBeCloseTo(HOLD.floor);
+    // E sobe de volta pelo mesmo caminho
+    let z = HATCH.z1 + 0.6;
+    let y = HOLD.floor;
+    while (z > HATCH.z0 - 0.3) {
+      const nz = z - 0.05;
+      expect(W.ok(0, nz, 0, z, y), `subindo z=${nz.toFixed(2)}`).toBeTruthy();
+      y = W.g(0, nz, y);
+      z = nz;
+    }
+    expect(y).toBeCloseTo(0.35);
     // Cabe o jogador em pé: do piso ao convés
     expect(0.35 - HOLD.floor).toBeGreaterThan(1.75);
-    // Pelos lados e pela borda de ré do vão não se cai
+    // Pelos lados e pela borda de vante do vão (a de baixo da escada) não se cai
     expect(W.ok(0.3, -0.95, 0.7, -0.95, 0.35)).toBeFalsy();
-    expect(W.ok(0, HATCH.z0 + 0.05, 0, HATCH.z0 - 0.1, 0.35)).toBeFalsy();
-    // A carga bloqueia; as anteparas fecham o porão
-    for (const c of Object.values(HOLD_CARGO)) expect(W.hit(c.x, c.z, HOLD.floor), JSON.stringify(c)).toBe(true);
+    expect(W.ok(0, HATCH.z1 - 0.05, 0, HATCH.z1 + 0.1, 0.35)).toBeFalsy();
+    // Porão vazio: nada bloqueia no piso (nem o mastro, que assenta no convés)
+    for (let zz = HOLD.aft + 0.3; zz < HOLD.fwd - 0.3; zz += 0.2) {
+      for (const xx of [-0.5, 0, 0.5]) {
+        if (Math.abs(xx) < HATCH.x && zz >= HATCH.z0 && zz <= HATCH.z1) continue; // debaixo da escada
+        expect(W.hit(xx, zz, HOLD.floor), `(${xx}, ${zz.toFixed(1)})`).toBe(false);
+      }
+    }
+    // A lanterna pendurada fica além de onde se anda (não bate na cabeça)
+    expect(HOLD_LAMP.x - 0.1).toBeGreaterThan(W.edge(HOLD_LAMP.z, HOLD.floor) - 0.22);
+    // As anteparas fecham o porão
     expect(W.ok(0, HOLD.aft + 0.1, 0, HOLD.aft + 0.3, HOLD.floor)).toBeFalsy();
     expect(W.ok(0, HOLD.fwd - 0.1, 0, HOLD.fwd - 0.3, HOLD.floor)).toBeFalsy();
   });

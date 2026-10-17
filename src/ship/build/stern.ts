@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { LanternItem } from '../shipTypes';
-import { HOLD } from './hold';
+import { HOLD, HOLD_LAMP } from './hold';
 import type { buildBase } from './base';
 import type { buildHull } from './hull';
 import type { buildDecks } from './decks';
@@ -103,15 +103,25 @@ export function buildStern(c: ReturnType<typeof buildBase> & ReturnType<typeof b
     // Acesa desde o começo: o jogo começa aqui dentro, ao entardecer
     addLantern(lx, ly, wallZ - 0.25, 0, 'Interior da Cabine', true);
   }
-  // Lanterna do porão: na antepara de ré, ao pé da escada do alçapão, acesa
+  // Lanternas do porão, acesas: uma na antepara de ré e outra pendurada no vau de vante, para o porão inteiro ficar
+  // claro. As duas ficam para o lado, além de onde se anda (o casco estreita junto ao piso), longe da cabeça
   {
     const wallZ = HOLD.aft + 0.05;
-    const lx = -0.35; // sobre os barris, fora do corredor
+    const lx = -1.2;
     const ly = -0.15;
     box(0.16, 0.3, 0.04, iron, lx, ly + 0.12, wallZ + 0.02, ship);
     box(0.05, 0.05, 0.24, iron, lx, ly + 0.27, wallZ + 0.14, ship);
     box(0.03, 0.12, 0.03, iron, lx, ly + 0.2, wallZ + 0.25, ship);
-    addLantern(lx, ly, wallZ + 0.25, 0, 'do Porão', true);
+    addLantern(lx, ly, wallZ + 0.25, 0, 'do Porão (ré)', true);
+  }
+  {
+    const lx = HOLD_LAMP.x;
+    const ly = HOLD_LAMP.y;
+    const lz = HOLD_LAMP.z;
+    // Gancho no vau e haste até a lanterna
+    box(0.06, 0.04, 0.16, iron, lx, 0.24, lz, ship);
+    cyl(0.015, 0.015, 0.24 - (ly + 0.25), 4, iron, lx, (0.24 + ly + 0.25) / 2, lz, ship);
+    addLantern(lx, ly, lz, 0, 'do Porão (vante)', true);
   }
 
   return { lanterns };
