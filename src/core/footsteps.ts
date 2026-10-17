@@ -69,6 +69,7 @@ const BASE_GAIN: Record<StepSurface, number> = {
   sand: 0.34,
   grass: 0.3,
   dirt: 0.5,
+  wood: 0.5,
   stone: 0.46,
   water: 0.42,
 };
