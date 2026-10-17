@@ -65,7 +65,8 @@ describe('world/islands: construções e vegetação do posto pirata', () => {
     const outpost = buildPirateOutpost();
     const inHull = (x: number, z: number) =>
       Math.abs(x - BERTH.x) < HULL.half + 0.1 && z - BERTH.z > HULL.aft - 0.1 && z - BERTH.z < HULL.fwd + 0.1;
-    for (const mesh of [outpost.mesh, buildPirateDock().mesh]) {
+    const dock = buildPirateDock();
+    for (const mesh of [outpost.mesh, dock.near, dock.far]) {
       const a = mesh.geometry.attributes.position.array as Float32Array;
       for (let i = 0; i < a.length; i += 3) if (a[i + 1] > -0.5) expect(inHull(a[i], a[i + 2]), `${mesh.name} (${a[i]}, ${a[i + 2]})`).toBe(false);
     }
