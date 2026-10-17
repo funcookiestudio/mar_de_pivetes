@@ -18,6 +18,7 @@ import { adjustAim } from '../combat/cannon/cannonAim';
 import { BODY_HEIGHT, hazardAt, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
 import { TUNING } from '../core/tuning';
 import { teleportTarget } from './teleportSpots';
+import { bobFootfall } from '../core/footsteps';
 import { landStep, walkStep } from './walkSteps';
 import { showOrderToast } from '../ui/radial/orderToast';
 import { DIVE, stepBreath } from './dive';
@@ -79,11 +80,13 @@ let walkBobAmt = 0;
  * passo (~0,7°) e inclina de lado a cada dois (~1,1°). O ciclo anda com a velocidade, e o balanço entra e sai aos
  * poucos ao começar e parar.
  */
-export function walkBob(dt: number, speed: number, grounded: boolean): { dy: number; roll: number; pit: number } {
+export function walkBob(dt: number, speed: number, grounded: boolean): { dy: number; roll: number; pit: number; foot: 'L' | 'R' | null } {
   walkBobAmt = approach(walkBobAmt, grounded && speed > 0.3 ? Math.min(1.3, 0.7 + speed * 0.15) : 0, dt, 0.1);
+  const prevPhase = walkBobPhase;
   walkBobPhase += dt * speed * TUNING.bobFreq;
   const step = Math.sin(walkBobPhase * 2);
   return {
+    foot: bobFootfall(prevPhase, walkBobPhase),
     dy: step * TUNING.bobHeight * walkBobAmt,
     roll: Math.sin(walkBobPhase) * TUNING.bobRoll * walkBobAmt,
     pit: Math.sin(walkBobPhase * 2 + 1.2) * TUNING.bobPitch * walkBobAmt,
@@ -785,7 +788,6 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   const curSwimSpeed = Math.hypot(playerState.vx + mvx, playerState.vz + mvz);
   playerState.speed = onLand ? 0 : curSwimSpeed;
 
-  const stepX0 = playerState.wx, stepZ0 = playerState.wz;
   playerState.wx += (playerState.vx + mvx) * dt;
   playerState.wz += (playerState.vz + mvz) * dt;
 
@@ -802,7 +804,6 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     playerState.vx *= 0.5;
     playerState.vz *= 0.5;
   }
-  if (onLand && playerState.wet) walkStep(playerState.wx, playerState.wz, feet, Math.hypot(playerState.wx - stepX0, playerState.wz - stepZ0), dt);
 
   const curTerH = groundAt(playerState.wx, playerState.wz, feet);
   const targetY = onLand ? curTerH : Math.max(curTerH, hw - 1.0);
@@ -1001,6 +1002,8 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   const stepping = onLand && playerState.wet && !playerState.dive;
   const bobL = walkBob(dt, stepping ? curSwimSpeed : 0, stepping);
   if (stepping) {
+    // O som do passo cai no ponto mais baixo da cabeça, no mesmo quadro em que a câmera chega lá
+    if (bobL.foot) walkStep(playerState.wx, playerState.wz, feet, bobL.foot, curSwimSpeed);
     eyeY += bobL.dy;
     rollZ += bobL.roll;
     pit += bobL.pit;
