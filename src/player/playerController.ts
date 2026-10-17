@@ -612,7 +612,8 @@ export function updClimb(dt: number, camera: THREE.PerspectiveCamera, scene: THR
   shipModel.ship.updateMatrixWorld(true);
   _v.set(fpvView.x, fpvView.y + 1.65, fpvView.z);
   shipModel.ship.localToWorld(_v);
-  const wH = waveHeightAt(shipState.px + _v.x, shipState.pz + _v.z);
+  // `localToWorld` já dá a posição na cena (o navio está em shipState.px/pz); o mundo é a cena mais a origem
+  const wH = waveHeightAt(originRef.x + _v.x, originRef.z + _v.z);
   if (keys.Space || interactionState.tJump) {
     dropLadder(0.9, camera, scene);
     return updSwim(dt, camera);
@@ -629,6 +630,12 @@ export function updClimb(dt: number, camera: THREE.PerspectiveCamera, scene: THR
     fpvView.y = 0.35;
     playerState.air = false;
     playerState.vy = 0;
+  }
+  // Na escada a câmera anda em coordenadas do navio: vindo da água ela ainda está presa à cena, e longe da partida
+  // apareceria em volta da origem do mundo (ao lado do trapiche do posto)
+  if (camera.parent !== shipModel.ship) {
+    shipModel.ship.add(camera);
+    camera.rotation.order = 'YXZ';
   }
   camera.position.set(fpvView.x, fpvView.y + 1.65, fpvView.z);
   camera.rotation.set(fpvView.pit, fpvView.yaw, 0);
