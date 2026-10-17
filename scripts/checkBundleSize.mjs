@@ -9,7 +9,8 @@ const KB = 1024;
 // Prefixo do arquivo -> teto em bytes (sem comprimir).
 const BUDGETS = [
   // A montagem da Caveira, da Lua, do Vulcão, do Kraken e do Posto da Marinha vai em arquivos à parte, baixados depois da abertura (402,3 kB aqui).
-  { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 460 * KB },
+  // +10 kB: terreno compartilhado do multiplayer (fase 6).
+  { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 470 * KB },
   { prefix: 'caveiraBuild-', ext: '.js', label: 'Ilha da Caveira (sob demanda)', maxBytes: 30 * KB },
   { prefix: 'luaBuild-', ext: '.js', label: 'Ilha da Lua (sob demanda)', maxBytes: 25 * KB },
   { prefix: 'volcanoBuild-', ext: '.js', label: 'Ilha do Vulcão (sob demanda)', maxBytes: 25 * KB },

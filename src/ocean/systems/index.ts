@@ -12,6 +12,7 @@ import { lensFlareSystem } from './lensFlareSystem';
 import { exposureSystem } from './exposureSystem';
 import { underwaterSystem } from './underwaterSystem';
 import { terrainSystem } from './terrainSystem';
+import { terrainNetSystem } from './terrainNetSystem';
 import { cameraShakeSystem } from './cameraShakeSystem';
 import { debugFlagsSystem } from './debugFlagsSystem';
 
@@ -32,6 +33,7 @@ export const SCENE_SYSTEMS = [
   lensFlareSystem,
   exposureSystem,
   underwaterSystem,
+  terrainNetSystem,
   terrainSystem,
   cameraShakeSystem,
   debugFlagsSystem,

@@ -10,6 +10,7 @@ import { TerrainEffects } from './terrain/terrainEffects';
 import type { TerrainToolMode } from './terrain/tools/toolTypes';
 import { BOMB, SHOVEL, shovelHeight, soilKind, type Soil } from './terrain/tools/toolRules';
 import { cellInterp, FINE, FineLayer, SUB } from './terrain/fineTerrain';
+import type { FxKind, TerrainCell, WorldData } from '../net/protocol';
 
 const T = THREE;
 
@@ -37,6 +38,11 @@ import { baseH, getTerrainSeedOffset, setTerrainSeedOffset } from './terrain/hei
 
 // Chave global única para vértice inteiro: (i, j)
 export const EK = (i: number, j: number): number => (i + 1e6) * 2e6 + (j + 1e6);
+/** Índices (i, j) de uma chave `EK` (a mesma conta das células finas). */
+export function keyIndex(key: number): [number, number] {
+  const j = (key % 2e6) - 1e6;
+  return [Math.round((key - (j + 1e6)) / 2e6) - 1e6, j];
+}
 
 export interface ChunkData {
   cx: number;
@@ -75,6 +81,10 @@ export class ArchipelagoTerrainManager {
   public bombRadius: number = BOMB.RADIUS;
   public toolRadius: number = 0.5;
   public onModified?: (x: number, z: number, radius: number) => void;
+  /** Chaves das células (grossas e finas) que uma ferramenta deste jogador mudou: o multiplayer manda à sala. */
+  public onCellsChanged?: (coarse: number[], fine: number[]) => void;
+  /** Efeito de ferramenta deste jogador (estouro, pá, picareta), para os outros verem e ouvirem. */
+  public onFx?: (k: FxKind, x: number, y: number, z: number) => void;
   private lastStreamKey = '';
   /** Chunk em construção, calculado em fatias de linhas ao longo de vários quadros (ver `stream`). */
   private job: { cx: number; cz: number; base: Float32Array; row: number } | null = null;
@@ -389,6 +399,11 @@ export class ArchipelagoTerrainManager {
         if (r < reach) modifier(() => this.fine.ensure(a, b), r);
       }
     }
+    if (this.onCellsChanged) {
+      const keys: number[] = [];
+      for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) if (this.fine.get(a, b)) keys.push(EK(a, b));
+      if (keys.length) this.onCellsChanged([], keys);
+    }
     const c0x = Math.floor((a0 - 1) / SUB / CS), c1x = Math.floor((a1 + 1) / SUB / CS);
     const c0z = Math.floor((b0 - 1) / SUB / CS), c1z = Math.floor((b1 + 1) / SUB / CS);
     for (let x = c0x; x <= c1x; x++) {
@@ -555,6 +570,12 @@ export class ArchipelagoTerrainManager {
       }
     }
 
+    if (this.onCellsChanged) {
+      const keys: number[] = [];
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.edits.has(EK(i, j))) keys.push(EK(i, j));
+      if (keys.length) this.onCellsChanged(keys, []);
+    }
+
     // Atualiza apenas os chunks impactados pela modificação
     const minChunkX = Math.floor((i0 - 1) / CS);
     const maxChunkX = Math.floor(i1 / CS);
@@ -656,6 +677,7 @@ export class ArchipelagoTerrainManager {
       e[1] = Math.min(1, e[1] + f * (mode === 'dig' ? 0.8 : 0.5));
     });
     if (moved < 1e-3) return 0;
+    this.onFx?.(rock ? 'pick' : mode, x, y, z);
     if (rock) {
       this.effects.emitChips(x, y, z, 7, 3.6, 0.13);
       Audio.play('dig');
@@ -670,18 +692,78 @@ export class ArchipelagoTerrainManager {
   public explodeAt(x: number, y: number, z: number, radius: number = BOMB.RADIUS): void {
     this.boom(x, y, z, radius);
     Audio.play('boom');
+    this.onFx?.('boom', x, y, z);
   }
 
   /** Estouro sem cratera (sobre ou junto de uma construção). */
   public blastOnly(x: number, y: number, z: number, radius: number = BOMB.RADIUS): void {
     this.effects.explosion(x, y, z, radius, baseH(x, z));
     Audio.play('boom');
+    this.onFx?.('blast', x, y, z);
   }
 
   /** Bomba que caiu em água funda: só o estouro, sem cratera no leito. */
   public splashBoom(x: number, z: number): void {
     this.effects.waterBlast(x, z);
     Audio.play('boom');
+    this.onFx?.('splash', x, 0, z);
+  }
+
+  /**
+   * Efeito da ferramenta de outro jogador: só partículas, onda de choque e som (o relevo chega à parte, em células).
+   * `audible` diz se está perto o bastante para ouvir.
+   */
+  public remoteFx(k: FxKind, x: number, y: number, z: number, audible: boolean): void {
+    if (k === 'boom' || k === 'blast') this.effects.explosion(x, y, z, BOMB.RADIUS, baseH(x, z));
+    else if (k === 'splash') this.effects.waterBlast(x, z);
+    else if (k === 'pick') this.effects.emitChips(x, y, z, 7, 3.6, 0.13);
+    else this.effects.emitDirt(x, y, z, k === 'dig' ? 6 : 3, k === 'dig' ? 3.2 : 1.6, baseH(x, z), 0.16);
+    if (audible) Audio.play(k === 'pick' ? 'dig' : k === 'blast' || k === 'splash' ? 'boom' : k);
+  }
+
+  /** Células de terreno vindas da sala (valores absolutos): grava e redesenha o que tocam, sem avisar `onCellsChanged`. */
+  public applyCells(coarse: readonly TerrainCell[], fine: readonly TerrainCell[]): void {
+    for (const [key, d, dirt, burn] of coarse) this.edits.set(key, Float32Array.of(d, dirt, burn));
+    for (const [key, d, dirt, burn] of fine) {
+      const [a, b] = keyIndex(key);
+      this.fine.ensure(a, b).set([d, dirt, burn]);
+    }
+    this.refreshCells(coarse.map((c) => c[0]), fine.map((c) => c[0]));
+  }
+
+  /** Troca todas as alterações do terreno pelo mundo da sala (ao entrar): o que só existia aqui some. */
+  public replaceWorld(world: WorldData): void {
+    const oldCoarse = [...this.edits.keys()];
+    const oldFine = this.fine.export().map((c) => c[0]);
+    this.edits.clear();
+    this.fine.clear();
+    this.applyCells(world.edits, world.fine);
+    this.refreshCells(oldCoarse, oldFine);
+  }
+
+  /** Redesenha os chunks que contêm as células dadas e avisa o mapa de alturas. */
+  private refreshCells(coarse: readonly number[], fine: readonly number[]): void {
+    const touched = new Set<string>();
+    const mark = (i: number, j: number, x: number, z: number, r: number) => {
+      // Um vértice entra nas células dos dois lados dele
+      for (const ci of [Math.floor((i - 1) / CS), Math.floor(i / CS)]) {
+        for (const cj of [Math.floor((j - 1) / CS), Math.floor(j / CS)]) touched.add(`${ci},${cj}`);
+      }
+      this.onModified?.(x, z, r);
+    };
+    for (const key of coarse) {
+      const [i, j] = keyIndex(key);
+      mark(i, j, i * CELL, j * CELL, CELL);
+    }
+    for (const key of fine) {
+      const [a, b] = keyIndex(key);
+      // Como índice de vértice grosso, cobre a célula dele e a anterior (a do lado, quando o fino cai na aresta)
+      mark(Math.floor(a / SUB), Math.floor(b / SUB), a * FINE, b * FINE, FINE);
+    }
+    for (const id of touched) {
+      const ch = this.chunks.get(id);
+      if (ch) this.fillChunk(ch);
+    }
   }
 
   public emitDirt(x: number, y: number, z: number, count: number, speed: number): void {

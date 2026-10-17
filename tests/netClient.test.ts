@@ -5,6 +5,7 @@ import {
   decodeState,
   encodeStates,
   AIR_BIT,
+  cellKey,
   LAND_BIT,
   MODE,
   NOT_ABOARD,
@@ -114,6 +115,45 @@ describe('NetClient', () => {
     const n = ws.sent.filter((d) => typeof d !== 'string').length - before;
     expect(n).toBeGreaterThanOrEqual(Math.floor(1000 / SEND_MS) - 1);
     expect(decodeState(ws.sent.find((d): d is Uint8Array => typeof d !== 'string')!)).not.toBeNull();
+  });
+
+  it('terreno: guarda o mundo da sala, junta o que chega e o que manda; cada entrada é uma sessão nova', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    const got: unknown[] = [];
+    c.onTerrain = (coarse, fine, from) => got.push({ coarse, fine, from });
+    c.start();
+    f.sockets[0].open();
+    expect(c.sendTerrain([[1, -1, 0, 0]], [])).toBe(false);
+    f.sockets[0].recv(welcome({ world: { edits: [[1, -1, 0, 0]], fine: [[7, -0.5, 1, 0]] } }));
+    expect(c.session).toBe(1);
+    expect(c.worldSnapshot()).toEqual({ edits: [[1, -1, 0, 0]], fine: [[7, -0.5, 1, 0]] });
+    f.sockets[0].recv({ t: 'terrain', from: 0, coarse: [[1, -2, 0, 0]], fine: [] });
+    expect(got).toEqual([{ coarse: [[1, -2, 0, 0]], fine: [], from: 0 }]);
+    expect(c.sendTerrain([], [[8, 0.3, 0.5, 0]])).toBe(true);
+    expect(f.sockets[0].json().at(-1)).toEqual({ t: 'terrain', coarse: [], fine: [[8, 0.3, 0.5, 0]] });
+    expect(c.worldSnapshot()).toEqual({ edits: [[1, -2, 0, 0]], fine: [[7, -0.5, 1, 0], [8, 0.3, 0.5, 0]] });
+    // Reconectou: o mundo vem de novo da sala, inteiro
+    f.sockets[0].close(1006);
+    f.run(1000);
+    f.sockets[1].open();
+    f.sockets[1].recv(welcome({ world: { edits: [], fine: [[9, -1, 0, 0]] } }));
+    expect(c.session).toBe(2);
+    expect(c.worldSnapshot()).toEqual({ edits: [], fine: [[9, -1, 0, 0]] });
+  });
+
+  it('efeitos: manda arredondado e repassa os dos outros', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    const got: unknown[] = [];
+    c.onFx = (k, x, y, z, from) => got.push([k, x, y, z, from]);
+    c.start();
+    f.sockets[0].open();
+    f.sockets[0].recv(welcome());
+    c.sendFx('boom', 1.23456, 2, -3.0001);
+    expect(f.sockets[0].json().at(-1)).toEqual({ t: 'fx', k: 'boom', x: 1.23, y: 2, z: -3 });
+    f.sockets[0].recv({ t: 'fx', from: 0, k: 'pick', x: 1, y: 2, z: 3 });
+    expect(got).toEqual([['pick', 1, 2, 3, 0]]);
   });
 
   it('relógio: mediana das amostras de ping/pong; tempo do mar a partir do epoch', () => {
@@ -306,5 +346,48 @@ describe('sala + clientes (em memória)', () => {
     expect(seen[0].s?.sx).toBeCloseTo(50, 3);
     b.c.stop();
     expect(a.c.players.map((p) => p.name)).toEqual(['Ana']);
+  });
+
+  it('terreno: o que um cava chega ao outro e fica na sala para quem entra depois', async () => {
+    let t = 1_000_000;
+    const sockets = new Map<string, FakeSocket>();
+    const host: RoomHost = { send: (c, d) => sockets.get(c)?.recv(d), close: (c, code) => sockets.get(c)?.close(code), now: () => t };
+    const hub = new Hub(host, (n) => roomStorage(memoryKv(), n));
+    let n = 0;
+    const mk = (name: string, local: NetState) => {
+      const f = fakeDeps(() => ({ ...local }));
+      f.deps.socket = (u) => {
+        const id = `c${++n}`;
+        const s = new FakeSocket(u);
+        const send = s.send.bind(s);
+        s.send = (d) => {
+          send(d);
+          hub.message(id, d);
+        };
+        sockets.set(id, s);
+        hub.open('publico', id);
+        queueMicrotask(() => s.open());
+        return s;
+      };
+      const c = new NetClient('ws://x/ws', f.deps, name);
+      c.start();
+      return { c, f };
+    };
+    const a = mk('Ana', state({ sx: 0, sz: 0, aboard: 0 }));
+    await new Promise((r) => setTimeout(r, 0));
+    const b = mk('Bia', state({ sx: 50, aboard: 0 }));
+    await new Promise((r) => setTimeout(r, 0));
+    const got: unknown[] = [];
+    b.c.onTerrain = (coarse, fine, from) => got.push({ coarse, fine, from });
+    // A sala só aceita terreno de quem já mandou o estado (para conferir o alcance)
+    t += 100;
+    a.f.run(100);
+    const cell = cellKey(4, 4);
+    expect(a.c.sendTerrain([], [[cell, -0.25, 0.8, 0]])).toBe(true);
+    expect(got).toEqual([{ coarse: [], fine: [[cell, -0.25, 0.8, 0]], from: 0 }]);
+    expect(b.c.worldSnapshot().fine).toEqual([[cell, -0.25, 0.8, 0]]);
+    const c = mk('Caio', state({ sx: 90, aboard: 0 }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.c.worldSnapshot().fine).toEqual([[cell, -0.25, 0.8, 0]]);
   });
 });
