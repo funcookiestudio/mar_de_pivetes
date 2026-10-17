@@ -39,32 +39,17 @@ export function stepSurface(g: GroundInfo): StepSurface {
   return g.h < 1.5 ? 'sand' : 'grass';
 }
 
-/** Velocidade (m/s) de caminhada normal, referência da passada. */
-const WALK_SPEED = 2.75;
+/** Fase do balanço (rad) em que a cabeça está no ponto mais baixo, ou seja, quando o pé bate no chão. */
+const FOOTFALL_PHASE = (3 * Math.PI) / 4;
 
-/** Comprimento do passo (m) à velocidade dada: quanto mais rápido, mais longo. */
-export function strideLength(speed: number): number {
-  return 0.6 + 0.12 * Math.min(Math.max(speed, 0), 6);
-}
-
-/** Conta a distância andada e avisa quando um pé toca o chão. */
-export class StrideTracker {
-  private walked = 0;
-  private left = true;
-
-  /** Soma `dist` metros andados; devolve `'L'`/`'R'` (o pé) se deu um passo agora, ou null. */
-  advance(dist: number, speed: number): 'L' | 'R' | null {
-    this.walked += dist;
-    if (this.walked < strideLength(speed)) return null;
-    this.walked = 0;
-    this.left = !this.left;
-    return this.left ? 'L' : 'R';
-  }
-
-  /** Parou: o primeiro passo ao recomeçar sai depois de meia passada, não na hora. */
-  reset(): void {
-    this.walked = strideLength(WALK_SPEED) * 0.5;
-  }
+/**
+ * Pé que tocou o chão ao passar a fase do balanço da câmera de `prev` a `next`, ou null. A cabeça desce e sobe a cada
+ * meio ciclo (`sin(2·fase)`), então o passo cai no fundo de cada descida e o pé alterna a cada uma.
+ */
+export function bobFootfall(prev: number, next: number): 'L' | 'R' | null {
+  const k = Math.floor((next - FOOTFALL_PHASE) / Math.PI);
+  if (k === Math.floor((prev - FOOTFALL_PHASE) / Math.PI)) return null;
+  return k % 2 === 0 ? 'L' : 'R';
 }
 
 /** Volume base por superfície (as receitas são normalizadas, então isto equilibra o quanto cada uma soa). */
