@@ -17,7 +17,9 @@ import { CONTROLS, subscribeControlSettings } from '../core/controlSettings';
 import { CANNON_CTRL, ELEV_MAX } from '../combat/cannon/cannonState';
 import { adjustAim } from '../combat/cannon/cannonAim';
 import { BODY_HEIGHT, hazardAt, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
+import { TUNING } from '../core/tuning';
 import { teleportTarget } from './teleportSpots';
+import { bobFootfall } from '../core/footsteps';
 import { landStep, walkStep } from './walkSteps';
 import { showOrderToast } from '../ui/radial/orderToast';
 import { DIVE, stepBreath } from './dive';
@@ -71,6 +73,26 @@ shipModel.ship.add(mk);
 
 // Variáveis de oscilação e hidrodinâmica de natação
 let swimStrokePhase = 0;
+let walkBobPhase = 0;
+let walkBobAmt = 0;
+
+/**
+ * Balanço de quem caminha (no convés ou em terra): a cabeça sobe e desce a cada passo (~7 cm), acena para baixo a cada
+ * passo (~0,7°) e inclina de lado a cada dois (~1,1°). O ciclo anda com a velocidade, e o balanço entra e sai aos
+ * poucos ao começar e parar.
+ */
+export function walkBob(dt: number, speed: number, grounded: boolean): { dy: number; roll: number; pit: number; foot: 'L' | 'R' | null } {
+  walkBobAmt = approach(walkBobAmt, grounded && speed > 0.3 ? Math.min(1.3, 0.7 + speed * 0.15) : 0, dt, 0.1);
+  const prevPhase = walkBobPhase;
+  walkBobPhase += dt * speed * TUNING.bobFreq;
+  const step = Math.sin(walkBobPhase * 2);
+  return {
+    foot: bobFootfall(prevPhase, walkBobPhase),
+    dy: step * TUNING.bobHeight * walkBobAmt,
+    roll: Math.sin(walkBobPhase) * TUNING.bobRoll * walkBobAmt,
+    pit: Math.sin(walkBobPhase * 2 + 1.2) * TUNING.bobPitch * walkBobAmt,
+  };
+}
 let swimRoll = 0;
 let swimPitch = 0;
 /** Velocidade das braçadas na superfície (com inércia: o impulso vem a cada puxada). */
@@ -730,7 +752,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   playerState.onLand = onLand && playerState.wet;
 
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
-  const sp = isSprinting ? (onLand ? 4.75 : 3.75) : onLand ? 2.75 : 2.1;
+  const sp = isSprinting ? (onLand ? TUNING.runSpeed : TUNING.swimFastSpeed) : onLand ? TUNING.walkSpeed : TUNING.swimSpeed;
   const sn = Math.sin(fpvView.yaw), cs = Math.cos(fpvView.yaw);
   const k = playerState.wet ? 1 : 0.25;
   let mvx = (-sn * f + cs * r) * sp * k;
@@ -768,7 +790,6 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   const curSwimSpeed = Math.hypot(playerState.vx + mvx, playerState.vz + mvz);
   playerState.speed = onLand ? 0 : curSwimSpeed;
 
-  const stepX0 = playerState.wx, stepZ0 = playerState.wz;
   playerState.wx += (playerState.vx + mvx) * dt;
   playerState.wz += (playerState.vz + mvz) * dt;
 
@@ -785,7 +806,6 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     playerState.vx *= 0.5;
     playerState.vz *= 0.5;
   }
-  if (onLand && playerState.wet) walkStep(playerState.wx, playerState.wz, feet, Math.hypot(playerState.wx - stepX0, playerState.wz - stepZ0), dt);
 
   const curTerH = groundAt(playerState.wx, playerState.wz, feet);
   const targetY = onLand ? curTerH : Math.max(curTerH, hw - 1.0);
@@ -816,7 +836,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   if (playerState.wet) {
     playerState.y += (targetY - playerState.y) * Math.min(1, dt * 10);
   } else {
-    playerState.vy -= 16.0 * dt;
+    playerState.vy -= TUNING.gravityLand * dt;
     playerState.y += playerState.vy * dt;
     if (playerState.y <= targetY) {
       const impact = playerState.vy;
@@ -851,7 +871,7 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     playerState.vx = playerState.vz = playerState.vy = 0;
     playerState.wet = true;
   } else if (curTerH >= ILHAS.SEA - 0.4 && playerState.wet && jump) {
-    playerState.vy = 4.5;
+    playerState.vy = TUNING.jumpLand;
     playerState.wet = false;
   } else if (playerState.wet && !onLand && !playerState.dive && diveDownHeld() && canDiveAt(playerState.wx, playerState.wz)) {
     // Mergulho de pato: afunda de cabeça a partir da superfície
@@ -980,6 +1000,16 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     swimRoll += (0 - swimRoll) * Math.min(1, dt * 8);
     if (!playerState.wet) mode = VIEW_AIR;
   }
+  // Balanço dos passos em terra firme (`wet` em terra quer dizer com os pés no chão; fora dele, no ar)
+  const stepping = onLand && playerState.wet && !playerState.dive;
+  const bobL = walkBob(dt, stepping ? curSwimSpeed : 0, stepping);
+  if (stepping) {
+    // O som do passo cai no ponto mais baixo da cabeça, no mesmo quadro em que a câmera chega lá
+    if (bobL.foot) walkStep(playerState.wx, playerState.wz, feet, bobL.foot, curSwimSpeed);
+    eyeY += bobL.dy;
+    rollZ += bobL.roll;
+    pit += bobL.pit;
+  }
   // Subiu na beirada neste quadro: já de pé em cima dela (a câmera sobe da água até lá na transição)
   if (climbedOut) {
     mode = VIEW_WALK;
@@ -1003,7 +1033,7 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
 
   const W = shipModel.walk;
   const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight || VIRTUAL_ANALOGS.sprint || Math.hypot(joy.dx, joy.dy) > 0.85);
-  const sp = isSprinting ? 4.25 : 2.4;
+  const sp = isSprinting ? TUNING.shipRunSpeed : TUNING.shipWalkSpeed;
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.dy,
       r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.dx;
   if (interactionState.grab) f = r = 0;
@@ -1034,13 +1064,13 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
     if (!interactionState.grab && (keys.Space || interactionState.tJump)) {
       const inCabin = fpvView.z < -2.40 && fpvView.y < 1.25;
       const inHold = fpvView.y < -0.6;
-      playerState.vy = inHold ? 1.29 : inCabin ? 2.79 : 5.15;
+      playerState.vy = inHold ? 1.29 : inCabin ? 2.79 : TUNING.jumpShip;
       playerState.air = true;
     }
   }
 
   if (playerState.air) {
-    playerState.vy -= 11 * dt;
+    playerState.vy -= TUNING.gravityShip * dt;
     fpvView.y += playerState.vy * dt;
     // Teto da cabine do capitão: limita altura do salto no interior (teto a y = 2.55)
     if (fpvView.z < -2.40 && fpvView.y < 1.25 && fpvView.y > 0.88) {
@@ -1076,7 +1106,8 @@ export function updFPV(dt: number, camera: THREE.PerspectiveCamera, scene: THREE
     updInter(dt);
   }
 
-  camera.position.set(fpvView.x, fpvView.y + 1.65, fpvView.z);
-  camera.rotation.set(fpvView.pit, fpvView.yaw, 0);
+  const bobS = walkBob(dt, playerState.air ? 0 : l * sp, !playerState.air);
+  camera.position.set(fpvView.x, fpvView.y + 1.65 + bobS.dy, fpvView.z);
+  camera.rotation.set(fpvView.pit + bobS.pit, fpvView.yaw, bobS.roll);
   toWorld();
 }
