@@ -12,13 +12,19 @@ ${TERRAIN_SAMPLE_GLSL}
 ${SHOALING_GLSL}
 
 attribute vec2 aC;
+attribute vec3 aL;
 varying vec3 vW;
 varying float vF, vN, vR;
 uniform float uF, uT;
 uniform vec2 uMeshOffset;
+uniform vec2 uMeshCell;
+uniform float uCellS;
 
 void main() {
-  vec2 worldPos = position.xz + uMeshOffset;
+  // Jitter low-poly estável: sai do índice mundial do vértice, então não muda quando a câmera anda
+  vec2 wi = mod(aL.xy + uMeshCell, 256.0);
+  vec2 jit = (vec2(hash(wi), hash(wi + vec2(37.1, 11.7))) - 0.5) * 0.7 * uCellS * aL.z;
+  vec2 worldPos = position.xz + jit + uMeshOffset;
   vec2 worldCentroid = aC + uMeshOffset;
 
   vec3 d, dc, dl;

@@ -13,6 +13,8 @@ export interface OceanUniforms {
   uC: { value: number };
   uF: { value: number };
   uMeshOffset: { value: THREE.Vector2 };
+  uMeshCell: { value: THREE.Vector2 };
+  uCellS: { value: number };
   uLit: { value: number };
   uNight: { value: number };
   uTop: { value: THREE.Color };
