@@ -1,0 +1,19 @@
+# Cloudflare: Worker serve dist/ e cada sala é um Durable Object. Publicar: bun run build:cf && wrangler deploy
+name = "mar-de-pivetes"
+main = "server/cloudflare.ts"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# /ws e /health vão para o Worker, não para os arquivos
+run_worker_first = ["/ws", "/health"]
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDO"]

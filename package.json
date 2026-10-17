@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "build:cf": "bun run build",
     "preview": "vite preview",
     "start": "bun server/railway.ts",
     "smoke:mp": "bun scripts/mpSmoke.ts",
@@ -16,8 +17,9 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "tsc --noEmit && eslint . && vitest run && vite build && node scripts/checkBundleSize.mjs",
-    "check:bundle": "node scripts/checkBundleSize.mjs"
+    "check": "tsc --noEmit && eslint . && vitest run && bun run check:server && vite build && node scripts/checkBundleSize.mjs",
+    "check:bundle": "node scripts/checkBundleSize.mjs",
+    "check:server": "bun build server/cloudflare.ts --target browser --format esm --outdir node_modules/.cache/server-check/cf && bun build server/railway.ts --target bun --outdir node_modules/.cache/server-check/railway"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

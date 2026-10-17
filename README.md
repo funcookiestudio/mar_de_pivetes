@@ -32,6 +32,18 @@ verificação de saúde (`/health`). A porta vem de `PORT`, que a Railway define
 deploys, adicione um **Volume** ao serviço e defina `DATA_DIR` com o caminho onde ele foi montado (por exemplo `/data`);
 sem volume tudo funciona, mas o mundo zera a cada deploy.
 
+## Cloudflare
+
+`wrangler.toml` publica o mesmo jogo num Worker (`server/cloudflare.ts`): a página sai de `dist/` e cada sala é um
+Durable Object com o mundo salvo nele. Para publicar (feito pelo dono da conta, sem segredos no repositório):
+
+```bash
+bun add -g wrangler   # ou use npx wrangler
+wrangler login        # abre o navegador para entrar na conta Cloudflare
+bun run build:cf
+wrangler deploy
+```
+
 ## Número da build
 
 O centro da base do jogo mostra `B.<n>` (por exemplo `B.26`). `n` é a contagem de commits do histórico (`git rev-list
@@ -72,7 +84,7 @@ src/
   components/  componentes React
   core/     estado, áudio, configurações, utilitários
   net/      multiplayer no jogo (protocolo, conexão, relógio do mar)
-server/     servidor do multiplayer (núcleo das salas em core/, Railway em railway.ts)
+server/     servidor do multiplayer (núcleo das salas em core/, Railway em railway.ts, Cloudflare em cloudflare.ts)
 tests/      testes automatizados
 docs/       planos e decisões de arquitetura
 ```
