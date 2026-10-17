@@ -18,9 +18,9 @@ sem nada de plataforma (`server/core`), e cada hospedagem é só uma camada fina
 | --- | --- | --- |
 | Protocolo | `src/net/protocol.ts` | Formato das mensagens, comum ao jogo e ao servidor |
 | Sala | `server/core/room.ts` | Entrada e saída, relógio do mar, repasse de estados, terreno, salvamento |
-| Railway | `server/railway.ts` (fase 2) | Servidor Bun: serve a página e o WebSocket em `/ws`; mundo em SQLite num volume |
+| Railway | `server/railway.ts` | Servidor Bun: serve a página e o WebSocket em `/ws`; mundo em SQLite num volume |
 | Cloudflare | `server/cloudflare.ts` (fase 3) | Worker serve a página; cada sala é um Durable Object (WebSocket com hibernação, SQLite próprio) |
-| Rede no jogo | `src/net/client.ts` (fase 2) | Conecta em `/ws` no mesmo endereço da página, sincroniza o relógio e aplica o que chega |
+| Rede no jogo | `src/net/client.ts`, `src/ocean/systems/netSystem.ts` | Conecta em `/ws` no mesmo endereço da página, sincroniza o relógio e aplica o que chega |
 
 A sala só conversa com uma interface pequena (`RoomHost`: mandar, fechar, hora; `RoomStorage`: ler e gravar) e é
 testada com uma conexão de mentira (`tests/netRoom.test.ts`).
@@ -66,11 +66,31 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
 
 ## Fases (uma PR cada)
 
-1. **Núcleo**: protocolo e sala, testados sem plataforma. *(esta)*
-2. **Railway**: servidor Bun e a conexão no jogo; relógio, vento e hora iguais para todos; quem está online.
+1. **Núcleo**: protocolo e sala, testados sem plataforma. *(feita)*
+2. **Railway**: servidor Bun e a conexão no jogo; relógio, vento e hora iguais para todos; quem está online. *(feita, abaixo)*
 3. **Cloudflare**: Worker, Durable Object e configuração; o CI compila as duas versões.
 4. **Navios dos outros**: navegando, suavizados, com nome e colisão simples entre navios.
 5. **Personagens dos outros**: modelo do pirata e animações (parado, andando, nadando, subindo escada).
 6. **Terreno compartilhado**: pá, picareta e bomba sincronizadas e salvas no servidor.
 7. **Combate e tripulação**: canhões entre jogadores (a sala confere os acertos com a mesma balística do jogo), dano e
    afundamento; entrar como tripulante no navio de outro.
+
+## Fase 2: Railway (como rodar)
+
+- **Local:** `bun run build && bun start` (ou `PORT=3321 DATA_DIR=./data bun server/railway.ts`). Abra
+  `http://localhost:PORT` em duas abas: cada uma aparece como um jogador (selo "● N online · ping" no canto).
+  `/health` responde `{ ok, players }`.
+- **Railway:** o `railway.json` já traz o build (`bun run build`), o comando (`bun server/railway.ts`) e o health check.
+  Crie um volume e aponte `DATA_DIR` para ele (por exemplo `/data`), senão o mundo e o relógio do mar zeram a cada
+  deploy. `PORT` a Railway define sozinha.
+- **No jogo:** `startNet()` (chamado pelo selo `OnlineBadge`) conecta em `/ws` no mesmo endereço da página. Sem servidor
+  (arquivo único, `vite dev`, `?offline=1`) tenta 3 vezes e desiste em silêncio. Quem já esteve online volta a tentar
+  com espera crescente (até 30 s).
+- **Relógio:** a hora do servidor é medida por ping e pong (vale a amostra de menor ida e volta). Com a sala
+  conectada, `netSystem` puxa o tempo das ondas (`uT`), o do vento (`WIND.t`) e a hora do dia para o relógio do mar da
+  sala (`seaTime`): diferença maior que 0,75 s salta, menor é puxada aos poucos. O vento é função só do tempo, então
+  sai igual para todos.
+- **Nome:** `localStorage['mar-de-pivetes.name']` (até 20 letras); vazio vira "Pirata N". Ainda não há tela para
+  digitar o nome.
+- **Ainda não:** o jogo não manda o próprio estado nem desenha os outros (fases 4 e 5); o terreno compartilhado é a
+  fase 6.

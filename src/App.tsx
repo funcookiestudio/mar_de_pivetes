@@ -5,6 +5,7 @@ import { PerfOverlay } from './components/PerfOverlay';
 import { FpsCounter } from './components/FpsCounter';
 import { BuildBadge } from './components/BuildBadge';
 import { TuningPanel } from './components/TuningPanel';
+import { OnlineBadge } from './components/OnlineBadge';
 import { cameraState, GAME, anchorState } from './core/state';
 import { showOrderToast } from './ui/radialOrders';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
@@ -284,6 +285,7 @@ export default function App() {
       <FpsCounter />
       <BuildBadge />
       <TuningPanel />
+      <OnlineBadge />
     </div>
   );
 }

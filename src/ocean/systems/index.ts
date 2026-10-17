@@ -1,3 +1,4 @@
+import { netSystem } from './netSystem';
 import { seaClockSystem } from './seaClockSystem';
 import { windSystem } from './windSystem';
 import { helmSystem } from './helmSystem';
@@ -18,6 +19,7 @@ export type { FrameState, SceneRuntime, SceneSystem } from './types';
 
 /** Sistemas na ordem exata de execução de cada quadro. */
 export const SCENE_SYSTEMS = [
+  netSystem,
   seaClockSystem,
   windSystem,
   helmSystem,
