@@ -1,20 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { baseH } from '../src/world/terrain/heightField';
-import { CAVEIRA, KRAKEN, LUA, SPAWN, toWorld, VOLCANO } from '../src/world/islands/landmarks';
+import { KRAKEN, toWorld } from '../src/world/islands/landmarks';
 import { HEAD, krakenHeight, krakenShoreRadius, sampleTentacle, TENTACLES } from '../src/world/islands/krakenIsland';
 import { BODY_HEIGHT, ColliderSet, PLAYER_RADIUS, STEP_HEIGHT } from '../src/world/islands/colliders';
 
 describe('world/islands: Ilha do Kraken no mapa', () => {
-  it('fica a ~1,1 km da partida, longe das outras ilhas, com a praia sul virada para quem chega', () => {
-    const d = Math.hypot(KRAKEN.x - SPAWN.x, KRAKEN.z - SPAWN.z);
-    expect(d).toBeGreaterThan(1050);
-    expect(d).toBeLessThan(1150);
-    for (const L of [CAVEIRA, LUA, VOLCANO]) expect(Math.hypot(KRAKEN.x - L.x, KRAKEN.z - L.z), L.id).toBeGreaterThan(700);
-    const [fx, fz] = toWorld(KRAKEN, 0, 1);
-    expect(((fx - KRAKEN.x) * (SPAWN.x - KRAKEN.x) + (fz - KRAKEN.z) * (SPAWN.z - KRAKEN.z)) / d).toBeGreaterThan(0.99);
-  });
-
   it('o relevo é o da ilha (platô, penhascos, praia, recife) e há mar livre em volta', () => {
     for (const [lx, lz] of [[0, 0], [-30, -10], [20, 30], [HEAD.x, HEAD.z]]) {
       const [x, z] = toWorld(KRAKEN, lx, lz);

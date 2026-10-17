@@ -2,21 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { baseH } from '../src/world/terrain/heightField';
-import { CAVEIRA, LUA, SPAWN, toWorld } from '../src/world/islands/landmarks';
+import { LUA, toWorld } from '../src/world/islands/landmarks';
 import { luaHeight, luaShoreRadius } from '../src/world/islands/luaIsland';
 import { BODY_HEIGHT, ColliderSet, PLAYER_RADIUS, STEP_HEIGHT } from '../src/world/islands/colliders';
 
 describe('world/islands: Ilha da Lua Minguante no mapa', () => {
-  it('fica a ~1,2 km da partida, longe da Caveira, com a baía virada para quem vem do posto pirata', () => {
-    const d = Math.hypot(LUA.x - SPAWN.x, LUA.z - SPAWN.z);
-    expect(d).toBeGreaterThan(1190);
-    expect(d).toBeLessThan(1210);
-    expect(Math.hypot(LUA.x - CAVEIRA.x, LUA.z - CAVEIRA.z)).toBeGreaterThan(600);
-    // +x local (para onde a baía abre) aponta para a partida
-    const [fx, fz] = toWorld(LUA, 1, 0);
-    expect(((fx - LUA.x) * (SPAWN.x - LUA.x) + (fz - LUA.z) * (SPAWN.z - LUA.z)) / d).toBeGreaterThan(0.99);
-  });
-
   it('o relevo é o do modelo, com mar livre em volta e na baía', () => {
     for (const [lx, lz] of [[-30, 0], [-24.5, -4.5], [0, 30], [-10, -32]]) {
       const [x, z] = toWorld(LUA, lx, lz);

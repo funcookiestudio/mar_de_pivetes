@@ -1,20 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { baseH } from '../src/world/terrain/heightField';
-import { CAVEIRA, LUA, SPAWN, toWorld, VOLCANO } from '../src/world/islands/landmarks';
+import { toWorld, VOLCANO } from '../src/world/islands/landmarks';
 import { volcanoHeight, volcanoShoreRadius, CRATER } from '../src/world/islands/volcanoIsland';
 import { BODY_HEIGHT, ColliderSet, PLAYER_RADIUS, STEP_HEIGHT } from '../src/world/islands/colliders';
 
 describe('world/islands: Ilha do Vulcão no mapa', () => {
-  it('fica a ~1,7 km da partida, longe das outras ilhas, com a vila virada para quem chega', () => {
-    const d = Math.hypot(VOLCANO.x - SPAWN.x, VOLCANO.z - SPAWN.z);
-    expect(d).toBeGreaterThan(1690);
-    expect(d).toBeLessThan(1710);
-    for (const L of [CAVEIRA, LUA]) expect(Math.hypot(VOLCANO.x - L.x, VOLCANO.z - L.z), L.id).toBeGreaterThan(800);
-    const [fx, fz] = toWorld(VOLCANO, -1, 0);
-    expect(((fx - VOLCANO.x) * (SPAWN.x - VOLCANO.x) + (fz - VOLCANO.z) * (SPAWN.z - VOLCANO.z)) / d).toBeGreaterThan(0.99);
-  });
-
   it('o relevo é o do modelo (vulcão com cratera, canal no meio) e há mar livre em volta', () => {
     for (const [lx, lz] of [[-37, -7], [-20, -5], [30, -2], [CRATER.x, CRATER.z]]) {
       const [x, z] = toWorld(VOLCANO, lx, lz);

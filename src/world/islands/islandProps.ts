@@ -7,10 +7,16 @@ import { buildPirateDock } from './pirateDock';
 import { animateFire, buildPirateOutpost, lightLanterns } from './pirateOutpost';
 import { applyDetail, buildPirateVegetation } from './pirateVegetation';
 
-/** Além disso (m) da câmera as construções da ilha somem (o relevo continua no terreno distante). */
-export const PROPS_VISIBLE_DIST = 900;
-/** Vegetação (arbustos, árvores, pedras) só até esta distância (m): de mais longe ela mal ocupa um pixel. */
-export const VEGETATION_VISIBLE_DIST = 550;
+/**
+ * Além disso (m) da câmera as construções da ilha somem (o relevo continua no terreno distante). A neblina do dia
+ * esconde quase tudo além de ~450 m; as ilhas em volta da Ilha Pirata (a `RING` m) ficam dentro.
+ */
+export const PROPS_VISIBLE_DIST = 650;
+/**
+ * Vegetação (arbustos, árvores, pedras) só até esta distância (m) do centro da ilha: da Ilha Pirata as vizinhas
+ * aparecem só com o relevo e as construções, e a vegetação delas vem chegando perto.
+ */
+export const VEGETATION_VISIBLE_DIST = 280;
 /** Os enfeites pequenos (capim, conchas, pedrinhas...) só aparecem até esta distância (m) da ilha. */
 export const DETAILS_VISIBLE_DIST = 220;
 /**
