@@ -14,7 +14,7 @@ import { playCannonSound } from '../../combat/cannon/sfx';
 import type { CannonHitResult, HitCallback } from '../../combat/cannon/projectiles';
 import { sinkPose } from '../../combat/sinking';
 import { ILHAS } from '../../world/archipelago';
-import { SPAWN } from '../../world/islands/landmarks';
+import { DOCK_SPAWNS } from '../../world/islands/landmarks';
 import { placeShip, remoteShips } from './remoteShipsSystem';
 import type { SceneRuntime, SceneSystem } from './types';
 
@@ -101,7 +101,7 @@ function bind(c: NetClient, rt: SceneRuntime): void {
     sinkT = null;
     // Renasce numa vaga livre, como ao entrar na sala
     const occupied = c.remotePlayers().flatMap((p) => (p.s ? [{ x: p.s.sx, z: p.s.sz }] : []));
-    const spot = pickSpawn(c.slot, occupied, (x, z) => ILHAS.tH(x, z), SPAWN);
+    const spot = pickSpawn(c.slot, occupied, (x, z) => ILHAS.tH(x, z), DOCK_SPAWNS);
     placeShip(rt, spot.x, spot.z, spot.heading);
   };
 }

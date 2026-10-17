@@ -270,10 +270,10 @@ export function buildPirateOutpost(): PirateOutpost {
     if (rnd() > 0.4) crate(x + 0.95, y, back, 0.8);
     barrel(x + 1.9, y, back);
   }
-  // Nos dedos, a carga fica enfileirada numa beirada, deixando passagem; no dedo leste (vaga do navio), do lado de
-  // dentro, longe do casco.
-  for (const [x, z] of [[-11, 31], [3, 32], [10, 35], [-4, 36]]) {
-    const ex = x - 0.55;
+  // Nos dedos das pontas, a carga fica na beirada de fora (os dedos do meio ficam entre dois navios)
+  const ends: [number, number, number][] = [[PIER.fingers[0], -1, 31], [PIER.fingers[PIER.fingers.length - 1], 1, 33]];
+  for (const [fx, side, z] of ends) {
+    const ex = fx + side * 0.55;
     crate(ex, y, z);
     if (rnd() > 0.4) crate(ex, y, z + 0.95, 0.8);
     barrel(ex, y, z - 0.95);

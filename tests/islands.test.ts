@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { baseH } from '../src/world/terrain/heightField';
-import { applyLandmarks, PIRATE_OUTPOST, SPAWN } from '../src/world/islands/landmarks';
-import { BERTH, PIER } from '../src/world/islands/pirateIsland';
+import { applyLandmarks, DOCK_SPAWNS, PIRATE_OUTPOST, SPAWN } from '../src/world/islands/landmarks';
+import { BERTHS, PIER } from '../src/world/islands/pirateIsland';
 
 const local = (lx: number, lz: number) => baseH(PIRATE_OUTPOST.x + lx, PIRATE_OUTPOST.z + lz);
 /** Casco do navio (medido no modelo): boca ±3,05 m, de -6,1 m (popa) a +9,3 m (gurupés) ao longo da proa. */
@@ -14,18 +14,25 @@ describe('world/islands: posto pirata de partida', () => {
     expect(PIRATE_OUTPOST.z).toBeLessThan(0); // a ilha fica atrás da popa
   });
 
-  it('a vaga tem água funda sob todo o casco', () => {
-    for (let x = -HULL.half; x <= HULL.half; x += 0.5) {
-      for (let z = HULL.aft; z <= HULL.fwd; z += 0.5) {
-        expect(baseH(SPAWN.x + x, SPAWN.z + z), `(${x}, ${z})`).toBeLessThan(-3);
+  it('as 5 vagas têm água funda sob todo o casco', () => {
+    for (const s of DOCK_SPAWNS) {
+      for (let x = -HULL.half; x <= HULL.half; x += 0.5) {
+        for (let z = HULL.aft; z <= HULL.fwd; z += 0.5) {
+          expect(baseH(s.x + x, s.z + z), `(${s.x + x}, ${s.z + z})`).toBeLessThan(-3);
+        }
       }
     }
   });
 
-  it('o casco não invade o píer', () => {
-    const fingerEdge = Math.max(...PIER.fingers) + PIER.finger.width / 2 + 0.2; // + estacas
-    expect(BERTH.x - HULL.half).toBeGreaterThan(fingerEdge);
-    expect(BERTH.z + HULL.aft).toBeGreaterThan(PIER.walk.z + PIER.walk.depth / 2);
+  it('cada casco fica entre dois dedos do píer, sem encostar nas estacas nem na passarela', () => {
+    const edge = PIER.finger.width / 2 + 0.26; // estacas a ±1,2 m, com 0,26 m de raio
+    for (const b of BERTHS) {
+      const west = Math.max(...PIER.fingers.filter((f) => f < b.x));
+      const east = Math.min(...PIER.fingers.filter((f) => f > b.x));
+      expect(b.x - HULL.half - (west + edge)).toBeGreaterThan(0.4);
+      expect(east - edge - (b.x + HULL.half)).toBeGreaterThan(0.4);
+      expect(b.z + HULL.aft).toBeGreaterThan(PIER.walk.z + PIER.walk.depth / 2);
+    }
   });
 
   it('o relevo segue o modelo: vila plana, platô do forte, morro', () => {
@@ -64,7 +71,7 @@ describe('world/islands: construções e vegetação do posto pirata', () => {
     const { buildPirateVegetation } = await import('../src/world/islands/pirateVegetation');
     const outpost = buildPirateOutpost();
     const inHull = (x: number, z: number) =>
-      Math.abs(x - BERTH.x) < HULL.half + 0.1 && z - BERTH.z > HULL.aft - 0.1 && z - BERTH.z < HULL.fwd + 0.1;
+      BERTHS.some((b) => Math.abs(x - b.x) < HULL.half + 0.1 && z - b.z > HULL.aft - 0.1 && z - b.z < HULL.fwd + 0.1);
     const dock = buildPirateDock();
     for (const mesh of [outpost.mesh, dock.near, dock.far]) {
       const a = mesh.geometry.attributes.position.array as Float32Array;
@@ -111,7 +118,7 @@ describe('world/islands: enfeites de perto e nível de detalhe', () => {
     const outpost = buildPirateOutpost();
     const details = buildPirateDetails(outpost.occupied, outpost.fortY).group;
     const inHull = (x: number, z: number) =>
-      Math.abs(x - BERTH.x) < HULL.half + 0.1 && z - BERTH.z > HULL.aft - 0.1 && z - BERTH.z < HULL.fwd + 0.1;
+      BERTHS.some((b) => Math.abs(x - b.x) < HULL.half + 0.1 && z - b.z > HULL.aft - 0.1 && z - b.z < HULL.fwd + 0.1);
     const m = new THREE.Matrix4();
     let n = 0;
     details.traverse((o) => {

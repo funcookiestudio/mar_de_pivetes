@@ -19,6 +19,10 @@ export function pirateHeight(x: number, z: number): number {
   // Rampa da trilha do forte: sobe por igual do portão dos fundos até a escada do forte
   const [d, t] = alongPath(FORT_TRAIL, x, z);
   if (d < 2.8) h += (1.5 + 7.9 * t - h) * ss(2.8, 1.4, d);
+  // Bacia das vagas do píer (só aprofunda)
+  const out = Math.max(BASIN.x0 - x, x - BASIN.x1, BASIN.z0 - z, z - BASIN.z1, 0);
+  const k = ss(BASIN.edge, 0, out);
+  if (k > 0) h = Math.min(h, h + (BASIN.depth - h) * k);
   return h;
 }
 
@@ -87,16 +91,24 @@ export function pirateShoreRadius(x: number, z: number): number {
   return hyp(x / 54, (z + 6) / 30);
 }
 
-/** Píer: passarela ao longo da praia (z = 26,5) e quatro dedos rumo ao mar, de 11 m. */
+/** Vagas do píer, lado a lado (proa para o mar, +z). */
+export const BERTH_COUNT = 5;
+/** Distância (m) entre duas vagas vizinhas: boca do navio (~6,1 m), um dedo (2,2 m) e ~0,5 m de folga de cada lado. */
+export const BERTH_SPACING = 10;
+/**
+ * Vagas dos navios, de leste a oeste: cada uma entre dois dedos do píer, com o casco a ~0,5 m das estacas e a popa
+ * livre da passarela. A primeira (`BERTH`) é onde o jogo começa sozinho.
+ */
+export const BERTHS = Array.from({ length: BERTH_COUNT }, (_, k) => ({ x: +(14.8 - k * BERTH_SPACING).toFixed(2), z: 35.5, heading: 0 }));
+export const BERTH = BERTHS[0];
+
+/** Píer: passarela ao longo da praia (z = 26,5) e um dedo de 11 m rumo ao mar de cada lado de cada vaga. */
 export const PIER = {
   deckY: 0.75,
-  walk: { x0: -13, x1: 11, z: 26.5, depth: 3.4 },
-  fingers: [-11, -4, 3, 10],
+  walk: { x0: BERTHS[BERTH_COUNT - 1].x - BERTH_SPACING / 2 - 2, x1: BERTH.x + BERTH_SPACING / 2 + 1.2, z: 26.5, depth: 3.4 },
+  fingers: Array.from({ length: BERTH_COUNT + 1 }, (_, k) => +(BERTHS[BERTH_COUNT - 1].x - BERTH_SPACING / 2 + k * BERTH_SPACING).toFixed(2)),
   finger: { z0: 28.2, len: 11, width: 2.2 },
 };
 
-/**
- * Vaga do navio: encostado por fora do dedo mais a leste (x = 10), proa para o mar (+z). O navio tem ~6,1 m de boca,
- * mais que o vão entre dois dedos (4,8 m); casco a ~0,6 m do dedo e popa livre da passarela.
- */
-export const BERTH = { x: 14.8, z: 35.5, heading: 0 };
+/** Bacia dragada das vagas: fundo de pelo menos 5,5 m sob todos os cascos atracados. */
+const BASIN = { x0: PIER.fingers[0] - 1.5, x1: PIER.fingers[BERTH_COUNT] + 1.5, z0: 29, z1: 47, depth: -5.5, edge: 4 };
