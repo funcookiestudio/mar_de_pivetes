@@ -17,6 +17,7 @@ import { terrainSystem } from './terrainSystem';
 import { terrainNetSystem } from './terrainNetSystem';
 import { cameraShakeSystem } from './cameraShakeSystem';
 import { debugFlagsSystem } from './debugFlagsSystem';
+import { lightBudgetSystem } from './lightBudgetSystem';
 
 export type { FrameState, SceneRuntime, SceneSystem } from './types';
 
@@ -41,4 +42,5 @@ export const SCENE_SYSTEMS = [
   terrainSystem,
   cameraShakeSystem,
   debugFlagsSystem,
+  lightBudgetSystem,
 ] as const;

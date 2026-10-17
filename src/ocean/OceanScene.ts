@@ -4,6 +4,7 @@ import { applyOceanGraphics, createOceanMesh } from './OceanMesh';
 import { applySunShadow } from './sunShadow';
 import { FrameLimiter } from '../core/frameLimiter';
 import { createSkyDome } from './SkyDome';
+import { CloudPass } from './CloudPass';
 import { DayNightCycle } from './DayNightCycle';
 import { CameraController } from './CameraController';
 import { shipModel } from '../ship/ship';
@@ -81,6 +82,7 @@ export class OceanScene implements SceneRuntime {
 
   readonly oceanMesh: THREE.Mesh;
   public skyMesh: THREE.Mesh;
+  private cloudPass: CloudPass;
 
   public dayNightCycle: DayNightCycle;
   public cameraController: CameraController;
@@ -260,6 +262,7 @@ export class OceanScene implements SceneRuntime {
     // 5. Instanciar Módulos Visuais
     this.skyMesh = createSkyDome(this.uniforms);
     this.scene.add(this.skyMesh);
+    this.cloudPass = new CloudPass(this.uniforms, this.skyMesh.material as THREE.ShaderMaterial);
 
     this.oceanMesh = createOceanMesh(this.uniforms, GRAPHICS.waveQuality);
     this.scene.add(this.oceanMesh);
@@ -514,6 +517,8 @@ export class OceanScene implements SceneRuntime {
       // Renderiza frame
       const t0Render = performance.now();
       perfBeforeRender();
+      this.camera.updateWorldMatrix(true, false);
+      this.cloudPass.render(this.renderer, this.camera);
       this.renderer.render(this.scene, this.camera);
       perfFrame(dt);
       debugProfiler.recordTime('render', performance.now() - t0Render);
@@ -732,6 +737,7 @@ export class OceanScene implements SceneRuntime {
     this.oceanMesh.geometry.dispose();
     (this.oceanMesh.material as THREE.Material).dispose();
 
+    this.cloudPass.dispose();
     this.skyMesh.geometry.dispose();
     (this.skyMesh.material as THREE.Material).dispose();
 

@@ -139,7 +139,7 @@ vec4 cloudLayer(vec3 d, vec3 baseSky) {
   float t1 = min((CLOUD_TOP - uCamPos.y) / d.y, CLOUD_MAX_DIST);
   if (t0 >= t1) return vec4(0.0, 0.0, 0.0, 1.0);
 
-  const int STEPS = 26;
+  const int STEPS = 20;
   float dt = (t1 - t0) / float(STEPS);
   // ruído de intercalação: esconde as camadas do march sem custo extra
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -198,12 +198,41 @@ void main() {
 
 export const skyFragmentShader = /* glsl */ `
 varying vec3 vD;
+uniform sampler2D uCloudTex;
+uniform float uCloudLow;
+uniform vec2 uCloudInvRes;
 ${SKY_GLSL}
 ${CLOUD_GLSL}
 void main() {
   vec3 d = normalize(vD);
   vec3 c = sky(d);
-  vec4 cl = cloudLayer(d, c);
+  // Nuvens calculadas em resolução reduzida (CloudPass) e ampliadas aqui; sem ela, calculadas pixel a pixel
+  vec4 cl = uCloudLow > 0.5 ? texture2D(uCloudTex, gl_FragCoord.xy * uCloudInvRes) : cloudLayer(d, c);
   gl_FragColor = vec4(c * cl.a + cl.rgb, 1.0);
+}
+`;
+
+/**
+ * Passe das nuvens em resolução reduzida: um quadro inteiro com a direção de cada pixel tirada da câmera. Grava a cor
+ * das nuvens (rgb) e o quanto do céu passa por elas (a).
+ */
+export const cloudPassVertexShader = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+export const cloudPassFragmentShader = /* glsl */ `
+varying vec2 vUv;
+uniform mat4 uProjInv;
+uniform mat4 uCamWorld;
+${SKY_GLSL}
+${CLOUD_GLSL}
+void main() {
+  vec4 v = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+  vec3 d = normalize(mat3(uCamWorld) * (v.xyz / v.w));
+  gl_FragColor = cloudLayer(d, sky(d));
 }
 `;
