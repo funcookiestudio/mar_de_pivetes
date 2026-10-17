@@ -145,9 +145,14 @@ void main() {
 
   body = body * ((0.45 + 0.7 * ndl) * uLit + 0.05) + uMoonC * ndm * 0.22;
 
-  // Subsurface scattering sutil
-  float sss = pow(max(dot(normalize(L + N * 0.35), -V), 0.0), 3.0) * smoothstep(0.45, 1.0, vN) * su;
-  body += vec3(0.05, 0.55, 0.45) * sss * 0.7 * uLit;
+  // Translucidez estilo Sea of Thieves: a luz atravessa as cristas e o lado das ondas virado para o sol e acende em
+  // turquesa-esverdeado; o vale fica petróleo escuro. O termo difuso (vN) vale até sem o sol bem atrás da onda.
+  float back = pow(max(dot(normalize(L + N * 0.35), -V), 0.0), 3.0);
+  float glow = smoothstep(0.35, 1.0, vN) * su;
+  vec3 sssCol = vec3(0.10, 0.85, 0.72);
+  body += sssCol * (back * 0.9 + 0.35 * glow) * uLit;
+  // Parede da onda de frente para o sol deixa ver a água por dentro (verde claro), mesmo no meio da onda
+  body += vec3(0.02, 0.30, 0.28) * pow(max(dot(N, L), 0.0), 1.5) * smoothstep(0.1, 0.7, vN) * su * uLit;
 
   // Sombras orgânicas de nuvens deslizando suavemente pela superfície do mar com o vento
   vec2 cloudCoord = (vW.xz + vec2(uT * 5.2, uT * 2.8)) * 0.0032;
@@ -171,6 +176,20 @@ void main() {
   float moonShine = mix(220.0, 36.0, nVar);
   float sunGain = mix(2.2, 0.9, nVar);
   c += (uSunC * su * (pow(nh, sunShine) * sunGain + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, moonShine) * 3.0 * mix(1.0, 0.4, nVar)) * uRefl;
+
+  // Cintilação: faíscas brancas espalhadas pela água, cada uma piscando na sua fase. Sorteio por célula do mundo
+  // (não muda quando a câmera anda) e some com a distância, onde viraria ruído.
+  vec2 sg = vW.xz * 2.4;
+  vec2 sc = floor(sg);
+  float sr = hash(sc);
+  float sPh = fract(sr * 91.7 + uT * (0.35 + sr * 0.5));
+  float sBlink = pow(max(1.0 - abs(sPh - 0.5) * 2.0, 0.0), 6.0);
+  vec2 sf = fract(sg) - 0.5;
+  float sDot = smoothstep(0.30, 0.04, length(sf - (vec2(hash(sc + 3.1), hash(sc + 7.7)) - 0.5) * 0.5));
+  float sOn = step(0.82, sr) * (1.0 - smoothstep(35.0, 95.0, distance(cameraPosition, vW)));
+  // Mais faíscas nas encostas que miram o sol e nas cristas
+  float sTilt = 0.35 + 0.65 * smoothstep(0.55, 1.0, nh);
+  c += (vec3(1.0, 0.98, 0.92) * su * uLit + uMoonC * mu * 0.8) * sBlink * sDot * sOn * sTilt * 1.5 * uRefl;
 
   // Variação suave de tom
   c *= 0.96 + 0.08 * vR;
