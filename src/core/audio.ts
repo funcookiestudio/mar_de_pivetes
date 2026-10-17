@@ -1,5 +1,4 @@
 import { trackAudioVoiceStart, trackAudioVoiceEnd } from './debugProfiler';
-import { playFootstep, type StepOptions, type StepSurface } from './footsteps';
 
 /**
  * Módulo de áudio procedural e sintetizado para sons marítimos, carretel e pesca.
@@ -444,12 +443,6 @@ class AudioManager {
         break;
       }
     }
-  }
-
-  /** Passo (ou aterrissagem) numa superfície: areia, grama, terra, pedra, água ou madeira. */
-  public footstep(surface: StepSurface, opts: StepOptions = {}): void {
-    const ctx = this.initCtx();
-    if (ctx) playFootstep(ctx, surface, opts);
   }
 
   public reelStart(initialCps = 30): void {

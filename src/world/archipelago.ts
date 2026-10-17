@@ -615,20 +615,13 @@ export class ArchipelagoTerrainManager {
 
   /** Pedra, terra ou lava no ponto (x, z), pela regra de `soilKind` (a mesma das cores do relevo). */
   public soilAt(x: number, z: number): Soil {
-    return this.groundInfoAt(x, z).soil;
-  }
-
-  /** Chão no ponto (x, z) para escolher o som dos passos: altura, tipo de solo, material da ilha e terra exposta. */
-  public groundInfoAt(x: number, z: number): { h: number; soil: Soil; ground: number; dirt: number } {
     // A inclinação da rocha é a do relevo grosso (as paredes de um buraco não viram pedra)
     const h = this.coarseHeight(x, z);
     const hs = [this.coarseHeight(x - 1, z), this.coarseHeight(x + 1, z), this.coarseHeight(x, z - 1), this.coarseHeight(x, z + 1)];
     const slope = (Math.max(...hs) - Math.min(...hs)) / CELL;
     const e = this.edits.get(EK(Math.round(x / CELL), Math.round(z / CELL)));
     const f = this.fine.get(Math.round(x / FINE), Math.round(z / FINE));
-    const dirt = Math.max(e ? e[1] : 0, f ? f[1] : 0);
-    const ground = landmarkGround(x, z, h, slope);
-    return { h: this.getHeight(x, z), soil: soilKind(h, slope, baseH(x, z), dirt, ground), ground, dirt };
+    return soilKind(h, slope, baseH(x, z), Math.max(e ? e[1] : 0, f ? f[1] : 0), landmarkGround(x, z, h, slope));
   }
 
   /**

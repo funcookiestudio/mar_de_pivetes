@@ -17,7 +17,6 @@ import { CANNON_CTRL, ELEV_MAX } from '../combat/cannon/cannonState';
 import { adjustAim } from '../combat/cannon/cannonAim';
 import { BODY_HEIGHT, hazardAt, PLAYER_RADIUS, STEP_HEIGHT, WORLD_COLLIDERS } from '../world/islands/colliders';
 import { teleportTarget } from './teleportSpots';
-import { landStep, walkStep } from './walkSteps';
 import { showOrderToast } from '../ui/radial/orderToast';
 import { DIVE, stepBreath } from './dive';
 import { canDiveAt, diveDownHeld, startDive, updDive } from './diveController';
@@ -766,7 +765,6 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
   const curSwimSpeed = Math.hypot(playerState.vx + mvx, playerState.vz + mvz);
   playerState.speed = onLand ? 0 : curSwimSpeed;
 
-  const stepX0 = playerState.wx, stepZ0 = playerState.wz;
   playerState.wx += (playerState.vx + mvx) * dt;
   playerState.wz += (playerState.vz + mvz) * dt;
 
@@ -783,7 +781,6 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
     playerState.vx *= 0.5;
     playerState.vz *= 0.5;
   }
-  if (onLand && playerState.wet) walkStep(playerState.wx, playerState.wz, feet, Math.hypot(playerState.wx - stepX0, playerState.wz - stepZ0), dt);
 
   const curTerH = groundAt(playerState.wx, playerState.wz, feet);
   const targetY = onLand ? curTerH : Math.max(curTerH, hw - 1.0);
@@ -823,7 +820,6 @@ export function updSwim(dt: number, camera: THREE.PerspectiveCamera): void {
       playerState.vy = 0;
       playerState.vx *= 0.35;
       playerState.vz *= 0.35;
-      if (onLand) landStep(playerState.wx, playerState.wz, targetY, impact);
       if (!onLand) {
         spawnSplash(playerState.wx, playerState.wz, 18, 1.25);
         spawnRipple(playerState.wx, playerState.wz, 1.1, 1.5);
