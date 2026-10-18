@@ -1,3 +1,5 @@
+import { groundHeightPure } from '../../src/world/terrain/groundPure';
+import { waveTime } from '../../src/net/seaClock';
 import { AMMO_CD, traceShot, type HullTarget } from '../../src/combat/cannon/ballisticsCore';
 import {
   CANON_SLACK,
@@ -409,7 +411,11 @@ export class Room {
       { x: shot.vx, y: shot.vy, z: shot.vz },
       AMMO_CD[shot.am],
       { x: shot.wx, z: shot.wz },
-      targets
+      targets,
+      0,
+      15,
+      // Chão: ilhas (sem edições) e ondas de repouso no relógio da sala, desde o instante do disparo
+      (gx, gz, ft, gy) => groundHeightPure(gx, gz, waveTime((now - lag - this.epoch) / 1000 + ft), gy)
     );
     if (r.id < 0) return;
     this.pending.push({ due: now - lag + r.t * 1000, target: ids[r.id], by: p.info!.slot, x: wrap(r.x), y: r.y, z: wrap(r.z) });

@@ -164,6 +164,14 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
   pela velocidade até a hora do disparo, descontando até 500 ms de atraso). O primeiro casco atravessado leva 25 de
   dano quando a bala chega (`hit`: vaga, quem atirou, vida, ponto). Cada jogo também para a bala no casco que ela
   atravessa (só visual: faíscas e som), mas o dano é só o da sala.
+- **Chão nos tiros** (`src/world/terrain/groundPure.ts`, puro): a bala da sala para quando `y <= max(terreno, onda)`.
+  Terreno = `baseH` (relevo + ilhas desenhadas), **sem as edições dos jogadores** (a sala não as guarda por célula);
+  longe das ilhas o fundo é considerado abaixo das ondas. Onda = soma da rede `waveLattice` no **estado de repouso**
+  (amplitude 1, sem a transição do swell, que no cliente depende do vento; durante a troca de vetor os clientes
+  diferem um pouco da sala), no tempo do relógio da sala (`waveTime((disparo - epoch)/1000 + tempo de voo)`, o mesmo
+  de `seaClock`). O casco é conferido antes do chão em cada passo. O visual do cliente (`cannonEnv`) usa o terreno
+  com edições e as ondas ao vivo: pequenas diferenças são esperadas, o dano é só o da sala. Custo medido: ~200 µs
+  por tiro de 10 s (o corte `y > 24` pula a conta quando a bala voa alto). Formato do protocolo inalterado.
 - **Vida e afundamento**: 100 por casco (vai no `welcome` de quem entra). Em 0 o navio afunda (`sinking.ts`: deita e
   desce 9 m em 5 s; cada jogo anima o próprio e os dos outros), não atira nem leva bala; 7 s depois a sala manda
   `revive`, a vida volta cheia e o salto seguinte é aceito: o jogo põe o navio na vaga livre (`spawn.ts`), como ao
@@ -178,7 +186,7 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
 - `PROTOCOL_VERSION` 3.
 
 **Falta (depois da fase 7):** tripulante usar leme, velas e canhões do navio do outro (hoje só vai junto); a sala
-não conhece ondas nem terreno (a bala dela cai no mar plano em y = 0 e atravessa ilhas); dano por munição e por
+ignora as edições de terreno dos jogadores nos tiros; dano por munição e por
 parte (mastro, vela) e acertos em quem está nadando; a sala confia na velocidade da bala que o jogo manda (só
 limita); placar e quem afundou quem; medir FPS no S10+ com balas e afundamentos.
 
@@ -297,7 +305,7 @@ agora longe da origem.
 - **Carga das ilhas**: no ocioso, só se baixa ilha a menos de `IDLE_PREFETCH_DIST` (2 x `ISLAND_LOAD_DIST`) da câmera.
 
 **Ainda falta (etapa 5):** persistência do cliente com polimento (ilhas perto da emenda, pré-carregar chunks dos dois
-lados) e medir no aparelho; a sala ainda não conhece ondas nem terreno nos tiros (como antes).
+lados) e medir no aparelho; a sala conhece ilhas e ondas de repouso nos tiros (sem edições).
 
 ### Desempenho (S10+)
 

@@ -20,8 +20,12 @@ import {
 } from '../src/net/protocol';
 import { RATE, Room, type RoomHost, type RoomStorage } from '../server/core/room';
 
+/** Mar aberto longe das ilhas (o chão da sala barra tiros que cruzam o relevo; a origem é a Ilha do Kraken). */
+const OX = 1000, OZ = 1000;
+/** As ondas da sala chegam a 3,6 m: nestes testes navios e bala ficam acima da maior crista para só medir o resto. */
+const SY = 4.0;
 const state = (o: Partial<NetState> = {}): NetState => ({
-  sx: 0, sz: 0, sy: 0.3, hd: 0, v: 0, heel: 0, pitch: 0, sail: 0, helm: 0, anchor: 0,
+  sx: OX, sz: OZ, sy: SY, hd: 0, v: 0, heel: 0, pitch: 0, sail: 0, helm: 0, anchor: 0,
   mode: MODE.ship, aboard: 0, px: 0, py: 0.4, pz: 0, yaw: 0, ...o,
 });
 
@@ -100,7 +104,7 @@ function setup() {
     room.message(c, encodeState(s));
   };
   const shot = (o: Partial<Shot> = {}): string =>
-    JSON.stringify({ t: 'shot', x: 2, y: 1.5, z: 0, vx: 26, vy: 5, vz: 0, am: 0, wx: 0, wz: 0, at: t, ...o });
+    JSON.stringify({ t: 'shot', x: OX + 2, y: SY + 1.2, z: OZ, vx: 26, vy: 5, vz: 0, am: 0, wx: 0, wz: 0, at: t, ...o });
   const advance = (ms: number) => {
     // Em passos do tique, como quem hospeda
     for (let k = 0; k < ms; k += 100) {
@@ -116,7 +120,7 @@ describe('sala: combate', () => {
     const r = setup();
     await r.room.load();
     r.join('a', state({ aboard: 0 }));
-    r.join('b', state({ sx: 30, aboard: 1 }));
+    r.join('b', state({ sx: OX + 30, aboard: 1 }));
     r.room.message('a', r.shot());
     expect(r.json('b')).toContainEqual(expect.objectContaining({ t: 'shot', from: 0, vx: 26 }));
     expect(r.json('a').some((m) => m.t === 'shot')).toBe(false);
@@ -132,8 +136,8 @@ describe('sala: combate', () => {
     const r = setup();
     await r.room.load();
     r.join('a', state({ aboard: 0 }));
-    r.join('b', state({ sx: 30, aboard: 1 }));
-    r.room.message('a', r.shot({ x: 25 })); // boca do canhão a 25 m do navio
+    r.join('b', state({ sx: OX + 30, aboard: 1 }));
+    r.room.message('a', r.shot({ x: OX + 25 })); // boca do canhão a 25 m do navio
     r.room.message('a', r.shot({ vx: 200 }));
     r.room.message('a', r.shot({ am: 9 }));
     r.advance(2000);
@@ -146,7 +150,7 @@ describe('sala: combate', () => {
     const r = setup();
     await r.room.load();
     r.join('a', state({ aboard: 0 }));
-    r.join('b', state({ sx: 30, aboard: 1 }));
+    r.join('b', state({ sx: OX + 30, aboard: 1 }));
     for (let i = 0; i < 10; i++) r.room.message('a', r.shot());
     expect(r.json('b').filter((m) => m.t === 'shot').length).toBeLessThanOrEqual(RATE.shot);
   });
@@ -155,7 +159,7 @@ describe('sala: combate', () => {
     const r = setup();
     await r.room.load();
     r.join('a', state({ aboard: 0 }));
-    r.join('b', state({ sx: 30, aboard: 1 }));
+    r.join('b', state({ sx: OX + 30, aboard: 1 }));
     const hits = HULL_HP / SHOT_DAMAGE;
     for (let i = 0; i < hits; i++) {
       r.room.message('a', r.shot({ at: r.now() }));
@@ -167,7 +171,7 @@ describe('sala: combate', () => {
     expect(r.room.hpOf(1)).toBe(0);
     expect(r.json('a').filter((m) => m.t === 'hit').length).toBe(hits);
     // Afundado não atira
-    r.room.message('b', r.shot({ x: 28, vx: -26, at: r.now() }));
+    r.room.message('b', r.shot({ x: OX + 28, z: OZ, vx: -26, at: r.now() }));
     expect(r.json('a').filter((m) => m.t === 'shot').length).toBe(0);
     r.advance(SINK_MS);
     expect(r.room.hpOf(1)).toBe(HULL_HP);
@@ -183,10 +187,10 @@ describe('sala: combate', () => {
     const r = setup();
     await r.room.load();
     r.join('a', state({ aboard: 0 }));
-    r.join('b', state({ sx: 30, aboard: 1 }));
+    r.join('b', state({ sx: OX + 30, aboard: 1 }));
     r.room.message('a', r.shot());
     r.advance(1500);
-    r.join('c', state({ sx: -200 }));
+    r.join('c', state({ sx: OX - 200 }));
     const w = r.json('c')[0];
     expect(w.t === 'welcome' && w.players).toEqual([
       { slot: 0, name: 'a', faction: 'pirata', berth: 0, hp: HULL_HP },
@@ -200,12 +204,12 @@ describe('sala: tripulante', () => {
     const r = setup();
     await r.room.load();
     r.join('a', state({ aboard: 0 }));
-    r.join('b', state({ sx: 30, aboard: NOT_ABOARD, px: 3, pz: 0 }));
+    r.join('b', state({ sx: OX + 30, aboard: NOT_ABOARD, px: OX + 3, pz: OZ }));
     r.advance(100);
     // B sobe no navio de A
-    r.room.message('b', encodeState(state({ sx: 30, aboard: 0, px: 1, py: 0.4, pz: 2 })));
+    r.room.message('b', encodeState(state({ sx: OX + 30, aboard: 0, px: 1, py: 0.4, pz: 2 })));
     r.advance(100);
-    r.room.message('b', encodeState(state({ sx: 30, aboard: 0, px: 20, py: 0.4, pz: 2 })));
+    r.room.message('b', encodeState(state({ sx: OX + 30, aboard: 0, px: 20, py: 0.4, pz: 2 })));
     r.advance(100);
     const bins = (r.sent.get('a') ?? []).filter((d): d is Uint8Array => typeof d !== 'string');
     const { decodeStates } = await import('../src/net/protocol');
