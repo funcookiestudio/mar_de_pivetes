@@ -24,10 +24,20 @@ type Phase = 'start' | 'connecting' | 'playing';
 
 /**
  * Entrada no multiplayer. Sem servidor (arquivo único, `file:`, `bun run dev` sem VITE_SERVER_URL) não mostra nada e o
- * jogo segue sozinho. Com servidor, mostra a tela de início quando a abertura termina (`ready`), conecta só depois de
- * "Zarpar" e volta à tela se a sala recusar o lado (cheio), com as contagens.
+ * jogo segue sozinho. Com servidor, a tela de início é a primeira coisa que aparece (os shaders compilam por trás);
+ * conecta só depois de "Zarpar"; a tela de carregamento só entra depois disso (`onVisible` avisa quando a tela de
+ * início está à mostra) e a tela volta se a sala recusar o lado (cheio), com as contagens.
  */
-export function MultiplayerStart({ ready, onClient }: { ready: boolean; onClient: (c: NetClient | null) => void }) {
+export function MultiplayerStart({
+  loading,
+  onClient,
+  onVisible,
+}: {
+  /** A abertura (shaders) ainda está compilando. */
+  loading: boolean;
+  onClient: (c: NetClient | null) => void;
+  onVisible: (visible: boolean) => void;
+}) {
   const [url] = useState(netServerUrl);
   const [phase, setPhase] = useState<Phase>(url ? 'start' : 'playing');
   const [counts, setCounts] = useState<FactionCounts | null>(null);
@@ -85,7 +95,11 @@ export function MultiplayerStart({ ready, onClient }: { ready: boolean; onClient
 
   useEffect(() => () => stopNet(), []);
 
-  if (!url || phase === 'playing' || !ready) return null;
+  // Antes de zarpar a tela de início aparece por cima de tudo; depois de zarpar, enquanto compila, quem aparece é o
+  // carregamento, e a tela de início só volta (conectando ou recusada) quando a abertura termina
+  const visible = !!url && (phase === 'start' || (phase === 'connecting' && !loading));
+  useEffect(() => onVisible(visible), [visible, onVisible]);
+  if (!visible) return null;
   return (
     <Suspense fallback={null}>
       <StartScreen

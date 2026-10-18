@@ -15,6 +15,7 @@ import { initForceFullscreenOnTouch } from './core/fullscreen';
 import { RotateNotice } from './components/RotateNotice';
 import { START } from './core/startConditions';
 import { LoadingScreen } from './components/LoadingScreen';
+import { netServerUrl } from './net/net';
 import { loadingState, type LoadingState } from './ocean/warmupProgress';
 
 const WORLD_STORAGE_KEY = 'mar-de-pivetes:world';
@@ -42,6 +43,7 @@ export default function App() {
   const [hullIntegrity, setHullIntegrity] = useState<number>(100);
   const [wood, setWood] = useState<number>(GAME.wood);
   /** Tela de carregamento (progresso medido da pré-compilação dos shaders); null quando o jogo começou. */
+  const [startVisible, setStartVisible] = useState(() => !!netServerUrl());
   const [loading, setLoading] = useState<LoadingState | null>(() => loadingState('world', 0, 1));
 
   // Estado das ferramentas de relevo e deformação
@@ -305,8 +307,8 @@ export default function App() {
         <OnlineHud client={net} />
       </Profiler>
       <TuningPanel />
-      <MultiplayerStart ready={loading === null} onClient={setNet} />
-      {loading !== null && <LoadingScreen state={loading} />}
+      <MultiplayerStart loading={loading !== null} onClient={setNet} onVisible={setStartVisible} />
+      {loading !== null && !startVisible && <LoadingScreen state={loading} />}
     </div>
   );
 }
