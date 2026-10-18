@@ -42,6 +42,7 @@ import { gpuTimer } from '../debug/gpuTimer';
 import { perfStalls } from '../debug/perfMetrics';
 import { ensureLightSlots } from './systems/lightBudgetSystem';
 import { compileFor, warmupShaders, withTimeout } from './shaderWarmup';
+import { loadingState, type LoadingState } from './warmupProgress';
 import { RemoteShip } from '../ship/remote/remoteShips';
 import { spawnRipple, spawnSplash } from '../world/weather';
 
@@ -81,8 +82,8 @@ export interface OceanSceneOptions {
   onNavUpdate?: (telemetry: NavTelemetry) => void;
   onTerrainUpdate?: (stats: TerrainStats) => void;
   onFpvChange?: (isFpv: boolean) => void;
-  /** Tela de carregamento: texto a mostrar, ou null quando o jogo começou. */
-  onLoading?: (label: string | null) => void;
+  /** Tela de carregamento: etapa e progresso medido, ou null quando o jogo começou. */
+  onLoading?: (state: LoadingState | null) => void;
 }
 
 export class OceanScene implements SceneRuntime {
@@ -129,7 +130,7 @@ export class OceanScene implements SceneRuntime {
   public onNavUpdate?: (telemetry: NavTelemetry) => void;
   public onTerrainUpdate?: (stats: TerrainStats) => void;
   public onFpvChange?: (isFpv: boolean) => void;
-  public onLoading?: (label: string | null) => void;
+  public onLoading?: (state: LoadingState | null) => void;
   /** Fica true quando a pré-compilação de shaders termina (ou estoura o tempo) e a tela de carregamento sai. */
   public gameStarted = false;
 
@@ -435,22 +436,43 @@ export class OceanScene implements SceneRuntime {
     const run = ++this.warmupRun;
     const t0 = performance.now();
     this.gameStarted = false;
-    this.onLoading?.('Preparando shaders…');
+    const stale = () => this.isDestroyed || run !== this.warmupRun;
+    // Depois do tempo estourado, a compilação que ainda termina não pode trazer a tela de volta
+    let timedOut = false;
+    const report = (s: LoadingState) => {
+      if (!stale() && !timedOut) this.onLoading?.(s);
+    };
     const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
-    for (let i = 0; i < 3; i++) await frame();
-    if (this.isDestroyed || run !== this.warmupRun) return;
+    const WORLD_FRAMES = 3;
+    report(loadingState('world', 0, WORLD_FRAMES));
+    for (let i = 0; i < WORLD_FRAMES; i++) {
+      await frame();
+      report(loadingState('world', i + 1, WORLD_FRAMES));
+    }
+    if (stale()) return;
     try {
       const samples: THREE.Object3D[] = [];
       if (!rewarm) this.collectWarmupSamples(samples);
       const res = await withTimeout(
-        warmupShaders({ renderer: this.renderer, scene: this.scene, camera: this.camera, samples }),
+        warmupShaders({
+          renderer: this.renderer,
+          scene: this.scene,
+          camera: this.camera,
+          samples,
+          onProgress: report,
+          cancelled: () => timedOut || stale()
+        }),
         WARMUP_TIMEOUT_MS
       );
-      if (res === 'timeout') console.warn('[shaders] pré-compilação passou de ' + WARMUP_TIMEOUT_MS + ' ms; o jogo começa assim mesmo');
+      if (res === 'timeout') {
+        timedOut = true;
+        console.warn('[shaders] pré-compilação passou de ' + WARMUP_TIMEOUT_MS + ' ms; o jogo começa assim mesmo');
+      }
     } catch (err) {
       console.warn('[shaders] falha na pré-compilação', err);
     }
     // Um quadro com tudo compilado (as sombras e a câmera de sombra desenham aqui) antes de mostrar
+    if (!stale()) this.onLoading?.(loadingState('final', 0, 1));
     await frame();
     if (this.isDestroyed || run !== this.warmupRun) return;
     this.gameStarted = true;

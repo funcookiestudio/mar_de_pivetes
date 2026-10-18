@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { countReady, loadingState, type LoadingState } from './warmupProgress';
 
 /**
  * Pré-compilação de shaders na tela de carregamento, como os jogos de PC fazem: o three compila um programa WebGL na
@@ -49,29 +50,79 @@ export interface WarmupOptions {
   camera: THREE.Camera;
   /** Amostras do que só nasce no meio do jogo (balas, fumaça, bomba, navio/pirata dos outros...). */
   samples: THREE.Object3D[];
-  onProgress?: (label: string, frac: number) => void;
+  /** Progresso medido (lotes coletados, programas prontos): ver `warmupProgress.ts`. */
+  onProgress?: (state: LoadingState) => void;
+  /** Vira true quando quem chamou desistiu (tempo estourado, cena descartada): para de medir. */
+  cancelled?: () => boolean;
 }
 
-/** Compila a cena inteira e as amostras, com sombra ligada e desligada. Devolve quantos programas existem ao fim. */
+/** Fatia de tempo (ms) da coleta antes de devolver a vez ao navegador (a tela de carregamento se redesenha). */
+const COLLECT_SLICE_MS = 12;
+const POLL_MS = 50;
+
+const yieldToBrowser = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/**
+ * Compila a cena inteira e as amostras, com sombra ligada e desligada. A coleta vai em lotes (a cena e cada amostra
+ * guardada, por variante de sombra) para a barra andar e a tela não congelar; depois conta os programas prontos.
+ * Devolve quantos programas existem ao fim.
+ */
 export async function warmupShaders(o: WarmupOptions): Promise<number> {
   const { renderer, scene, camera } = o;
   for (const s of o.samples) keep.add(s);
   keep.updateMatrixWorld(true);
   const shadowOn = renderer.shadowMap.enabled;
+  const targets: THREE.Object3D[] = [scene, ...keep.children];
   // Só a coleta (síncrona) lê o estado da sombra; a espera depois só confere se os programas ficaram prontos. A
   // variante de verdade vai por último: ela fica como programa atual de cada material (o three não percebe sozinho a
   // troca de `shadowMap.enabled`, por isso `debugFlagsSystem` marca `needsUpdate` ao trocar).
+  const batches: Array<{ obj: THREE.Object3D; shadow: boolean }> = [];
+  for (const on of [!shadowOn, shadowOn]) for (const obj of targets) batches.push({ obj, shadow: on });
+
+  let resolved = 0;
   const pending: Promise<unknown>[] = [];
-  for (const on of [!shadowOn, shadowOn]) {
-    renderer.shadowMap.enabled = on;
+  let sliceStart = performance.now();
+  for (let i = 0; i < batches.length; i++) {
+    if (o.cancelled?.()) return renderer.info.programs?.length ?? 0;
+    const b = batches[i];
+    renderer.shadowMap.enabled = b.shadow;
     try {
-      pending.push(compileFor(renderer, scene, camera, scene), compileFor(renderer, keep, camera, scene));
+      pending.push(
+        compileFor(renderer, b.obj, camera, scene).then(() => {
+          resolved++;
+        })
+      );
     } finally {
       renderer.shadowMap.enabled = shadowOn;
     }
-    o.onProgress?.('Preparando shaders…', on === shadowOn ? 0.5 : 0.25);
+    o.onProgress?.(loadingState('collect', i + 1, batches.length, 'lotes'));
+    if (performance.now() - sliceStart > COLLECT_SLICE_MS) {
+      await yieldToBrowser();
+      sliceStart = performance.now();
+    }
   }
-  await Promise.all(pending);
-  o.onProgress?.('Preparando shaders…', 1);
+
+  // Com a extensão, o navegador diz sem travar quais programas já ligaram; sem ela, só sabemos dos lotes prontos
+  const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+  const report = () => {
+    if (parallel) {
+      const programs = (renderer.info.programs ?? []) as unknown as Array<{ isReady(): boolean }>;
+      const { ready, total } = countReady(programs);
+      o.onProgress?.(loadingState('link', ready, total, 'programas'));
+    } else {
+      o.onProgress?.(loadingState('link', resolved, batches.length, 'lotes'));
+    }
+  };
+  report();
+  const poll = setInterval(() => {
+    if (o.cancelled?.()) clearInterval(poll);
+    else report();
+  }, POLL_MS);
+  try {
+    await Promise.all(pending);
+  } finally {
+    clearInterval(poll);
+  }
+  if (!o.cancelled?.()) report();
   return renderer.info.programs?.length ?? 0;
 }

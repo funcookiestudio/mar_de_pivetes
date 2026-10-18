@@ -20,6 +20,7 @@
   --z-perf: 45;          /* botão e painel de FPS */
   --z-modal: 50;         /* Ajustes, Bestiário */
   --z-toast: 99;         /* avisos de ordem */
+  --z-loading: 900;      /* tela de carregamento (o aviso de girar fica por cima) */
   --z-rotate: 1000;      /* aviso "Gire o aparelho" */
   --z-top: 100000;       /* relatório CSV de reserva */
   --sa-top: env(safe-area-inset-top, 0px);
@@ -1090,4 +1091,151 @@ body.underwater #uw-ov { opacity: 1; }
   background: rgba(14, 8, 4, 0.72);
   border-radius: 12px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+}
+
+/* Tela de carregamento (LoadingScreen): mar à noite, timão, título, barra de madeira com o progresso e dicas */
+#loading-screen {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-loading);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: max(16px, var(--sa-top)) max(16px, var(--sa-right)) max(16px, var(--sa-bottom)) max(16px, var(--sa-left));
+  background: radial-gradient(ellipse at 50% 35%, #12305a 0%, #0a1a38 45%, #050b1c 100%);
+  color: var(--cr);
+}
+
+.ls-waves {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  height: 18%;
+  min-height: 48px;
+  pointer-events: none;
+  animation: ls-drift 14s linear infinite;
+}
+
+.ls-waves path:first-child { fill: #0b2547; }
+.ls-waves path:last-child { fill: #071a36; }
+
+/* Só transform: anda no compositor mesmo com a página ocupada compilando */
+@keyframes ls-drift {
+  to { transform: translateX(-50%); }
+}
+
+.ls-box {
+  position: relative;
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.ls-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.ls-wheel {
+  width: clamp(56px, 16vmin, 110px);
+  height: clamp(56px, 16vmin, 110px);
+  filter: drop-shadow(0 4px 0 var(--ol));
+  animation: ls-spin 9s linear infinite;
+}
+
+@keyframes ls-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ls-title {
+  margin: 0;
+  text-align: center;
+  font: 400 clamp(38px, 9vmin, 68px) / 1 'Pirata One', serif;
+  letter-spacing: 0.06em;
+  color: #ffc247;
+  -webkit-text-stroke: 6px var(--ol);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 4px 0 var(--ol));
+}
+
+.ls-bar {
+  position: relative;
+  height: 22px;
+  border: 3px solid var(--ol);
+  border-radius: 6px;
+  background: linear-gradient(#5a3418, #3b210f);
+  box-shadow: 0 4px 0 var(--ol), inset 0 2px 0 rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.ls-bar u {
+  display: block;
+  height: 100%;
+  text-decoration: none;
+  background: linear-gradient(#ffe066 0 34%, #ffc247 34% 67%, #e09a1c 67%);
+  transform-origin: 0 50%;
+  transition: transform 0.25s ease-out;
+}
+
+.ls-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+  color: #ffe3b0;
+  text-shadow: 0 2px 0 var(--ol);
+  -webkit-text-stroke: 3px var(--ol);
+  paint-order: stroke fill;
+}
+
+.ls-status span:last-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ls-tip {
+  --c: 10px;
+  margin-top: 4px;
+  padding: 10px 16px 12px;
+  min-height: 74px;
+}
+
+.ls-tip b {
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  color: #ffc247;
+  text-transform: uppercase;
+}
+
+.ls-tip p {
+  margin: 2px 0 0;
+  font-size: 16px;
+  line-height: 1.25;
+  -webkit-text-stroke: 3px var(--ol);
+  paint-order: stroke fill;
+}
+
+/* Celular em paisagem: timão ao lado do título e tudo mais compacto */
+@media (max-height: 520px) {
+  .ls-box { gap: 10px; width: min(620px, 100%); }
+  .ls-head { flex-direction: row; justify-content: center; gap: 14px; }
+  .ls-wheel { width: 52px; height: 52px; }
+  .ls-title { font-size: clamp(34px, 11vh, 52px); }
+  .ls-bar { height: 18px; }
+  .ls-status { font-size: 13px; }
+  .ls-tip { min-height: 0; padding: 8px 14px 10px; }
+  .ls-tip b { font-size: 12px; }
+  .ls-tip p { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ls-wheel, .ls-waves { animation: none; }
+  .ls-bar u { transition: none; }
 }
