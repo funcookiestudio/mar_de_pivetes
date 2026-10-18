@@ -82,13 +82,69 @@ describe('world/archipelago ArchipelagoTerrainManager', () => {
     t.dispose();
   });
 
-  it('stream em fatias: o anel de 3x3 ao redor do foco é criado na hora, mesmo sem orçamento', () => {
+  it('stream em fatias: o chunk sob o foco sai na hora e o anel de 3x3 se completa a um chunk por quadro', () => {
     const t = new ArchipelagoTerrainManager();
     t.streamBudgetMs = 0;
     t.stream(CW * 20 + 5, 5, false); // salto longe (ou FPS tão baixo que o carregamento não acompanhou)
     const cx = Math.floor((CW * 20 + 5) / CW);
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) expect(t.chunks.has(`${cx + dx},${dz}`)).toBe(true);
-    expect(t.chunks.size).toBeLessThan(TARGET_ACTIVE_CHUNKS); // o resto continua em fatias
+    expect(t.chunks.has(`${cx},0`)).toBe(true);
+    expect(t.chunks.size).toBe(1);
+    // O resto do anel de 3x3 vem antes de qualquer outro chunk, um por quadro
+    let calls = 0;
+    const ring = () => {
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!t.chunks.has(`${cx + dx},${dz}`)) return false;
+      return true;
+    };
+    while (!ring() && calls++ < 100000) {
+      const before = t.chunks.size;
+      t.stream(CW * 20 + 5, 5, false);
+      expect(t.chunks.size - before).toBeLessThanOrEqual(1);
+    }
+    expect(ring()).toBe(true);
+    expect(t.chunks.size).toBe(9); // nenhum chunk de fora do anel antes de o anel fechar
+    expect(t.chunks.size).toBeLessThan(TARGET_ACTIVE_CHUNKS);
+    t.dispose();
+  });
+
+  it('a ordem de construção põe o anel de 3x3 primeiro e, depois, os chunks da frente antes dos de trás', () => {
+    const needed: [number, number, number][] = [
+      [9, 3, 0], // 3 chunks atrás (dir = -x)
+      [9, -3, 0], // 3 chunks à frente
+      [4, 0, 2], // fora do anel, de lado
+      [2, 1, 1], // anel
+    ];
+    const order = ArchipelagoTerrainManager.buildOrder(needed, 0, 0, -1, 0);
+    expect(order[0]).toEqual([2, 1, 1]);
+    expect(order.findIndex((e) => e[1] === -3)).toBeLessThan(order.findIndex((e) => e[1] === 3));
+    // sem direção: só a distância
+    const flat = ArchipelagoTerrainManager.buildOrder(needed, 0, 0, 0, 0);
+    expect(flat.map((e) => e[0])).toEqual([2, 4, 9, 9]);
+  });
+
+  it('ao andar, a geometria dos chunks soltos é reaproveitada e só é liberada aos poucos (uma por quadro)', () => {
+    const t = new ArchipelagoTerrainManager();
+    t.stream(0, 0, true);
+    const meshes = new Set(Array.from(t.chunks.values()).map((c) => c.mesh));
+    const disposed: unknown[] = [];
+    for (const c of t.chunks.values()) c.geo.addEventListener('dispose', () => disposed.push(c));
+    t.stream(CW * 3, 0, true); // 3 colunas de chunks saem: bem mais que o estoque de chunks soltos
+    // reaproveitou malhas (mesmos objetos Mesh do início voltaram para o novo anel)
+    const reused = Array.from(t.chunks.values()).filter((c) => meshes.has(c.mesh)).length;
+    expect(reused).toBeGreaterThan(0);
+    // o excesso do estoque está na fila e não foi liberado de uma vez
+    const afterJump = disposed.length;
+    expect(afterJump).toBeLessThan(30);
+    t.stream(CW * 3 + 1, 0, false);
+    expect(disposed.length - afterJump).toBeLessThanOrEqual(1);
+    // um chunk reaproveitado fica igual a um chunk novo (mesmas posições e cores)
+    const fresh = new ArchipelagoTerrainManager();
+    fresh.stream(CW * 3, 0, true);
+    for (const [key, c] of t.chunks) {
+      const f = fresh.chunks.get(key)!;
+      expect(Array.from(c.pos)).toEqual(Array.from(f.pos));
+      expect(Array.from(c.col)).toEqual(Array.from(f.col));
+    }
+    fresh.dispose();
     t.dispose();
   });
 

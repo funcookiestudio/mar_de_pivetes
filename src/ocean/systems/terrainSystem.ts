@@ -14,7 +14,9 @@ export const terrainSystem: SceneSystem = {
     const focusX = followPlayer ? playerState.wx : shipState.px;
     const focusZ = followPlayer ? playerState.wz : shipState.pz;
     const t0Terrain = performance.now();
-    archipelagoTerrain.stream(focusX, focusZ);
+    // Direção do navio: os chunks da frente nascem antes dos de trás (parado ou a nado, sem preferência)
+    const moving = !followPlayer && Math.hypot(shipState.svx, shipState.svz) > 0.5;
+    archipelagoTerrain.stream(focusX, focusZ, false, moving ? Math.sin(shipState.hd) : 0, moving ? Math.cos(shipState.hd) : 0);
     rt.farTerrain.update(focusX, focusZ);
     rt.terrainHeightmap.update(focusX, focusZ);
     rt.islandProps.update(rt.cameraWorldPos.x, rt.cameraWorldPos.z, performance.now() / 1000, rt.uniforms.uNight.value);

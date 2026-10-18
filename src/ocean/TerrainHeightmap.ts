@@ -55,6 +55,10 @@ export class TerrainHeightmap {
   private dirtyMaxZ = -Infinity;
 
   private isReady = false;
+  /** A reconstrução em curso é a primeira ou foi forçada: roda sem orçamento de CPU. */
+  private rebuildForced = false;
+  /** Orçamento (ms) de CPU por quadro para recalcular o mapa de alturas ao andar. */
+  public rebuildBudgetMs = 0.8;
 
   public uniforms: {
     uTerrainHeightmap: { value: THREE.DataTexture };
@@ -176,6 +180,7 @@ export class TerrainHeightmap {
         this.rebuildBoundCenterZ = this.rebuildOriginZ + 0.5 * (this.resolution - 1) * CELL;
         this.rebuildRow = 0;
         this.rebuildInProgress = true;
+        this.rebuildForced = force || !this.isReady;
         const seed = getTerrainSeedOffset();
         this.rebuildReuse = !force && this.isReady && seed.x === this.activeSeedX && seed.z === this.activeSeedZ;
         this.rebuildShiftI = Math.round((this.rebuildOriginX - this.activeOriginX) / CELL);
@@ -183,12 +188,20 @@ export class TerrainHeightmap {
       }
     }
 
-    // 3. Executa a reconstrução incremental: no máximo 24 linhas por frame
+    // 3. Executa a reconstrução incremental, por orçamento de CPU (4 a 24 linhas por quadro)
     if (this.rebuildInProgress) {
-      const MAX_ROWS = 24;
+      // Orçamento de CPU por quadro em vez de um número fixo de linhas: cada linha custa 256 alturas, e as de uma
+      // faixa nova (não reaproveitada) custam muito mais que as copiadas. No mínimo 4 e no máximo 24 por quadro; com
+      // `rebuildBudgetMs` = Infinity volta a ser sempre o máximo.
+      // A primeira construção e as forçadas (teleporte, seed nova) não têm orçamento: o mar sem relevo atrás da tela de
+      // carregamento ou logo depois de saltar apareceria escuro (sem os baixios) por vários quadros.
+      const MIN_ROWS = 4, MAX_ROWS = 24;
+      const deadline = this.rebuildForced ? Infinity : performance.now() + this.rebuildBudgetMs;
       const endRow = Math.min(this.resolution, this.rebuildRow + MAX_ROWS);
 
-      for (let j = this.rebuildRow; j < endRow; j++) {
+      let j = this.rebuildRow;
+      for (; j < endRow; j++) {
+        if (j - this.rebuildRow >= MIN_ROWS && performance.now() >= deadline) break;
         const wz = this.rebuildOriginZ + j * CELL;
         const rowOffset = j * this.resolution;
         const sj = j + this.rebuildShiftJ;
@@ -205,7 +218,7 @@ export class TerrainHeightmap {
         }
       }
 
-      this.rebuildRow = endRow;
+      this.rebuildRow = j;
 
       // Se todas as 256 linhas foram computadas no buffer secundário, troca textura e uniforms
       if (this.rebuildRow >= this.resolution) {
