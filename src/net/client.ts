@@ -12,6 +12,7 @@ import {
   type TerrainCell,
   type WorldData,
 } from './protocol';
+import { dataBytes, netKind, netStats, noteNetIn, noteNetOut, type NetKind } from '../debug/offLoop';
 
 /**
  * Conexão do jogo com o servidor (`/ws` no mesmo endereço da página): apresentação com nome, relógio sincronizado por
@@ -158,7 +159,7 @@ export class NetClient {
   /** Manda células de terreno mudadas pelo próprio jogador (valores absolutos); false sem conexão. */
   sendTerrain(coarse: TerrainCell[], fine: TerrainCell[]): boolean {
     if (!this.ws || this.status !== 'online') return false;
-    this.ws.send(JSON.stringify({ t: 'terrain', coarse, fine }));
+    send(this.ws, JSON.stringify({ t: 'terrain', coarse, fine }));
     this.mergeWorld(coarse, fine);
     return true;
   }
@@ -177,7 +178,7 @@ export class NetClient {
   sendFx(k: FxKind, x: number, y: number, z: number): void {
     if (!this.ws || this.status !== 'online') return;
     const r = (v: number) => Math.round(v * 100) / 100;
-    this.ws.send(JSON.stringify({ t: 'fx', k, x: r(x), y: r(y), z: r(z) }));
+    send(this.ws, JSON.stringify({ t: 'fx', k, x: r(x), y: r(y), z: r(z) }));
   }
 
   /** Vida do casco da vaga (a própria, sem argumento). */
@@ -191,7 +192,7 @@ export class NetClient {
     if (!this.ws || at === null || this.hpOf() <= 0) return false;
     const r = (v: number) => Math.round(v * 1000) / 1000;
     const shot: Shot = { x: r(x), y: r(y), z: r(z), vx: r(vx), vy: r(vy), vz: r(vz), am, wx: r(wx), wz: r(wz), at: Math.round(at) };
-    this.ws.send(JSON.stringify({ t: 'shot', ...shot }));
+    send(this.ws, JSON.stringify({ t: 'shot', ...shot }));
     return true;
   }
 
@@ -224,6 +225,7 @@ export class NetClient {
   }
 
   private emit(): void {
+    netStats.remote = this.slot >= 0 ? Math.max(0, this.players.length - 1) : 0;
     for (const fn of this.listeners) fn();
   }
 
@@ -244,7 +246,7 @@ export class NetClient {
     }
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: this.name }));
+    ws.onopen = () => send(ws, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: this.name }));
     ws.onmessage = (ev) => this.onMessage(ev.data);
     ws.onerror = () => {};
     ws.onclose = () => {
@@ -275,18 +277,33 @@ export class NetClient {
     if (this.status === 'online') this.setStatus('connecting');
   }
 
+  /** Trata uma mensagem medindo o tempo gasto (por tipo) para o painel de desempenho: só contadores, sem alocar. */
   private onMessage(data: unknown): void {
+    const t0 = performance.now();
+    const kind = this.dispatch(data);
+    noteNetIn(kind, dataBytes(data), performance.now() - t0);
+  }
+
+  private dispatch(data: unknown): NetKind {
     if (typeof data !== 'string') {
       const b = data instanceof Uint8Array ? data : data instanceof ArrayBuffer ? new Uint8Array(data) : null;
-      if (b && b[0] === BIN.states) this.onStates(b);
-      return;
+      if (b && b[0] === BIN.states) {
+        this.onStates(b);
+        return 'states';
+      }
+      return 'bin';
     }
     let msg: ServerMsg;
     try {
       msg = JSON.parse(data) as ServerMsg;
     } catch {
-      return;
+      return 'outro';
     }
+    this.handle(msg);
+    return netKind(msg.t);
+  }
+
+  private handle(msg: ServerMsg): void {
     switch (msg.t) {
       case 'welcome':
         this.slot = msg.slot;
@@ -351,7 +368,7 @@ export class NetClient {
 
   private ping(n: number): void {
     if (!this.ws || this.status !== 'online') return;
-    this.ws.send(JSON.stringify({ t: 'ping', c: this.deps.now() }));
+    send(this.ws, JSON.stringify({ t: 'ping', c: this.deps.now() }));
     this.pingTimer = this.deps.setTimeout(() => this.ping(n + 1), n < CLOCK_SAMPLES - 1 ? PING_FAST_MS : PING_MS);
   }
 
@@ -375,7 +392,7 @@ export class NetClient {
       s.mode |= 0x80;
       this.respawn = false;
     }
-    this.ws.send(encodeState(s));
+    send(this.ws, encodeState(s));
     this.sendTimer = this.deps.setTimeout(() => this.sendLoop(), SEND_MS);
   }
 
@@ -391,6 +408,12 @@ export class NetClient {
       if (buf.length > BUFFER_MAX) buf.shift();
     }
   }
+}
+
+/** Manda pelo socket contando mensagens e bytes (painel de desempenho). */
+function send(ws: SocketLike, data: string | Uint8Array): void {
+  noteNetOut(dataBytes(data));
+  ws.send(data);
 }
 
 function median(v: number[]): number {

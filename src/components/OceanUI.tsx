@@ -20,6 +20,7 @@ const loadSettingsModal = () => import('./SettingsModal').then((m) => ({ default
 const SettingsModal = lazy(loadSettingsModal);
 import { WindCompassHUD } from './WindCompassHUD';
 import { keys, interactionState, GAME } from '../core/state';
+import { countRender } from '../debug/offLoop';
 
 interface OceanUIProps {
   timeStr: string;
@@ -108,6 +109,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   onResetCamera,
   onZoomCamera
 }) => {
+  countRender('OceanUI');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   // O modal é montado assim que termina de baixar em segundo plano (ou na primeira abertura, o que vier antes) e continua montado.
   const [settingsMounted, setSettingsMounted] = useState(false);
