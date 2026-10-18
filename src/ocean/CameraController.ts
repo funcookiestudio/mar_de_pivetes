@@ -63,6 +63,14 @@ export class CameraController {
     this.attachEvents();
   }
 
+  /** Passa a ouvir outro elemento (o canvas novo quando o renderizador é recriado). */
+  setDomElement(el: HTMLElement): void {
+    if (el === this.domElement) return;
+    this.detachEvents();
+    this.domElement = el;
+    this.attachEvents();
+  }
+
   private attachEvents(): void {
     this.domElement.addEventListener('pointerdown', this.onPointerDownBound);
     this.domElement.addEventListener('pointermove', this.onPointerMoveBound);
@@ -155,6 +163,10 @@ export class CameraController {
   }
 
   public dispose(): void {
+    this.detachEvents();
+  }
+
+  private detachEvents(): void {
     this.domElement.removeEventListener('pointerdown', this.onPointerDownBound);
     this.domElement.removeEventListener('pointermove', this.onPointerMoveBound);
     this.domElement.removeEventListener('pointerup', this.onPointerUpBound);

@@ -9,7 +9,7 @@ export interface GraphicsSettings {
   renderDistance: number;    // Até onde (m) aparecem as construções das ilhas; a vegetação e a neblina seguem junto
   pixelRatio: number;        // Escala de resolução do renderizador (ex: 0.75, 1.0, 1.25, 1.5, 2.0)
   waveQuality: number;       // Densidade da malha do mar (1 = Baixa, 2 = Média, 3 = Alta)
-  antialias: boolean;        // Suavização de serrilhado (vale ao recarregar a página)
+  antialias: boolean;        // Suavização de serrilhado (recria o renderizador na hora)
   cloudsAndSky: boolean;     // Nuvens volumétricas (ray march no céu)
   lensFlare: boolean;        // Efeito de brilho solar na lente
   shadowQuality: ShadowQuality; // low = sem sombras; medium/high/ultra = mapa 1024/2048/4096

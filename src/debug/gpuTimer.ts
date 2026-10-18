@@ -32,6 +32,10 @@ class GpuTimer {
     this.gl = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext ? gl : null;
     this.probed = false;
     this.ext = null;
+    // Consultas do contexto anterior não valem no novo (troca do renderizador ao mudar o antialiasing)
+    this.pool = [];
+    this.pending = [];
+    this.active = null;
   }
 
   /** A extensão existe neste navegador? */
