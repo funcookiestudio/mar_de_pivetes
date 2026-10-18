@@ -13,6 +13,7 @@ import {
   type NetState,
   type ServerMsg,
 } from '../src/net/protocol';
+import { WORLD_SIZE } from '../src/core/torus';
 import { fpvView, playerState, shipState } from '../src/core/state';
 import { Hub, memoryKv, roomStorage } from '../server/core/hub';
 import type { RoomHost } from '../server/core/room';
@@ -85,7 +86,7 @@ function fakeDeps(local: (slot: number) => NetState = () => state()) {
 }
 
 const welcome = (o: Partial<Extract<ServerMsg, { t: 'welcome' }>> = {}): ServerMsg => ({
-  t: 'welcome', v: PROTOCOL_VERSION, slot: 1, me: { slot: 1, name: 'Zé', faction: 'pirata', berth: 0 }, now: 50_000, epoch: 20_000, players: [{ slot: 0, name: 'Ana', faction: 'pirata', berth: 0 }],
+  t: 'welcome', v: PROTOCOL_VERSION, worldSize: WORLD_SIZE, slot: 1, me: { slot: 1, name: 'Zé', faction: 'pirata', berth: 0 }, now: 50_000, epoch: 20_000, players: [{ slot: 0, name: 'Ana', faction: 'pirata', berth: 0 }],
   world: { edits: [], fine: [] }, ...o,
 });
 
@@ -131,7 +132,7 @@ describe('NetClient', () => {
     expect(c.status).toBe('connecting');
     const ws = f.sockets[0];
     ws.open();
-    expect(ws.json()[0]).toEqual({ t: 'hello', v: PROTOCOL_VERSION, name: 'Zé', faction: 'pirata' });
+    expect(ws.json()[0]).toEqual({ t: 'hello', v: PROTOCOL_VERSION, w: WORLD_SIZE, name: 'Zé', faction: 'pirata' });
     ws.recv(welcome());
     expect(c.status).toBe('online');
     expect(c.players.map((p) => p.name)).toEqual(['Ana', 'Zé']);

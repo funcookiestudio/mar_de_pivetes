@@ -13,7 +13,7 @@ import {
   type TerrainCell,
   type WorldData,
 } from './protocol';
-import { nearestImage } from '../core/torus';
+import { nearestImage, WORLD_SIZE, wrap } from '../core/torus';
 import { countFactions, type Faction, type FactionCounts } from './faction';
 import { dataBytes, netKind, netStats, noteNetIn, noteNetOut, type NetKind } from '../debug/offLoop';
 
@@ -45,7 +45,10 @@ export interface NetDeps {
   clearTimeout(h: unknown): void;
   /** Estado do próprio navio e personagem; `slot` é a própria vaga (para `aboard`). */
   readLocal(slot: number): NetState;
-  /** PROVISÓRIO (etapa 3 do toro): posição local do próprio navio; os outros são levados à imagem mais perto dela. */
+  /**
+   * Mundo em toro: posição (quadro local, contínuo) do próprio navio. A rede é canônica; toda coordenada que chega é levada
+   * à imagem mais perto desta (ou da amostra anterior do mesmo jogador) na entrada. Sem isto, chega como veio.
+   */
   frame?: { px: number; pz: number };
 }
 
@@ -61,6 +64,8 @@ const BUFFER_MAX = 15;
 const CLOCK_SAMPLES = 7;
 const PING_FAST_MS = 300;
 const PING_MS = 10_000;
+/** Amostra anterior do mesmo jogador só serve de referência de imagem se for mais nova que isto (ms do servidor). */
+const PREV_REF_MS = 1000;
 /** Espera para reconectar: dobra a cada falha, até o teto. */
 const RETRY_MIN = 1_000;
 const RETRY_MAX = 30_000;
@@ -135,7 +140,10 @@ export class NetClient {
   /** Vaga do píer do próprio lado nesta entrada (a sala decide; -1 sem entrada). */
   berth = -1;
   /** A sala recusou a entrada (lado cheio): o cliente para de tentar e a tela de início volta. */
-  rejected: { code: 'faction_full'; counts: FactionCounts } | null = null;
+  rejected:
+    | { code: 'faction_full'; counts: FactionCounts }
+    | { code: 'version' | 'world'; msg: string }
+    | null = null;
 
   /** Jogadores de cada lado na sala (com o próprio). */
   counts(): FactionCounts {
@@ -196,7 +204,8 @@ export class NetClient {
   sendFx(k: FxKind, x: number, y: number, z: number): void {
     if (!this.ws || this.status !== 'online') return;
     const r = (v: number) => Math.round(v * 100) / 100;
-    send(this.ws, JSON.stringify({ t: 'fx', k, x: r(x), y: r(y), z: r(z) }));
+    // Saída canônica (a sala e os outros trabalham em [-W/2, W/2))
+    send(this.ws, JSON.stringify({ t: 'fx', k, x: r(wrap(x)), y: r(y), z: r(wrap(z)) }));
   }
 
   /** Vida do casco da vaga (a própria, sem argumento). */
@@ -209,7 +218,7 @@ export class NetClient {
     const at = this.serverNow();
     if (!this.ws || at === null || this.hpOf() <= 0) return false;
     const r = (v: number) => Math.round(v * 1000) / 1000;
-    const shot: Shot = { x: r(x), y: r(y), z: r(z), vx: r(vx), vy: r(vy), vz: r(vz), am, wx: r(wx), wz: r(wz), at: Math.round(at) };
+    const shot: Shot = { x: r(wrap(x)), y: r(y), z: r(wrap(z)), vx: r(vx), vy: r(vy), vz: r(vz), am, wx: r(wx), wz: r(wz), at: Math.round(at) };
     send(this.ws, JSON.stringify({ t: 'shot', ...shot }));
     return true;
   }
@@ -246,16 +255,6 @@ export class NetClient {
       r.faction = p.faction;
       if (now !== null && buf?.length) {
         r.s = sampleAt(buf, now - delay, r.s ?? ({} as NetState));
-        const f = this.deps.frame;
-        if (f) {
-          // Mundo em toro (provisório): a rede é canônica; o jogo local, contínuo
-          r.s.sx = nearestImage(r.s.sx, f.px);
-          r.s.sz = nearestImage(r.s.sz, f.pz);
-          if (r.s.aboard === NOT_ABOARD) {
-            r.s.px = nearestImage(r.s.px, f.px);
-            r.s.pz = nearestImage(r.s.pz, f.pz);
-          }
-        }
       } else {
         r.s = null;
       }
@@ -296,7 +295,7 @@ export class NetClient {
     }
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => send(ws, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: this.name, faction: this.faction }));
+    ws.onopen = () => send(ws, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, w: WORLD_SIZE, name: this.name, faction: this.faction }));
     ws.onmessage = (ev) => this.onMessage(ev.data);
     ws.onerror = () => {};
     ws.onclose = () => {
@@ -357,6 +356,11 @@ export class NetClient {
   private handle(msg: ServerMsg): void {
     switch (msg.t) {
       case 'welcome':
+        if (msg.worldSize !== WORLD_SIZE) {
+          // Sala com outro tamanho de mundo: as posições não batem, então nem entra
+          this.reject({ code: 'world', msg: `Esta sala tem um mundo de ${msg.worldSize} m e o jogo, de ${WORLD_SIZE} m. Atualize a página.` });
+          break;
+        }
         this.slot = msg.slot;
         this.placed = false;
         this.epoch = msg.epoch;
@@ -398,16 +402,18 @@ export class NetClient {
         this.onTerrain?.(msg.coarse, msg.fine, msg.from);
         break;
       case 'fx':
-        this.onFx?.(msg.k, msg.x, msg.y, msg.z, msg.from);
+        this.onFx?.(msg.k, this.localX(msg.x), msg.y, this.localZ(msg.z), msg.from);
         break;
       case 'shot': {
         const { t: _t, from, ...shot } = msg;
+        shot.x = this.localX(shot.x);
+        shot.z = this.localZ(shot.z);
         this.onShot?.(shot, from);
         break;
       }
       case 'hit':
         this.hp.set(msg.slot, msg.hp);
-        this.onHit?.(msg.slot, msg.hp, msg.by, msg.x, msg.y, msg.z);
+        this.onHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z));
         this.emit();
         break;
       case 'revive':
@@ -416,6 +422,10 @@ export class NetClient {
         this.emit();
         break;
       case 'error':
+        if (msg.code === 'version' || msg.code === 'world') {
+          this.reject({ code: msg.code, msg: msg.code === 'world' ? 'Esta sala tem outro tamanho de mundo. Atualize a página.' : 'Versão do jogo diferente da sala. Atualize a página.' });
+          break;
+        }
         if (msg.code === 'faction_full') {
           // Lado cheio: não adianta reconectar sozinho; quem joga escolhe o outro lado ou espera
           this.rejected = { code: 'faction_full', counts: msg.counts ?? { pirata: 0, marinha: 0 } };
@@ -425,6 +435,42 @@ export class NetClient {
         }
         console.warn(`servidor: ${msg.msg}`);
         break;
+    }
+  }
+
+  /** Recusa definitiva (versão ou mundo diferentes): para de tentar e avisa a interface. */
+  private reject(r: { code: 'version' | 'world'; msg: string }): void {
+    this.rejected = r;
+    this.stop();
+    this.emit();
+  }
+
+  /** Coordenada canônica recebida levada à imagem mais perto do próprio navio (quadro local, contínuo). */
+  private localX(x: number): number {
+    return this.imageNear(x, undefined, 'px');
+  }
+
+  private localZ(z: number): number {
+    return this.imageNear(z, undefined, 'pz');
+  }
+
+  /** Imagem de `v` mais perto de `ref` (a amostra anterior) ou, sem ela, do próprio navio no eixo `axis`. */
+  private imageNear(v: number, ref: number | undefined, axis: 'px' | 'pz'): number {
+    const r = ref ?? this.deps.frame?.[axis];
+    return r === undefined ? v : nearestImage(v, r);
+  }
+
+  /** Depois de um rebase do quadro local (subtraiu dx, dz de tudo): os buffers dos outros seguem no mesmo quadro. */
+  rebase(dx: number, dz: number): void {
+    for (const buf of this.buffers.values()) {
+      for (const { s } of buf) {
+        s.sx -= dx;
+        s.sz -= dz;
+        if (s.aboard === NOT_ABOARD) {
+          s.px -= dx;
+          s.pz -= dz;
+        }
+      }
     }
   }
 
@@ -465,16 +511,18 @@ export class NetClient {
       if (slot === this.slot) continue;
       let buf = this.buffers.get(slot);
       if (!buf) this.buffers.set(slot, (buf = []));
-      if (buf.length && buf[buf.length - 1].t >= m.now) continue;
-      if (buf.length) {
-        // Sequência contínua por jogador (a emenda não pode virar um salto de 8 km na interpolação)
-        const prev = buf[buf.length - 1].s;
-        s.sx = nearestImage(s.sx, prev.sx);
-        s.sz = nearestImage(s.sz, prev.sz);
-        if (s.aboard === NOT_ABOARD && prev.aboard === NOT_ABOARD) {
-          s.px = nearestImage(s.px, prev.px);
-          s.pz = nearestImage(s.pz, prev.pz);
-        }
+      const last = buf.length ? buf[buf.length - 1] : null;
+      if (last && last.t >= m.now) continue;
+      // Posição canônica -> quadro local, uma vez, aqui. Referência: a amostra anterior do mesmo jogador (sequência
+      // contínua, a emenda não vira salto de 8 km na interpolação) se é recente; senão o próprio navio.
+      const prev = last && m.now - last.t < PREV_REF_MS ? last.s : null;
+      s.sx = this.imageNear(s.sx, prev?.sx, 'px');
+      s.sz = this.imageNear(s.sz, prev?.sz, 'pz');
+      if (s.aboard === NOT_ABOARD) {
+        // A pé: o ponto do mundo perto do navio dele (ou do próprio jogador, sem amostra anterior)
+        const pp = prev && prev.aboard === NOT_ABOARD ? prev : null;
+        s.px = this.imageNear(s.px, pp?.px, 'px');
+        s.pz = this.imageNear(s.pz, pp?.pz, 'pz');
       }
       buf.push({ t: m.now, s });
       if (buf.length > BUFFER_MAX) buf.shift();

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { decodeStates, encodeState, MODE, NOT_ABOARD, PROTOCOL_VERSION, type ServerMsg } from '../src/net/protocol';
+import { cellKey, decodeStates, encodeState, MODE, NOT_ABOARD, PROTOCOL_VERSION, type ServerMsg } from '../src/net/protocol';
+import { WORLD_SIZE } from '../src/core/torus';
 import worker, { cf, MAX_MESSAGE, RoomDO, type Env } from '../server/cloudflare';
 
 class FakeWs implements CfWebSocket {
@@ -115,13 +116,13 @@ describe('RoomDO', () => {
   });
 
   it('mundo salvo é relido por um objeto novo; sem conexões o alarme salva e para', async () => {
-    const data = new Map<string, unknown>([['world', { edits: [[5, 1, 0, 0]], fine: [] }]]);
+    const data = new Map<string, unknown>([['world', { edits: [[cellKey(3, 4), 1, 0, 0]], fine: [], w: WORLD_SIZE }]]);
     const st = fakeState(data);
     const room = new RoomDO(st.state);
     await st.ready();
     await room.fetch(req());
     await room.webSocketMessage(pairs[0], hello('Ana'));
-    expect((pairs[0].json()[0] as { world: { edits: unknown[] } }).world.edits).toEqual([[5, 1, 0, 0]]);
+    expect((pairs[0].json()[0] as { world: { edits: unknown[] } }).world.edits).toEqual([[cellKey(3, 4), 1, 0, 0]]);
     await room.webSocketClose(pairs[0], 1005, '');
     st.clearAlarm();
     await room.alarm();

@@ -8,6 +8,8 @@ export interface StartScreenProps {
   counts: FactionCounts | null;
   /** Lado que a sala acabou de recusar (cheio), ou null. */
   fullSide: Faction | null;
+  /** A sala recusou por versão ou tamanho de mundo diferentes: mensagem clara (ou null). */
+  error?: string | null;
   connecting: boolean;
   /** Conectando há tempo demais: oferece jogar sem conexão. */
   slow: boolean;
@@ -120,7 +122,7 @@ export function StartScreen(p: StartScreenProps) {
           ))}
         </div>
         <p className="ss-msg" role="alert">
-          {(faction && (p.fullSide === faction || sideFull(faction))) ? 'Lado cheio — escolha o outro ou aguarde' : !faction ? 'Escolha um lado' : ' '}
+          {p.error ? p.error : (faction && (p.fullSide === faction || sideFull(faction))) ? 'Lado cheio — escolha o outro ou aguarde' : !faction ? 'Escolha um lado' : ' '}
         </p>
         <div className="ss-actions">
           <button type="submit" className="ss-sail" disabled={blocked}>

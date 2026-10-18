@@ -1,3 +1,4 @@
+import { wrapDelta } from '../core/torus';
 import { TERRAIN_MAX_CELLS, TERRAIN_REACH, COARSE_CELL, FINE_CELL, cellIndex, type TerrainCell } from './protocol';
 
 /** Intervalo mínimo (ms) entre duas mensagens de terreno: a sala aceita 8 por segundo. */
@@ -77,7 +78,7 @@ export class TerrainOutbox {
       const v = read(k);
       if (!v) continue;
       const [i, j] = cellIndex(k);
-      if (Math.hypot(i * size - x, j * size - z) > reach) continue;
+      if (Math.hypot(wrapDelta(x, i * size), wrapDelta(z, j * size)) > reach) continue;
       out.push([k, round(v[0]), round(v[1]), round(v[2])]);
     }
     return out;

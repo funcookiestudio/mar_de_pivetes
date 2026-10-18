@@ -1,6 +1,8 @@
 import { AMMO_CD, traceShot, type HullTarget } from '../../src/combat/cannon/ballisticsCore';
 import {
+  CANON_SLACK,
   cellIndex,
+  cellKey,
   CREW_BOUNDS,
   HULL_HP,
   SHOT_DAMAGE,
@@ -31,6 +33,7 @@ import {
   type TerrainCell,
   type WorldData,
 } from '../../src/net/protocol';
+import { cellsPer, COARSE_CELLS, FINE_CELLS, HALF_WORLD, WORLD_SIZE, wrap, wrapDelta } from '../../src/core/torus';
 import { canJoinFaction, cleanPlayerName, countFactions, FACTION_MAX, isFaction, type Faction, type FactionCounts } from '../../src/net/faction';
 
 /**
@@ -71,7 +74,7 @@ export const SHOT_LAG_MAX = 500;
 export const MAX_STRIKES = 5;
 
 /** Códigos de fechamento (faixa livre do WebSocket). */
-export const CLOSE = { full: 4001, version: 4002, bad: 4003, timeout: 4004, factionFull: 4005 };
+export const CLOSE = { full: 4001, version: 4002, bad: 4003, timeout: 4004, factionFull: 4005, world: 4006 };
 
 interface Peer {
   conn: ConnId;
@@ -117,8 +120,17 @@ export class Room {
   async load(): Promise<void> {
     if (this.loaded) return;
     const world = await this.storage.get<WorldData>('world');
-    for (const c of world?.edits ?? []) this.coarse.set(c[0], c);
-    for (const c of world?.fine ?? []) this.fine.set(c[0], c);
+    if (world && world.w !== undefined && world.w !== WORLD_SIZE) {
+      // Mundo salvo com outro tamanho: os índices das células não batem com este mundo, então as edições são descartadas
+      console.info(`[sala] mundo salvo com W=${world.w} m, este tem W=${WORLD_SIZE} m: edições descartadas`);
+      this.dirty = true;
+    } else if (world) {
+      // Sem `w` é um mundo salvo antes do toro (chaves em coordenadas infinitas). As edições só existem perto das ilhas
+      // (|coord| << W/2), onde o módulo não muda o índice: re-chavear pelo canônico é sem perdas.
+      if (world.w === undefined) this.dirty = true;
+      for (const c of world.edits ?? []) this.coarse.set(rekey(c[0], COARSE_CELLS), [rekey(c[0], COARSE_CELLS), c[1], c[2], c[3]]);
+      for (const c of world.fine ?? []) this.fine.set(rekey(c[0], FINE_CELLS), [rekey(c[0], FINE_CELLS), c[1], c[2], c[3]]);
+    }
     const epoch = await this.storage.get<number>('epoch');
     if (typeof epoch === 'number') this.epoch = epoch;
     else {
@@ -137,7 +149,7 @@ export class Room {
 
   /** Mundo atual da sala (o que é salvo e mandado a quem entra). */
   world(): WorldData {
-    return { edits: [...this.coarse.values()], fine: [...this.fine.values()] };
+    return { edits: [...this.coarse.values()], fine: [...this.fine.values()], w: WORLD_SIZE };
   }
 
   open(conn: ConnId): void {
@@ -231,7 +243,8 @@ export class Room {
         if (p === to) continue;
         const [x, z] = this.where(p.state!, p.info!.slot);
         // Quem ainda não mandou estado recebe todos (acabou de entrar)
-        if (to.state && Math.hypot(x - tx, z - tz) > INTEREST_RADIUS) continue;
+        // Mundo em toro: a distância dando a volta (quem está do outro lado da emenda é vizinho)
+        if (to.state && Math.hypot(wrapDelta(tx, x), wrapDelta(tz, z)) > INTEREST_RADIUS) continue;
         list.push({ slot: p.info!.slot, s: p.state! });
       }
       if (list.length) this.host.send(to.conn, encodeStates(now, list));
@@ -250,6 +263,7 @@ export class Room {
   private onHello(p: Peer, msg: Extract<ClientMsg, { t: 'hello' }>): void {
     if (p.info) return this.strike(p, 'já apresentado');
     if (msg.v !== PROTOCOL_VERSION) return this.reject(p, 'version', `versão ${msg.v}, servidor ${PROTOCOL_VERSION}`, CLOSE.version);
+    if (msg.w !== undefined && msg.w !== WORLD_SIZE) return this.reject(p, 'world', `mundo de ${msg.w} m, sala de ${WORLD_SIZE} m`, CLOSE.world);
     const joined = [...this.peers.values()].filter((q) => q.info).map((q) => q.info!);
     const used = new Set(joined.map((q) => q.slot));
     let slot = 0;
@@ -266,6 +280,7 @@ export class Room {
     this.send(p.conn, {
       t: 'welcome',
       v: PROTOCOL_VERSION,
+      worldSize: WORLD_SIZE,
       slot,
       me: p.info,
       now: this.host.now(),
@@ -292,15 +307,28 @@ export class Room {
     if (!this.allow(p, 'state')) return;
     const s = decodeState(b);
     if (!s) return this.strike(p, 'estado inválido');
+    // Mundo em toro: posições canônicas. Fora de ±W/2 (com folga do float32) é cliente errado: erro. Dentro, a sala as
+    // embrulha para [-W/2, W/2) e guarda assim (px/pz a bordo são coordenadas do navio, não do mundo)
+    const onFoot = s.aboard === NOT_ABOARD;
+    const lim = HALF_WORLD + CANON_SLACK;
+    if (Math.abs(s.sx) > lim || Math.abs(s.sz) > lim || (onFoot && (Math.abs(s.px) > lim || Math.abs(s.pz) > lim)))
+      return this.strike(p, 'posição fora do mundo');
+    s.sx = wrap(s.sx);
+    s.sz = wrap(s.sz);
+    if (onFoot) {
+      s.px = wrap(s.px);
+      s.pz = wrap(s.pz);
+    }
     const now = this.host.now();
     const respawn = (s.mode & RESPAWN_BIT) !== 0 && now - p.respawnAt >= RESPAWN_EVERY;
     if (p.state && !respawn) {
-      // Navio e personagem não podem andar mais rápido que o limite desde o último estado aceito
+      // Navio e personagem não podem andar mais rápido que o limite desde o último estado aceito. A diferença é a
+      // `wrapDelta` (cruzar a emenda é andar poucos metros, não 8 km)
       const dt = Math.max(0, now - p.stateAt) / 1000;
       const max = MAX_SPEED * dt + MOVE_SLACK;
       const [x0, z0] = this.where(p.state, p.info!.slot);
       const [x1, z1] = this.where(s, p.info!.slot);
-      if (Math.hypot(s.sx - p.state.sx, s.sz - p.state.sz) > max || Math.hypot(x1 - x0, z1 - z0) > max) return;
+      if (Math.hypot(wrapDelta(p.state.sx, s.sx), wrapDelta(p.state.sz, s.sz)) > max || Math.hypot(wrapDelta(x0, x1), wrapDelta(z0, z1)) > max) return;
     }
     if (respawn) p.respawnAt = now;
     s.mode &= ~RESPAWN_BIT;
@@ -336,8 +364,8 @@ export class Room {
     const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
     if (!FX_KINDS.includes(k as never) || !ok(x) || !ok(y) || !ok(z)) return this.strike(p, 'efeito inválido');
     const [px, pz] = this.where(p.state, p.info!.slot);
-    if (Math.hypot(x - px, z - pz) > FX_REACH) return;
-    this.broadcast({ t: 'fx', from: p.info!.slot, k: k as (typeof FX_KINDS)[number], x, y, z }, p.conn);
+    if (Math.hypot(wrapDelta(px, x), wrapDelta(pz, z)) > FX_REACH) return;
+    this.broadcast({ t: 'fx', from: p.info!.slot, k: k as (typeof FX_KINDS)[number], x: wrap(x), y, z: wrap(z) }, p.conn);
   }
 
   /**
@@ -354,11 +382,11 @@ export class Room {
     if (![x, y, z, vx, vy, vz, wx, wz, at].every(n) || !Number.isInteger(am) || (am as number) < 0 || (am as number) >= AMMO_CD.length)
       return this.strike(p, 'bala inválida');
     const shot = { x, y, z, vx, vy, vz, am, wx, wz, at } as Record<string, number>;
-    if (Math.hypot(shot.x - s.sx, shot.z - s.sz) > SHOT_REACH || Math.abs(shot.y - s.sy) > SHOT_REACH) return;
+    if (Math.hypot(wrapDelta(s.sx, shot.x), wrapDelta(s.sz, shot.z)) > SHOT_REACH || Math.abs(shot.y - s.sy) > SHOT_REACH) return;
     if (Math.hypot(shot.vx, shot.vy, shot.vz) > SHOT_SPEED_MAX || Math.hypot(shot.wx, shot.wz) > SHOT_WIND_MAX) return;
     const now = this.host.now();
     const lag = Math.max(0, Math.min(SHOT_LAG_MAX, now - shot.at));
-    this.broadcast({ t: 'shot', from: p.info!.slot, x: shot.x, y: shot.y, z: shot.z, vx: shot.vx, vy: shot.vy, vz: shot.vz, am: shot.am, wx: shot.wx, wz: shot.wz, at: shot.at }, p.conn);
+    this.broadcast({ t: 'shot', from: p.info!.slot, x: wrap(shot.x), y: shot.y, z: wrap(shot.z), vx: shot.vx, vy: shot.vy, vz: shot.vz, am: shot.am, wx: shot.wx, wz: shot.wz, at: shot.at }, p.conn);
 
     // Alvos: os outros navios inteiros, levados pela velocidade até a hora do disparo
     const targets: HullTarget[] = [];
@@ -367,19 +395,19 @@ export class Room {
       if (q === p || !q.info || !q.state || q.sunkAt !== null) continue;
       const dt = Math.min(1, Math.max(0, now - lag - q.stateAt) / 1000);
       const t = q.state;
-      targets.push({ id: ids.length, x: t.sx + Math.sin(t.hd) * t.v * dt, y: t.sy, z: t.sz + Math.cos(t.hd) * t.v * dt, hd: t.hd, v: t.v });
+      targets.push({ id: ids.length, x: wrap(t.sx + Math.sin(t.hd) * t.v * dt), y: t.sy, z: wrap(t.sz + Math.cos(t.hd) * t.v * dt), hd: t.hd, v: t.v });
       ids.push(q.conn);
     }
     if (!targets.length) return;
     const r = traceShot(
-      { x: shot.x, y: shot.y, z: shot.z },
+      { x: wrap(shot.x), y: shot.y, z: wrap(shot.z) },
       { x: shot.vx, y: shot.vy, z: shot.vz },
       AMMO_CD[shot.am],
       { x: shot.wx, z: shot.wz },
       targets
     );
     if (r.id < 0) return;
-    this.pending.push({ due: now - lag + r.t * 1000, target: ids[r.id], by: p.info!.slot, x: r.x, y: r.y, z: r.z });
+    this.pending.push({ due: now - lag + r.t * 1000, target: ids[r.id], by: p.info!.slot, x: wrap(r.x), y: r.y, z: wrap(r.z) });
   }
 
   /** Acertos que chegaram (dano e afundamento) e navios afundados que renascem. */
@@ -439,7 +467,7 @@ export class Room {
     }
   }
 
-  private reject(p: Peer, code: 'full' | 'version' | 'bad' | 'faction_full', msg: string, close: number, counts?: FactionCounts): void {
+  private reject(p: Peer, code: 'full' | 'version' | 'world' | 'bad' | 'faction_full', msg: string, close: number, counts?: FactionCounts): void {
     this.send(p.conn, counts ? { t: 'error', code, msg, counts } : { t: 'error', code, msg });
     this.host.close(p.conn, close, msg);
     this.closed(p.conn);
@@ -466,12 +494,20 @@ function cells(list: unknown, size: number, [px, pz]: [number, number]): Terrain
   const out: TerrainCell[] = [];
   for (const c of list) {
     if (!Array.isArray(c) || c.length !== 4 || !c.every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
-    const [key, d, dirt, burn] = c as number[];
-    if (!Number.isInteger(key) || key < 0) return null;
-    const [i, j] = cellIndex(key);
-    if (Math.hypot(i * size - px, j * size - pz) > TERRAIN_REACH) return null;
+    const [raw, d, dirt, burn] = c as number[];
+    if (!Number.isInteger(raw) || raw < 0) return null;
+    const [i, j] = cellIndex(raw);
+    // Alcance pela menor diferença (as duas imagens da célula dão o mesmo); a chave guardada é a canônica
+    if (Math.hypot(wrapDelta(px, i * size), wrapDelta(pz, j * size)) > TERRAIN_REACH) return null;
+    const key = cellKey(i, j, cellsPer(size));
     const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
     out.push([key, clamp(d, TERRAIN_LIMITS.dMin, TERRAIN_LIMITS.dMax), clamp(dirt, 0, 1), clamp(burn, 0, 1)]);
   }
   return out;
+}
+
+/** Chave de célula levada à forma canônica (módulo `n` células em volta do mundo). */
+function rekey(key: number, n: number): number {
+  const [i, j] = cellIndex(key);
+  return cellKey(i, j, n);
 }

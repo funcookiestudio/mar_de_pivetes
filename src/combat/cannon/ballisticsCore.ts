@@ -1,9 +1,11 @@
 /**
  * Balística pura (sem three, sem navegador): a mesma conta que o jogo usa para mover a bala de canhão e que a sala do
- * multiplayer (`server/core/room.ts`) usa para decidir os acertos entre jogadores.
+ * multiplayer (`server/core/room.ts`) usa para decidir os acertos entre jogadores. Mundo em toro: as distâncias
+ * navio-bala são `wrapDelta`, então coordenadas canônicas (rede) e do quadro local (jogo) dão o mesmo acerto.
  */
 
 import { HULL_CAPSULE } from '../../ship/physics/shipContact';
+import { wrapDelta } from '../../core/torus';
 
 /** Gravidade (m/s²), coeficiente de arrasto e passo de integração (s). */
 export const BALLISTICS = { g: 9.8, CD: 0.004, DT: 1 / 120 } as const;
@@ -45,7 +47,8 @@ export interface HullTarget {
 /** O ponto (x, y, z) está dentro do casco do navio parado em (sx, sy, sz) com rumo `hd`? */
 export function insideHull(x: number, y: number, z: number, sx: number, sy: number, sz: number, hd: number): boolean {
   if (y < sy - HULL_HIT.below || y > sy + HULL_HIT.above) return false;
-  const dx = x - sx, dz = z - sz;
+  // Mundo em toro: a menor diferença dando a volta (uma bala que cruza a emenda acerta o navio do outro lado)
+  const dx = wrapDelta(sx, x), dz = wrapDelta(sz, z);
   // Coordenadas do navio: ao longo do rumo e de lado
   const along = dx * Math.sin(hd) + dz * Math.cos(hd);
   const side = dx * Math.cos(hd) - dz * Math.sin(hd);

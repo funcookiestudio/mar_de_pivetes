@@ -1,5 +1,6 @@
 import { NetClient, serverUrl, type SocketLike } from './client';
 import { shipState } from '../core/state';
+import { onRebase } from '../core/rebaseCore';
 import { readLocalState } from './localState';
 import { cleanPlayerName, isFaction, type Faction } from './faction';
 import { setSeaClockSource } from './seaClock';
@@ -11,6 +12,8 @@ const FACTION_KEY = 'mar-de-pivetes:lado';
 export const DEFAULT_NAME = 'Pirata';
 
 let client: NetClient | null = null;
+// Depois de um rebase do quadro local os estados guardados dos outros seguem no mesmo quadro
+onRebase((dx, dz) => client?.rebase(dx, dz));
 
 /** Nome guardado no aparelho (vazio se nunca escolheu: a tela de início mostra o campo vazio). */
 export function storedName(): string {
@@ -77,6 +80,7 @@ export function startNet(faction: Faction = savedFaction()): NetClient | null {
       setTimeout: (fn, ms) => window.setTimeout(fn, ms),
       clearTimeout: (h) => window.clearTimeout(h as number),
       readLocal: readLocalState,
+      // Mundo em toro: o que chega (canônico) é levado à imagem mais perto do próprio navio, na entrada
       frame: shipState,
     },
     savedName(),

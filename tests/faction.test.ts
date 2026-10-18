@@ -47,7 +47,7 @@ describe('nome do jogador (o que aparece sobre o navio)', () => {
     expect(cleanPlayerName(42, 'marinha')).toBe('Marinheiro');
     // Corta por caractere, sem partir emoji
     expect([...cleanPlayerName('☠'.repeat(20))].length).toBe(14);
-    expect(PROTOCOL_VERSION).toBe(4);
+    expect(PROTOCOL_VERSION).toBe(5);
   });
 });
 

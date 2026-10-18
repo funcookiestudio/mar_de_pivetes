@@ -43,6 +43,7 @@ export function MultiplayerStart({
   const [counts, setCounts] = useState<FactionCounts | null>(null);
   const [fullSide, setFullSide] = useState<Faction | null>(null);
   const [slow, setSlow] = useState(false);
+  const [netError, setNetError] = useState<string | null>(null);
   const [client, setClient] = useState<NetClient | null>(null);
 
   useEffect(() => {
@@ -70,8 +71,10 @@ export function MultiplayerStart({
     if (!client) return;
     const check = () => {
       if (client.rejected) {
-        setCounts(client.rejected.counts);
-        setFullSide(client.faction);
+        if (client.rejected.code === 'faction_full') {
+          setCounts(client.rejected.counts);
+          setFullSide(client.faction);
+        } else setNetError(client.rejected.msg);
         stopNet();
         setClient(null);
         onClient(null);
@@ -109,10 +112,12 @@ export function MultiplayerStart({
         fullSide={fullSide}
         connecting={phase === 'connecting'}
         slow={slow}
+        error={netError}
         onSail={(name, faction) => {
           saveFaction(faction);
           setPlayerName(name);
           setFullSide(null);
+          setNetError(null);
           setSlow(false);
           const c = startNet(faction);
           setClient(c);
