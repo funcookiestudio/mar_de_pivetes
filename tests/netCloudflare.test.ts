@@ -53,7 +53,8 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const req = () => new Request('http://x/ws');
-const hello = (name: string) => JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name });
+let helloN = 0;
+const hello = (name: string) => JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name, faction: helloN++ % 2 ? 'marinha' : 'pirata' });
 const state = (x: number) =>
   encodeState({
     sx: x,

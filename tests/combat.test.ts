@@ -96,7 +96,7 @@ function setup() {
   const json = (c: string) => (sent.get(c) ?? []).filter((d): d is string => typeof d === 'string').map((d) => JSON.parse(d) as ServerMsg);
   const join = (c: string, s: NetState) => {
     room.open(c);
-    room.message(c, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: c }));
+    room.message(c, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: c, faction: room.playerCount % 2 ? 'marinha' : 'pirata' }));
     room.message(c, encodeState(s));
   };
   const shot = (o: Partial<Shot> = {}): string =>
@@ -189,8 +189,8 @@ describe('sala: combate', () => {
     r.join('c', state({ sx: -200 }));
     const w = r.json('c')[0];
     expect(w.t === 'welcome' && w.players).toEqual([
-      { slot: 0, name: 'a', hp: HULL_HP },
-      { slot: 1, name: 'b', hp: HULL_HP - SHOT_DAMAGE },
+      { slot: 0, name: 'a', faction: 'pirata', berth: 0, hp: HULL_HP },
+      { slot: 1, name: 'b', faction: 'marinha', berth: 0, hp: HULL_HP - SHOT_DAMAGE },
     ]);
   });
 });

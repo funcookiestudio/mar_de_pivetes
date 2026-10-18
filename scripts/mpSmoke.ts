@@ -33,12 +33,12 @@ interface Peer {
   states: { slot: number; s: NetState }[];
 }
 
-function connect(name: string): Promise<Peer> {
+function connect(name: string, faction: 'pirata' | 'marinha' = 'pirata'): Promise<Peer> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=fumaca`);
     ws.binaryType = 'arraybuffer';
     const p: Peer = { ws, json: [], states: [] };
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name, faction }));
     ws.onmessage = (ev) => {
       if (typeof ev.data === 'string') {
         const m = JSON.parse(ev.data) as ServerMsg;
@@ -70,7 +70,7 @@ try {
   console.log('ok sala inválida recusada');
 
   const a = await connect('Ana');
-  const b = await connect('Bia');
+  const b = await connect('Bia', 'marinha');
   const wa = a.json[0] as Extract<ServerMsg, { t: 'welcome' }>;
   const wb = b.json[0] as Extract<ServerMsg, { t: 'welcome' }>;
   if (wa.slot === wb.slot) fail('mesma vaga');

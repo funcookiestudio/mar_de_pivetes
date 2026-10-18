@@ -1,86 +1,72 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { MAX_PLAYERS } from '../src/net/protocol';
-import { BERTH_GAP, pickSpawn, SPAWN_GAP, spawnSpots } from '../src/net/spawn';
-import { ILHAS } from '../src/world/archipelago';
-import { DOCK_SPAWNS, SPAWN } from '../src/world/islands/landmarks';
+import { FACTION_MAX } from '../src/net/faction';
+import { BERTH_GAP, pickBerth } from '../src/net/spawn';
+import { baseH } from '../src/world/terrain/heightField';
+import { FACTION_BERTHS } from '../src/world/islands/berths';
+import { DOCK_SPAWNS, MARINHA, SPAWN } from '../src/world/islands/landmarks';
 
-const deep = () => -20;
 const near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-const D = DOCK_SPAWNS.length;
+/** Casco do navio (medido no modelo): boca ±3,05 m, de -6,1 m (popa) a +9,3 m (gurupés) ao longo da proa. */
+const HULL = { half: 3.05, aft: -6.1, fwd: 9.3 };
 
-describe('multiplayer: vagas de partida', () => {
-  it('as vagas do píer vêm primeiro, lado a lado; as outras ficam à frente dele, no mar', () => {
-    const spots = spawnSpots(DOCK_SPAWNS);
-    expect(D).toBe(5);
-    expect(spots[0]).toEqual(SPAWN);
-    expect(spots.slice(0, D)).toEqual(DOCK_SPAWNS);
-    for (let k = 1; k < D; k++) {
-      expect(DOCK_SPAWNS[k].z).toBe(SPAWN.z);
-      expect(DOCK_SPAWNS[k - 1].x - DOCK_SPAWNS[k].x).toBeCloseTo(10, 6);
+describe('multiplayer: vagas de partida de cada lado', () => {
+  it('cada lado tem uma vaga por jogador possível (9), lado a lado a 10 m; a primeira pirata é onde o jogo começa', () => {
+    for (const f of ['pirata', 'marinha'] as const) {
+      const b = FACTION_BERTHS[f];
+      expect(b.length).toBe(FACTION_MAX);
+      for (let k = 1; k < b.length; k++) expect(near(b[k], b[k - 1])).toBeCloseTo(10, 6);
     }
-    expect(spots.length).toBeGreaterThanOrEqual(MAX_PLAYERS * 2);
-    for (const s of spots.slice(D)) expect(s.z - SPAWN.z).toBeGreaterThan(0);
+    expect(FACTION_BERTHS.pirata[0]).toMatchObject(SPAWN);
+    expect(FACTION_BERTHS.pirata.map(({ x, z, heading }) => ({ x, z, heading }))).toEqual(DOCK_SPAWNS);
   });
 
-  it('os lugares no mar ficam a SPAWN_GAP uns dos outros e das vagas do píer', () => {
-    const spots = spawnSpots(DOCK_SPAWNS);
-    for (let i = D; i < spots.length; i++) {
-      for (let j = 0; j < spots.length; j++) if (j !== i) expect(near(spots[i], spots[j])).toBeGreaterThanOrEqual(SPAWN_GAP);
-    }
-  });
-
-  it('as 5 primeiras vagas da sala ficam no píer, cada uma numa vaga', () => {
-    const picks = Array.from({ length: MAX_PLAYERS }, (_, slot) => pickSpawn(slot, [], deep, DOCK_SPAWNS));
-    expect(picks.slice(0, D)).toEqual(DOCK_SPAWNS);
-    for (let i = 0; i < picks.length; i++) {
-      for (let j = i + 1; j < picks.length; j++) expect(near(picks[i], picks[j])).toBeGreaterThanOrEqual(i < D && j < D ? 10 - 1e-6 : SPAWN_GAP);
+  it('a Marinha atraca no cais dela, com a proa para o mar (rumo à Ilha Pirata)', () => {
+    for (const b of FACTION_BERTHS.marinha) {
+      expect(near(b, MARINHA)).toBeLessThan(90);
+      // Proa para longe da ilha
+      const ahead = { x: b.x + Math.sin(b.heading) * 20, z: b.z + Math.cos(b.heading) * 20 };
+      expect(near(ahead, MARINHA)).toBeGreaterThan(near(b, MARINHA));
     }
   });
 
-  it('no mapa de verdade, as vagas do píer e as do mar ficam em mar fundo', () => {
-    const picks = Array.from({ length: MAX_PLAYERS }, (_, slot) => pickSpawn(slot, [], (x, z) => ILHAS.tH(x, z), DOCK_SPAWNS));
-    expect(picks.slice(0, D)).toEqual(DOCK_SPAWNS);
-    for (const p of picks.slice(0, D)) {
-      for (let x = -3; x <= 3; x += 1) for (let z = -6; z <= 9; z += 1) expect(ILHAS.tH(p.x + x, p.z + z)).toBeLessThan(-3);
-    }
-    for (const p of picks.slice(D)) {
-      expect(ILHAS.tH(p.x, p.z)).toBeLessThan(-6);
-      for (const [dx, dz] of [[9, 0], [-9, 0], [0, 9], [0, -9]]) expect(ILHAS.tH(p.x + dx, p.z + dz)).toBeLessThan(-3);
-    }
-  });
+  for (const f of ['pirata', 'marinha'] as const) {
+    it(`${f}: mar fundo (< −3 m) sob todo o casco de cada vaga, no mapa de verdade`, () => {
+      for (const b of FACTION_BERTHS[f]) {
+        const c = Math.cos(b.heading), s = Math.sin(b.heading);
+        for (let x = -HULL.half; x <= HULL.half; x += 0.5) {
+          for (let z = HULL.aft; z <= HULL.fwd; z += 0.5) {
+            const wx = b.x + x * c + z * s, wz = b.z - x * s + z * c;
+            expect(baseH(wx, wz), `${f} (${wx.toFixed(1)}, ${wz.toFixed(1)})`).toBeLessThan(-3);
+          }
+        }
+      }
+    });
 
-  it('pula a vaga que já tem um navio por perto, sem repetir a de ninguém', () => {
-    const spots = spawnSpots(DOCK_SPAWNS);
-    // Alguém parou em cima do lugar 7 (no mar)
-    const taken = [{ x: spots[7].x + 5, z: spots[7].z - 4 }];
-    const p = pickSpawn(7, taken, deep, DOCK_SPAWNS);
-    expect(p).not.toEqual(spots[7]);
-    expect(near(p, taken[0])).toBeGreaterThanOrEqual(SPAWN_GAP);
-    expect(pickSpawn(6, taken, deep, DOCK_SPAWNS)).toEqual(spots[6]);
-    expect(pickSpawn(8, taken, deep, DOCK_SPAWNS)).toEqual(spots[8]);
-  });
+    it(`${f}: o dono fica de pé no dedo ao lado do navio (fora do casco, a menos de 6 m), olhando para ele`, () => {
+      for (const b of FACTION_BERTHS[f]) {
+        const d = near(b.foot, b);
+        expect(d).toBeGreaterThan(HULL.half + 0.5);
+        expect(d).toBeLessThan(6.5);
+        // A câmera olha para (−sin yaw, −cos yaw): rumo ao navio
+        const look = { x: -Math.sin(b.foot.yaw), z: -Math.cos(b.foot.yaw) };
+        const to = { x: b.x - b.foot.x, z: b.z - b.foot.z };
+        expect((look.x * to.x + look.z * to.z) / Math.hypot(to.x, to.z)).toBeGreaterThan(0.8);
+        expect(b.foot.y).toBeGreaterThan(0.5);
+      }
+    });
+  }
 
-  it('vaga do píer ocupada passa para a vizinha livre', () => {
-    const taken = [{ x: DOCK_SPAWNS[1].x + 1, z: DOCK_SPAWNS[1].z }];
-    expect(pickSpawn(1, taken, deep, DOCK_SPAWNS)).toBe(DOCK_SPAWNS[2]);
-    // Navio na vaga vizinha (a 10 m) não toma a vaga
-    expect(pickSpawn(0, taken, deep, DOCK_SPAWNS)).toBe(SPAWN);
+  it('a própria vaga, ou a próxima livre do mesmo píer; píer cheio fica na própria', () => {
+    const b = FACTION_BERTHS.pirata;
+    expect(pickBerth(b, 3, [])).toBe(3);
+    expect(pickBerth(b, 3, [{ x: b[3].x + 1, z: b[3].z }])).toBe(4);
+    // Navio na vizinha (a 10 m) não toma a vaga
+    expect(pickBerth(b, 3, [{ x: b[4].x, z: b[4].z }])).toBe(3);
+    expect(pickBerth(b, 8, [{ x: b[8].x, z: b[8].z }])).toBe(0);
+    expect(pickBerth(b, 2, b.map((v) => ({ x: v.x, z: v.z })))).toBe(2);
+    expect(pickBerth(b, 11, [])).toBe(2);
+    expect(pickBerth([], 0, [])).toBe(-1);
     expect(BERTH_GAP).toBeLessThan(10);
-  });
-
-  it('pula lugar raso e não repete quando o mar é pouco fundo', () => {
-    const spots = spawnSpots(DOCK_SPAWNS);
-    const shallowAt7 = (x: number, z: number) => (near({ x, z }, spots[7]) < 12 ? -2 : -20);
-    expect(pickSpawn(7, [], shallowAt7, DOCK_SPAWNS)).not.toEqual(spots[7]);
-    // Sem nenhum lugar bom (mar raso e o píer todo ocupado): devolve a vaga de mesmo número
-    expect(pickSpawn(8, DOCK_SPAWNS.map((d) => ({ x: d.x, z: d.z })), () => -1, DOCK_SPAWNS)).toEqual(spots[8]);
-    // Mais vagas que lugares: dá a volta
-    expect(pickSpawn(spots.length + 2, [], deep, DOCK_SPAWNS)).toEqual(spots[2]);
-  });
-
-  it('o píer não precisa ser fundo, mas respeita navio parado nele', () => {
-    const shallow = () => -1;
-    expect(pickSpawn(0, [], shallow, DOCK_SPAWNS)).toBe(SPAWN);
-    expect(pickSpawn(0, [{ x: SPAWN.x + 3, z: SPAWN.z }], deep, DOCK_SPAWNS)).not.toBe(SPAWN);
   });
 });

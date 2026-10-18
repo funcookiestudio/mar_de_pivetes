@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import type { NetClient } from '../net/client';
 import { MAX_PLAYERS, NAME_MAX } from '../net/protocol';
 import { savedName, setPlayerName } from '../net/net';
+import { FACTION_LABEL } from '../net/faction';
+import { FACTION_STYLE } from '../ship/factionStyle';
 
 const DOT = { online: '#4ade80', connecting: '#facc15', off: '#9ca3af' } as const;
 const LABEL = { online: 'online', connecting: 'conectando…', off: 'offline' } as const;
@@ -33,7 +35,8 @@ export const OnlineHud: React.FC<{ client: NetClient | null }> = ({ client }) =>
         <div className="mb-1 rounded bg-black/60 p-2" style={{ minWidth: 150 }}>
           <ul className="mb-2">
             {players.map((p) => (
-              <li key={p.slot} className={p.slot === client.slot ? 'text-amber-300' : ''}>
+              <li key={p.slot} style={{ color: FACTION_STYLE[p.faction].label }} title={FACTION_LABEL[p.faction]}>
+                {p.faction === 'marinha' ? '⚓ ' : '☠ '}
                 {p.name}
                 {p.slot === client.slot ? ' (você)' : ''}
               </li>
@@ -57,7 +60,7 @@ export const OnlineHud: React.FC<{ client: NetClient | null }> = ({ client }) =>
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex items-center gap-1" title="Jogadores na sala">
         <span style={{ width: 7, height: 7, borderRadius: 4, background: DOT[status], display: 'inline-block' }} />
         {LABEL[status]}
-        {status === 'online' && ` · ${players.length}/${MAX_PLAYERS}`}
+        {status === 'online' && ` · ${players.length}/${MAX_PLAYERS} · ☠${client.counts().pirata} ⚓${client.counts().marinha}`}
       </button>
     </div>
   );

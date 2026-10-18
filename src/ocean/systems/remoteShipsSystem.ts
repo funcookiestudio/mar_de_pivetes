@@ -1,23 +1,32 @@
 import { netClient, netRespawn } from '../../net/net';
-import { pickSpawn } from '../../net/spawn';
+import type { NetClient } from '../../net/client';
+import { pickBerth } from '../../net/spawn';
 import { anchorState, shipState } from '../../core/state';
 import { GRAPHICS } from '../../core/graphicsSettings';
 import { shipModel } from '../../ship/ship';
 import { cameraXZ, RemoteShips } from '../../ship/remote/remoteShips';
 import { resolveShipContact } from '../../ship/physics/shipContact';
-import { archipelagoTerrain, ILHAS } from '../../world/archipelago';
-import { DOCK_SPAWNS, SPAWN } from '../../world/islands/landmarks';
+import { archipelagoTerrain } from '../../world/archipelago';
+import { SPAWN } from '../../world/islands/landmarks';
+import { FACTION_BERTHS, FACTION_HOME } from '../../world/islands/berths';
+import { placeOnFoot } from '../../player/playerController';
+import { applyShipFaction } from '../../ship/shipFaction';
+import type { Faction } from '../../net/faction';
 import { waveHeightAt } from '../../world/ocean';
 import type { SceneRuntime, SceneSystem } from './types';
 
 let ships: RemoteShips | null = null;
 /** Já escolheu onde o navio nasce nesta conexão? E há quanto tempo (s) espera os outros navios aparecerem. */
 let spawned = false;
+/** Cores do lado já postas no próprio navio (refeitas se o navio é remontado). */
+let dressed: { model: typeof shipModel; faction: Faction } | null = null;
 let spawnWait = 0;
 /** Espera máxima (s) pelo primeiro estado de cada jogador antes de escolher a vaga. */
 const SPAWN_WAIT = 1;
 /** Só muda de lugar quem ainda está no píer (a menos de tanto): quem já saiu navegando fica onde está. */
 const SPAWN_AT_DOCK = 20;
+/** Espera máxima (s) pela ilha do próprio lado (a da Marinha chega depois da abertura) antes de pôr alguém no cais. */
+const HOME_WAIT = 12;
 
 /** Os navios de quem está na sala (só existem conectado). */
 export function remoteShips(): RemoteShips | null {
@@ -32,6 +41,12 @@ export const remoteShipsSystem: SceneSystem = {
   name: 'remoteShips',
   update(rt, frame) {
     const c = netClient();
+    // O próprio navio com as cores do lado escolhido (sem conexão, o de sempre)
+    const want: Faction = c ? c.faction : 'pirata';
+    if (dressed?.model !== shipModel || dressed.faction !== want) {
+      if (dressed || want !== 'pirata') applyShipFaction(shipModel, want);
+      dressed = { model: shipModel, faction: want };
+    }
     if (!c || c.status !== 'online') {
       if (ships) {
         ships.dispose();
@@ -45,16 +60,14 @@ export const remoteShipsSystem: SceneSystem = {
     const players = c.remotePlayers();
     ships.update(players, cameraXZ(rt.camera), frame.dt, GRAPHICS.renderDistance);
 
-    // Todos nascem no mesmo píer: cada jogador vai para a própria vaga, longe dos outros navios
+    // Cada jogador nasce na própria vaga do píer do lado dele, de pé no dedo ao lado do navio
     if (!spawned) {
       spawnWait += frame.dt;
-      if (players.every((p) => p.s) || spawnWait >= SPAWN_WAIT) {
+      // O cais da Marinha só existe (com chão) quando a ilha dela chega
+      const homeReady = rt.islandProps.ensureLoaded(FACTION_HOME[c.faction]) || spawnWait >= HOME_WAIT;
+      if (homeReady && (players.every((p) => p.s) || spawnWait >= SPAWN_WAIT)) {
         spawned = true;
-        if (Math.hypot(shipState.px - SPAWN.x, shipState.pz - SPAWN.z) < SPAWN_AT_DOCK) {
-          const occupied = players.flatMap((p) => (p.s ? [{ x: p.s.sx, z: p.s.sz }] : []));
-          const spot = pickSpawn(c.slot, occupied, (x, z) => ILHAS.tH(x, z), DOCK_SPAWNS);
-          placeShip(rt, spot.x, spot.z, spot.heading);
-        }
+        if (atStart(c)) spawnAtBerth(rt, c);
         c.markPlaced();
       }
     }
@@ -69,6 +82,26 @@ export const remoteShipsSystem: SceneSystem = {
     }
   },
 };
+
+/** O navio ainda está onde o jogo começa ou no píer do próprio lado (quem saiu navegando e reconectou fica onde está). */
+function atStart(c: NetClient): boolean {
+  const near = (x: number, z: number) => Math.hypot(shipState.px - x, shipState.pz - z) < SPAWN_AT_DOCK;
+  return near(SPAWN.x, SPAWN.z) || FACTION_BERTHS[c.faction].some((b) => near(b.x, b.z));
+}
+
+/**
+ * Põe o navio na vaga do jogador (ou na próxima livre do mesmo lado), fundeado e de velas arriadas, e o jogador de pé
+ * no dedo do píer ao lado dele. Ao entrar e ao renascer depois de afundar.
+ */
+export function spawnAtBerth(rt: SceneRuntime, c: NetClient): void {
+  const berths = FACTION_BERTHS[c.faction];
+  const occupied = c.remotePlayers().flatMap((p) => (p.s ? [{ x: p.s.sx, z: p.s.sz }] : []));
+  const b = berths[pickBerth(berths, Math.max(0, c.berth), occupied)];
+  placeShip(rt, b.x, b.z, b.heading);
+  anchorState.t = anchorState.d = anchorState.set = 1;
+  for (const s of shipModel.sails) s.t = s.d = 0;
+  placeOnFoot(rt.camera, rt.scene, b.foot.x, b.foot.y, b.foot.z, b.foot.yaw);
+}
 
 /** Leva o navio local (parado, com a âncora no lugar) para (x, z) com o rumo dado; a sala aceita o salto. */
 export function placeShip(rt: SceneRuntime, x: number, z: number, heading: number): void {

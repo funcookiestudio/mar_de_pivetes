@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { netClient } from '../../net/net';
 import type { NetClient } from '../../net/client';
-import { pickSpawn } from '../../net/spawn';
 import { HULL_HP, SINK_MS, type Shot } from '../../net/protocol';
 import { crewState, leaveCrew } from '../../net/crew';
 import { GAME, shipState } from '../../core/state';
@@ -13,9 +12,7 @@ import { insideHull } from '../../combat/cannon/ballisticsCore';
 import { playCannonSound } from '../../combat/cannon/sfx';
 import type { CannonHitResult, HitCallback } from '../../combat/cannon/projectiles';
 import { sinkPose } from '../../combat/sinking';
-import { ILHAS } from '../../world/archipelago';
-import { DOCK_SPAWNS } from '../../world/islands/landmarks';
-import { placeShip, remoteShips } from './remoteShipsSystem';
+import { remoteShips, spawnAtBerth } from './remoteShipsSystem';
 import type { SceneRuntime, SceneSystem } from './types';
 
 /** Até onde (m) as balas dos outros aparecem e até onde se ouvem. */
@@ -99,10 +96,8 @@ function bind(c: NetClient, rt: SceneRuntime): void {
       return;
     }
     sinkT = null;
-    // Renasce numa vaga livre, como ao entrar na sala
-    const occupied = c.remotePlayers().flatMap((p) => (p.s ? [{ x: p.s.sx, z: p.s.sz }] : []));
-    const spot = pickSpawn(c.slot, occupied, (x, z) => ILHAS.tH(x, z), DOCK_SPAWNS);
-    placeShip(rt, spot.x, spot.z, spot.heading);
+    // Renasce na própria vaga do píer do lado (ou na próxima livre), de pé ao lado do navio, como ao entrar
+    spawnAtBerth(rt, c);
   };
 }
 

@@ -18,7 +18,6 @@ import {
   MAX_PLAYERS,
   MAX_SPEED,
   MOVE_SLACK,
-  NAME_MAX,
   NOT_ABOARD,
   PROTOCOL_VERSION,
   RESPAWN_BIT,
@@ -32,6 +31,7 @@ import {
   type TerrainCell,
   type WorldData,
 } from '../../src/net/protocol';
+import { canJoinFaction, cleanPlayerName, countFactions, FACTION_MAX, isFaction, type Faction, type FactionCounts } from '../../src/net/faction';
 
 /**
  * Uma sala do multiplayer (um "mar" com até 16 jogadores e o próprio mundo salvo), sem nada de plataforma: quem
@@ -65,13 +65,13 @@ export const SAVE_EVERY = 5_000;
 /** Renascer libera um salto de posição no máximo a cada tanto tempo (ms). */
 export const RESPAWN_EVERY = 5_000;
 /** Limites de mensagens por segundo (estado, terreno e efeitos) e quantas mensagens erradas derrubam a conexão. */
-export const RATE = { state: 30, terrain: 8, fx: 8, shot: 4 };
+export const RATE = { state: 30, terrain: 8, fx: 8, shot: 4, peek: 2 };
 /** Atraso da rede (ms) descontado do voo de uma bala, no máximo. */
 export const SHOT_LAG_MAX = 500;
 export const MAX_STRIKES = 5;
 
 /** Códigos de fechamento (faixa livre do WebSocket). */
-export const CLOSE = { full: 4001, version: 4002, bad: 4003, timeout: 4004 };
+export const CLOSE = { full: 4001, version: 4002, bad: 4003, timeout: 4004, factionFull: 4005 };
 
 interface Peer {
   conn: ConnId;
@@ -81,7 +81,7 @@ interface Peer {
   stateAt: number;
   respawnAt: number;
   /** Mensagens no segundo atual, por tipo. */
-  bucket: { t: number; state: number; terrain: number; fx: number; shot: number };
+  bucket: { t: number; state: number; terrain: number; fx: number; shot: number; peek: number };
   strikes: number;
   /** Vida do casco; afundando desde `sunkAt` (null: navegando). */
   hp: number;
@@ -148,7 +148,7 @@ export class Room {
       state: null,
       stateAt: 0,
       respawnAt: -Infinity,
-      bucket: { t: 0, state: 0, terrain: 0, fx: 0, shot: 0 },
+      bucket: { t: 0, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0 },
       strikes: 0,
       hp: HULL_HP,
       sunkAt: null,
@@ -168,7 +168,11 @@ export class Room {
     this.open(conn);
     const p = this.peers.get(conn)!;
     const taken = info && [...this.peers.values()].some((q) => q.info?.slot === info.slot);
-    if (info && !taken && info.slot >= 0 && info.slot < MAX_PLAYERS) p.info = { slot: info.slot, name: cleanName(info.name, info.slot) };
+    if (info && !taken && info.slot >= 0 && info.slot < MAX_PLAYERS) {
+      const faction: Faction = isFaction(info.faction) ? info.faction : 'pirata';
+      const berth = Number.isInteger(info.berth) && info.berth >= 0 && info.berth < FACTION_MAX ? info.berth : 0;
+      p.info = { slot: info.slot, name: cleanName(info.name, faction), faction, berth };
+    }
   }
 
   /** A conexão caiu ou foi fechada. */
@@ -196,6 +200,7 @@ export class Room {
     }
     if (!msg || typeof msg !== 'object') return this.strike(p, 'mensagem inválida');
     if (msg.t === 'hello') return this.onHello(p, msg);
+    if (msg.t === 'peek') return this.onPeek(p);
     if (!p.info) return this.reject(p, 'bad', 'apresente-se antes', CLOSE.bad);
     if (msg.t === 'ping') {
       if (typeof msg.c === 'number') this.send(p.conn, { t: 'pong', c: msg.c, s: this.host.now() });
@@ -245,21 +250,42 @@ export class Room {
   private onHello(p: Peer, msg: Extract<ClientMsg, { t: 'hello' }>): void {
     if (p.info) return this.strike(p, 'já apresentado');
     if (msg.v !== PROTOCOL_VERSION) return this.reject(p, 'version', `versão ${msg.v}, servidor ${PROTOCOL_VERSION}`, CLOSE.version);
-    const used = new Set([...this.peers.values()].filter((q) => q.info).map((q) => q.info!.slot));
+    const joined = [...this.peers.values()].filter((q) => q.info).map((q) => q.info!);
+    const used = new Set(joined.map((q) => q.slot));
     let slot = 0;
     while (used.has(slot)) slot++;
     if (slot >= MAX_PLAYERS) return this.reject(p, 'full', 'sala cheia', CLOSE.full);
-    p.info = { slot, name: cleanName(msg.name, slot) };
+    const faction: Faction = isFaction(msg.faction) ? msg.faction : 'pirata';
+    const counts = countFactions(joined);
+    if (!canJoinFaction(counts, faction)) return this.reject(p, 'faction_full', 'lado cheio', CLOSE.factionFull, counts);
+    // Primeira vaga do píer livre no próprio lado (com 16 na sala, um lado tem no máximo FACTION_MAX)
+    const berths = new Set(joined.filter((q) => q.faction === faction).map((q) => q.berth));
+    let berth = 0;
+    while (berths.has(berth)) berth++;
+    p.info = { slot, name: cleanName(msg.name, faction), faction, berth };
     this.send(p.conn, {
       t: 'welcome',
       v: PROTOCOL_VERSION,
       slot,
+      me: p.info,
       now: this.host.now(),
       epoch: this.epoch,
       players: [...this.peers.values()].filter((q) => q.info && q !== p).map((q) => ({ ...q.info!, hp: q.hp })),
       world: this.world(),
     });
     this.broadcast({ t: 'join', p: p.info }, p.conn);
+  }
+
+  /** Quantos há em cada lado (tela de início). Quem só espia segura a conexão viva enquanto pergunta. */
+  private onPeek(p: Peer): void {
+    if (!this.allow(p, 'peek')) return;
+    if (!p.info) p.openedAt = this.host.now();
+    this.send(p.conn, { t: 'counts', counts: this.counts(), max: MAX_PLAYERS });
+  }
+
+  /** Jogadores de cada lado. */
+  counts(): FactionCounts {
+    return countFactions([...this.peers.values()].flatMap((q) => (q.info ? [q.info] : [])));
   }
 
   private onState(p: Peer, b: Uint8Array): void {
@@ -399,9 +425,9 @@ export class Room {
   }
 
   /** Limite de mensagens por segundo; o que passa é descartado em silêncio. */
-  private allow(p: Peer, kind: 'state' | 'terrain' | 'fx' | 'shot'): boolean {
+  private allow(p: Peer, kind: 'state' | 'terrain' | 'fx' | 'shot' | 'peek'): boolean {
     const sec = Math.floor(this.host.now() / 1000);
-    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0, fx: 0, shot: 0 };
+    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0 };
     return ++p.bucket[kind] <= RATE[kind];
   }
 
@@ -413,8 +439,8 @@ export class Room {
     }
   }
 
-  private reject(p: Peer, code: 'full' | 'version' | 'bad', msg: string, close: number): void {
-    this.send(p.conn, { t: 'error', code, msg });
+  private reject(p: Peer, code: 'full' | 'version' | 'bad' | 'faction_full', msg: string, close: number, counts?: FactionCounts): void {
+    this.send(p.conn, counts ? { t: 'error', code, msg, counts } : { t: 'error', code, msg });
     this.host.close(p.conn, close, msg);
     this.closed(p.conn);
   }
@@ -429,10 +455,9 @@ export class Room {
   }
 }
 
-/** Nome limpo: sem caracteres de controle, cortado, ou "Pirata N" se vazio. */
-export function cleanName(name: unknown, slot: number): string {
-  const s = typeof name === 'string' ? name.replace(/\p{C}/gu, '').trim().slice(0, NAME_MAX) : '';
-  return s || `Pirata ${slot + 1}`;
+/** Nome limpo (o mesmo limite e a mesma regra do jogo, `cleanPlayerName`): vazio vira "Pirata" ou "Marinheiro". */
+export function cleanName(name: unknown, faction: Faction = 'pirata'): string {
+  return cleanPlayerName(name, faction);
 }
 
 /** Confere uma lista de células de terreno: formato, alcance a partir do jogador e limites (os valores são presos). */

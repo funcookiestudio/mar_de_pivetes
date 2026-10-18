@@ -19,6 +19,26 @@ const PLATEAU: [number, number][] = [...WALL, [41, -25], [-26, -27], [-39, -17]]
 /** Enseada do porto: bacia de água ao sul da vila. */
 export const BASIN = { x: 24, z: 28, rx: 14, rz: 11 };
 
+/**
+ * Cais das vagas da Marinha (onde os jogadores da Marinha nascem): passarela ao largo do porto, paralela à costa, com
+ * um dedo de 11 m rumo ao mar de cada lado de cada vaga (como o píer do posto pirata) e uma ponte até o píer do porto.
+ * As vagas ficam numa bacia dragada; a proa aponta para o mar (+z local, rumo à Ilha Pirata).
+ */
+export const NAVY_BERTH_COUNT = 9;
+export const NAVY_BERTH_SPACING = 10;
+export const NAVY_BERTHS = Array.from({ length: NAVY_BERTH_COUNT }, (_, k) => ({ x: +(30.2 - k * NAVY_BERTH_SPACING).toFixed(2), z: 55, heading: 0 }));
+export const NAVY_PIER = {
+  walk: { x0: NAVY_BERTHS[NAVY_BERTH_COUNT - 1].x - NAVY_BERTH_SPACING / 2 - 1.2, x1: NAVY_BERTHS[0].x + NAVY_BERTH_SPACING / 2 + 1.2, z: 46, depth: 3.4 },
+  fingers: Array.from({ length: NAVY_BERTH_COUNT + 1 }, (_, k) => +(NAVY_BERTHS[NAVY_BERTH_COUNT - 1].x - NAVY_BERTH_SPACING / 2 + k * NAVY_BERTH_SPACING).toFixed(2)),
+  finger: { z0: 47.7, len: 11, width: 2.2 },
+  /** Topo das tábuas (o mesmo dos píeres do porto). */
+  deckTop: DOCK_Y + 0.12,
+  /** Ponte do píer do porto até a passarela, na linha de um dedo. */
+  bridge: { x: -4.8, z0: 29.4, width: 2.4 },
+};
+/** Bacia dragada sob os cascos atracados (só aprofunda). */
+const NAVY_BASIN = { x0: NAVY_PIER.fingers[0] - 1.5, x1: NAVY_PIER.fingers[NAVY_BERTH_COUNT] + 1.5, z0: 47.5, z1: 66, depth: -5.5, edge: 4 };
+
 /** Distância assinada até um polígono (negativa por dentro). */
 export function polySd(poly: readonly [number, number][], x: number, z: number): number {
   let d = Infinity;
@@ -97,6 +117,10 @@ export function marinhaHeight(x: number, z: number): number {
   // Rampa da trilha leste: sobe por igual da praia até o platô
   const [d, t] = alongPath(EAST_TRAIL, x, z);
   if (d < 2.8) h += (DOCK_Y + (PLATEAU_Y - DOCK_Y) * t - h) * ss(2.8, 1.4, d) * m;
+  // Bacia das vagas da Marinha
+  const out = Math.max(NAVY_BASIN.x0 - x, x - NAVY_BASIN.x1, NAVY_BASIN.z0 - z, z - NAVY_BASIN.z1, 0);
+  const k = ss(NAVY_BASIN.edge, 0, out);
+  if (k > 0) h = Math.min(h, h + (NAVY_BASIN.depth - h) * k);
   return h;
 }
 

@@ -18,7 +18,8 @@ function setup(idle = 1000) {
   const kv = memoryKv();
   const hub = new Hub(host, (n) => roomStorage(kv, n), idle);
   const json = (c: string) => (sent.get(c) ?? []).filter((d): d is string => typeof d === 'string').map((d) => JSON.parse(d) as ServerMsg);
-  const hello = (c: string, name = c) => hub.message(c, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name }));
+  let n = 0;
+  const hello = (c: string, name = c) => hub.message(c, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name, faction: n++ % 2 ? 'marinha' : 'pirata' }));
   return { hub, kv, json, hello, closed, advance: (ms: number) => (t += ms) };
 }
 

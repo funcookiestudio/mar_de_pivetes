@@ -55,9 +55,11 @@ async function setup() {
   const st = memStorage();
   const room = new Room(h.host, st);
   await room.load();
-  const join = (c: string, name = c) => {
+  // Lados alternados (Pirata, Marinha, ...): a sala recusa o lado com 2 a mais que o outro
+  let n = 0;
+  const join = (c: string, name = c, faction: string = n++ % 2 ? 'marinha' : 'pirata') => {
     room.open(c);
-    room.message(c, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name }));
+    room.message(c, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name, faction }));
   };
   return { ...h, st, room, join };
 }
@@ -104,7 +106,7 @@ describe('server/core: sala', () => {
     expect(wa).toMatchObject({ t: 'welcome', slot: 0, players: [] });
     expect(wb).toMatchObject({ t: 'welcome', slot: 1, players: [{ slot: 0, name: 'Ana' }] });
     if (wa.t === 'welcome' && wb.t === 'welcome') expect(wa.epoch).toBe(wb.epoch);
-    expect(r.json('a')).toContainEqual({ t: 'join', p: { slot: 1, name: 'Bia' } });
+    expect(r.json('a')).toContainEqual({ t: 'join', p: { slot: 1, name: 'Bia', faction: 'marinha', berth: 0 } });
     expect(r.room.playerCount).toBe(2);
   });
 
@@ -129,11 +131,15 @@ describe('server/core: sala', () => {
     r.room.open('s');
     r.room.message('s', encodeState(state()));
     expect(r.closed.get('s')).toBe(CLOSE.bad);
-    r.join('n', '  Capitão\u0000Gancho que tem um nome comprido demais  ');
+    r.join('n', '  Capitão\u0000Gancho   que tem um nome comprido demais  ');
     const w = r.json('n')[0];
     expect(w.t === 'welcome' && r.room.playerCount).toBe(1);
+    // Até 14 caracteres, espaços do meio juntados, controle tirado (o mesmo limite da tela de início)
+    expect(w.t === 'welcome' && w.me.name).toBe('CapitãoGancho');
     r.join('m', '   ');
-    expect(r.json('n')).toContainEqual({ t: 'join', p: { slot: 1, name: 'Pirata 2' } });
+    expect(r.json('n')).toContainEqual({ t: 'join', p: { slot: 1, name: 'Marinheiro', faction: 'marinha', berth: 0 } });
+    r.join('o', '');
+    expect(r.json('n')).toContainEqual({ t: 'join', p: { slot: 2, name: 'Pirata', faction: 'pirata', berth: 1 } });
     expect(JSON.stringify(r.json('m'))).not.toContain('\u0000');
   });
 
@@ -292,12 +298,77 @@ describe('server/core: sala', () => {
 describe('Room.restore (Durable Object acordando)', () => {
   it('volta com a mesma vaga e nome, sem avisar ninguém; vaga repetida fica sem apresentação', async () => {
     const r = await setup();
-    r.room.restore('a', { slot: 3, name: 'Ana' });
-    r.room.restore('b', { slot: 3, name: 'Bia' });
-    expect(r.room.peerInfo('a')).toEqual({ slot: 3, name: 'Ana' });
+    r.room.restore('a', { slot: 3, name: 'Ana', faction: 'marinha', berth: 2 });
+    r.room.restore('b', { slot: 3, name: 'Bia', faction: 'pirata', berth: 0 });
+    expect(r.room.peerInfo('a')).toEqual({ slot: 3, name: 'Ana', faction: 'marinha', berth: 2 });
     expect(r.room.peerInfo('b')).toBeNull();
     expect(r.sent.size).toBe(0);
     r.join('c');
     expect(r.json('c')[0]).toMatchObject({ t: 'welcome', slot: 0, players: [{ slot: 3, name: 'Ana' }] });
+  });
+});
+
+describe('server/core: lados (Pirata e Marinha)', () => {
+  it('o lado com 2 a mais que o outro recusa com "faction_full" e as contagens; o outro lado entra', async () => {
+    const r = await setup();
+    r.join('a', 'Ana', 'pirata');
+    r.join('b', 'Bia', 'pirata');
+    r.join('c', 'Caio', 'pirata');
+    expect(r.json('c')[0]).toEqual({ t: 'error', code: 'faction_full', msg: 'lado cheio', counts: { pirata: 2, marinha: 0 } });
+    expect(r.closed.get('c')).toBe(CLOSE.factionFull);
+    expect(r.room.playerCount).toBe(2);
+    r.join('d', 'Duda', 'marinha');
+    const w = r.json('d')[0];
+    expect(w).toMatchObject({ t: 'welcome', slot: 2, me: { slot: 2, name: 'Duda', faction: 'marinha', berth: 0 } });
+    expect(r.room.counts()).toEqual({ pirata: 2, marinha: 1 });
+    // Agora o terceiro pirata cabe (2 contra 1)
+    r.join('e', 'Edu', 'pirata');
+    expect(r.json('e')[0]).toMatchObject({ t: 'welcome', me: { faction: 'pirata', berth: 2 } });
+  });
+
+  it('cada lado tem as próprias vagas do píer; a vaga de quem sai volta para o próximo do mesmo lado', async () => {
+    const r = await setup();
+    for (const [c, f] of [['p0', 'pirata'], ['m0', 'marinha'], ['p1', 'pirata'], ['m1', 'marinha']] as const) r.join(c, c, f);
+    expect(r.room.peerInfo('p1')).toMatchObject({ faction: 'pirata', berth: 1 });
+    expect(r.room.peerInfo('m1')).toMatchObject({ faction: 'marinha', berth: 1 });
+    r.room.closed('p0');
+    r.join('p2', 'p2', 'pirata');
+    expect(r.room.peerInfo('p2')).toMatchObject({ berth: 0 });
+  });
+
+  it('com 16 na sala, um lado nunca passa de 9 (as vagas de cada píer)', async () => {
+    const r = await setup();
+    // Todos tentam a Marinha; quando ela fica cheia, vão para o lado Pirata
+    for (let i = 0; i < 24 && r.room.playerCount < 16; i++) {
+      r.join('x' + i, 'x' + i, 'marinha');
+      if (!r.room.peerInfo('x' + i)) r.join('y' + i, 'y' + i, 'pirata');
+    }
+    const c = r.room.counts();
+    expect(c.pirata + c.marinha).toBe(16);
+    expect(Math.max(c.pirata, c.marinha)).toBeLessThanOrEqual(9);
+    for (let i = 0; i < 24; i++) for (const id of ['x' + i, 'y' + i]) expect(r.room.peerInfo(id)?.berth ?? 0).toBeLessThan(9);
+  });
+
+  it('peek: quem ainda não entrou pergunta as contagens e continua vivo enquanto pergunta', async () => {
+    const r = await setup();
+    r.join('a', 'Ana', 'pirata');
+    r.room.open('olho');
+    r.room.message('olho', JSON.stringify({ t: 'peek' }));
+    expect(r.json('olho')).toEqual([{ t: 'counts', counts: { pirata: 1, marinha: 0 }, max: MAX_PLAYERS }]);
+    expect(r.room.playerCount).toBe(1);
+    r.advance(HELLO_TIMEOUT - 1000);
+    r.room.message('olho', JSON.stringify({ t: 'peek' }));
+    r.advance(HELLO_TIMEOUT - 1000);
+    r.room.tick();
+    expect(r.closed.has('olho')).toBe(false);
+    r.advance(2000);
+    r.room.tick();
+    expect(r.closed.get('olho')).toBe(CLOSE.timeout);
+  });
+
+  it('a vaga e o lado voltam depois da hibernação; lado estranho vira Pirata', async () => {
+    const r = await setup();
+    r.room.restore('a', { slot: 0, name: 'Ana', faction: 'xx' as never, berth: 99 });
+    expect(r.room.peerInfo('a')).toEqual({ slot: 0, name: 'Ana', faction: 'pirata', berth: 0 });
   });
 });

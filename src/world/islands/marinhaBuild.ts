@@ -9,6 +9,7 @@ import { buildMarinhaDetails, buildMarinhaVegetation, cliffSpires } from './mari
 import { buildPeople } from './marinhaPeople';
 import { buildRing } from './marinhaRing';
 import { buildTown } from './marinhaTown';
+import { buildNavyDock } from './marinhaDock';
 import { PropBuilder, propMaterial } from './propMesh';
 import { seeded } from './seeded';
 
@@ -26,6 +27,7 @@ export function buildMarinhaIsland(): IslandBuild {
   const colliders: Collider[] = [];
   const fort = buildFort(c);
   buildTown(c);
+  buildNavyDock(c);
   const ring = buildRing(c);
   fort.posts.push(...ring.posts);
   // Pessoas numa malha própria (uma chamada de desenho a mais), para a chave "Pessoas/animais" do painel de FPS

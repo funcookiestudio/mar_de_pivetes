@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-/** Nome do jogador num sprite (textura de canvas), sempre virado para a câmera. */
-export function makeLabel(name: string): THREE.Sprite {
+/** Nome do jogador num sprite (textura de canvas), sempre virado para a câmera, na cor do lado. */
+export function makeLabel(name: string, color = '#ffe9b0'): THREE.Sprite {
   const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
   const ctx = canvas?.getContext('2d') ?? null;
   let map: THREE.Texture | null = null;
@@ -14,7 +14,7 @@ export function makeLabel(name: string): THREE.Sprite {
     ctx.lineWidth = 6;
     ctx.strokeStyle = 'rgba(0,0,0,0.75)';
     ctx.strokeText(name, 128, 32, 248);
-    ctx.fillStyle = '#ffe9b0';
+    ctx.fillStyle = color;
     ctx.fillText(name, 128, 32, 248);
     map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
@@ -26,9 +26,9 @@ export function makeLabel(name: string): THREE.Sprite {
 }
 
 /** Troca o nome de um sprite já feito, soltando a textura antiga. */
-export function relabel(sprite: THREE.Sprite, name: string): void {
+export function relabel(sprite: THREE.Sprite, name: string, color?: string): void {
   const old = sprite.material;
-  sprite.material = makeLabel(name).material;
+  sprite.material = makeLabel(name, color).material;
   old.map?.dispose();
   old.dispose();
 }

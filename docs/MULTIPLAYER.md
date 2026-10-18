@@ -40,7 +40,7 @@ testada com uma conexão de mentira (`tests/netRoom.test.ts`).
 ### Mensagens
 
 - **JSON** para o que é raro: `hello`, `welcome` (vaga, hora, relógio do mar, quem está, mundo salvo), `join`, `leave`,
-  `ping`/`pong`, `terrain`, `fx`, `shot`, `hit`, `revive`, `error`.
+  `ping`/`pong`, `terrain`, `fx`, `shot`, `hit`, `revive`, `error`, `peek`/`counts` (tela de início).
 - **Binário** para o estado, 36 bytes por jogador:
   - navio: posição, altura, rumo, velocidade, adernamento, caturro, pano, leme, âncora;
   - personagem: modo, navio em que está, posição (no mundo ou nas coordenadas do navio) e rumo do olhar.
@@ -57,7 +57,7 @@ testada com uma conexão de mentira (`tests/netRoom.test.ts`).
 
 ### Identidade
 
-Por enquanto, convidado com nome (guardado no aparelho, padrão "Pirata"). Depois entra um token assinado pelo servidor;
+Por enquanto, convidado com nome e lado escolhidos na tela de início (guardados no aparelho; ver fase 8). Depois entra um token assinado pelo servidor;
 a chave da assinatura será definida pelo dono do projeto nas variáveis da Railway e do Cloudflare (nunca no código).
 
 ### Railway (fase 2)
@@ -87,7 +87,7 @@ a chave da assinatura será definida pelo dono do projeto nas variáveis da Rail
 ### No jogo (fase 2)
 
 - Conecta em `/ws` no mesmo endereço da página (ou `VITE_SERVER_URL`); não conecta no arquivo único (`SINGLE_FILE=1`),
-  em `file:` nem no `bun run dev`. Reconecta esperando 1 s, 2 s, 4 s… até 30 s. Sala da página: `?sala=nome`.
+  em `file:` nem no `bun run dev`; com servidor, só depois de "Zarpar" na tela de início (fase 8). Reconecta esperando 1 s, 2 s, 4 s… até 30 s. Sala da página: `?sala=nome`.
 - Relógio: diferença para a hora do servidor pela mediana de 7 pings; depois um ping a cada 10 s.
 - Manda o próprio estado a ~12 Hz (`src/net/localState.ts`): a bordo ou na escada, `aboard` é a própria vaga e a
   posição vai em coordenadas do navio (`fpvView`); nadando ou em terra, `NOT_ABOARD` e posição no mundo.
@@ -182,17 +182,53 @@ não conhece ondas nem terreno (a bala dela cai no mar plano em y = 0 e atravess
 parte (mastro, vela) e acertos em quem está nadando; a sala confia na velocidade da bala que o jogo manda (só
 limita); placar e quem afundou quem; medir FPS no S10+ com balas e afundamentos.
 
+### Lados e tela de início (fase 8)
+
+- **Só com servidor** (o mesmo teste de `startNet`: página por http(s), fora do arquivo único, e no `bun run dev` só com
+  `VITE_SERVER_URL`), depois da tela de carregamento, aparece a tela de início (`MultiplayerStart` + `StartScreen`,
+  baixada à parte): título, nome, dois cartões (Pirata e Marinha, bandeiras em SVG) e **Zarpar**. Sem servidor o jogo
+  abre direto, como antes. Nome e lado ficam no aparelho (`mar-de-pivetes:nome`, `mar-de-pivetes:lado`) e voltam
+  preenchidos. A conexão do jogo só abre depois de Zarpar.
+- **Nome**: até 14 caracteres (`PLAYER_NAME_MAX` = `NAME_MAX`), campo com contador "n/14", espaços das pontas tirados e
+  os do meio juntados; vazio vira "Pirata" ou "Marinheiro". A sala aplica a mesma regra (`cleanPlayerName`). É o nome
+  sobre o navio e sobre a cabeça.
+- **Contagens antes de entrar**: a tela abre uma conexão que só pergunta (`peek`, a cada 3 s; a sala responde
+  `counts` sem dar vaga, e quem pergunta não cai pelo prazo do `hello` enquanto pergunta). Os cartões mostram "n no
+  mar" e marcam o lado cheio. A conexão de pergunta fecha ao sair da tela.
+- **Equilíbrio** (`canJoinFaction`, `src/net/faction.ts`): se o lado escolhido já tem 2 ou mais jogadores a mais que o
+  outro, a sala recusa o `hello` com `error` `faction_full` (com as contagens) e fecha com 4005. O cliente não reconecta
+  sozinho; a tela volta com "Lado cheio — escolha o outro ou aguarde". Com 16 na sala um lado tem no máximo 9.
+  Quem já está não é tirado se os outros saírem.
+- **Protocolo** (`PROTOCOL_VERSION` 4): `hello` leva `faction`; `PlayerInfo` leva `faction` e `berth`; `welcome` leva
+  `me` (o próprio jogador como a sala o vê); mensagens novas `peek`/`counts`. Um `hello` sem lado válido entra como
+  Pirata. Fogo amigo continua como antes (todo mundo acerta todo mundo).
+- **Cores** (`src/ship/factionStyle.ts`), sem malha, luz nem desenho a mais:
+  - próprio navio: a bandeira troca (Jolly Roger ou a azul de cruz branca, as duas no mesmo mastro, uma escondida), a
+    cor das velas (um material) e a faixa do casco (cor por vértice da malha fundida: vermelha ou azul);
+  - navios dos outros: a peça da madeira do molde existe em duas versões (só a faixa muda; mesmo material, mesmos 4
+    desenhos), e a bandeira passou para a malha das velas de cada navio (cor por vértice, emblema de cada lado), então
+    aparece também de longe;
+  - personagem dos outros: o mesmo boneco com a roupa do lado (geometrias por lado, mesmo material); nome na cor do
+    lado (dourado ou azul claro). O selo "online" mostra ☠ n ⚓ n e a lista de nomes com o lado.
+
 ### Onde cada um nasce
 
-Todos começam no mesmo píer, então cada vaga da sala tem o próprio lugar de partida (`src/net/spawn.ts`): as vagas 0 a 4 ficam
-no píer, lado a lado (10 m entre elas, cada navio entre dois dedos, na bacia dragada), e as outras num leque à frente
-dele, em anéis de 55 m a 175 m a partir do meio do píer (±75° em volta do rumo dele), com pelo menos 26 m entre dois
-lugares e mar fundo em volta (−6 m no centro, −3 m a 9 m dele). Como as vagas são únicas, quem entra
-junto não nasce no mesmo lugar, mesmo sem ver o outro ainda. Ao entrar, o jogo espera até 1 s pelo estado dos outros;
-se já houver um navio no lugar da vaga (a menos de 5 m de uma vaga do píer, ou de 26 m de um lugar no mar), vai para
-o próximo lugar livre. Só muda de lugar quem ainda
-está no píer (a menos de 20 m): quem reconecta depois de sair navegando fica onde está. O salto vai com o bit de
-renascer, para a sala aceitar.
+Cada jogador nasce **de pé no píer do próprio lado, ao lado do próprio navio** (fundeado, velas arriadas): os Piratas no
+píer do posto pirata, a Marinha no cais novo do forte da Marinha. Cada píer tem **9 vagas** (o máximo de um lado),
+10 m entre elas, cada navio entre dois dedos de 11 m, numa bacia dragada (fundo < −3 m sob todo o casco, ≥ 0,4 m das
+estacas), e o jogador fica no dedo a leste da vaga, olhando para o navio (`src/world/islands/berths.ts`).
+
+- A sala dá a cada um a primeira vaga livre do lado ao entrar (`PlayerInfo.berth`); se já há um navio parado nela
+  (a menos de 5 m), vale a próxima livre do mesmo píer (`pickBerth`, `src/net/spawn.ts`). Não há mais lugares no mar.
+- O píer pirata ganhou mais 4 vagas para oeste, sobre a água (`BERTH_COUNT` 9). O cais da Marinha (`NAVY_PIER`,
+  `marinhaIsland.ts`; montado em `marinhaDock.ts`, no arquivo da ilha baixado sob demanda) fica ao largo do porto:
+  passarela paralela à costa, dedos rumo ao mar (proa para a Ilha Pirata) e uma ponte até o píer do porto, com bacia
+  dragada própria. Antes de pôr alguém da Marinha no cais o jogo espera a ilha chegar (até 12 s).
+- Ao entrar o jogo ainda espera até 1 s pelo estado dos outros. Só muda de lugar quem está onde o jogo começa ou no
+  píer do próprio lado (a menos de 20 m): quem reconecta depois de sair navegando fica onde está.
+- **Ao renascer** depois de afundar, o mesmo: o navio volta à vaga (ou à próxima livre do lado) e o jogador fica de pé
+  ao lado dele. O salto vai com o bit de renascer, para a sala aceitar.
+- Sem servidor, o jogo começa como sempre (na cabine do capitão, no píer pirata).
 
 ### Desempenho (S10+)
 
@@ -209,3 +245,5 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
 6. **Terreno compartilhado**: pá, picareta e bomba sincronizadas e salvas no servidor. *(feita)*
 7. **Combate e tripulação**: canhões entre jogadores (a sala confere os acertos com a mesma balística do jogo), dano e
    afundamento; entrar como tripulante no navio de outro (só de passageiro). *(feita)*
+8. **Lados**: tela de início (nome e lado), Pirata ou Marinha com equilíbrio dos times, cores de cada lado e partida no
+   píer de cada lado. *(esta PR)*

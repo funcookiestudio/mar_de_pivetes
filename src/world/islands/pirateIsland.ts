@@ -91,8 +91,8 @@ export function pirateShoreRadius(x: number, z: number): number {
   return hyp(x / 54, (z + 6) / 30);
 }
 
-/** Vagas do píer, lado a lado (proa para o mar, +z). */
-export const BERTH_COUNT = 5;
+/** Vagas do píer, lado a lado (proa para o mar, +z): uma por jogador pirata (no máximo 9 numa sala de 16). */
+export const BERTH_COUNT = 9;
 /** Distância (m) entre duas vagas vizinhas: boca do navio (~6,1 m), um dedo (2,2 m) e ~0,5 m de folga de cada lado. */
 export const BERTH_SPACING = 10;
 /**
@@ -102,7 +102,10 @@ export const BERTH_SPACING = 10;
 export const BERTHS = Array.from({ length: BERTH_COUNT }, (_, k) => ({ x: +(14.8 - k * BERTH_SPACING).toFixed(2), z: 35.5, heading: 0 }));
 export const BERTH = BERTHS[0];
 
-/** Píer: passarela ao longo da praia (z = 26,5) e um dedo de 11 m rumo ao mar de cada lado de cada vaga. */
+/**
+ * Píer: passarela ao longo da praia (z = 26,5) e um dedo de 11 m rumo ao mar de cada lado de cada vaga. As vagas
+ * novas (6ª à 9ª) seguem para oeste, por cima da água, sobre estacas.
+ */
 export const PIER = {
   deckY: 0.75,
   walk: { x0: BERTHS[BERTH_COUNT - 1].x - BERTH_SPACING / 2 - 2, x1: BERTH.x + BERTH_SPACING / 2 + 1.2, z: 26.5, depth: 3.4 },
@@ -111,4 +114,4 @@ export const PIER = {
 };
 
 /** Bacia dragada das vagas: fundo de pelo menos 5,5 m sob todos os cascos atracados. */
-const BASIN = { x0: PIER.fingers[0] - 1.5, x1: PIER.fingers[BERTH_COUNT] + 1.5, z0: 29, z1: 47, depth: -5.5, edge: 4 };
+export const BASIN = { x0: PIER.fingers[0] - 1.5, x1: PIER.fingers[BERTH_COUNT] + 1.5, z0: 29, z1: 47, depth: -5.5, edge: 4 };

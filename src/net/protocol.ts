@@ -5,8 +5,10 @@
  * várias vezes por segundo, vai em binário compacto. Nada aqui depende do navegador, do Node ou dos Workers.
  */
 
+import { PLAYER_NAME_MAX, type Faction, type FactionCounts } from './faction';
+
 /** Sobe a cada mudança incompatível no formato: jogo e servidor de versões diferentes não conversam. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 /** Jogadores por sala ("mar"). */
 export const MAX_PLAYERS = 16;
 /** Intervalo (ms) entre os pacotes de estado que o servidor manda a cada jogador. */
@@ -55,8 +57,8 @@ export interface Shot {
   at: number;
 }
 
-/** Tamanho máximo do nome do jogador. */
-export const NAME_MAX = 20;
+/** Tamanho máximo do nome do jogador (o que aparece sobre o navio; ver `cleanPlayerName`). */
+export const NAME_MAX = PLAYER_NAME_MAX;
 /** Lado (m) das células do terreno grosso e do detalhe fino (iguais aos do `archipelago.ts` e `fineTerrain.ts`). */
 export const COARSE_CELL = 2;
 export const FINE_CELL = 0.5;
@@ -82,13 +84,19 @@ export interface PlayerInfo {
   /** Vaga na sala (0..MAX_PLAYERS−1): identifica o jogador nos pacotes binários. */
   slot: number;
   name: string;
+  /** Lado escolhido na tela de início. */
+  faction: Faction;
+  /** Vaga do píer do próprio lado (0..FACTION_MAX−1), dada pela sala ao entrar: onde o navio nasce e renasce. */
+  berth: number;
   /** Vida do casco (só em `welcome`; sem o campo, cheia). */
   hp?: number;
 }
 
 // ---- JSON: jogo → servidor ----
 export type ClientMsg =
-  | { t: 'hello'; v: number; name: string }
+  | { t: 'hello'; v: number; name: string; faction: Faction }
+  /** Antes de entrar (tela de início): quantos há em cada lado. Pode repetir; não ocupa vaga. */
+  | { t: 'peek' }
   | { t: 'ping'; c: number }
   | { t: 'terrain'; coarse: TerrainCell[]; fine: TerrainCell[] }
   | { t: 'fx'; k: FxKind; x: number; y: number; z: number }
@@ -100,6 +108,8 @@ export type ServerMsg =
       t: 'welcome';
       v: number;
       slot: number;
+      /** O próprio jogador como a sala o vê: nome limpo, lado e vaga do píer. */
+      me: PlayerInfo;
       /** Hora do servidor (ms) e o início do relógio do mar da sala: ondas, vento e hora do dia saem dele. */
       now: number;
       epoch: number;
@@ -117,7 +127,10 @@ export type ServerMsg =
   | { t: 'hit'; slot: number; by: number; hp: number; x: number; y: number; z: number }
   /** O navio `slot` acabou de afundar e renasce com a vida cheia. */
   | { t: 'revive'; slot: number; hp: number }
-  | { t: 'error'; code: 'full' | 'version' | 'bad'; msg: string };
+  /** Resposta ao `peek`. */
+  | { t: 'counts'; counts: FactionCounts; max: number }
+  /** `faction_full`: o lado escolhido tem 2 ou mais a mais que o outro (vem com as contagens). */
+  | { t: 'error'; code: 'full' | 'version' | 'bad' | 'faction_full'; msg: string; counts?: FactionCounts };
 
 // ---- Binário: estado de navio e personagem ----
 

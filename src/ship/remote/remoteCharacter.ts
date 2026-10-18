@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { NOT_ABOARD, type NetState } from '../../net/protocol';
-import { createPirate, HIP_Y, PIRATE_HEIGHT, type PirateRig } from './pirateModel';
+import { createPirate, dressPirate, HIP_Y, PIRATE_HEIGHT, type PirateRig } from './pirateModel';
+import { FACTION_STYLE } from '../factionStyle';
+import type { Faction } from '../../net/faction';
 import { actionOf, advancePhase, poseFor, type Action } from './piratePose';
 import { disposeLabel, makeLabel, relabel } from './label';
 
@@ -18,7 +20,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  * é o pai dele, e a posição vem nas coordenadas do navio; fora do navio o pai é a cena, e a posição é a do mundo.
  */
 export class RemoteCharacter {
-  readonly rig: PirateRig = createPirate();
+  readonly rig: PirateRig;
   readonly label: THREE.Sprite;
   action: Action = 'idle';
   /** Velocidades estimadas (m/s): horizontal e vertical, no sistema de coordenadas em que o jogador está. */
@@ -34,9 +36,13 @@ export class RemoteCharacter {
   private started = false;
   private name: string;
 
-  constructor(name: string) {
+  private faction: Faction;
+
+  constructor(name: string, faction: Faction = 'pirata') {
     this.name = name;
-    this.label = makeLabel(name);
+    this.faction = faction;
+    this.rig = createPirate(faction);
+    this.label = makeLabel(name, FACTION_STYLE[faction].label);
     this.label.visible = false;
     this.rig.root.visible = false;
   }
@@ -44,7 +50,15 @@ export class RemoteCharacter {
   setName(name: string): void {
     if (name === this.name) return;
     this.name = name;
-    relabel(this.label, name);
+    relabel(this.label, name, FACTION_STYLE[this.faction].label);
+  }
+
+  /** Roupa e cor do nome do lado `f`. */
+  setFaction(f: Faction): void {
+    if (f === this.faction) return;
+    this.faction = f;
+    dressPirate(this.rig, f);
+    relabel(this.label, this.name, FACTION_STYLE[f].label);
   }
 
   /**
