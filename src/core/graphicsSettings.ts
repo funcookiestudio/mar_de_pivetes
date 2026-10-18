@@ -1,3 +1,11 @@
+import { classifyDevice, readDeviceHints, type DeviceClass } from './deviceClass';
+import {
+  DYN_MIN_SCALE_DEFAULT,
+  DYN_MIN_SCALE_MAX,
+  DYN_MIN_SCALE_MIN,
+  DYN_TARGET_FPS_DEFAULT,
+  DYN_TARGET_FPS_OPTIONS
+} from './dynamicResolution';
 export type IslandDetail = 'low' | 'medium' | 'high';
 export type ShadowQuality = 'low' | 'medium' | 'high' | 'ultra';
 export type WaterReflection = 'off' | 'sky';
@@ -5,7 +13,8 @@ export type WaterReflection = 'off' | 'sky';
 export type MaxFps = 30 | 60 | 0;
 
 export interface GraphicsSettings {
-  preset: 'low' | 'medium' | 'high' | 'ultra' | 'custom';
+  /** 'mobile' = botão do preset leve; 'auto-mobile' = o mesmo, escolhido sozinho na primeira abertura num celular. */
+  preset: 'low' | 'medium' | 'high' | 'ultra' | 'mobile' | 'auto-mobile' | 'custom';
   renderDistance: number;    // Até onde (m) aparecem as construções das ilhas; a vegetação e a neblina seguem junto
   pixelRatio: number;        // Escala de resolução do renderizador (ex: 0.75, 1.0, 1.25, 1.5, 2.0)
   waveQuality: number;       // Densidade da malha do mar (1 = Baixa, 2 = Média, 3 = Alta)
@@ -20,6 +29,10 @@ export interface GraphicsSettings {
   reflection: WaterReflection; // Reflexo do céu e do sol no mar
   maxFps: MaxFps;            // Teto de quadros por segundo
   showFps: boolean;          // Contador de FPS no canto da tela
+  /** Resolução dinâmica: baixa/sobe o pixelRatio conforme o tempo de quadro (desligada por padrão). */
+  dynamicResolution: boolean;
+  dynamicResolutionMin: number;    // Fração mínima do pixelRatio (0,5..1,0)
+  dynamicResolutionTarget: number; // FPS-alvo (30, 45 ou 60)
 }
 
 /** Faixa da distância das ilhas. Abaixo de ~400 m as vizinhas da Ilha Pirata (a 340 m) somem. */
@@ -56,7 +69,10 @@ const PRESETS = {
     islandDetail: 'low',
     reflection: 'off',
     maxFps: 30,
-    showFps: false
+    showFps: false,
+    dynamicResolution: false,
+    dynamicResolutionMin: DYN_MIN_SCALE_DEFAULT,
+    dynamicResolutionTarget: DYN_TARGET_FPS_DEFAULT
   },
   medium: {
     preset: 'medium',
@@ -72,7 +88,10 @@ const PRESETS = {
     islandDetail: 'medium',
     reflection: 'sky',
     maxFps: 60,
-    showFps: false
+    showFps: false,
+    dynamicResolution: false,
+    dynamicResolutionMin: DYN_MIN_SCALE_DEFAULT,
+    dynamicResolutionTarget: DYN_TARGET_FPS_DEFAULT
   },
   high: {
     preset: 'high',
@@ -88,7 +107,30 @@ const PRESETS = {
     islandDetail: 'high',
     reflection: 'sky',
     maxFps: 60,
-    showFps: false
+    showFps: false,
+    dynamicResolution: false,
+    dynamicResolutionMin: DYN_MIN_SCALE_DEFAULT,
+    dynamicResolutionTarget: DYN_TARGET_FPS_DEFAULT
+  },
+  /** Celular / GPU fraca (Mali, Adreno...): sombra 1024 curta, sem MSAA, resolução 1x, sem lens flare. */
+  mobile: {
+    preset: 'mobile',
+    renderDistance: DEFAULT_RENDER_DISTANCE,
+    pixelRatio: 1.0,
+    waveQuality: 2,
+    antialias: false,
+    cloudsAndSky: false,
+    lensFlare: false,
+    shadowQuality: 'medium',
+    shadowDistance: 60,
+    shadowSoftness: 0.4,
+    islandDetail: 'medium',
+    reflection: 'sky',
+    maxFps: 60,
+    showFps: false,
+    dynamicResolution: false,
+    dynamicResolutionMin: DYN_MIN_SCALE_DEFAULT,
+    dynamicResolutionTarget: DYN_TARGET_FPS_DEFAULT
   },
   ultra: {
     preset: 'ultra',
@@ -104,7 +146,10 @@ const PRESETS = {
     islandDetail: 'high',
     reflection: 'sky',
     maxFps: 0,
-    showFps: false
+    showFps: false,
+    dynamicResolution: false,
+    dynamicResolutionMin: DYN_MIN_SCALE_DEFAULT,
+    dynamicResolutionTarget: DYN_TARGET_FPS_DEFAULT
   }
 } as const satisfies Record<string, GraphicsSettings>;
 
@@ -114,6 +159,20 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   ...PRESETS.high,
   pixelRatio: Math.min(dpr(), 2)
 };
+
+/** Padrão da primeira abertura num celular: o preset leve, com resolução no máximo 1x e nunca acima da tela. */
+export const mobileDefaults = (devicePixelRatio: number): GraphicsSettings => ({
+  ...PRESETS.mobile,
+  preset: 'auto-mobile',
+  pixelRatio: Math.min(PRESETS.mobile.pixelRatio, Math.max(0.5, devicePixelRatio || 1), 1.25)
+});
+
+/** Padrão do aparelho: só vale quando não há nada salvo (primeira abertura). */
+export const defaultsForDevice = (cls: DeviceClass, devicePixelRatio: number): GraphicsSettings =>
+  cls === 'mobile' ? mobileDefaults(devicePixelRatio) : { ...DEFAULT_GRAPHICS_SETTINGS };
+
+/** GPU e classe detectadas na abertura (a GPU aparece nos Ajustes). */
+export const DETECTED: { gpu: string; cls: DeviceClass } = { gpu: '', cls: 'desktop' };
 
 const STORAGE_KEY = 'pirate_graphics_settings_v1';
 
@@ -125,7 +184,7 @@ const oneOf = <T>(v: unknown, list: readonly T[], def: T): T => (list.includes(v
 export function sanitizeGraphicsSettings(raw: Partial<Record<keyof GraphicsSettings, unknown>>): GraphicsSettings {
   const d = DEFAULT_GRAPHICS_SETTINGS;
   return {
-    preset: oneOf(raw.preset, ['low', 'medium', 'high', 'ultra', 'custom'] as const, d.preset),
+    preset: oneOf(raw.preset, ['low', 'medium', 'high', 'ultra', 'mobile', 'auto-mobile', 'custom'] as const, d.preset),
     renderDistance: clamp(raw.renderDistance, RENDER_DISTANCE_MIN, RENDER_DISTANCE_MAX, d.renderDistance),
     pixelRatio: clamp(raw.pixelRatio, 0.5, 3, d.pixelRatio),
     waveQuality: oneOf(raw.waveQuality, [1, 2, 3], d.waveQuality),
@@ -138,21 +197,42 @@ export function sanitizeGraphicsSettings(raw: Partial<Record<keyof GraphicsSetti
     islandDetail: oneOf(raw.islandDetail, ['low', 'medium', 'high'] as const, d.islandDetail),
     reflection: oneOf(raw.reflection, ['off', 'sky'] as const, d.reflection),
     maxFps: oneOf(raw.maxFps, [30, 60, 0] as const, d.maxFps),
-    showFps: typeof raw.showFps === 'boolean' ? raw.showFps : d.showFps
+    showFps: typeof raw.showFps === 'boolean' ? raw.showFps : d.showFps,
+    dynamicResolution: typeof raw.dynamicResolution === 'boolean' ? raw.dynamicResolution : false,
+    dynamicResolutionMin: clamp(raw.dynamicResolutionMin, DYN_MIN_SCALE_MIN, DYN_MIN_SCALE_MAX, DYN_MIN_SCALE_DEFAULT),
+    dynamicResolutionTarget: oneOf(raw.dynamicResolutionTarget, DYN_TARGET_FPS_OPTIONS, DYN_TARGET_FPS_DEFAULT)
   };
 }
 
-function loadStoredGraphicsSettings(): GraphicsSettings {
-  if (typeof window === 'undefined') return { ...DEFAULT_GRAPHICS_SETTINGS };
+/**
+ * Ajustes ao abrir o jogo. Com algo salvo, vale o salvo (nunca é sobrescrito); sem nada salvo, vale o padrão do
+ * aparelho (`fallback`). Pura: `raw` é o texto do localStorage.
+ */
+export function resolveInitialSettings(raw: string | null, fallback: GraphicsSettings): GraphicsSettings {
+  if (!raw) return { ...fallback };
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_GRAPHICS_SETTINGS };
     const parsed = JSON.parse(raw);
     // As nuvens nunca voltam ligadas do que foi salvo: só o painel de FPS as liga, durante a sessão
     return { ...sanitizeGraphicsSettings(parsed && typeof parsed === 'object' ? parsed : {}), cloudsAndSky: false };
   } catch {
-    return { ...DEFAULT_GRAPHICS_SETTINGS };
+    return { ...fallback };
   }
+}
+
+function loadStoredGraphicsSettings(): GraphicsSettings {
+  if (typeof window === 'undefined') return { ...DEFAULT_GRAPHICS_SETTINGS };
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {}
+  // Só detecta o aparelho na primeira abertura (a leitura da GPU cria um contexto WebGL descartável)
+  if (!raw) {
+    const hints = readDeviceHints();
+    DETECTED.gpu = hints.renderer;
+    DETECTED.cls = classifyDevice(hints);
+    return { ...defaultsForDevice(DETECTED.cls, dpr()) };
+  }
+  return resolveInitialSettings(raw, DEFAULT_GRAPHICS_SETTINGS);
 }
 
 export const GRAPHICS = loadStoredGraphicsSettings();
@@ -177,14 +257,23 @@ export function saveGraphicsSettings(newSettings: GraphicsSettings): void {
   graphicsListeners.forEach((fn) => fn(GRAPHICS));
 }
 
-export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra'): GraphicsSettings {
+export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra' | 'mobile'): GraphicsSettings {
   const p = PRESETS[presetName];
   // A resolução do preset nunca passa da tela do aparelho
-  saveGraphicsSettings({ ...p, pixelRatio: Math.min(dpr(), p.pixelRatio), showFps: GRAPHICS.showFps });
+  // Resolução dinâmica e FPS na tela são escolhas do jogador, não do preset
+  saveGraphicsSettings({
+    ...p,
+    pixelRatio: Math.min(dpr(), p.pixelRatio),
+    showFps: GRAPHICS.showFps,
+    dynamicResolution: GRAPHICS.dynamicResolution,
+    dynamicResolutionMin: GRAPHICS.dynamicResolutionMin,
+    dynamicResolutionTarget: GRAPHICS.dynamicResolutionTarget
+  });
   return GRAPHICS;
 }
 
 export function resetGraphicsSettings(): GraphicsSettings {
-  saveGraphicsSettings(DEFAULT_GRAPHICS_SETTINGS);
+  // Restaurar volta ao padrão do aparelho (no celular, o leve)
+  saveGraphicsSettings(defaultsForDevice(classifyDevice(readDeviceHints()), dpr()));
   return GRAPHICS;
 }

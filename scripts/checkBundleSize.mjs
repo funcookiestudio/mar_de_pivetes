@@ -25,7 +25,7 @@ const BUDGETS = [
   { prefix: 'SettingsModal-', ext: '.js', label: 'painel de ajustes (sob demanda)', maxBytes: 55 * KB },
   { prefix: 'index-', ext: '.css', label: 'estilos', maxBytes: 65 * KB },
 ];
-const TOTAL_JS_MAX = 1585 * KB; // +15 kB: lados do multiplayer e tela de início (~11 kB, ~4 kB sob demanda); +20 kB: histórico de desempenho (~7 kB no código do jogo, ~8 kB na tabela/relatório do PerfPanel, sob demanda); +5 kB: pré-compilação de shaders na abertura (~2 kB); +10 kB: painel de diagnóstico do FPS (PerfPanel, ~15 kB, só baixado ao abrir o monitor); +10 kB: combate e tripulação (fase 7); +10 kB: personagens dos outros jogadores (multiplayer, fase 5); antes +15 kB: navios (fase 4)
+const TOTAL_JS_MAX = 1590 * KB; // +5 kB: preset Celular, detecção do aparelho e resolução dinâmica (~3 kB de código + interface); +15 kB: lados do multiplayer e tela de início (~11 kB, ~4 kB sob demanda); +20 kB: histórico de desempenho (~7 kB no código do jogo, ~8 kB na tabela/relatório do PerfPanel, sob demanda); +5 kB: pré-compilação de shaders na abertura (~2 kB); +10 kB: painel de diagnóstico do FPS (PerfPanel, ~15 kB, só baixado ao abrir o monitor); +10 kB: combate e tripulação (fase 7); +10 kB: personagens dos outros jogadores (multiplayer, fase 5); antes +15 kB: navios (fase 4)
 
 const dir = process.argv[2] ?? 'dist/assets';
 const files = readdirSync(dir);

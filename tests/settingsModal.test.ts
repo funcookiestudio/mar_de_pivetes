@@ -39,11 +39,11 @@ const props = {
 /**
  * Hash do HTML de cada aba. Gerado antes de dividir `SettingsModal.tsx` em `components/settings/`; provou que a
  * divisão não alterou a interface. Ao mudar uma aba de propósito, atualize o hash correspondente (Ambiente: barra da
- * opacidade da água; Gráficos: ajustes de sombra, reflexo, FPS e distâncias).
+ * opacidade da água; Gráficos: ajustes de sombra, reflexo, FPS, distâncias, preset Celular e resolução dinâmica).
  */
 const HASHES: Record<string, string> = {
   controls: '7529a8271c43ee792daefb7efd0b4740a467414b',
-  graphics: 'e0b3deec6c7f48bdaa5b633fbbd98893d68bc6b0',
+  graphics: '3c931db6ede55e01316885761baa40826c11632e',
   wind: 'd94996ce45ef34c8047e93a5625a0bb0df30a197',
   environment: '57501904e66b7974feb0b424687c0ab847f5b1ee',
   terrain: 'c1478f76ccfcf39c1448b23d5e610dd29999cfc3'
