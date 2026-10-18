@@ -2,14 +2,18 @@
  * Funções de onda de Gerstner e cálculo de Jacobiano para geração de espuma e relevo.
  */
 export const WAVES_GLSL = /* glsl */ `
-uniform vec4 uWa[6];
-uniform vec2 uWb[6];
+// 12 vagas: as 6 principais e 6 de transição (só somadas enquanto o mar troca de direção: uWn = 12; em repouso uWn = 6).
+// Todas na rede do toro (k·D = 2π(m,n)/W): o mar é periódico em W. Os mesmos valores alimentam a CPU (world/waveLattice.ts).
+uniform vec4 uWa[12];
+uniform vec2 uWb[12];
+uniform float uWn;
 uniform float uH, uC;
 
 void waves(vec2 p, float t, out vec3 d, out float J) {
   d = vec3(0.0);
   float jxx = 0.0, jzz = 0.0, jxz = 0.0;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 12; i++) {
+    if (float(i) >= uWn) break;
     vec2 D = uWa[i].xy;
     float k = uWa[i].z;
     float w = uWa[i].w;
@@ -34,7 +38,8 @@ void waves(vec2 p, float t, out vec3 d, out float J) {
  */
 vec3 waveNormal(vec2 p, float t, float spacing) {
   float nx = 0.0, nz = 0.0, ny = 1.0;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 12; i++) {
+    if (float(i) >= uWn) break;
     vec2 D = uWa[i].xy;
     float k = uWa[i].z;
     // Ondas curtas demais para a grade (comprimento < ~4 espaçamentos) sairiam sorteadas por vértice, e a malha
