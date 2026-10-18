@@ -8,8 +8,16 @@
 import { COARSE_CELLS, FINE_CELLS, wrapCell } from '../core/torus';
 import { PLAYER_NAME_MAX, type Faction, type FactionCounts } from './faction';
 
-/** Sobe a cada mudança incompatível no formato: jogo e servidor de versões diferentes não conversam. */
-export const PROTOCOL_VERSION = 4;
+/**
+ * Sobe a cada mudança incompatível no formato: jogo e servidor de versões diferentes não conversam.
+ * 5 (mundo em toro): toda posição no fio é CANÔNICA, em [-W/2, W/2) com W = `WORLD_SIZE` (estado, tiro, acerto, efeito;
+ * as chaves de célula de terreno já eram canônicas); a sala mede tudo com `wrapDelta`. `hello` leva `w` e `welcome`
+ * leva `worldSize`: tamanhos diferentes não conversam (erro `world`). Um cliente 4 mandaria posições sem volta e
+ * a sala 5 as leria como teleporte, então a versão sobe.
+ */
+export const PROTOCOL_VERSION = 5;
+/** Folga (m) além de ±W/2 aceita numa coordenada recebida (float32 arredonda 4095,9999 para 4096); a sala embrulha. */
+export const CANON_SLACK = 1;
 /** Jogadores por sala ("mar"). */
 export const MAX_PLAYERS = 16;
 /** Intervalo (ms) entre os pacotes de estado que o servidor manda a cada jogador. */
@@ -67,8 +75,8 @@ export const FINE_CELL = 0.5;
 /**
  * Chave de célula de terreno (a mesma do `archipelago.ts` e do `FineLayer`) para índices (i, j) e de volta. Mundo em
  * toro: os índices são canônicos (módulo `n` células em volta do mundo; `n` = `COARSE_CELLS` para a grade de 2 m,
- * `FINE_CELLS` para a de 0,5 m), então i e i + n dão a mesma chave. O formato no fio não mudou (a decodificação segue
- * igual; `PROTOCOL_VERSION` só sobe na etapa do multiplayer, quando o servidor passar a esperar chaves canônicas).
+ * `FINE_CELLS` para a de 0,5 m), então i e i + n dão a mesma chave. O formato no fio não mudou; a sala (protocolo 5)
+ * recanoniza toda chave recebida.
  */
 export const cellKey = (i: number, j: number, n: number = COARSE_CELLS): number =>
   (wrapCell(i, n) + 1e6) * 2e6 + (wrapCell(j, n) + 1e6);
@@ -87,6 +95,11 @@ export type TerrainCell = [number, number, number, number];
 export interface WorldData {
   edits: TerrainCell[];
   fine: TerrainCell[];
+  /**
+   * Lado do mundo (m) em que as chaves foram gravadas. Ausente = salvo antes do mundo em toro (chaves em coordenadas
+   * infinitas): a sala re-chaveia pelo módulo. Diferente do `WORLD_SIZE` atual: as edições são descartadas.
+   */
+  w?: number;
 }
 
 export interface PlayerInfo {
@@ -103,7 +116,7 @@ export interface PlayerInfo {
 
 // ---- JSON: jogo → servidor ----
 export type ClientMsg =
-  | { t: 'hello'; v: number; name: string; faction: Faction }
+  | { t: 'hello'; v: number; name: string; faction: Faction; w?: number }
   /** Antes de entrar (tela de início): quantos há em cada lado. Pode repetir; não ocupa vaga. */
   | { t: 'peek' }
   | { t: 'ping'; c: number }
@@ -116,6 +129,8 @@ export type ServerMsg =
   | {
       t: 'welcome';
       v: number;
+      /** Lado do mundo (m) da sala: o jogo recusa a sala se for diferente do dele. */
+      worldSize: number;
       slot: number;
       /** O próprio jogador como a sala o vê: nome limpo, lado e vaga do píer. */
       me: PlayerInfo;
@@ -139,7 +154,7 @@ export type ServerMsg =
   /** Resposta ao `peek`. */
   | { t: 'counts'; counts: FactionCounts; max: number }
   /** `faction_full`: o lado escolhido tem 2 ou mais a mais que o outro (vem com as contagens). */
-  | { t: 'error'; code: 'full' | 'version' | 'bad' | 'faction_full'; msg: string; counts?: FactionCounts };
+  | { t: 'error'; code: 'full' | 'version' | 'world' | 'bad' | 'faction_full'; msg: string; counts?: FactionCounts };
 
 // ---- Binário: estado de navio e personagem ----
 

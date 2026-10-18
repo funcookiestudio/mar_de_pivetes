@@ -29,7 +29,7 @@ testada com uma conexão de mentira (`tests/netRoom.test.ts`).
 ### Quem decide o quê
 
 - **O jogo de cada um** decide o próprio navio e o próprio personagem (resposta imediata). A sala confere se não é
-  teleporte (mais de 40 m/s) e recusa; renascer libera um salto a cada 5 s.
+  teleporte (mais de 40 m/s, pela menor distância dando a volta no mundo) e recusa; renascer libera um salto a cada 5 s.
 - **A sala** decide:
   - o relógio do mar (`epoch`): ondas, vento e hora do dia saem dele, então todos veem o mesmo mar;
   - o terreno: confere alcance (30 m do jogador) e limites, aplica, salva e repassa;
@@ -229,6 +229,50 @@ estacas), e o jogador fica no dedo a leste da vaga, olhando para o navio (`src/w
 - **Ao renascer** depois de afundar, o mesmo: o navio volta à vaga (ou à próxima livre do lado) e o jogador fica de pé
   ao lado dele. O salto vai com o bit de renascer, para a sala aceitar.
 - Sem servidor, o jogo começa como sempre (na cabine do capitão, no píer pirata).
+
+### Mundo em toro (protocolo 5)
+
+O mapa tem `WORLD_SIZE` = 8192 m de lado e dá a volta nos dois eixos (`src/core/torus.ts`). A simulação local de cada
+jogador nunca teleporta (o quadro local cresce: 4097, 5000...), então **a rede é que usa coordenadas canônicas**.
+
+- **No fio, toda posição do mundo é canônica**, em [-W/2, W/2): `sx/sz` do navio, `px/pz` do personagem fora de navio, a
+  boca e o ponto de acerto das balas, o ponto dos efeitos. (`px/pz` de quem está a bordo continuam nas coordenadas do
+  navio.) As chaves de célula de terreno já eram canônicas (`cellKey`, módulo `W/2` e `W/0,5` células).
+- **Cliente, saída** (`localState.ts`, `client.ts`): `wrap()` em estado, tiro e efeito. Cruzar a emenda é um passo comum:
+  o remendo da etapa 3 (`RESPAWN_BIT` no primeiro estado depois da travessia) foi removido. O bit só vale para
+  teleporte de verdade (`placeShip`, renascer).
+- **Cliente, entrada** (`client.ts`): toda coordenada recebida vai ao quadro local **uma vez, na entrada**, com
+  `nearestImage`. Estados: a referência é a amostra anterior do mesmo jogador (se tem menos de 1 s: sequência contínua,
+  a emenda nunca vira salto de 8 km na interpolação) ou, sem ela, o próprio navio. Tiro, acerto e efeito: o próprio
+  navio. Assim `sampleAt`, `RemoteShips`, `shipContact`, `combatSystem` e o resto trabalham em coordenadas locais
+  contínuas, como antes. Depois de um rebase do quadro local (`src/core/rebase*.ts`) os buffers dos outros recebem o
+  mesmo deslocamento (`NetClient.rebase`, ligado em `net.ts`).
+- **Sala** (`server/core/room.ts`), tudo com `wrapDelta`: teste de teleporte do estado (navio e personagem), filtro de
+  interesse (700 m: quem está do outro lado da emenda é vizinho), alcance do efeito (`FX_REACH`), da boca do canhão
+  (`SHOT_REACH`) e do terreno (`TERRAIN_REACH`). Os alvos de um tiro andam por `v·dt` e a balística
+  (`insideHull`/`traceShot`, compartilhada com o jogo) mede navio-bala por `wrapDelta`, então um tiro que cruza a emenda
+  acerta o navio do outro lado.
+- **Estado guardado é canônico.** Coordenada fora de ±(W/2 + 1 m) é erro (`posição fora do mundo`, conta como mensagem
+  inválida). Dentro da folga (o float32 arredonda 4095,99999 para 4096) a sala embrulha com `wrap`. Tiros e efeitos
+  fora de ±W/2 são aceitos se o `wrapDelta` cabe no alcance, e repassados já canônicos. Chaves de terreno não
+  canônicas são re-chaveadas (`i` e `i + N` são a mesma célula).
+- **Tripulante**: a conferência de `aboard` usa só as coordenadas do convés do navio, sem mundo, então não muda; a
+  posição de quem está a bordo de outro é a do navio dele (`where`), que é canônica. A vaga de nascimento (`pickBerth`)
+  mede a distância aos navios por `wrapDelta`.
+- **`PROTOCOL_VERSION` 5**: um cliente 4 mandaria posições sem volta (para a sala 5, teleporte) e a sala 4 não conhece
+  a emenda. `hello` leva `w` (tamanho do mundo do jogo) e `welcome` leva `worldSize`: se forem diferentes, a sala
+  responde `error` `world` (fecha com 4006) e o jogo também recusa um `welcome` de outro tamanho; em ambos o cliente não
+  reconecta e a tela de início mostra o aviso ("Atualize a página"). Versão diferente (`version`) agora também para e
+  avisa em vez de reconectar para sempre.
+- **Mundo salvo** (`world`): ganha `w`. Sem `w` (salvo antes do toro) as chaves são re-chaveadas pelo módulo (sem
+  perdas: as edições existem perto das ilhas, longe da emenda). Com `w` diferente do atual as edições são descartadas
+  (`console.info`) e o mundo é regravado com o `w` certo. O `welcome.world` também traz `w`.
+
+Testes: `tests/torusNet.test.ts` (sala: travessia sem congelar, interesse, tiro, efeito, terreno e W; cliente: entrada,
+continuidade, rebase; balística; `pickBerth`), além dos testes de antes.
+
+**Ainda falta (etapa 5):** persistência do cliente com polimento (ilhas perto da emenda, pré-carregar chunks dos dois
+lados) e medir no aparelho; a sala ainda não conhece ondas nem terreno nos tiros (como antes).
 
 ### Desempenho (S10+)
 

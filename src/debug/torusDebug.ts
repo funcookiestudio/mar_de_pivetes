@@ -1,7 +1,11 @@
 import { anchorState, playerState, shipState } from '../core/state';
 import { canonicalPos, rebaseIfNeeded, rebaseState, rebaseWorld } from '../core/rebase';
 import { WORLD_SIZE } from '../core/torus';
-import { placeShip } from '../ocean/systems/remoteShipsSystem';
+import { placeShip, remoteShips } from '../ocean/systems/remoteShipsSystem';
+import { netClient } from '../net/net';
+import { fireCannon } from '../ui/cannonInput';
+import { resetPlayer } from '../player/playerController';
+import { archipelagoTerrain } from '../world/archipelago';
 import type { OceanScene } from '../ocean/OceanScene';
 
 /** Ajudas do mundo em toro, só com `?debug=1` (arquivo à parte, baixado sob demanda): testes e Playwright usam `window.__torus`. */
@@ -18,7 +22,15 @@ export function torusLine(): string {
 }
 
 export function installTorusDebug(scene: OceanScene): void {
-  const api = { shipState, playerState, anchorState, rebaseState, rebaseWorld, rebaseIfNeeded, canonicalPos, goToSeam: () => goToSeam(scene), torusLine, WORLD_SIZE };
+  const api = { shipState, playerState, anchorState, rebaseState, rebaseWorld, rebaseIfNeeded, canonicalPos, goToSeam: () => goToSeam(scene), torusLine, WORLD_SIZE,
+    /** Etapa 4 (rede): leva o navio a (x, z) canônicos com o rumo dado (a sala aceita o salto). */
+    place: (x: number, z: number, heading: number) => placeShip(scene, x, z, heading),
+    net: () => netClient(),
+    /** Volta o personagem para o convés do próprio navio (a rede passa a medir a posição pelo navio). */
+    board: () => resetPlayer(scene.camera),
+    fire: (side: 1 | -1) => fireCannon(side),
+    remoteShips: () => remoteShips(),
+    terrain: () => archipelagoTerrain };
   (window as unknown as { __torus: typeof api }).__torus = api;
   window.addEventListener('keydown', (e) => {
     if (e.code === 'F9') {

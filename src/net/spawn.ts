@@ -1,3 +1,5 @@
+import { wrapDelta } from '../core/torus';
+
 /**
  * Onde cada jogador nasce: na própria vaga do píer do lado escolhido (Pirata no posto pirata, Marinha no cais da
  * Marinha), com o personagem de pé no dedo ao lado do navio. A sala dá a cada um uma vaga do lado (`PlayerInfo.berth`,
@@ -25,7 +27,7 @@ export function pickBerth(berths: readonly BerthSpot[], own: number, occupied: r
   for (let k = 0; k < n; k++) {
     const i = (first + k) % n;
     const b = berths[i];
-    if (!occupied.some((o) => Math.hypot(o.x - b.x, o.z - b.z) < BERTH_GAP)) return i;
+    if (!occupied.some((o) => Math.hypot(wrapDelta(b.x, o.x), wrapDelta(b.z, o.z)) < BERTH_GAP)) return i;
   }
   return first;
 }
