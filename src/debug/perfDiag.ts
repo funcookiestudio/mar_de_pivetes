@@ -145,6 +145,8 @@ export interface DiagReportInput {
   systems: Array<[string, number, number]>;
   csv: string;
   log: string;
+  /** Histórico de 10 s e tempo fora do loop (`historyReport.ts`), já em texto. */
+  history?: string;
 }
 
 const f1 = (n: number) => n.toFixed(1);
@@ -180,6 +182,7 @@ export function buildDiagReport(r: DiagReportInput): string {
     L.push('--- Tempo por sistema (ms, atual / máx) ---');
     L.push(r.systems.map(([n, c, m]) => `${n} ${c.toFixed(2)}/${m.toFixed(2)}`).join(' | '));
   }
+  if (r.history) L.push(r.history);
   L.push('--- CSV (15 s) ---', r.csv);
   if (r.log) L.push('--- Log (10 s) ---', r.log);
   return L.filter((l) => l !== '').join('\n');

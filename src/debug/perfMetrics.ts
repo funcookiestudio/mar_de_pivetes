@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { StallTracker } from './perfDiag';
+import { historyFrame, setHistorySource, type EffectCounts } from './perfHistory';
 
 export interface PerfOverlayOptions {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   getExtra: () => Record<string, number>;
+  /** Efeitos ativos, para o histórico de 10 s (`perfHistory`). */
+  getEffects?: () => EffectCounts;
 }
 
 interface FrameRecord {
@@ -14,6 +17,8 @@ interface FrameRecord {
 
 const CSV_HEADER = 't,fps,pior_int,pior_total,hitch33,upd_ms,ren_ms,calls,tris,geos,orfas,texs,objs,pr,chunks,edits,parts,balls,hm,ch_add,ch_del,mods';
 const MAX_CSV_LINES = 80;
+/** Intervalo entre quadros acima disto (ms) é pausa, não quadro lento, para o histórico de 10 s. */
+const HISTORY_PAUSE_MS = 5000;
 
 let activeOpts: PerfOverlayOptions | null = null;
 
@@ -293,6 +298,7 @@ export function refreshPerfSceneCount(): void {
 /** Liga a coleta ao renderizador e à cena atuais. Pode ser chamada de novo quando a cena é recriada. */
 export function setupPerfMetrics(opts: PerfOverlayOptions): void {
   activeOpts = opts;
+  setHistorySource({ renderer: () => activeOpts?.renderer ?? null, scene: () => activeOpts?.scene ?? null, effects: opts.getEffects });
   updateSceneObjectCount();
   notify();
 }
@@ -341,6 +347,12 @@ export function perfFrame(gameDt: number): void {
   accUpdMs += updMs;
   accRenMs += renMs;
   countCpuFrames++;
+  // Fora do loop: intervalo entre fins de quadro menos o tempo dentro do nosso loop (inclui a espera normal pelo vsync)
+  const loopMs = tBegin > 0 && tEnd > tBegin ? tEnd - tBegin : 0;
+  // O histórico usa o intervalo real até 5 s (um aparelho muito lento pode passar de 1 s por quadro); acima disso é
+  // pausa (aba escondida)
+  const real = wallMs > 0 && wallMs <= HISTORY_PAUSE_MS;
+  historyFrame(tEnd, real ? wallMs : dtMs, updMs, renMs, real ? Math.max(0, wallMs - loopMs) : null);
 
   // Pior quadro do intervalo e total
   if (dtMs > worstIntervalMs) worstIntervalMs = dtMs;

@@ -187,7 +187,20 @@ export class OceanScene implements SceneRuntime {
         edits: archipelagoTerrain.edits.size,
         tParticles: (archipelagoTerrain as any).particles?.length ?? 0,
         balls: this.shipCannons ? this.shipCannons.rigs.reduce((n, r) => n + r.balls.length, 0) : 0
-      })
+      }),
+      // Histórico de 10 s (sempre ligado): as mesmas contagens do modo avançado
+      getEffects: () => {
+        const rigs = this.shipCannons?.rigs ?? [];
+        return {
+          ripples: getRipplesCount(),
+          splashes: getSplashesCount(),
+          sparks: rigs.reduce((acc, r) => acc + (r.fx as any).sparks.length, 0),
+          balls: rigs.reduce((acc, r) => acc + r.balls.length, 0),
+          smoke: rigs.reduce((acc, r) => acc + (r as any).puffs.length, 0),
+          fish: fishManager.getFishCount(),
+          parts: archipelagoTerrain.getParticleCount(),
+        };
+      },
     });
 
     // 3. Inicializar Textura de Altura do Terreno e Uniforms
