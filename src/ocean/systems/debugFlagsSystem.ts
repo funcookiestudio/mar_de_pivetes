@@ -4,6 +4,7 @@ import { GRAPHICS } from '../../core/graphicsSettings';
 import { archipelagoTerrain } from '../../world/archipelago';
 import { shipModel } from '../../ship/ship';
 import { WET_SAND_ENABLED } from '../../world/terrain/wetSand';
+import { remoteShips } from './remoteShipsSystem';
 import type { SceneSystem } from './types';
 
 let lastShadows: boolean | null = null;
@@ -19,6 +20,13 @@ export const debugFlagsSystem: SceneSystem = {
     rt.farTerrain.group.visible = DEBUG_FLAGS.farTerrain;
     archipelagoTerrain.group.visible = DEBUG_FLAGS.nearTerrain;
     shipModel.ship.visible = DEBUG_FLAGS.ship;
+    // A chave do navio esconde também os navios dos outros jogadores (e os nomes), para medir o custo de todos
+    if (!DEBUG_FLAGS.ship) {
+      for (const s of remoteShips()?.ships.values() ?? []) {
+        s.group.visible = false;
+        s.label.visible = false;
+      }
+    }
     WET_SAND_ENABLED.value = DEBUG_FLAGS.wetSand ? 1 : 0;
 
     const shadows = DEBUG_FLAGS.shadows && GRAPHICS.shadowQuality !== 'low';

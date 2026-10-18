@@ -117,6 +117,27 @@ describe('NetClient', () => {
     expect(decodeState(ws.sent.find((d): d is Uint8Array => typeof d !== 'string')!)).not.toBeNull();
   });
 
+  it('com holdUntilPlaced, o próprio estado só vai depois de o navio ir para a vaga, a cada entrada', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.holdUntilPlaced = true;
+    c.start();
+    const ws = f.sockets[0];
+    ws.open();
+    ws.recv(welcome());
+    const bin = () => ws.sent.filter((d) => typeof d !== 'string').length;
+    f.run(1000);
+    expect(bin()).toBe(0);
+    c.markPlaced();
+    f.run(1000);
+    expect(bin()).toBeGreaterThan(0);
+    // Nova entrada (welcome de novo): espera outra vez
+    ws.recv(welcome());
+    const n = bin();
+    f.run(1000);
+    expect(bin()).toBe(n);
+  });
+
   it('terreno: guarda o mundo da sala, junta o que chega e o que manda; cada entrada é uma sessão nova', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');
