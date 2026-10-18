@@ -14,6 +14,8 @@ import { showOrderToast } from './ui/radialOrders';
 import { initForceFullscreenOnTouch } from './core/fullscreen';
 import { RotateNotice } from './components/RotateNotice';
 import { START } from './core/startConditions';
+import { LoadingScreen } from './components/LoadingScreen';
+import { loadingState, type LoadingState } from './ocean/warmupProgress';
 
 const WORLD_STORAGE_KEY = 'mar-de-pivetes:world';
 
@@ -39,8 +41,8 @@ export default function App() {
   const [navTelemetry, setNavTelemetry] = useState<NavTelemetry | undefined>(undefined);
   const [hullIntegrity, setHullIntegrity] = useState<number>(100);
   const [wood, setWood] = useState<number>(GAME.wood);
-  /** Texto da tela de carregamento (pré-compilação dos shaders); null quando o jogo começou. */
-  const [loading, setLoading] = useState<string | null>('Carregando…');
+  /** Tela de carregamento (progresso medido da pré-compilação dos shaders); null quando o jogo começou. */
+  const [loading, setLoading] = useState<LoadingState | null>(() => loadingState('world', 0, 1));
 
   // Estado das ferramentas de relevo e deformação
   const [terrainTool, setTerrainTool] = useState<'none' | 'dig' | 'fill' | 'boom'>('none');
@@ -307,19 +309,7 @@ export default function App() {
         <OnlineHud client={net} />
       </Profiler>
       <TuningPanel />
-      {loading !== null && (
-        <div
-          data-loading
-          className="absolute inset-0 z-[1000] flex flex-col items-center justify-center gap-4 bg-[#050b1c] text-[#f3e3c0]"
-          style={{ fontFamily: "'Pirata One', serif" }}
-        >
-          <div className="text-5xl tracking-wide">Mar de Pivetes</div>
-          <div className="flex items-center gap-3 text-xl opacity-80">
-            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            {loading}
-          </div>
-        </div>
-      )}
+      {loading !== null && <LoadingScreen state={loading} />}
     </div>
   );
 }
