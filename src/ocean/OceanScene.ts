@@ -34,8 +34,9 @@ import { setupCannonInput } from '../ui/cannonInput';
 import { AimGuide } from '../combat/cannon/aimGuide';
 import { resetGameServices } from '../core/services';
 import { GRAPHICS, fogScaleFor, subscribeGraphicsSettings } from '../core/graphicsSettings';
+import { copyRendererConfig, needsRendererRecreate } from './rendererSwap';
 import { SCENE_SYSTEMS, type FrameState, type SceneRuntime } from './systems';
-import { setupPerfMetrics, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfMetrics';
+import { setupPerfMetrics, setPerfRenderer, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfMetrics';
 import { resOverride } from '../debug/perfDiag';
 import { gpuTimer } from '../debug/gpuTimer';
 
@@ -142,10 +143,7 @@ export class OceanScene implements SceneRuntime {
     }
 
     // 1. Inicializar renderizador WebGL
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: GRAPHICS.antialias,
-      powerPreference: 'high-performance'
-    });
+    this.renderer = this.createRenderer(GRAPHICS.antialias);
     this.renderer.shadowMap.enabled = GRAPHICS.shadowQuality !== 'low';
     // PCF (o PCFSoft saiu do three): a suavidade vem de `shadow.radius`
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -154,14 +152,6 @@ export class OceanScene implements SceneRuntime {
     // A resolução é fixa: a que o jogador escolheu nos Ajustes, limitada pelo aparelho. O jogo nunca a reduz sozinho.
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, /Android|iPhone|iPad/i.test(navigator.userAgent) ? 1.5 : 2);
     this.renderer.setPixelRatio(Math.min(GRAPHICS.pixelRatio, this.maxPixelRatio));
-
-    this.renderer.domElement.style.position = 'fixed';
-    this.renderer.domElement.style.inset = '0';
-    this.renderer.domElement.style.width = '100%';
-    this.renderer.domElement.style.height = '100%';
-    this.renderer.domElement.style.display = 'block';
-    this.renderer.domElement.style.touchAction = 'none';
-    this.renderer.domElement.style.cursor = 'grab';
 
     this.container.appendChild(this.renderer.domElement);
 
@@ -338,6 +328,7 @@ export class OceanScene implements SceneRuntime {
     this.unsubscribeGraphics = subscribeGraphicsSettings((g) => {
       // Nova escolha de resolução: aplicada no início do próximo quadro (sem quadro vazio).
       this.pendingPixelRatio = Math.min(g.pixelRatio, this.maxPixelRatio);
+      if (needsRendererRecreate(this.rendererAntialias, g.antialias)) this.recreateRenderer(g.antialias);
       // Ligar/desligar as sombras (com recompilação dos materiais) fica em debugFlagsSystem
       applySunShadow(this.sun, g);
       applyOceanGraphics(this.oceanMesh, this.uniforms, g);
@@ -478,6 +469,72 @@ export class OceanScene implements SceneRuntime {
     window.addEventListener('pointermove', this.onPointerMoveBound);
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUpBound);
     window.addEventListener('pointercancel', this.onPointerUpBound);
+  }
+
+  /** Antialiasing com que o renderizador atual foi criado (atributo do contexto WebGL). */
+  private rendererAntialias = false;
+
+  private createRenderer(antialias: boolean): THREE.WebGLRenderer {
+    this.rendererAntialias = antialias;
+    const r = new THREE.WebGLRenderer({ antialias, powerPreference: 'high-performance' });
+    const st = r.domElement.style;
+    st.position = 'fixed';
+    st.inset = '0';
+    st.width = '100%';
+    st.height = '100%';
+    st.display = 'block';
+    st.touchAction = 'none';
+    st.cursor = 'grab';
+    return r;
+  }
+
+  /**
+   * Troca o renderizador (MSAA só muda com um contexto novo) sem perder o jogo: canvas novo no lugar do antigo,
+   * mesma configuração, ouvintes e referências apontando para ele; o antigo é descartado depois da troca. Geometrias,
+   * texturas e alvos de render são reenviados à GPU pelo renderizador novo no primeiro uso.
+   */
+  public recreateRenderer(antialias: boolean): void {
+    if (this.isDestroyed) return;
+    const old = this.renderer;
+    const oldCanvas = old.domElement;
+    const next = this.createRenderer(antialias);
+    copyRendererConfig(old, next);
+    next.setPixelRatio(old.getPixelRatio());
+    const size = old.getSize(new THREE.Vector2());
+    next.setSize(size.x, size.y, false);
+    const canvas = next.domElement;
+    canvas.style.cursor = oldCanvas.style.cursor;
+
+    // Ouvintes presos ao canvas
+    if (this.onPointerDownBound) {
+      oldCanvas.removeEventListener('pointerdown', this.onPointerDownBound);
+      canvas.addEventListener('pointerdown', this.onPointerDownBound);
+    }
+    if (this.onPointerUpBound) {
+      oldCanvas.removeEventListener('pointerup', this.onPointerUpBound);
+      canvas.addEventListener('pointerup', this.onPointerUpBound);
+    }
+    this.cameraController.setDomElement(canvas);
+
+    const hadLock = document.pointerLockElement === oldCanvas;
+    if (oldCanvas.parentNode) oldCanvas.parentNode.replaceChild(canvas, oldCanvas);
+    else this.container.appendChild(canvas);
+
+    this.renderer = next;
+    setCanvas(canvas);
+    gpuTimer.attach(next.getContext());
+    setPerfRenderer(next);
+    if (hadLock) {
+      try {
+        const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+        p?.catch?.(() => {});
+      } catch (_) {
+        /* sem gesto do jogador: o próximo clique prende de novo */
+      }
+    }
+
+    old.dispose();
+    old.forceContextLoss();
   }
 
   public toggleFpv(): void {

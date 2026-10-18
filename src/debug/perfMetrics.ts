@@ -297,6 +297,13 @@ export function setupPerfMetrics(opts: PerfOverlayOptions): void {
   notify();
 }
 
+/** Troca o renderizador observado (o jogo recria o renderizador ao mudar o antialiasing). */
+export function setPerfRenderer(renderer: THREE.WebGLRenderer): void {
+  if (!activeOpts) return;
+  activeOpts = { ...activeOpts, renderer };
+  notify();
+}
+
 export function perfFrame(gameDt: number): void {
   if (!activeOpts) return;
 

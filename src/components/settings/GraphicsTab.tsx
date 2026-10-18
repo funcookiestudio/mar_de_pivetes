@@ -158,7 +158,6 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
           <label className="flex items-center justify-between text-xs cursor-pointer">
             <span className="font-medium text-white/90">
               Antialiasing (MSAA)
-              <span className="block text-[9px] text-white/50 font-normal">Vale ao recarregar a página</span>
             </span>
             <input
               type="checkbox"
