@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { CannonLevelConfig } from './levels';
+import { mergeStaticMeshes } from '../../ship/build/mergeStatic';
 
 const PI = Math.PI;
 
@@ -119,6 +120,12 @@ export function make(c: CannonLevelConfig): CannonModel {
   // Rabicho / Manete de pontaria da culatra (típico de canhão de amurada)
   add(cyl(0.02, 0.38 * cx, 6), iron, -0.74 * cx - 0.16 * cx, 0, 0, B).rotation.z = PI / 2;
   add(new THREE.SphereGeometry(0.035, 6, 5), acc, -0.74 * cx - 0.35 * cx, 0, 0, B);
+
+  // Peças que andam juntas viram uma malha por material: o tubo (recua em `Lb`), o berço (sobe e desce em `B`) e a
+  // base (anda com `G`). Cada nível passa de ~30 chamadas de desenho para ~10 por canhão.
+  mergeStaticMeshes(L, {});
+  mergeStaticMeshes(B, { tube: L });
+  mergeStaticMeshes(G, { barrel: B });
 
   const WH: THREE.Group[] = [];
   G.userData = { B, L, W: WH };

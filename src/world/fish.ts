@@ -4,6 +4,7 @@ import { worldScene } from '../core/renderer';
 import { waveHeightAt } from './ocean';
 import { shipState } from '../core/state';
 import { spawnSplash, spawnRipple } from './weather';
+import { mergeFishMeshes } from './fishMerge';
 
 const T = THREE;
 
@@ -85,13 +86,15 @@ export interface BuiltFish {
   pf: [THREE.Object3D, number][];
   jv: THREE.Object3D | null;
   S: any;
+  /** Só nos peixes fundidos (`merge`): leva os vértices à pose atual das juntas (`swim` chama sozinho). */
+  skin?: () => void;
 }
 
 /**
  * Constrói o modelo 3D low poly articulado com cadeia de juntas, nadadeiras,
  * cores de vértices e detalhes anatômicos (martelo, bico/espada, mandíbula, etc.)
  */
-export function buildFish(S_in: any): BuiltFish {
+export function buildFish(S_in: any, merge = false): BuiltFish {
   const S = Object.assign({}, DEF, S_in);
   const { n, L, H, W, pk, tp } = S;
   const l = L / n;
@@ -267,7 +270,11 @@ export function buildFish(S_in: any): BuiltFish {
     pv[0].add(jv);
   }
 
-  return { g, pv, tl, rip, pf, jv, S };
+  // Peixes do ecossistema: tudo fundido em 2 malhas (corpo + nadadeiras) que seguem as juntas a cada desenho
+  const built: BuiltFish = { g, pv, tl, rip, pf, jv, S };
+  if (merge) built.skin = mergeFishMeshes({ g, pv, tl, rip, pf, jv }, bodyMat, fm).refresh;
+
+  return built;
 }
 
 /**
@@ -320,6 +327,8 @@ export function swim(o: BuiltFish, T_val: number, x = 1, a = 1, turnRate = 0): n
     o.jv.rotation.z = -(0.1 + 0.09 * Math.sin(w * 0.5));
   }
 
+  o.skin?.();
+
   // Fator de impulso procedural (pulse) gerado pelo batimento da cauda
   const thrustPulse = 0.75 + 0.5 * Math.pow(Math.abs(Math.cos(w)), 1.5);
   return thrustPulse;
@@ -334,9 +343,9 @@ export interface ArticulatedFishMesh {
 }
 
 /**
- * Constrói malha compatível para inspeção e ecossistema
+ * Constrói malha compatível para inspeção e ecossistema; `merge` funde as malhas em duas (só o ecossistema usa)
  */
-export function createArticulatedFishMesh(speciesIdOrObj: string | FishSpeciesDef): ArticulatedFishMesh {
+export function createArticulatedFishMesh(speciesIdOrObj: string | FishSpeciesDef, merge = false): ArticulatedFishMesh {
   let sObj: FishSpeciesDef | undefined;
   if (typeof speciesIdOrObj === 'object') {
     sObj = speciesIdOrObj;
@@ -345,7 +354,7 @@ export function createArticulatedFishMesh(speciesIdOrObj: string | FishSpeciesDe
   }
   if (!sObj) sObj = SPC[0];
 
-  const fishObj = buildFish(sObj);
+  const fishObj = buildFish(sObj, merge);
   const root = new T.Group();
   root.name = `fish_root_${sObj.id}`;
   root.add(fishObj.g);
@@ -490,7 +499,7 @@ export class FishWorldManager {
   }
 
   spawnFish(speciesId: string, wx: number, wz: number): FishEntity {
-    const articulated = createArticulatedFishMesh(speciesId);
+    const articulated = createArticulatedFishMesh(speciesId, true);
     this.container.add(articulated.group);
 
     const baseDepth = getSpeciesBaseDepth(speciesId);
@@ -562,7 +571,7 @@ export class FishWorldManager {
         if (newSpecies !== f.speciesId && Math.random() < 0.4) {
           this.container.remove(f.group);
           disposeFish(f.group);
-          const newArticulated = createArticulatedFishMesh(newSpecies);
+          const newArticulated = createArticulatedFishMesh(newSpecies, true);
           newArticulated.group.scale.setScalar(0.55);
           this.container.add(newArticulated.group);
           f.group = newArticulated.group;

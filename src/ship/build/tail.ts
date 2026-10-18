@@ -1,4 +1,5 @@
 import { mergeStaticMeshes } from './mergeStatic';
+import { disableTinyShadows, TINY_SHADOW_RADIUS } from '../../core/shadowCull';
 import { helmState } from '../../core/state';
 import type { buildBase } from './base';
 import type { buildHull } from './hull';
@@ -42,5 +43,11 @@ export function buildTail(c: ReturnType<typeof buildBase> & ReturnType<typeof bu
   // Último passo: tudo que o jogo referencia (model) fica intacto; o resto vira uma malha por material.
   const { ship: _root, ...refs } = model;
   mergeStaticMeshes(ship, refs);
+  // Vergas: o que é fixo em cada pivô (verga, pontas, apoio) vira uma malha por material dentro dele
+  for (const r of rigs) {
+    if (r.piv) mergeStaticMeshes(r.piv, {}, (m) => m.userData.staticInPivot === true);
+  }
+  // Peças pequenas e lisas não dão sombra que se note (a sombra dobra a chamada de desenho de cada uma)
+  disableTinyShadows(ship, TINY_SHADOW_RADIUS);
   return model;
 }

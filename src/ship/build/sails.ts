@@ -56,7 +56,7 @@ export function buildSails(c: ReturnType<typeof buildBase> & ReturnType<typeof b
   };
 
   const dr = (r: number, m?: THREE.Material) => {
-    const o = add(new T.CylinderGeometry(r, r, 1, 4), m || rp);
+    const o = add(new T.CylinderGeometry(r, r, 1, 4), m || rp, 0, 0, 0, ship, false);
     o.frustumCulled = false;
     return o;
   };
@@ -108,11 +108,16 @@ export function buildSails(c: ReturnType<typeof buildBase> & ReturnType<typeof b
     const hl = w / 2 + 0.4;
     m.frustumCulled = false;
 
+    // Fixos em relação ao pivô da verga (que gira): `buildTail` funde estes por material dentro do pivô
+    const fixed = (o: THREE.Mesh) => {
+      o.userData.staticInPivot = true;
+      return o;
+    };
     [1, -1].forEach((k) => {
-      cyl(0.1, 0.05, hl, 8, wood, (k * hl) / 2, y, 0.3, P2).rotation.z = (k * Math.PI) / 2;
-      box(0.16, 0.16, 0.16, gold, k * hl, y, 0.3, P2);
+      fixed(cyl(0.1, 0.05, hl, 8, wood, (k * hl) / 2, y, 0.3, P2)).rotation.z = (k * Math.PI) / 2;
+      fixed(box(0.16, 0.16, 0.16, gold, k * hl, y, 0.3, P2));
     });
-    box(0.22, 0.22, 0.4, dark, 0, y, 0.14, P2);
+    fixed(box(0.22, 0.22, 0.4, dark, 0, y, 0.14, P2));
 
     const bun = add(new T.CylinderGeometry(1, 1, 1, 10), sailM, 0, y, 0.46, P2);
     bun.rotation.z = Math.PI / 2;

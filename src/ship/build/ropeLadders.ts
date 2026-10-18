@@ -1,4 +1,6 @@
+import * as THREE from 'three';
 import type { LadderObject } from '../shipTypes';
+import { SegmentBatch } from './segmentBatch';
 import { ladderState } from '../../core/state';
 import type { buildBase } from './base';
 import type { buildHull } from './hull';
@@ -12,7 +14,7 @@ import type { buildRigging } from './rigging';
 
 /** Escadas de cordas nas laterais. */
 export function buildRopeLadders(c: ReturnType<typeof buildBase> & ReturnType<typeof buildHull> & ReturnType<typeof buildDecks> & ReturnType<typeof buildCabin> & ReturnType<typeof buildStairs> & ReturnType<typeof buildStern> & ReturnType<typeof buildHelmStation> & ReturnType<typeof buildSails> & ReturnType<typeof buildRigging>) {
-  const { L, S, V, W, box, dr, iron, own, rp, setR, wood } = c;
+  const { L, S, V, W, box, iron, rp, setR, ship, wood } = c;
 
   /* Escadas de cordas nas laterais (z=2.1) */
   const cz = (z: number) => Math.max(-5.99, Math.min(5.99, z));
@@ -24,18 +26,24 @@ export function buildRopeLadders(c: ReturnType<typeof buildBase> & ReturnType<ty
   // Ângulo da amurada no plano (para o suporte e os degraus acompanharem o costado, sem ficar tortos)
   const railAng = Math.atan2(railX(LZ + 0.35) - railX(LZ - 0.35), 0.7);
 
+  // Cordas e degraus das duas escadas, que balançam todo quadro: uma chamada de desenho para todas as cordas e outra
+  // para todos os degraus (eram ~60 malhas, cada uma com sombra)
+  const nR = 10;
+  const ropeBatch = new SegmentBatch(new THREE.CylinderGeometry(1, 1, 1, 4), rp, 2 * 2 * nR, ship);
+  const rungBatch = new SegmentBatch(new THREE.BoxGeometry(0.07, 0.07, 0.6), wood, 2 * (nR + 1), ship);
+
   for (const s of [1, -1]) {
-    const nR = 10, xRail = s * railX(LZ);
+    const xRail = s * railX(LZ);
     // Suporte de ferro sobre a amurada, alinhado com ela
     box(0.16, 0.1, 0.72, iron, xRail, ladderDims.top - 0.02, LZ).rotation.y = s * railAng;
     const zOffsets = [LZ - 0.24, LZ + 0.24];
     const ropeSegs = zOffsets.map((zz) => {
       const segs: any[] = [];
-      for (let k = 0; k < nR; k++) segs.push(own(dr(0.032, rp)));
+      for (let k = 0; k < nR; k++) segs.push(ropeBatch.alloc(0.032, 1, 0.032));
       return { zz, segs };
     });
     const rungs: any[] = [];
-    for (let k = 0; k <= nR; k++) rungs.push(box(0.07, 0.07, 0.6, wood, 0, 0, 0));
+    for (let k = 0; k <= nR; k++) rungs.push(rungBatch.alloc());
 
     const ladderObj: LadderObject = {
       side: s,
@@ -121,6 +129,8 @@ export function buildRopeLadders(c: ReturnType<typeof buildBase> & ReturnType<ty
             rung.scale.set(0.8, 0.8, 0.8);
           }
         }
+        ropeBatch.flush();
+        rungBatch.flush();
       }
     };
     ladders.push(ladderObj);
