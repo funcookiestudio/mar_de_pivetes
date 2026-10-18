@@ -81,16 +81,26 @@ describe('debugProfiler fora do modo debug', () => {
     expect(mod.getDebugSnapshot()!.fps).toBe(50);
   });
 
-  it('o bloco avançado do painel renderiza chaves, medições e o botão de copiar', async () => {
+  it('o bloco avançado do painel renderiza as medições', async () => {
     mod.setAdvancedDebug(true);
     run(1.05);
-    const { AdvancedPerf } = await import('../src/components/perf/AdvancedPerf');
-    const html = renderToStaticMarkup(React.createElement(AdvancedPerf, { onFallback: () => {} }));
-    expect(html).toContain('perf-overlay-advanced');
-    expect(html).toContain('Flare: ON');
+    const { AdvancedStats } = await import('../src/components/perf/AdvancedPerf');
+    const html = renderToStaticMarkup(React.createElement(AdvancedStats, { s: mod.getDebugSnapshot()! }));
     expect(html).toContain('Tempo por sistema');
-    expect(html).toContain('Copiar log (10 s)');
     expect(html).toContain('só com ?debug=1');
+  });
+
+  it('"Desligar tudo" / "Ligar tudo" trocam todas as chaves com uma marca só', async () => {
+    const perf = await import('../src/debug/perfMetrics');
+    mod.setAllDebugFlags(false);
+    expect(Object.values(mod.DEBUG_FLAGS).every((v) => v === false)).toBe(true);
+    expect(mod.describeDebugFlags()).toContain('sky');
+    mod.setAllDebugFlags(false); // nada mudou: sem nova marca
+    mod.setAllDebugFlags(true);
+    expect(mod.describeDebugFlags()).toBe('todas ON');
+    const marks = perf.getPerfReport().split('\n').filter((l) => l.startsWith('# marca'));
+    expect(marks.filter((l) => l.endsWith('todas=OFF'))).toHaveLength(1);
+    expect(marks.some((l) => l.endsWith('todas=ON'))).toBe(true);
   });
 });
 

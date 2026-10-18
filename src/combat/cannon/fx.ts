@@ -43,6 +43,12 @@ export class FXSystem {
   public setEnv(env: BallisticsEnv): void { this.env = env; }
   public setWorld(world: THREE.Scene): void { this.world = world; }
 
+  /** Mostra ou esconde as faíscas e os respingos vivos (chave "Efeitos" do painel de FPS). */
+  public setVisible(v: boolean): void {
+    for (const s of this.sparks) s.m.visible = v;
+    for (const s of this.splashes) s.ring.visible = s.cone.visible = v;
+  }
+
   public static rv(k: number): THREE.Vector3 {
     return new THREE.Vector3((Math.random() - 0.5) * k, (Math.random() - 0.2) * k, (Math.random() - 0.5) * k);
   }

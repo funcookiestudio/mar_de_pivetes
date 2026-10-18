@@ -178,6 +178,7 @@ export function buildCaveiraIsland(): IslandBuild {
   const birds = Array.from({ length: 7 }, (_, i) => ({ o: (i / 7) * 6.28, r: R(16, 24), h: R(30, 38), sp: R(0.5, 0.9) }));
   const vultures = new T.InstancedMesh(vultureGeometry(), propMaterial(), birds.length);
   vultures.name = 'caveira_vultures';
+  vultures.userData.perfKind = 'fauna';
   vultures.castShadow = true;
   vultures.frustumCulled = false;
   root.add(vultures);

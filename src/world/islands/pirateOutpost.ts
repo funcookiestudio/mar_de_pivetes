@@ -287,6 +287,7 @@ export function buildPirateOutpost(): PirateOutpost {
   // Chama da fogueira (anima em `animateFire`)
   const fire = new T.Mesh(new T.ConeGeometry(0.5, 1.4, 5), new T.MeshBasicMaterial({ color: 0xff8a2a }));
   fire.name = 'pirate_campfire';
+  fire.userData.perfKind = 'effects';
   fire.position.set(FIRE.x, groundY(FIRE.x, FIRE.z) + 0.75, FIRE.z);
   const fireLight = new T.PointLight(0xff8a3a, 0, 18, 1.3);
   fireLight.name = 'pirate_campfire_light';

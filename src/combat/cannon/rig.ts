@@ -52,6 +52,12 @@ export class CannonRig {
     this.setLevel(this.level);
   }
 
+  /** Mostra ou esconde a fumaça, as faíscas e os respingos vivos deste canhão (chave "Efeitos" do painel de FPS). */
+  public setFxVisible(v: boolean): void {
+    for (const p of this.puffs) p.m.visible = v;
+    this.fx.setVisible(v);
+  }
+
   public get c(): CannonLevelConfig { return LV[this.level] || LV[0]; }
   public get k(): number { return this.root.getWorldScale(new THREE.Vector3()).x; }
 

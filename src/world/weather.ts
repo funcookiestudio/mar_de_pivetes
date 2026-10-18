@@ -50,6 +50,11 @@ const fxContainer = new T.Group();
 fxContainer.name = 'ocean_weather_fx';
 worldScene.add(fxContainer);
 
+/** Mostra ou esconde respingos e ondulações (chave "Efeitos" do painel de FPS). */
+export function setWeatherFxVisible(v: boolean): void {
+  fxContainer.visible = v;
+}
+
 /**
  * Cria ondulação concêntrica de choque/queda na água
  */

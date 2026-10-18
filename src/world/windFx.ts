@@ -27,6 +27,11 @@ lines.frustumCulled = false;
 lines.name = 'wind_streaks';
 worldScene.add(lines);
 
+/** Mostra ou esconde os riscos de vento (chave "Efeitos" do painel de FPS). */
+export function setWindFxVisible(v: boolean): void {
+  lines.visible = v;
+}
+
 function respawn(i: number, cx: number, cz: number) {
   const a = Math.random() * Math.PI * 2;
   const d = Math.sqrt(Math.random()) * R;
