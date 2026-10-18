@@ -38,6 +38,11 @@ export function setWaveHeading(offset: number): void {
 /**
  * Calcula a altura da água H(x, z) no mundo no instante atual de SEAS.wt.
  * Avalia analiticamente a mesma soma de ondas de Gerstner calculada na GPU pelo wavesShader.
+ *
+ * Mundo em toro (etapa 1): a posição entra SEM embrulhar de propósito. As ondas atuais não são periódicas em W e a GPU
+ * também recebe a posição sem embrulhar; embrulhar só aqui abriria um degrau entre CPU e GPU na emenda. A etapa 2
+ * quantiza as ondas na rede k·D = 2π(m,n)/W (CPU = GPU) e então o embrulho passa a ser inofensivo. O raso
+ * (`shoalFactor`) usa o terreno, que já é periódico.
  */
 export function waveHeightAt(x: number, z: number, t: number = SEAS.wt): number {
   const ampScale = SEAS.amp * shoalFactor(x, z);

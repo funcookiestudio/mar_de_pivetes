@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math';
+import { COARSE_CELLS, WORLD_SIZE, nearestImage, wrapCell } from '../core/torus';
 import { Audio } from '../core/audio';
 import { perfCount } from '../debug/perfMetrics';
 import { shadeColor, tmpColor } from './terrain/terrainColor';
@@ -38,8 +39,14 @@ export {
 } from './terrain/heightField';
 import { baseH, getTerrainSeedOffset, setTerrainSeedOffset } from './terrain/heightField';
 
-// Chave global única para vértice inteiro: (i, j)
-export const EK = (i: number, j: number): number => (i + 1e6) * 2e6 + (j + 1e6);
+/** Chunks em volta do mundo por eixo (mundo em toro). */
+const CHUNKS_AROUND = COARSE_CELLS / CS;
+
+/**
+ * Chave global única para vértice inteiro (i, j). Mundo em toro: os índices dão a volta (módulo `COARSE_CELLS`), então
+ * uma edição de cada lado da emenda (i e i + N) compartilha a mesma chave. Dentro de ±W/2 a chave é a de sempre.
+ */
+export const EK = (i: number, j: number): number => (wrapCell(i, COARSE_CELLS) + 1e6) * 2e6 + (wrapCell(j, COARSE_CELLS) + 1e6);
 /** Índices (i, j) de uma chave `EK` (a mesma conta das células finas). */
 export function keyIndex(key: number): [number, number] {
   const j = (key % 2e6) - 1e6;
@@ -88,6 +95,9 @@ export class ArchipelagoTerrainManager {
   /** Efeito de ferramenta deste jogador (estouro, pá, picareta), para os outros verem e ouvirem. */
   public onFx?: (k: FxKind, x: number, y: number, z: number) => void;
   private lastStreamKey = '';
+  /** Chunk sob o foco do último `stream` (para levar eventos canônicos da rede à imagem que está na tela). */
+  private focusCx = 0;
+  private focusCz = 0;
   /** Chunk em construção, calculado em fatias de linhas ao longo de vários quadros (ver `stream`). */
   private job: { cx: number; cz: number; base: Float32Array; row: number; waited?: boolean } | null = null;
   /** Orçamento de CPU por quadro para construir chunks novos, em ms (o cálculo da altura base é o trecho caro). */
@@ -416,13 +426,26 @@ export class ArchipelagoTerrainManager {
     }
     const c0x = Math.floor((a0 - 1) / SUB / CS), c1x = Math.floor((a1 + 1) / SUB / CS);
     const c0z = Math.floor((b0 - 1) / SUB / CS), c1z = Math.floor((b1 + 1) / SUB / CS);
-    for (let x = c0x; x <= c1x; x++) {
-      for (let z = c0z; z <= c1z; z++) {
-        const ch = this.chunks.get(`${x},${z}`);
-        if (ch) this.fillChunk(ch);
-      }
-    }
+    this.forChunkImages(c0x, c1x, c0z, c1z, (ch) => this.fillChunk(ch));
     this.onModified?.(cx, cz, L);
+  }
+
+  /**
+   * Chama `fn` para cada chunk carregado que é uma imagem de algum chunk de [x0, x1] × [z0, z1] (índices de chunk, no
+   * quadro de quem chama). Mundo em toro: os chunks guardam o índice sem embrulhar e ficam no quadro local, então uma
+   * célula perto da emenda pode estar visível em duas imagens; `fn` recebe também o índice (a, b) da imagem no quadro
+   * de quem chamou. Com tudo dentro de ±W/2 só a imagem 0 existe e o resultado é o de sempre.
+   */
+  private forChunkImages(x0: number, x1: number, z0: number, z1: number, fn: (ch: ChunkData, a: number, b: number) => void): void {
+    if (this.chunks.size === 0) return;
+    const wide = x1 - x0 + 1 >= CHUNKS_AROUND || z1 - z0 + 1 >= CHUNKS_AROUND;
+    for (const ch of this.chunks.values()) {
+      // Imagem do chunk dentro da janela de CHUNKS_AROUND chunks que começa em x0 / z0
+      const a = ch.cx - CHUNKS_AROUND * Math.floor((ch.cx - x0) / CHUNKS_AROUND);
+      const b = ch.cz - CHUNKS_AROUND * Math.floor((ch.cz - z0) / CHUNKS_AROUND);
+      if (!wide && (a > x1 || b > z1)) continue;
+      fn(ch, a, b);
+    }
   }
 
   /**
@@ -518,6 +541,8 @@ export class ArchipelagoTerrainManager {
     this.drainDisposals();
     const ccx = Math.floor(tx / CW);
     const ccz = Math.floor(tz / CW);
+    this.focusCx = ccx;
+    this.focusCz = ccz;
 
     // Mesmo chunk central e nada pendente: nada a recalcular
     const streamKey = `${ccx},${ccz}`;
@@ -637,15 +662,10 @@ export class ArchipelagoTerrainManager {
     const minChunkZ = Math.floor((j0 - 1) / CS);
     const maxChunkZ = Math.floor(j1 / CS);
 
-    for (let a = minChunkX; a <= maxChunkX; a++) {
-      for (let b = minChunkZ; b <= maxChunkZ; b++) {
-        const ch = this.chunks.get(`${a},${b}`);
-        if (ch) {
-          // Células tocadas: vértices i0..i1 afetam as células i0-1..i1
-          this.fillChunk(ch, { i0: i0 - 1 - a * CS, i1: i1 - a * CS, j0: j0 - 1 - b * CS, j1: j1 - b * CS });
-        }
-      }
-    }
+    this.forChunkImages(minChunkX, maxChunkX, minChunkZ, maxChunkZ, (ch, a, b) => {
+      // Células tocadas: vértices i0..i1 afetam as células i0-1..i1 (no quadro de (a, b), a imagem do chunk que cobre a área)
+      this.fillChunk(ch, { i0: i0 - 1 - a * CS, i1: i1 - a * CS, j0: j0 - 1 - b * CS, j1: j1 - b * CS });
+    });
 
     this.onModified?.(cx, cz, effRadius);
   }
@@ -778,7 +798,11 @@ export class ArchipelagoTerrainManager {
 
   /** Células de terreno vindas da sala (valores absolutos): grava e redesenha o que tocam, sem avisar `onCellsChanged`. */
   public applyCells(coarse: readonly TerrainCell[], fine: readonly TerrainCell[]): void {
-    for (const [key, d, dirt, burn] of coarse) this.edits.set(key, Float32Array.of(d, dirt, burn));
+    // Chave canônica (módulo N): uma chave de fora do quadro vira a do quadro
+    for (const [key, d, dirt, burn] of coarse) {
+      const [i, j] = keyIndex(key);
+      this.edits.set(EK(i, j), Float32Array.of(d, dirt, burn));
+    }
     for (const [key, d, dirt, burn] of fine) {
       const [a, b] = keyIndex(key);
       this.fine.ensure(a, b).set([d, dirt, burn]);
@@ -798,13 +822,17 @@ export class ArchipelagoTerrainManager {
 
   /** Redesenha os chunks que contêm as células dadas e avisa o mapa de alturas. */
   private refreshCells(coarse: readonly number[], fine: readonly number[]): void {
+    // Chunks tocados pelo índice canônico (módulo CHUNKS_AROUND): vale para toda imagem carregada
     const touched = new Set<string>();
     const mark = (i: number, j: number, x: number, z: number, r: number) => {
       // Um vértice entra nas células dos dois lados dele
       for (const ci of [Math.floor((i - 1) / CS), Math.floor(i / CS)]) {
-        for (const cj of [Math.floor((j - 1) / CS), Math.floor(j / CS)]) touched.add(`${ci},${cj}`);
+        for (const cj of [Math.floor((j - 1) / CS), Math.floor(j / CS)]) {
+          touched.add(`${wrapCell(ci, CHUNKS_AROUND)},${wrapCell(cj, CHUNKS_AROUND)}`);
+        }
       }
-      this.onModified?.(x, z, r);
+      // O mapa de alturas segue o foco sem embrulhar: avisa na imagem mais perto dele
+      this.onModified?.(nearestImage(x, this.focusCx * CW), nearestImage(z, this.focusCz * CW), r);
     };
     for (const key of coarse) {
       const [i, j] = keyIndex(key);
@@ -815,9 +843,9 @@ export class ArchipelagoTerrainManager {
       // Como índice de vértice grosso, cobre a célula dele e a anterior (a do lado, quando o fino cai na aresta)
       mark(Math.floor(a / SUB), Math.floor(b / SUB), a * FINE, b * FINE, FINE);
     }
-    for (const id of touched) {
-      const ch = this.chunks.get(id);
-      if (ch) this.fillChunk(ch);
+    if (touched.size === 0) return;
+    for (const ch of this.chunks.values()) {
+      if (touched.has(`${wrapCell(ch.cx, CHUNKS_AROUND)},${wrapCell(ch.cz, CHUNKS_AROUND)}`)) this.fillChunk(ch);
     }
   }
 
@@ -876,15 +904,24 @@ export class ArchipelagoTerrainManager {
     const seed = getTerrainSeedOffset();
     const edits: number[][] = [];
     for (const [key, e] of this.edits) edits.push([key, e[0], e[1], e[2]]);
-    return { seedX: seed.x, seedZ: seed.z, edits, fine: this.fine.export() };
+    return { seedX: seed.x, seedZ: seed.z, worldSize: WORLD_SIZE, edits, fine: this.fine.export() };
   }
 
   public importState(state: TerrainWorldState): void {
     this.clearAll();
     this.edits.clear();
     setTerrainSeedOffset(state.seedX, state.seedZ);
+    if (state.worldSize !== undefined && state.worldSize !== WORLD_SIZE) {
+      // Mundo salvo com outro tamanho: os índices das células não batem com este mundo, então as edições são descartadas
+      console.info(`[terreno] mundo salvo com W=${state.worldSize} m, este tem W=${WORLD_SIZE} m: edições descartadas (seed mantida)`);
+      this.fine.clear();
+      return;
+    }
+    // Sem `worldSize` é um mundo salvo antes do toro (chaves em coordenadas infinitas). As edições só existem perto das
+    // ilhas (|coord| << W/2), onde o módulo não muda o índice: re-chavear pelo EK canônico é sem perdas.
     for (const [key, d, dirt, burn] of state.edits) {
-      this.edits.set(key, Float32Array.of(d, dirt, burn));
+      const [i, j] = keyIndex(key);
+      this.edits.set(EK(i, j), Float32Array.of(d, dirt, burn));
     }
     this.fine.import(state.fine ?? []);
   }

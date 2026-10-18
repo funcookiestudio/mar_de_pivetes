@@ -1,3 +1,5 @@
+import { wrapDelta, wrapCell, nearestImage, WORLD_SIZE } from '../../core/torus';
+
 /**
  * Colisão das construções das ilhas com o jogador a pé ou nadando.
  *
@@ -49,6 +51,8 @@ export const BODY_HEIGHT = 1.75;
 const EDGE_GRACE = 0.18;
 
 const CELL = 4;
+/** Células da grade espacial em volta do mundo (mundo em toro: os índices dão a volta). */
+const CELLS_AROUND = WORLD_SIZE / CELL;
 
 /** Colisores no mundo, numa grade espacial para as consultas por quadro custarem só os vizinhos. */
 export class ColliderSet {
@@ -60,7 +64,7 @@ export class ColliderSet {
   }
 
   private key(i: number, j: number): number {
-    return (i + 32768) * 65536 + (j + 32768);
+    return (wrapCell(i, CELLS_AROUND) + 32768) * 65536 + (wrapCell(j, CELLS_AROUND) + 32768);
   }
 
   add(k: Collider): void {
@@ -101,8 +105,8 @@ export class ColliderSet {
     let best = -Infinity;
     if (!list) return best;
     for (const k of list) {
-      const dx = x - k.x;
-      const dz = z - k.z;
+      const dx = wrapDelta(k.x, x);
+      const dz = wrapDelta(k.z, z);
       let top: number;
       if (k.hz < 0) {
         const r = k.hx + EDGE_GRACE;
@@ -128,8 +132,8 @@ export class ColliderSet {
         const list = this.cells.get(this.key(i, j));
         if (!list) continue;
         for (const k of list) {
-          const dx = x - k.x;
-          const dz = z - k.z;
+          const dx = wrapDelta(k.x, x);
+          const dz = wrapDelta(k.z, z);
           let d: number;
           if (k.hz < 0) {
             d = Math.hypot(dx, dz) - k.hx;
@@ -151,8 +155,8 @@ export class ColliderSet {
     if (!list) return false;
     for (const k of list) {
       if (y < k.y0 || y > k.y1) continue;
-      const dx = x - k.x;
-      const dz = z - k.z;
+      const dx = wrapDelta(k.x, x);
+      const dz = wrapDelta(k.z, z);
       if (k.hz < 0) {
         if (dx * dx + dz * dz <= k.hx * k.hx) return true;
       } else if (Math.abs(dx * k.c - dz * k.s) <= k.hx && Math.abs(dx * k.s + dz * k.c) <= k.hz) return true;
@@ -166,8 +170,8 @@ export class ColliderSet {
     let best = Infinity;
     if (!list) return best;
     for (const k of list) {
-      const dx = x - k.x;
-      const dz = z - k.z;
+      const dx = wrapDelta(k.x, x);
+      const dz = wrapDelta(k.z, z);
       let bot: number;
       if (k.hz < 0) {
         if (dx * dx + dz * dz > k.hx * k.hx) continue;
@@ -196,8 +200,8 @@ export class ColliderSet {
     // Duas passadas resolvem cantos entre duas paredes
     for (let pass = 0; pass < 2; pass++) {
       for (const k of list) {
-        const dx = out.x - k.x;
-        const dz = out.z - k.z;
+        const dx = wrapDelta(k.x, out.x);
+        const dz = wrapDelta(k.z, out.z);
         if (k.hz < 0) {
           if (k.y1 <= lo || k.y0 >= hi) continue;
           const R = k.hx + r;
@@ -237,6 +241,11 @@ export class ColliderSet {
         hit = true;
       }
     }
+    if (hit) {
+      // Mundo em toro: `k.x + ...` cai no quadro do colisor; devolve no ramo de quem chamou (|saída − entrada| < W/2)
+      out.x = nearestImage(out.x, x);
+      out.z = nearestImage(out.z, z);
+    }
     return hit;
   }
 }
@@ -262,7 +271,7 @@ export const HAZARDS: Hazard[] = [];
 /** A zona de perigo em que os pés (em `feet`) estão, se houver. */
 export function hazardAt(x: number, z: number, feet: number): Hazard | null {
   for (const h of HAZARDS) {
-    if (feet < h.y + 0.3 && (x - h.x) ** 2 + (z - h.z) ** 2 < h.r * h.r) return h;
+    if (feet < h.y + 0.3 && wrapDelta(h.x, x) ** 2 + wrapDelta(h.z, z) ** 2 < h.r * h.r) return h;
   }
   return null;
 }

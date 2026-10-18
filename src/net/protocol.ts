@@ -5,6 +5,7 @@
  * várias vezes por segundo, vai em binário compacto. Nada aqui depende do navegador, do Node ou dos Workers.
  */
 
+import { COARSE_CELLS, FINE_CELLS, wrapCell } from '../core/torus';
 import { PLAYER_NAME_MAX, type Faction, type FactionCounts } from './faction';
 
 /** Sobe a cada mudança incompatível no formato: jogo e servidor de versões diferentes não conversam. */
@@ -63,8 +64,16 @@ export const NAME_MAX = PLAYER_NAME_MAX;
 export const COARSE_CELL = 2;
 export const FINE_CELL = 0.5;
 
-/** Chave de célula de terreno (a mesma do `archipelago.ts` e do `FineLayer`) para índices (i, j) e de volta. */
-export const cellKey = (i: number, j: number): number => (i + 1e6) * 2e6 + (j + 1e6);
+/**
+ * Chave de célula de terreno (a mesma do `archipelago.ts` e do `FineLayer`) para índices (i, j) e de volta. Mundo em
+ * toro: os índices são canônicos (módulo `n` células em volta do mundo; `n` = `COARSE_CELLS` para a grade de 2 m,
+ * `FINE_CELLS` para a de 0,5 m), então i e i + n dão a mesma chave. O formato no fio não mudou (a decodificação segue
+ * igual; `PROTOCOL_VERSION` só sobe na etapa do multiplayer, quando o servidor passar a esperar chaves canônicas).
+ */
+export const cellKey = (i: number, j: number, n: number = COARSE_CELLS): number =>
+  (wrapCell(i, n) + 1e6) * 2e6 + (wrapCell(j, n) + 1e6);
+/** Chave de célula do detalhe fino (0,5 m). */
+export const fineCellKey = (a: number, b: number): number => cellKey(a, b, FINE_CELLS);
 export function cellIndex(key: number): [number, number] {
   const j = (key % 2e6) - 1e6;
   const i = Math.round((key - (j + 1e6)) / 2e6) - 1e6;

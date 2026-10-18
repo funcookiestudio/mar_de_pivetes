@@ -73,7 +73,12 @@ const MAX_SWELL_TURN = 0.04;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
-/** Campo de rajadas: padrões que são carregados pelo vento (advecção). */
+/**
+ * Campo de rajadas: padrões que são carregados pelo vento (advecção).
+ * Mundo em toro (etapa 1): recebe a posição SEM embrulhar de propósito. As senoides não são periódicas em W, então
+ * embrulhar faria o vento saltar ao cruzar a emenda; sem embrulhar ele segue contínuo no quadro local (que nunca
+ * teleporta). Fica por conta das etapas seguintes decidir se o campo vira periódico (para a rede, o vento vem da sala).
+ */
 function gustField(x: number, z: number): { g: number; g2: number } {
   const ux = Math.sin(WIND.baseAng);
   const uz = Math.cos(WIND.baseAng);
