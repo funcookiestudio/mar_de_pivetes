@@ -49,6 +49,8 @@ import { spawnRipple, spawnSplash } from '../world/weather';
 
 /** Teto da pré-compilação de shaders na abertura: passou disso, o jogo começa assim mesmo. */
 const WARMUP_TIMEOUT_MS = 15000;
+/** Tempo máximo (ms) esperando as ilhas sob demanda na abertura (ver `warmup`). */
+const ISLANDS_WARMUP_MS = 12000;
 
 export interface NavTelemetry {
   speedKnots: number;
@@ -102,7 +104,7 @@ export class OceanScene implements SceneRuntime {
   public dayNightCycle: DayNightCycle;
   public cameraController: CameraController;
 
-  private clock = new THREE.Clock();
+  private timer = new THREE.Timer();
   private frame: FrameState = { dt: 0, vwx: 0, vwz: 0, wang: 0 };
   private animationFrameId: number | null = null;
   private isDestroyed = false;
@@ -468,6 +470,12 @@ export class OceanScene implements SceneRuntime {
       report(loadingState('world', i + 1, WORLD_FRAMES));
     }
     if (stale()) return;
+    // As ilhas que viriam sob demanda (Caveira, Lua, Vulcão, Kraken, Posto da Marinha) são montadas já, por trás da tela
+    // de carregamento: os shaders delas entram na pré-compilação e nada compila no meio do jogo quando alguém chega
+    // perto, ou quando um jogador entra na sala e o jogo baixa a ilha do lado dele. Passado o tempo, o jogo começa e
+    // as que faltarem seguem o caminho de sempre (baixadas e compiladas antes de entrar na cena).
+    if (!rewarm) await withTimeout(this.islandProps.loadAll(), ISLANDS_WARMUP_MS).catch(() => undefined);
+    if (stale()) return;
     try {
       const samples: THREE.Object3D[] = [];
       if (!rewarm) this.collectWarmupSamples(samples);
@@ -711,7 +719,8 @@ export class OceanScene implements SceneRuntime {
       dynResState.ratio = wantRatio;
       dynResState.scale = base > 0 ? wantRatio / base : 1;
 
-      const dt = Math.min(this.clock.getDelta(), 0.05);
+      this.timer.update();
+      const dt = Math.min(this.timer.getDelta(), 0.05);
       this.frame.dt = dt;
       for (const system of SCENE_SYSTEMS) system.update(this, this.frame);
 

@@ -33,23 +33,25 @@ describe('ship/shipModel', () => {
   });
 
   it('mantém a contagem de malhas, vértices, grupos e luzes', () => {
-    // 550 malhas antes de fundir as estáticas por material (mergeStaticMeshes); triângulos e vértices não mudam.
-    expect(stats.meshes).toBe(212);
-    expect(stats.tris).toBe(15292);
-    expect(stats.verts).toBe(24386);
+    // 550 malhas antes de fundir as estáticas por material (mergeStaticMeshes). Depois, as cordas e os degraus das
+    // escadas (62 malhas, uma por peça) viraram 2 InstancedMesh (SegmentBatch: contam só a geometria-base) e as vergas
+    // fundiram o que é fixo em cada pivô: 212 -> 140 malhas; o desenho do navio é o mesmo.
+    expect(stats.meshes).toBe(140);
+    expect(stats.tris).toBe(14416);
+    expect(stats.verts).toBe(22790);
     expect(stats.groups).toBe(10);
     expect(stats.lights).toBe(8);
   });
 
   it('mantém as posições dos objetos restantes (soma ponderada; as malhas fundidas ficam na origem)', () => {
-    expect(stats.sumPos).toBeCloseTo(274.53, 2);
+    expect(stats.sumPos).toBeCloseTo(22.356, 2);
   });
 
   it('a fusão preserva a geometria em coordenadas de mundo (soma dos vértices igual à do modelo sem fusão)', () => {
     expect(stats.wx).toBeCloseTo(-990.791, 2);
     expect(stats.wy).toBeCloseTo(37754.289, 1);
-    expect(stats.wz).toBeCloseTo(-31888.718, 1);
-    expect(stats.wsq).toBeCloseTo(470882.8, 0);
+    expect(stats.wz).toBeCloseTo(-31889.838, 1);
+    expect(stats.wsq).toBeCloseTo(470582.4, 0);
   });
 
   it('expõe as peças interativas e de gameplay', () => {
@@ -58,7 +60,8 @@ describe('ship/shipModel', () => {
     expect(shipModel.inter).toHaveLength(21);
     expect(shipModel.lanterns).toHaveLength(8);
     expect(shipModel.ladders).toHaveLength(2);
-    expect(shipModel.mats).toHaveLength(118);
+    // 118 antes: as 40 cordas das escadas tinham material próprio, sem motivo (agora compartilham o `rp`)
+    expect(shipModel.mats).toHaveLength(78);
   });
 
   it('tem as velas esperadas e os tipos de interação', () => {

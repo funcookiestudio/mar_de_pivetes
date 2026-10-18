@@ -27,8 +27,15 @@ const attrKey = (g: THREE.BufferGeometry) =>
  * Fica de fora tudo que o jogo usa depois: objetos alcançáveis a partir de `refs` (velas, mastros, escadas,
  * lanternas, âncora, timão...), seus ancestrais e descendentes. Só funde malhas cujos ancestrais até `root`
  * são grupos que ninguém referencia, então a transformação de cada malha é fixa em relação a `root`.
+ * Com `only`, funde apenas as malhas marcadas: serve para um grupo que gira (o pivô de uma verga), onde `root` é o
+ * próprio grupo e só o que foi marcado como fixo nele entra.
  */
-export function mergeStaticMeshes(root: THREE.Object3D, refs: unknown): { before: number; after: number } {
+export function mergeStaticMeshes(
+  root: THREE.Object3D,
+  refs: unknown,
+  /** Se dado, só malhas para as quais devolve true podem ser fundidas (as demais ficam como estão). */
+  only?: (m: THREE.Mesh) => boolean,
+): { before: number; after: number } {
   const protectedObjs = new Set<THREE.Object3D>();
   collectReferenced(refs, protectedObjs);
   const keep = new Set<THREE.Object3D>();
@@ -46,7 +53,7 @@ export function mergeStaticMeshes(root: THREE.Object3D, refs: unknown): { before
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     before++;
-    if (keep.has(m) || Array.isArray(m.material) || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh) return;
+    if (keep.has(m) || (only && !only(m)) || Array.isArray(m.material) || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh) return;
     if (m.geometry.morphAttributes && Object.keys(m.geometry.morphAttributes).length) return;
     const key = [m.material.uuid, attrKey(m.geometry), m.castShadow, m.receiveShadow, m.frustumCulled, m.renderOrder, m.layers.mask, m.visible].join('|');
     let b = buckets.get(key);

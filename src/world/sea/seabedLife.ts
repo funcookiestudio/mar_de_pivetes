@@ -9,6 +9,11 @@ import { createArticulatedFishMesh, swim, type ArticulatedFishMesh } from '../fi
  * 16 m ao redor da câmera: voltar a um lugar mostra o mesmo recife.
  */
 
+/** `toNonIndexed` só se houver índice (poliedros do three já são sem índice e o aviso polui o console). */
+function nonIndexed(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  return g.index ? g.toNonIndexed() : g;
+}
+
 export type SeabedKind =
   | 'branch' | 'brain' | 'fan' | 'sponge' | 'anemone' | 'kelp' | 'grass' | 'rock' | 'star' | 'shell' | 'urchin';
 
@@ -123,14 +128,14 @@ function branchGeo(): THREE.BufferGeometry {
   add(0.4, 0.045, 0, 0.3, 0, 0.6, -0.2);
   add(0.35, 0.04, 0.12, 0.75, 0.12, 0.2, 0.7);
   add(0.3, 0.04, -0.15, 0.72, -0.1, -0.3, -0.6);
-  return mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
+  return mergeGeometries(parts.map((g) => nonIndexed(g)))!;
 }
 
 function brainGeo(): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(0.5, 1);
   g.scale(1, 0.6, 1);
   g.translate(0, 0.18, 0);
-  return g.toNonIndexed();
+  return nonIndexed(g);
 }
 
 function fanGeo(): THREE.BufferGeometry {
@@ -138,7 +143,7 @@ function fanGeo(): THREE.BufferGeometry {
   g.translate(0, 0.05, 0);
   const stem = new THREE.CylinderGeometry(0.03, 0.04, 0.12, 4);
   stem.translate(0, 0.04, 0);
-  return mergeGeometries([g.toNonIndexed(), stem.toNonIndexed()])!;
+  return mergeGeometries([nonIndexed(g), nonIndexed(stem)])!;
 }
 
 function spongeGeo(): THREE.BufferGeometry {
@@ -146,7 +151,7 @@ function spongeGeo(): THREE.BufferGeometry {
   for (const [x, z, h, r] of [[0, 0, 0.8, 0.13], [0.2, 0.08, 0.55, 0.1], [-0.15, 0.14, 0.45, 0.09], [0.05, -0.18, 0.6, 0.1]]) {
     const g = new THREE.CylinderGeometry(r * 1.15, r, h, 6, 1, true);
     g.translate(x, h / 2, z);
-    parts.push(g.toNonIndexed());
+    parts.push(nonIndexed(g));
   }
   return mergeGeometries(parts)!;
 }
@@ -155,7 +160,7 @@ function anemoneGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const body = new THREE.CylinderGeometry(0.16, 0.2, 0.22, 7);
   body.translate(0, 0.11, 0);
-  parts.push(body.toNonIndexed());
+  parts.push(nonIndexed(body));
   for (let k = 0; k < 9; k++) {
     const a = (k / 9) * Math.PI * 2;
     const t = new THREE.ConeGeometry(0.03, 0.3, 3);
@@ -163,7 +168,7 @@ function anemoneGeo(): THREE.BufferGeometry {
     t.rotateX(0.5);
     t.rotateY(a);
     t.translate(Math.cos(a) * 0.1, 0.2, Math.sin(a) * 0.1);
-    parts.push(t.toNonIndexed());
+    parts.push(nonIndexed(t));
   }
   return mergeGeometries(parts)!;
 }
@@ -176,7 +181,7 @@ function kelpGeo(): THREE.BufferGeometry {
     g.translate(0, h / 2, 0);
     g.rotateY(a);
     g.translate(x, 0, z);
-    parts.push(g.toNonIndexed());
+    parts.push(nonIndexed(g));
   }
   return mergeGeometries(parts)!;
 }
@@ -190,13 +195,13 @@ function grassGeo(): THREE.BufferGeometry {
     g.translate(0, h / 2, 0);
     g.rotateY(a * 1.7);
     g.translate(Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08);
-    parts.push(g.toNonIndexed());
+    parts.push(nonIndexed(g));
   }
   return mergeGeometries(parts)!;
 }
 
 function rockGeo(): THREE.BufferGeometry {
-  const g = new THREE.DodecahedronGeometry(0.5, 0).toNonIndexed();
+  const g = nonIndexed(new THREE.DodecahedronGeometry(0.5, 0));
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let k = 0; k < p.count; k++) {
     const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
@@ -219,7 +224,7 @@ function starGeo(): THREE.BufferGeometry {
   const g = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false });
   g.rotateX(-Math.PI / 2);
   g.translate(0, 0.02, 0);
-  return g.toNonIndexed();
+  return nonIndexed(g);
 }
 
 function shellGeo(): THREE.BufferGeometry {
@@ -227,11 +232,11 @@ function shellGeo(): THREE.BufferGeometry {
   g.rotateZ(Math.PI / 2);
   g.rotateY(Math.PI / 2);
   g.translate(0, 0.12, 0);
-  return g.toNonIndexed();
+  return nonIndexed(g);
 }
 
 function urchinGeo(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [new THREE.IcosahedronGeometry(0.35, 0).toNonIndexed()];
+  const parts: THREE.BufferGeometry[] = [nonIndexed(new THREE.IcosahedronGeometry(0.35, 0))];
   const ico = new THREE.IcosahedronGeometry(1, 0);
   const p = ico.attributes.position as THREE.BufferAttribute;
   const seen = new Set<string>();
@@ -243,7 +248,7 @@ function urchinGeo(): THREE.BufferGeometry {
     const s = new THREE.ConeGeometry(0.04, 0.6, 3);
     s.translate(0, 0.55, 0);
     s.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v));
-    parts.push(s.toNonIndexed());
+    parts.push(nonIndexed(s));
   }
   const g = mergeGeometries(parts)!;
   g.translate(0, 0.25, 0);

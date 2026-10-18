@@ -16,6 +16,7 @@ import { RotateNotice } from './components/RotateNotice';
 import { START } from './core/startConditions';
 import { LoadingScreen } from './components/LoadingScreen';
 import { netServerUrl } from './net/net';
+import { navChanged, nextHour, terrainStatsChanged } from './ocean/telemetryDiff';
 import { loadingState, type LoadingState } from './ocean/warmupProgress';
 
 const WORLD_STORAGE_KEY = 'mar-de-pivetes:world';
@@ -26,7 +27,6 @@ export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
   const oceanSceneRef = useRef<OceanScene | null>(null);
 
-  const [timeStr, setTimeStr] = useState<string>('06:00');
   const [hour, setHour] = useState<number>(6.0);
   const [autoTime, setAutoTime] = useState<boolean>(true);
   const [dayDuration, setDayDuration] = useState<number>(300);
@@ -105,12 +105,12 @@ export default function App() {
       dayDurationSec: 300,
       autoCamera: true,
       autoTime: true,
-      onTimeUpdate: (currentHour, formatted) => {
-        setTimeStr((prev) => (prev !== formatted ? formatted : prev));
-        setHour(currentHour);
+      onTimeUpdate: (currentHour) => {
+        setHour((prev) => nextHour(prev, currentHour));
       },
       onNavUpdate: (telemetry) => {
-        setNavTelemetry(telemetry);
+        // Só re-renderiza quando algo exibido muda (valores contínuos quantizados)
+        setNavTelemetry((prev) => (navChanged(prev, telemetry) ? telemetry : prev));
         if (telemetry.isFpv !== undefined) {
           setIsFpv((prev) => (prev !== telemetry.isFpv ? telemetry.isFpv! : prev));
         }
@@ -119,7 +119,7 @@ export default function App() {
         setIsFpv((prev) => (prev !== fpv ? fpv : prev));
       },
       onTerrainUpdate: (stats) => {
-        setTerrainStats(stats);
+        setTerrainStats((prev) => (terrainStatsChanged(prev, stats) ? stats : prev));
       },
       onLoading: setLoading
     });
@@ -255,7 +255,6 @@ export default function App() {
       <RotateNotice />
       <Profiler id="OceanUI" onRender={onReactRender}>
       <OceanUI
-        timeStr={timeStr}
         hour={hour}
         autoTime={autoTime}
         dayDuration={dayDuration}

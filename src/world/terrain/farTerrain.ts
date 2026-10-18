@@ -30,6 +30,15 @@ class FarLevel {
   private readonly gridStep: number; // células da grade de 2 m por célula deste nível
   private win: Float32Array;
   private spare: Float32Array;
+  /**
+   * Inclinação e material do chão de cada célula da janela, guardados junto da altura: só as células novas (e as da
+   * borda velha, que não tinham vizinhos) são recalculadas ao andar. Antes, cada passo reescrevia os ~16 mil vértices,
+   * com `landmarkGround` em cada um (até 15 ms por quadro).
+   */
+  private slopeWin: Float32Array;
+  private slopeSpare: Float32Array;
+  private groundWin: Float32Array;
+  private groundSpare: Float32Array;
   /** 1 = a altura da célula é a exata; 0 = provisória (cópia do vizinho), a calcular em `refine`. */
   private exact: Uint8Array;
   private spareExact: Uint8Array;
@@ -86,6 +95,10 @@ class FarLevel {
 
     this.win = new Float32Array(this.side * this.side);
     this.spare = new Float32Array(this.side * this.side);
+    this.slopeWin = new Float32Array(this.side * this.side);
+    this.slopeSpare = new Float32Array(this.side * this.side);
+    this.groundWin = new Float32Array(this.side * this.side);
+    this.groundSpare = new Float32Array(this.side * this.side);
     this.exact = new Uint8Array(this.side * this.side);
     this.spareExact = new Uint8Array(this.side * this.side);
 
@@ -131,6 +144,8 @@ class FarLevel {
     const sliced = reuse && Math.abs(dx) <= MAX_SLICED_STEP && Math.abs(dz) <= MAX_SLICED_STEP;
     const next = this.spare;
     const nextExact = this.spareExact;
+    const nextSlope = this.slopeSpare;
+    const nextGround = this.groundSpare;
     let pending = 0;
     for (let j = 0; j < S; j++) {
       for (let i = 0; i < S; i++) {
@@ -142,6 +157,8 @@ class FarLevel {
             const o = oj * S + oi;
             next[k] = this.win[o];
             nextExact[k] = this.exact[o];
+            nextSlope[k] = this.slopeWin[o];
+            nextGround[k] = this.groundWin[o];
           } else if (sliced) {
             // fora da janela antiga: provisório, igual ao vizinho mais próximo dela
             next[k] = this.win[Math.min(S - 1, Math.max(0, oj)) * S + Math.min(S - 1, Math.max(0, oi))];
@@ -162,11 +179,25 @@ class FarLevel {
     this.win = next;
     this.spareExact = this.exact;
     this.exact = nextExact;
+    this.slopeSpare = this.slopeWin;
+    this.slopeWin = nextSlope;
+    this.groundSpare = this.groundWin;
+    this.groundWin = nextGround;
     this.pending = pending;
     this.ox = ox;
     this.oz = oz;
     this.seedX = seed.x;
     this.seedZ = seed.z;
+    // Inclinação e chão: só onde a janela antiga não tinha todos os vizinhos (a faixa nova e a borda velha, que fica
+    // dentro da malha agora). As demais células têm exatamente os mesmos vizinhos de antes.
+    for (let j = 1; j < S - 1; j++) {
+      for (let i = 1; i < S - 1; i++) {
+        const oi = i + dx;
+        const oj = j + dz;
+        if (reuse && oi >= 1 && oi < S - 1 && oj >= 1 && oj < S - 1) continue;
+        this.deriveCell(i, j);
+      }
+    }
     this.dirty = true;
   }
 
@@ -184,8 +215,9 @@ class FarLevel {
         this.win[k] = this.heightAt(this.ox - 1 + ci, this.oz - 1 + cj);
         this.exact[k] = 1;
         this.pending--;
-        // uma altura nova muda o próprio vértice e os 4 vizinhos (inclinação); se vai haver reescrita total, não precisa
-        if (!this.dirty) this.updateAround(ci, cj);
+        // uma altura nova muda a inclinação e o chão do próprio vértice e dos 4 vizinhos (a escrita no vértice só
+        // precisa acontecer se não vai haver reescrita total)
+        this.updateAround(ci, cj, !this.dirty);
         this.indexStale = true;
         if (++done >= 8 && performance.now() >= deadline) {
           this.cursor = (k + 1) % total;
@@ -202,18 +234,25 @@ class FarLevel {
     if (this.indexStale && this.pending === 0) this.rebuildIndex();
   }
 
-  /** Escreve altura e inclinação (diferença central, passo = célula, como no shader antigo) do vértice `v`. */
-  private writeVertex(v: number, c: number): void {
+  /** Recalcula a inclinação (diferença central, passo = célula, como no shader antigo) e o chão da célula (i, j). */
+  private deriveCell(i: number, j: number): void {
     const S = this.side;
     const w = this.win;
+    const c = j * S + i;
     const inv = 1 / (2 * this.cell);
     const gx = (w[c + 1] - w[c - 1]) * inv;
     const gz = (w[c + S] - w[c - S]) * inv;
-    const out = this.aFar.array as Float32Array;
     const slope = Math.sqrt(gx * gx + gz * gz);
-    out[v * FAR_STRIDE] = w[c];
-    out[v * FAR_STRIDE + 1] = slope;
-    out[v * FAR_STRIDE + 2] = landmarkGround((this.ox + this.vi[v]) * this.cell, (this.oz + this.vj[v]) * this.cell, w[c], slope);
+    this.slopeWin[c] = slope;
+    this.groundWin[c] = landmarkGround((this.ox - 1 + i) * this.cell, (this.oz - 1 + j) * this.cell, w[c], slope);
+  }
+
+  /** Copia altura, inclinação e chão da célula `c` da janela para o vértice `v`. */
+  private writeVertex(v: number, c: number): void {
+    const out = this.aFar.array as Float32Array;
+    out[v * FAR_STRIDE] = this.win[c];
+    out[v * FAR_STRIDE + 1] = this.slopeWin[c];
+    out[v * FAR_STRIDE + 2] = this.groundWin[c];
   }
 
   private writeAttribute(): void {
@@ -254,7 +293,7 @@ class FarLevel {
   }
 
   /** Reescreve os vértices que dependem da célula (ci, cj) da janela: ela mesma e as 4 vizinhas. */
-  private updateAround(ci: number, cj: number): void {
+  private updateAround(ci: number, cj: number, write: boolean): void {
     const S = this.side;
     const n1 = this.n + 1;
     const touch = (i: number, j: number) => {
@@ -262,14 +301,15 @@ class FarLevel {
       const vi = i - 1;
       const vj = j - 1;
       if (vi < 0 || vj < 0 || vi >= n1 || vj >= n1) return;
-      this.writeVertex(this.vAt[vj * n1 + vi], j * S + i);
+      this.deriveCell(i, j);
+      if (write) this.writeVertex(this.vAt[vj * n1 + vi], j * S + i);
     };
     touch(ci, cj);
     touch(ci - 1, cj);
     touch(ci + 1, cj);
     touch(ci, cj - 1);
     touch(ci, cj + 1);
-    this.touched = true;
+    if (write) this.touched = true;
   }
 
   dispose(): void {

@@ -22,6 +22,8 @@ export const CW = CS * CELL;        // Largura total de um chunk no mundo (32 me
 export const VR = 4;                // Raio de varredura em chunks (stream radius)
 /** Distância² (em chunks) até onde o chão é criado na hora: 2 = o anel de 3x3 ao redor do foco. */
 export const NEAR_RING_D2 = 2;
+/** Chunks soltos guardados para reaproveitar (cada um tem ~45 KB de buffers e uma geometria na GPU). */
+const CHUNK_POOL_MAX = 12;
 export const TARGET_ACTIVE_CHUNKS = 64; // 64 chunks x 512 triângulos = exatamente 32.768 triângulos (idêntico à malha do oceano)
 export { MIN_HEIGHT, MAX_HEIGHT } from './terrain/terrainBounds';
 import { MIN_HEIGHT, MAX_HEIGHT, UNDERWATER_HIDE_Y } from './terrain/terrainBounds';
@@ -87,9 +89,17 @@ export class ArchipelagoTerrainManager {
   public onFx?: (k: FxKind, x: number, y: number, z: number) => void;
   private lastStreamKey = '';
   /** Chunk em construção, calculado em fatias de linhas ao longo de vários quadros (ver `stream`). */
-  private job: { cx: number; cz: number; base: Float32Array; row: number } | null = null;
+  private job: { cx: number; cz: number; base: Float32Array; row: number; waited?: boolean } | null = null;
   /** Orçamento de CPU por quadro para construir chunks novos, em ms (o cálculo da altura base é o trecho caro). */
-  public streamBudgetMs = 3;
+  public streamBudgetMs = 2;
+  /** Chunks soltos (malha, buffers) guardados para o próximo chunk: sem alocar nem recriar buffers da GPU a cada fileira. */
+  private pool: ChunkData[] = [];
+  /** Chunks a descartar de verdade (geometria da GPU), um por quadro. */
+  private disposeQueue: ChunkData[] = [];
+  /** Média móvel (ms) do custo de montar um chunk depois das alturas prontas: o quadro só o começa se couber no orçamento. */
+  private buildCostMs = 1;
+  /** Os `TARGET_ACTIVE_CHUNKS` do chunk central atual, do mais perto ao mais longe (recalculado só ao trocar de chunk). */
+  private selection: [number, number, number][] = [];
   private baseCache = new Map<number, number>();
   private baseCacheSeedX = NaN;
   private baseCacheSeedZ = NaN;
@@ -435,32 +445,68 @@ export class ArchipelagoTerrainManager {
     }
   }
 
-  /** Cria a malha do chunk a partir das alturas base já calculadas. */
+  /** Cria a malha do chunk a partir das alturas base já calculadas (reaproveitando a de um chunk solto, se houver). */
   private buildChunk(cx: number, cz: number, base: Float32Array): ChunkData {
     const n = W * W;
-    const ch: ChunkData = {
-      cx,
-      cz,
-      base,
-      hh: new Float32Array(n),
-      dd: new Float32Array(n),
-      bb: new Float32Array(n),
-      pos: new Float32Array(CS * CS * 18),
-      col: new Float32Array(CS * CS * 18),
-      geo: new T.BufferGeometry(),
-      mesh: null as any
-    };
-
-    ch.geo.setAttribute('position', new T.BufferAttribute(ch.pos, 3));
-    ch.geo.setAttribute('color', new T.BufferAttribute(ch.col, 3));
-    ch.mesh = new T.Mesh(ch.geo, this.terrainMaterial);
+    const t0 = performance.now();
+    let ch = this.pool.pop();
+    if (ch) {
+      ch.cx = cx;
+      ch.cz = cz;
+      ch.base = base;
+      ch.deep = undefined;
+    } else {
+      ch = {
+        cx,
+        cz,
+        base,
+        hh: new Float32Array(n),
+        dd: new Float32Array(n),
+        bb: new Float32Array(n),
+        pos: new Float32Array(CS * CS * 18),
+        col: new Float32Array(CS * CS * 18),
+        geo: new T.BufferGeometry(),
+        mesh: null as any
+      };
+      ch.geo.setAttribute('position', new T.BufferAttribute(ch.pos, 3));
+      ch.geo.setAttribute('color', new T.BufferAttribute(ch.col, 3));
+      ch.mesh = new T.Mesh(ch.geo, this.terrainMaterial);
+    }
     ch.mesh.position.set(cx * CW, 0, cz * CW);
 
     this.group.add(ch.mesh);
     this.chunks.set(`${cx},${cz}`, ch);
     this.fillChunk(ch);
     perfCount('ch_add');
+    this.buildCostMs = this.buildCostMs * 0.7 + (performance.now() - t0) * 0.3;
     return ch;
+  }
+
+  /** Tira o chunk da cena. A malha padrão volta ao estoque (até `CHUNK_POOL_MAX`); o resto é descartado aos poucos. */
+  private releaseChunk(c: ChunkData): void {
+    this.group.remove(c.mesh);
+    const standard = c.pos.length === CS * CS * 18 && c.geo.attributes.position.array === c.pos;
+    if (standard && this.pool.length < CHUNK_POOL_MAX) this.pool.push(c);
+    else this.disposeQueue.push(c);
+    perfCount('ch_del');
+  }
+
+  /** Libera a geometria da GPU de um chunk descartado por quadro (apagar vários buffers de uma vez trava no celular). */
+  private drainDisposals(all = false): void {
+    do {
+      const c = this.disposeQueue.shift();
+      if (!c) break;
+      c.geo.dispose();
+    } while (all);
+  }
+
+  /** Ordem de construção dos que faltam: o anel de 3x3 primeiro, depois os mais perto, com folga para os da frente. */
+  public static buildOrder(needed: [number, number, number][], ccx: number, ccz: number, dirX: number, dirZ: number): [number, number, number][] {
+    const score = (e: [number, number, number]) => {
+      const ahead = (e[1] - ccx) * dirX + (e[2] - ccz) * dirZ;
+      return (e[0] <= NEAR_RING_D2 ? 0 : 1000) + e[0] - 1.5 * ahead;
+    };
+    return needed.map((e) => [score(e), e] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   }
 
   /**
@@ -468,40 +514,39 @@ export class ArchipelagoTerrainManager {
    * Mantém exatamente 64 chunks ativos (64 chunks x 512 triângulos = 32.768 triângulos,
    * correspondendo exatamente à contagem da malha do oceano).
    */
-  public stream(tx: number, tz: number, loadAllImmediately: boolean = false): void {
+  public stream(tx: number, tz: number, loadAllImmediately: boolean = false, dirX = 0, dirZ = 0): void {
+    this.drainDisposals();
     const ccx = Math.floor(tx / CW);
     const ccz = Math.floor(tz / CW);
 
     // Mesmo chunk central e nada pendente: nada a recalcular
     const streamKey = `${ccx},${ccz}`;
     if (streamKey === this.lastStreamKey && this.chunks.size >= TARGET_ACTIVE_CHUNKS) return;
-    this.lastStreamKey = streamKey;
-
-    // Avalia todos os chunks candidatos ao redor do foco e ordena por proximidade circular
-    const candidates: [number, number, number][] = [];
-    for (let dz = -VR; dz <= VR; dz++) {
-      for (let dx = -VR; dx <= VR; dx++) {
-        candidates.push([dx * dx + dz * dz, ccx + dx, ccz + dz]);
+    if (streamKey !== this.lastStreamKey || !this.selection.length) {
+      this.lastStreamKey = streamKey;
+      // Avalia todos os chunks candidatos ao redor do foco e ordena por proximidade circular
+      const candidates: [number, number, number][] = [];
+      for (let dz = -VR; dz <= VR; dz++) {
+        for (let dx = -VR; dx <= VR; dx++) {
+          candidates.push([dx * dx + dz * dz, ccx + dx, ccz + dz]);
+        }
       }
-    }
-    candidates.sort((a, b) => a[0] - b[0]);
+      candidates.sort((a, b) => a[0] - b[0]);
+      // Seleciona exatamente os TARGET_ACTIVE_CHUNKS (64) mais próximos do jogador
+      this.selection = candidates.slice(0, TARGET_ACTIVE_CHUNKS);
+      const activeKeys = new Set(this.selection.map(([_, cx, cz]) => `${cx},${cz}`));
 
-    // Seleciona exatamente os TARGET_ACTIVE_CHUNKS (64) mais próximos do jogador
-    const activeSelection = candidates.slice(0, TARGET_ACTIVE_CHUNKS);
-    const activeKeys = new Set(activeSelection.map(([_, cx, cz]) => `${cx},${cz}`));
-
-    // Descarrega qualquer chunk que não faça parte dos 64 ativos
-    for (const [key, c] of this.chunks) {
-      if (!activeKeys.has(key)) {
-        this.group.remove(c.mesh);
-        c.geo.dispose();
-        this.chunks.delete(key);
-        perfCount('ch_del');
+      // Descarrega qualquer chunk que não faça parte dos 64 ativos (a geometria só é liberada aos poucos)
+      for (const [key, c] of this.chunks) {
+        if (!activeKeys.has(key)) {
+          this.releaseChunk(c);
+          this.chunks.delete(key);
+        }
       }
     }
 
     // Identifica chunks ativos que ainda não foram instanciados
-    const needed = activeSelection.filter(([_, cx, cz]) => !this.chunks.has(`${cx},${cz}`));
+    const needed = this.selection.filter(([_, cx, cz]) => !this.chunks.has(`${cx},${cz}`));
 
     // Carrega em ordem de proximidade. Imediato se solicitado; senão, em fatias dentro de um orçamento de CPU por
     // quadro (um chunk inteiro custa vários ms e, três por quadro, travava o jogo ao navegar no celular).
@@ -510,30 +555,40 @@ export class ArchipelagoTerrainManager {
       for (const [, cx, cz] of needed) this.addChunk(cx, cz);
       return;
     }
-    // O chão ao redor do navio (anel de 3x3 chunks) não pode esperar: com FPS muito baixo o orçamento por quadro não
-    // acompanharia o navio e abriria buracos no terreno. Só entra aqui quando o carregamento em fatias ficou para trás.
-    const pending: typeof needed = [];
-    for (const entry of needed) {
-      if (entry[0] <= NEAR_RING_D2) {
-        if (this.job && this.job.cx === entry[1] && this.job.cz === entry[2]) this.job = null;
-        this.addChunk(entry[1], entry[2]);
-      } else pending.push(entry);
+    if (!needed.length) return;
+    // No máximo UM chunk por quadro, mesmo no anel de 3x3: ao navegar, o chunk novo mais perto está a ≥ 1 chunk (32 m)
+    // do navio, e três de uma vez custavam dezenas de ms num quadro só. A exceção é o chunk sob o foco (teleporte,
+    // quadro muito lento), que não pode faltar: esse sai na hora, inteiro.
+    const underFocus = needed.find((e) => e[0] === 0);
+    if (underFocus) {
+      if (this.job && this.job.cx === underFocus[1] && this.job.cz === underFocus[2]) this.job = null;
+      this.addChunk(underFocus[1], underFocus[2]);
+      return;
+    }
+    const ordered = ArchipelagoTerrainManager.buildOrder(needed, ccx, ccz, dirX, dirZ);
+    // Termina primeiro o que já estava em construção (a ordem pode mudar com a direção; recomeçar jogaria o trabalho fora)
+    if (this.job) {
+      const cur = ordered.findIndex((e) => e[1] === this.job!.cx && e[2] === this.job!.cz);
+      if (cur > 0) ordered.unshift(ordered.splice(cur, 1)[0]);
+    }
+    const [, cx, cz] = ordered[0];
+    let job = this.job;
+    if (!job || job.cx !== cx || job.cz !== cz) {
+      job = this.job = { cx, cz, base: new Float32Array(W * W), row: 0 };
     }
     const deadline = performance.now() + this.streamBudgetMs;
-    for (const [, cx, cz] of pending) {
-      let job = this.job;
-      if (!job || job.cx !== cx || job.cz !== cz) {
-        job = this.job = { cx, cz, base: new Float32Array(W * W), row: 0 };
-      }
-      while (job.row < W) {
-        this.baseRow(job.base, cx, cz, job.row++);
-        if (performance.now() >= deadline) break;
-      }
-      if (job.row < W) return; // continua no próximo quadro
-      this.job = null;
-      this.buildChunk(cx, cz, job.base);
-      if (performance.now() >= deadline) return;
+    while (job.row < W) {
+      this.baseRow(job.base, cx, cz, job.row++);
+      if (performance.now() >= deadline) break;
     }
+    if (job.row < W) return; // continua no próximo quadro
+    // Alturas prontas: montar a malha só se couber no orçamento que sobrou (senão fica para o próximo quadro)
+    if (this.streamBudgetMs > 0 && !job.waited && performance.now() + this.buildCostMs > deadline) {
+      job.waited = true;
+      return;
+    }
+    this.job = null;
+    this.buildChunk(cx, cz, job.base);
   }
 
   /**
@@ -842,6 +897,10 @@ export class ArchipelagoTerrainManager {
       c.geo.dispose();
     }
     this.chunks.clear();
+    this.selection = [];
+    for (const c of this.pool) c.geo.dispose();
+    this.pool = [];
+    this.drainDisposals(true);
 
     this.effects.clear();
   }
