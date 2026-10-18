@@ -447,17 +447,23 @@ export class NetClient {
 
   /** Coordenada canônica recebida levada à imagem mais perto do próprio navio (quadro local, contínuo). */
   private localX(x: number): number {
-    return this.imageNear(x, undefined, 'px');
+    return this.imageNear(x, 'px');
   }
 
   private localZ(z: number): number {
-    return this.imageNear(z, undefined, 'pz');
+    return this.imageNear(z, 'pz');
   }
 
-  /** Imagem de `v` mais perto de `ref` (a amostra anterior) ou, sem ela, do próprio navio no eixo `axis`. */
-  private imageNear(v: number, ref: number | undefined, axis: 'px' | 'pz'): number {
-    const r = ref ?? this.deps.frame?.[axis];
-    return r === undefined ? v : nearestImage(v, r);
+  /**
+   * Imagem de `v` mais perto do próprio navio no eixo `axis`. Se ela fica a mais de W/4 dele (a decisão entre duas
+   * imagens quase empata e nada aí aparece nem chega pela sala, que só manda quem está a 700 m), vale a mais perto de
+   * `prev`, a amostra anterior do mesmo jogador, para a sequência não saltar W.
+   */
+  private imageNear(v: number, axis: 'px' | 'pz', prev?: number): number {
+    const ref = this.deps.frame?.[axis];
+    if (ref === undefined) return prev === undefined ? v : nearestImage(v, prev);
+    const local = nearestImage(v, ref);
+    return prev !== undefined && Math.abs(local - ref) > WORLD_SIZE / 4 ? nearestImage(v, prev) : local;
   }
 
   /** Depois de um rebase do quadro local (subtraiu dx, dz de tudo): os buffers dos outros seguem no mesmo quadro. */
@@ -513,16 +519,17 @@ export class NetClient {
       if (!buf) this.buffers.set(slot, (buf = []));
       const last = buf.length ? buf[buf.length - 1] : null;
       if (last && last.t >= m.now) continue;
-      // Posição canônica -> quadro local, uma vez, aqui. Referência: a amostra anterior do mesmo jogador (sequência
-      // contínua, a emenda não vira salto de 8 km na interpolação) se é recente; senão o próprio navio.
+      // Posição canônica -> quadro local, uma vez, aqui. Referência: o próprio navio (um teleporte do outro, ou do
+      // próprio jogador, cai na imagem certa). Só no que está longe demais para a imagem mais perto ser segura (perto
+      // de W/2) vale a amostra anterior do mesmo jogador: sequência contínua, a emenda nunca vira salto de 8 km.
       const prev = last && m.now - last.t < PREV_REF_MS ? last.s : null;
-      s.sx = this.imageNear(s.sx, prev?.sx, 'px');
-      s.sz = this.imageNear(s.sz, prev?.sz, 'pz');
+      s.sx = this.imageNear(s.sx, 'px', prev?.sx);
+      s.sz = this.imageNear(s.sz, 'pz', prev?.sz);
       if (s.aboard === NOT_ABOARD) {
-        // A pé: o ponto do mundo perto do navio dele (ou do próprio jogador, sem amostra anterior)
+        // A pé: o ponto do mundo perto do navio de quem vê
         const pp = prev && prev.aboard === NOT_ABOARD ? prev : null;
-        s.px = this.imageNear(s.px, pp?.px, 'px');
-        s.pz = this.imageNear(s.pz, pp?.pz, 'pz');
+        s.px = this.imageNear(s.px, 'px', pp?.px);
+        s.pz = this.imageNear(s.pz, 'pz', pp?.pz);
       }
       buf.push({ t: m.now, s });
       if (buf.length > BUFFER_MAX) buf.shift();

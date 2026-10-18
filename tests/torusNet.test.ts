@@ -429,6 +429,27 @@ describe('toro: cliente', () => {
     expect(k.c.remotePlayers(0)[0].s!.sx).toBeCloseTo(H - 3000 - W, 2);
   });
 
+  it('teleporte do outro (amostra anterior recente, salto grande) cai na imagem mais perto de quem vê', () => {
+    const k = client({ px: H - 30, pz: 0 });
+    k.setNow(0);
+    k.ws.recv(k.welcome());
+    k.ws.recv(encodeStates(9_900, [{ slot: 0, s: state({ sx: 0 }) }]));
+    expect(k.c.remotePlayers(0)[0].s!.sx).toBeCloseTo(0);
+    k.ws.recv(encodeStates(10_000, [{ slot: 0, s: state({ sx: -H + 30 }) }])); // 100 ms depois, 4 km adiante
+    k.setNow(100);
+    expect(k.c.remotePlayers(0)[0].s!.sx).toBeCloseTo(H + 30, 2); // 60 m de quem vê, não 8 km
+  });
+
+  it('longe de quem vê (empate entre as imagens), a sequência segue contínua pela amostra anterior', () => {
+    const k = client({ px: 0, pz: 0 });
+    k.setNow(0);
+    k.ws.recv(k.welcome());
+    k.ws.recv(encodeStates(9_900, [{ slot: 0, s: state({ sx: H - 2 }) }]));
+    k.ws.recv(encodeStates(10_000, [{ slot: 0, s: state({ sx: -H + 2 }) }]));
+    k.setNow(100);
+    expect(k.c.remotePlayers(0)[0].s!.sx).toBeCloseTo(H + 2, 2);
+  });
+
   it('personagem a pé também vai à imagem mais perto; a bordo (coordenadas do navio) não é tocado', () => {
     const k = client({ px: H - 6, pz: 0 });
     k.setNow(0);
