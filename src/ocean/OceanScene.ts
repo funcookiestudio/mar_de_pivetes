@@ -3,6 +3,7 @@ import { OceanUniforms } from './types';
 import { applyOceanGraphics, createOceanMesh } from './OceanMesh';
 import { applySunShadow } from './sunShadow';
 import { FrameLimiter } from '../core/frameLimiter';
+import { DynamicResolution, dynResState } from '../core/dynamicResolution';
 import { createSkyDome } from './SkyDome';
 import { CloudPass } from './CloudPass';
 import { DayNightCycle } from './DayNightCycle';
@@ -109,6 +110,10 @@ export class OceanScene implements SceneRuntime {
   private maxPixelRatio = 2;
   /** Nova resolução escolhida nos Ajustes; só é aplicada no início do próximo quadro, antes do render. */
   private pendingPixelRatio: number | null = null;
+  /** Resolução dinâmica (opcional) e o último pixelRatio de fato aplicado ao renderizador. */
+  private dynRes = new DynamicResolution();
+  private appliedRatio = NaN;
+  private lastFrameNow = 0;
   private terrainCounter = 0;
   /** Teto de FPS escolhido nos Ajustes. */
   private frameLimiter = new FrameLimiter(GRAPHICS.maxFps);
@@ -680,10 +685,31 @@ export class OceanScene implements SceneRuntime {
         resOverride.dirty = false;
         this.pendingPixelRatio = Math.min(GRAPHICS.pixelRatio, this.maxPixelRatio);
       }
+      // Resolução dinâmica: tempo desde o quadro desenhado anterior (pausas e aba escondida são ignoradas pelo controlador).
+      // O teto de FPS dos Ajustes entra na meta, senão ele seria confundido com carga.
+      const frameMs = this.lastFrameNow > 0 && !document.hidden ? now - this.lastFrameNow : 0;
+      this.lastFrameNow = now;
+      const base = Math.min(GRAPHICS.pixelRatio, this.maxPixelRatio);
+      const target = GRAPHICS.maxFps > 0 ? Math.min(GRAPHICS.dynamicResolutionTarget, GRAPHICS.maxFps) : GRAPHICS.dynamicResolutionTarget;
+      const dynRatio = this.dynRes.update(frameMs, {
+        enabled: GRAPHICS.dynamicResolution,
+        base,
+        minScale: GRAPHICS.dynamicResolutionMin,
+        targetFps: target,
+        paused: resOverride.ratio !== null // o teste manual do painel de FPS vence
+      });
       if (this.pendingPixelRatio !== null) {
-        this.renderer.setPixelRatio(resOverride.ratio ?? this.pendingPixelRatio);
         this.pendingPixelRatio = null;
+        this.appliedRatio = NaN;
       }
+      const wantRatio = resOverride.ratio ?? dynRatio;
+      if (wantRatio !== this.appliedRatio) {
+        this.renderer.setPixelRatio(wantRatio);
+        this.appliedRatio = wantRatio;
+      }
+      dynResState.active = GRAPHICS.dynamicResolution && resOverride.ratio === null;
+      dynResState.ratio = wantRatio;
+      dynResState.scale = base > 0 ? wantRatio / base : 1;
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       this.frame.dt = dt;

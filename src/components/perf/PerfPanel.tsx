@@ -22,6 +22,7 @@ import {
   type DebugToggle,
 } from '../../core/debugProfiler';
 import { GRAPHICS, SHADOW_MAP_SIZE, saveGraphicsSettings, subscribeGraphicsSettings } from '../../core/graphicsSettings';
+import { dynResState } from '../../core/dynamicResolution';
 import { cloudScale, CLOUD_SCALE } from '../../ocean/CloudPass';
 import { gpuTimer } from '../../debug/gpuTimer';
 import {
@@ -219,6 +220,7 @@ function settingsSummary(): Record<string, string | number | boolean> {
     distancia: g.renderDistance,
     flare: g.lensFlare,
     maxFps: g.maxFps || 'sem limite',
+    resDinamica: g.dynamicResolution ? `ligada (min ${Math.round(g.dynamicResolutionMin * 100)}%, alvo ${g.dynamicResolutionTarget} FPS)` : 'desligada',
   };
 }
 
@@ -308,6 +310,7 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       canvasCss: css,
       buffer,
       pixelRatio: snap.pixelRatio,
+      dynScale: dynResState.active ? dynResState.scale : null,
       resChoice: resOverride.choice,
       cloudScale: cloudScale.value,
       settings: settingsSummary(),
@@ -385,6 +388,7 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       <div className="pp-grid">
         <Card title="Resumo">
           <Row label="FPS" color={fpsColor(snap.fps)}>{snap.fps}</Row>
+          {dynResState.active && <Row label="Resolução dinâmica">{Math.round(dynResState.scale * 100)}% (pixelRatio {dynResState.ratio.toFixed(2)})</Row>}
           <Row label="Quadro médio">{snap.avgMs.toFixed(1)} ms</Row>
           <Row label="CPU upd / ren">{snap.avgUpdMs.toFixed(1)} / {snap.avgRenMs.toFixed(1)} ms</Row>
           <Row label="GPU total" color="#93c5fd">{gpu ? `${gpu.total.toFixed(1)} ms` : gpuNote}</Row>
@@ -450,7 +454,8 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               Ajustes
             </button>
           </div>
-          <Row label="PixelRatio">{snap.pixelRatio.toFixed(2)}{resOverride.choice ? ' (teste)' : ' (Ajustes)'}</Row>
+          <Row label="PixelRatio">{snap.pixelRatio.toFixed(2)}{resOverride.choice ? ' (teste)' : dynResState.active ? ' (dinâmica)' : ' (Ajustes)'}</Row>
+          <Row label="Escala efetiva">{resOverride.choice ? 'teste manual (dinâmica pausada)' : dynResState.active ? `${Math.round(dynResState.scale * 100)}% dos Ajustes` : '100% (dinâmica desligada)'}</Row>
           <Row label="Buffer de desenho" color="#93c5fd">{buffer[0]}×{buffer[1]} px</Row>
           <Row label="Tela (CSS)">{css[0]}×{css[1]}</Row>
           <Row label="Pixels/quadro">{formatNumber(buffer[0] * buffer[1])}</Row>

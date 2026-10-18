@@ -134,6 +134,8 @@ export interface DiagReportInput {
   canvasCss: [number, number];
   buffer: [number, number];
   pixelRatio: number;
+  /** Escala efetiva da resolução dinâmica (1 = a dos Ajustes); nulo se desligada ou pausada. */
+  dynScale?: number | null;
   resChoice: ResChoice | null;
   cloudScale: number;
   settings: Record<string, string | number | boolean>;
@@ -165,6 +167,7 @@ export function buildDiagReport(r: DiagReportInput): string {
     d ? `UA: ${d.userAgent}` : '',
     `Tela CSS ${r.canvasCss[0]}x${r.canvasCss[1]} | buffer ${r.buffer[0]}x${r.buffer[1]} px | pixelRatio ${r.pixelRatio.toFixed(2)}` +
       (r.resChoice ? ` (teste: ${r.resChoice === 'nativa' ? 'nativa' : r.resChoice + '%'})` : ' (dos Ajustes)'),
+    r.dynScale != null ? `Resolução dinâmica: escala efetiva ${Math.round(r.dynScale * 100)}% dos Ajustes` : '',
     `Nuvens em ${Math.round(r.cloudScale * 100)}% da resolução`,
     '--- Ajustes ---',
     Object.entries(r.settings).map(([k, v]) => `${k}=${v}`).join(' | '),

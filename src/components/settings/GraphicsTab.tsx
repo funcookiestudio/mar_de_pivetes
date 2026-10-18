@@ -3,12 +3,14 @@ import {
   GraphicsSettings,
   resetGraphicsSettings,
   applyPreset,
+  DETECTED,
   RENDER_DISTANCE_MIN,
   RENDER_DISTANCE_MAX,
   DEFAULT_RENDER_DISTANCE,
   SHADOW_DISTANCE_MIN,
   SHADOW_DISTANCE_MAX
 } from '../../core/graphicsSettings';
+import { DYN_MIN_SCALE_MAX, DYN_MIN_SCALE_MIN, DYN_TARGET_FPS_OPTIONS } from '../../core/dynamicResolution';
 
 export interface GraphicsTabProps {
   graphics: GraphicsSettings;
@@ -35,26 +37,31 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
             <p className="text-[10px] text-white/60">Aplica instantaneamente o perfil gráfico ideal</p>
           </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {(['low', 'medium', 'high', 'ultra'] as const).map((p) => (
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {(['mobile', 'low', 'medium', 'high', 'ultra'] as const).map((p) => (
             <button
               key={p}
               onClick={() => applyPreset(p)}
               className={`py-2 px-3 rounded-xl text-xs font-bold transition-all uppercase flex flex-col items-center gap-1 cursor-pointer ${
-                graphics.preset === p
+                (graphics.preset === p || (p === 'mobile' && graphics.preset === 'auto-mobile'))
                   ? 'bg-[#ffc247] text-[#231009] shadow-lg scale-105 font-black'
                   : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
               }`}
             >
               <span>
-                {p === 'low' ? '⚡ Baixo' : p === 'medium' ? '⚖️ Médio' : p === 'high' ? '💎 Alto' : '🚀 Ultra'}
+                {p === 'mobile' ? '📱 Celular' : p === 'low' ? '⚡ Baixo' : p === 'medium' ? '⚖️ Médio' : p === 'high' ? '💎 Alto' : '🚀 Ultra'}
               </span>
               <span className="text-[9px] opacity-75 font-normal">
-                {p === 'low' ? 'FPS Máximo' : p === 'medium' ? 'Equilibrado' : p === 'high' ? 'Visual Rico' : 'Máximo'}
+                {p === 'mobile' ? 'Leve' : p === 'low' ? 'FPS Máximo' : p === 'medium' ? 'Equilibrado' : p === 'high' ? 'Visual Rico' : 'Máximo'}
               </span>
             </button>
           ))}
         </div>
+        {graphics.preset === 'auto-mobile' && (
+          <p className="text-[10px] text-[#7fe3f0]">
+            Detectado: celular — ajustes leves. Escolha outro preset acima para mudar.
+          </p>
+        )}
       </div>
 
       {/* Render Distance */}
@@ -262,6 +269,47 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
 
       <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Resolução Dinâmica</h4>
+              <input
+                type="checkbox"
+                checked={graphics.dynamicResolution}
+                onChange={(e) => updateGraphicsSetting('dynamicResolution', e.target.checked)}
+                className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                aria-label="Resolução dinâmica"
+              />
+          </div>
+          <p className="text-[10px] text-white/60 -mt-1">
+            Baixa a resolução sozinha quando o FPS cai da meta e sobe de volta quando sobra folga. Desligada por padrão.
+          </p>
+          {graphics.dynamicResolution && (
+            <>
+              <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-white/90">Escala mínima</span>
+                  <span className="font-mono text-sm font-bold text-[#ffd400]">{Math.round(graphics.dynamicResolutionMin * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={DYN_MIN_SCALE_MIN}
+                max={DYN_MIN_SCALE_MAX}
+                step="0.05"
+                value={graphics.dynamicResolutionMin}
+                onChange={(e) => updateGraphicsSetting('dynamicResolutionMin', parseFloat(e.target.value))}
+                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+              />
+              <span className="text-xs font-medium text-white/90">FPS alvo</span>
+              <div className="grid grid-cols-3 gap-2">
+                  {DYN_TARGET_FPS_OPTIONS.map((v) => (
+                      <button key={v} onClick={() => updateGraphicsSetting('dynamicResolutionTarget', v)} className={btn(graphics.dynamicResolutionTarget === v)}>
+                          {v}
+                      </button>
+                  ))}
+              </div>
+            </>
+          )}
+      </div>
+
+      <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
               <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Detalhe das Ilhas</h4>
               <span className="text-[10px] text-white/70">{ISLAND_DETAIL_LABEL[graphics.islandDetail ?? 'high']}</span>
           </div>
@@ -279,7 +327,10 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
           </div>
       </div>
 
-      <div className="flex justify-end pt-1">
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <span className="text-[9px] text-white/40 truncate" title={DETECTED.gpu}>
+          {DETECTED.gpu ? `GPU: ${DETECTED.gpu}` : ''}
+        </span>
         <button
           onClick={() => {
             resetGraphicsSettings();
