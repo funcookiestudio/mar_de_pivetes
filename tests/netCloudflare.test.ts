@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cellKey, decodeStates, encodeState, MODE, NOT_ABOARD, PROTOCOL_VERSION, type ServerMsg } from '../src/net/protocol';
 import { WORLD_SIZE } from '../src/core/torus';
+import { LAYOUT_VERSION } from '../src/world/islands/layout';
 import worker, { cf, MAX_MESSAGE, RoomDO, type Env } from '../server/cloudflare';
 
 class FakeWs implements CfWebSocket {
@@ -116,7 +117,7 @@ describe('RoomDO', () => {
   });
 
   it('mundo salvo é relido por um objeto novo; sem conexões o alarme salva e para', async () => {
-    const data = new Map<string, unknown>([['world', { edits: [[cellKey(3, 4), 1, 0, 0]], fine: [], w: WORLD_SIZE }]]);
+    const data = new Map<string, unknown>([['world', { edits: [[cellKey(3, 4), 1, 0, 0]], fine: [], w: WORLD_SIZE, layout: LAYOUT_VERSION }]]);
     const st = fakeState(data);
     const room = new RoomDO(st.state);
     await st.ready();

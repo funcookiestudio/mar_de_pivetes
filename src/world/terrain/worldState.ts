@@ -5,6 +5,8 @@ export interface TerrainWorldState {
   edits: number[][];
   /** Lado do mundo (m) em que as chaves foram gravadas. Ausente = salvo antes do mundo em toro (chaves em coordenadas infinitas). */
   worldSize?: number;
+  /** Versão do layout das ilhas (`LAYOUT_VERSION`) em que as edições foram gravadas. Ausente = layout 1 (descartadas). */
+  layout?: number;
   /** Detalhe fino (0,5 m): [chave do vértice fino, altura, terra, queimado]. Ausente em mundos salvos antes dele. */
   fine?: number[][];
 }
@@ -28,6 +30,7 @@ export function parseTerrainWorld(json: string): TerrainWorldState | null {
       seedX: s.seedX as number,
       seedZ: s.seedZ as number,
       ...(s.worldSize !== undefined ? { worldSize: s.worldSize } : {}),
+      ...(Number.isFinite(s.layout) ? { layout: s.layout } : {}),
       edits: s.edits,
       ...(s.fine ? { fine: s.fine } : {})
     };

@@ -9,9 +9,10 @@ const local = (lx: number, lz: number) => baseH(PIRATE_OUTPOST.x + lx, PIRATE_OU
 const HULL = { half: 3.05, aft: -6.1, fwd: 9.3 };
 
 describe('world/islands: posto pirata de partida', () => {
-  it('o navio nasce na vaga do píer, na origem, com a proa para o mar (+z, longe da ilha)', () => {
-    expect(SPAWN).toEqual({ x: 0, z: 0, heading: 0 });
-    expect(PIRATE_OUTPOST.z).toBeLessThan(0); // a ilha fica atrás da popa
+  it('o navio nasce na vaga do píer pirata (longe da origem, que é o Kraken), com a proa para o mar (+z, longe da ilha)', () => {
+    expect(SPAWN).toEqual({ x: PIRATE_OUTPOST.x + BERTHS[0].x, z: PIRATE_OUTPOST.z + BERTHS[0].z, heading: 0 });
+    expect(Math.hypot(SPAWN.x, SPAWN.z)).toBeGreaterThan(2000); // o centro do mundo é a Ilha do Kraken
+    expect(SPAWN.z).toBeGreaterThan(PIRATE_OUTPOST.z); // a ilha fica atrás da popa
   });
 
   it('as 5 vagas têm água funda sob todo o casco', () => {

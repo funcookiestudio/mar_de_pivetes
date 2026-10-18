@@ -271,6 +271,31 @@ jogador nunca teleporta (o quadro local cresce: 4097, 5000...), então **a rede 
 Testes: `tests/torusNet.test.ts` (sala: travessia sem congelar, interesse, tiro, efeito, terreno e W; cliente: entrada,
 continuidade, rebase; balística; `pickBerth`), além dos testes de antes.
 
+### Layout das ilhas (protocolo 6, `LAYOUT_VERSION` 2)
+
+As 6 ilhas foram reposicionadas (só as posições; formas e giros ficaram): `src/world/islands/layout.ts` guarda as
+coordenadas e como foram escolhidas (`bun scripts/islandLayout.ts [--search]` reproduz a tabela de distâncias).
+
+| ilha | x, z (m) |
+| --- | --- |
+| Kraken (centro do mundo) | 0, 0 |
+| Posto pirata (partida offline e Pirata online) | -2048, -2048 |
+| Posto da Marinha | 2046, 2047 |
+| Caveira | 704, -3136 |
+| Lua Minguante | -3136, 704 |
+| Vulcão | -1472, 3136 |
+
+Pirata e Marinha ficam em lados opostos do toro (5790 m pelo caminho mais curto); a menor distância entre quaisquer
+duas ilhas é 2894 m, e todas ficam a >= 800 m da emenda. O jogo continua começando atracado no píer pirata (`SPAWN`),
+agora longe da origem.
+
+- **`PROTOCOL_VERSION` 6**: vagas e nascimento só fazem sentido no mesmo layout; cliente 5 com sala 6 (ou o contrário)
+  recebe `version`, não reconecta e a tela de início avisa. Os jogadores precisam recarregar a página.
+- **Mundo salvo**: `world.layout` na sala (storage `world`) e `layout` no JSON do navegador (`mar-de-pivetes:world`).
+  Sem o campo (layout 1) ou com outro valor, as edições de terreno são descartadas com `console.info` (seed e `epoch`
+  ficam) e o mundo é regravado com `LAYOUT_VERSION`. Edições perto da antiga Ilha Pirata cairiam em mar aberto.
+- **Carga das ilhas**: no ocioso, só se baixa ilha a menos de `IDLE_PREFETCH_DIST` (2 x `ISLAND_LOAD_DIST`) da câmera.
+
 **Ainda falta (etapa 5):** persistência do cliente com polimento (ilhas perto da emenda, pré-carregar chunks dos dois
 lados) e medir no aparelho; a sala ainda não conhece ondas nem terreno nos tiros (como antes).
 

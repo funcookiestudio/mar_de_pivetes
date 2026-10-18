@@ -19,7 +19,7 @@ import { DayNightCycle } from '../src/ocean/DayNightCycle';
 import { lensFlareSystem } from '../src/ocean/systems/lensFlareSystem';
 import type { OceanUniforms } from '../src/ocean/types';
 import type { SceneRuntime } from '../src/ocean/systems/types';
-import { RING, PIRATE_OUTPOST } from '../src/world/islands/landmarks';
+import { PIRATE_OUTPOST } from '../src/world/islands/landmarks';
 
 const set = (patch: Partial<GraphicsSettings>) => saveGraphicsSettings({ ...GRAPHICS, ...patch, preset: 'custom' });
 
@@ -38,9 +38,8 @@ describe('core/graphicsSettings', () => {
   });
 
   it('a distância mínima ainda mostra as ilhas em volta da Ilha Pirata', () => {
-    // A barra começa em 300 m; as vizinhas ficam a RING m do centro (o aviso na UI fala em 400 m)
-    expect(RENDER_DISTANCE_MIN).toBeLessThan(RING);
-    expect(RING).toBeLessThan(400);
+    // A barra começa em 300 m (o aviso na UI fala em 400 m): da vaga de partida se vê a própria ilha pirata
+    expect(RENDER_DISTANCE_MIN).toBeLessThan(400);
   });
 
   it('os presets têm todos os campos e ficam mais leves do ultra ao baixo', () => {

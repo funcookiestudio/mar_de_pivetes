@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DEFAULT_RENDER_DISTANCE, GRAPHICS, subscribeGraphicsSettings, type IslandDetail } from '../../core/graphicsSettings';
 import { HAZARDS, moveCollider, WORLD_COLLIDERS, WORLD_INTERIORS, type Collider, type Hazard } from './colliders';
-import { CAVEIRA, KRAKEN, LUA, MARINHA, PIRATE_OUTPOST, toWorld, VOLCANO, type Landmark } from './landmarks';
+import { CAVEIRA, KRAKEN, LUA, MARINHA, PIRATE_OUTPOST, SPAWN, toWorld, VOLCANO, type Landmark } from './landmarks';
 import { nearestImage, wrapDelta } from '../../core/torus';
 import { buildPirateDetails } from './pirateDetails';
 import { buildPirateDock } from './pirateDock';
@@ -10,7 +10,7 @@ import { applyDetail, buildPirateVegetation } from './pirateVegetation';
 
 /**
  * Além disso (m) da câmera as construções da ilha somem (o relevo continua no terreno distante). A neblina do dia
- * esconde quase tudo além de ~450 m; as ilhas em volta da Ilha Pirata (a `RING` m) ficam dentro. É o padrão: o
+ * esconde quase tudo além de ~450 m; as ilhas ficam a km umas das outras (ver `layout.ts`), então só a da câmera aparece. É o padrão: o
  * jogador muda em Ajustes → Gráficos (`renderDistance`), e a vegetação e os enfeites seguem na mesma proporção.
  */
 export const PROPS_VISIBLE_DIST = DEFAULT_RENDER_DISTANCE;
@@ -27,6 +27,8 @@ export const DETAILS_VISIBLE_DIST = 220;
  */
 export const ISLAND_LOAD_DIST = 1300;
 /** Espera (ms) antes da primeira ilha e entre uma e outra. */
+/** No ocioso, só se baixa ilha a menos desta distância (m) da câmera: com as ilhas a vários km umas das outras, montar a que está do outro lado do mundo seria custo à toa. */
+export const IDLE_PREFETCH_DIST = 2 * ISLAND_LOAD_DIST;
 const IDLE_FIRST_MS = 3000;
 const IDLE_GAP_MS = 1500;
 
@@ -105,6 +107,9 @@ export class IslandProps {
   private readonly unsubscribe: () => void;
   private disposed = false;
   private idleHandle: number | null = null;
+  /** Última posição da câmera (começa na vaga da partida): o ocioso baixa só as ilhas perto dela. */
+  private camX = SPAWN.x;
+  private camZ = SPAWN.z;
   private dist = islandVisibleDistances(GRAPHICS.renderDistance);
   /** Antes de uma ilha baixada depois entrar na cena (pré-compilação dos shaders dela; ver `OceanScene`). */
   prepare: ((root: THREE.Object3D) => Promise<unknown>) | null = null;
@@ -161,7 +166,7 @@ export class IslandProps {
    */
   private scheduleIdle(delay = IDLE_FIRST_MS): void {
     if (typeof window === 'undefined' || this.disposed) return;
-    const next = this.pending.find((p) => !p.started);
+    const next = this.pending.find((p) => !p.started && this.distTo(p.landmark) < IDLE_PREFETCH_DIST);
     if (!next) return;
     const run = () => {
       this.idleHandle = null;
@@ -173,6 +178,10 @@ export class IslandProps {
       if (typeof window.requestIdleCallback === 'function') this.idleHandle = window.requestIdleCallback(run, { timeout: 4000 });
       else run();
     }, delay);
+  }
+
+  private distTo(L: Landmark): number {
+    return Math.hypot(wrapDelta(this.camX, L.x), wrapDelta(this.camZ, L.z));
   }
 
   /** Monta já todas as ilhas pendentes (testes e quem precisar de tudo pronto). */
@@ -241,6 +250,8 @@ export class IslandProps {
 
   /** Anima e esconde o que está longe da câmera. `t` em segundos. */
   update(camX: number, camZ: number, t: number, night = 0): void {
+    this.camX = camX;
+    this.camZ = camZ;
     // Chegando perto de uma ilha que ainda não veio: baixa agora
     // Com a distância de renderização no máximo, baixa antes de a ilha entrar na vista
     const loadDist = Math.max(ISLAND_LOAD_DIST, this.dist.props + 200);

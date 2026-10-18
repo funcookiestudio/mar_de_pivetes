@@ -320,8 +320,9 @@ export class OceanScene implements SceneRuntime {
       for (let r = 30; r < 600; r += 20) {
         let found = false;
         for (let a = 0; a < 8; a++) {
-          const tx = Math.cos(a * Math.PI / 4) * r;
-          const tz = Math.sin(a * Math.PI / 4) * r;
+          // em volta da vaga de partida (a origem do mundo é a Ilha do Kraken)
+          const tx = SPAWN.x + Math.cos(a * Math.PI / 4) * r;
+          const tz = SPAWN.z + Math.sin(a * Math.PI / 4) * r;
           if (archipelagoTerrain.getHeight(tx, tz) < -4.0) {
             shipState.px = tx;
             shipState.pz = tz;

@@ -7,6 +7,7 @@ import { WORLD_SIZE, COARSE_CELLS, FINE_CELLS, wrap } from '../src/core/torus';
 import { cellIndex, cellKey, fineCellKey } from '../src/net/protocol';
 import { applyLandmarks, CAVEIRA, LANDMARKS, toLocal } from '../src/world/islands/landmarks';
 import { boxCollider, ColliderSet, cylCollider, HAZARDS, hazardAt } from '../src/world/islands/colliders';
+import { LAYOUT_VERSION } from '../src/world/islands/layout';
 import { parseTerrainWorld } from '../src/world/terrain/worldState';
 
 const W = WORLD_SIZE;
@@ -258,7 +259,7 @@ describe('mundo em toro: mundo salvo', () => {
 
   it('mundo legado (sem worldSize): re-chaveia pelo índice canônico, sem perdas perto das ilhas', () => {
     const legacy = [[(12 + 1e6) * 2e6 + (7 + 1e6), -0.8, 0.5, 0], [(-300 + 1e6) * 2e6 + (900 + 1e6), 0.3, 0, 0]];
-    const parsed = parseTerrainWorld(JSON.stringify({ seedX: 1, seedZ: 2, edits: legacy }))!;
+    const parsed = parseTerrainWorld(JSON.stringify({ seedX: 1, seedZ: 2, layout: LAYOUT_VERSION, edits: legacy }))!;
     expect(parsed.worldSize).toBeUndefined();
     const t = new ArchipelagoTerrainManager();
     t.importState(parsed);
@@ -267,7 +268,7 @@ describe('mundo em toro: mundo salvo', () => {
     expect(t.edits.get(EK(-300, 900))![0]).toBeCloseTo(0.3, 6);
     // Chave legada fora do quadro cai na canônica
     const far = [[(5 + COARSE_CELLS + 1e6) * 2e6 + (7 + 1e6), 1, 0, 0]];
-    t.importState({ seedX: 0, seedZ: 0, edits: far });
+    t.importState({ seedX: 0, seedZ: 0, layout: LAYOUT_VERSION, edits: far });
     expect(t.edits.has(EK(5, 7))).toBe(true);
     t.dispose();
   });
@@ -281,6 +282,24 @@ describe('mundo em toro: mundo salvo', () => {
     expect(t.fine.size).toBe(0);
     expect(t.getSeed()).toEqual({ sx: 5, sz: 6 });
     expect(info).toHaveBeenCalledOnce();
+    info.mockRestore();
+    t.dispose();
+  });
+
+  it('mundo salvo sem layout (=1) ou com outro layout: edições descartadas com console.info, seed mantida; o salvo leva o layout', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const t = new ArchipelagoTerrainManager();
+    expect(t.exportState().layout).toBe(LAYOUT_VERSION);
+    for (const layout of [undefined, 1, LAYOUT_VERSION + 1]) {
+      t.getEdit(1, 1, true);
+      t.importState({ seedX: 5, seedZ: 6, worldSize: WORLD_SIZE, ...(layout !== undefined ? { layout } : {}), edits: [[EK(2, 2), 1, 0, 0]], fine: [[EK(3, 3), 1, 0, 0]] });
+      expect(t.edits.size).toBe(0);
+      expect(t.fine.size).toBe(0);
+      expect(t.getSeed()).toEqual({ sx: 5, sz: 6 });
+    }
+    expect(info).toHaveBeenCalledTimes(3);
+    t.importState({ seedX: 5, seedZ: 6, worldSize: WORLD_SIZE, layout: LAYOUT_VERSION, edits: [[EK(2, 2), 1, 0, 0]], fine: [] });
+    expect(t.edits.size).toBe(1);
     info.mockRestore();
     t.dispose();
   });

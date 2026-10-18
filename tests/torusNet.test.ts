@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { LAYOUT_VERSION } from '../src/world/islands/layout';
 import { insideHull, traceShot } from '../src/combat/cannon/ballisticsCore';
 import { NetClient, type NetDeps, type SocketLike } from '../src/net/client';
 import { readLocalState } from '../src/net/localState';
@@ -288,19 +289,35 @@ describe('toro: sala', () => {
     const legacy = (7 + COARSE_CELLS + 1e6) * 2e6 + (-3 + 1e6); // índice fora de [-n/2, n/2): o módulo dá o mesmo
     const a = room({ world: { edits: [[key, -1, 0, 0]], fine: [[fineCellKey(9, 9), 1, 0, 0]], w: 4096 }, epoch: 1 });
     await a.room.load();
-    expect(a.room.world()).toEqual({ edits: [], fine: [], w: W });
+    expect(a.room.world()).toEqual({ edits: [], fine: [], w: W, layout: LAYOUT_VERSION });
     a.join('p');
     a.advance(100); // salva (descartar marca para gravar)
     expect((a.data.get('world') as { w: number }).w).toBe(W);
     expect((a.data.get('world') as { edits: unknown[] }).edits).toEqual([]);
 
-    const b = room({ world: { edits: [[legacy, -1, 0, 0]], fine: [] }, epoch: 1 });
+    const b = room({ world: { edits: [[legacy, -1, 0, 0]], fine: [], layout: LAYOUT_VERSION }, epoch: 1 });
     await b.room.load();
     expect(b.room.world().edits).toEqual([[key, -1, 0, 0]]);
 
-    const c = room({ world: { edits: [[key, -1, 0, 0]], fine: [], w: W }, epoch: 1 });
+    const c = room({ world: { edits: [[key, -1, 0, 0]], fine: [], w: W, layout: LAYOUT_VERSION }, epoch: 1 });
     await c.room.load();
     expect(c.room.world().edits).toEqual([[key, -1, 0, 0]]);
+  });
+
+  it('layout das ilhas: mundo salvo sem layout (=1) ou com outro layout descarta as edições e regrava com o atual', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const key = cellKey(7, -3);
+    for (const layout of [undefined, 1, LAYOUT_VERSION + 1]) {
+      const r = room({ world: { edits: [[key, -1, 0, 0]], fine: [[fineCellKey(9, 9), 1, 0, 0]], w: W, ...(layout !== undefined ? { layout } : {}) }, epoch: 7 });
+      await r.room.load();
+      expect(r.room.world()).toEqual({ edits: [], fine: [], w: W, layout: LAYOUT_VERSION });
+      r.join('p');
+      r.advance(100);
+      expect(r.data.get('world')).toMatchObject({ edits: [], layout: LAYOUT_VERSION });
+      expect(r.data.get('epoch')).toBe(7); // o relógio do mar é mantido
+    }
+    expect(info).toHaveBeenCalledTimes(3);
+    info.mockRestore();
   });
 
   it('RESPAWN_BIT segue liberando salto de verdade', async () => {

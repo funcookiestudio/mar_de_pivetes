@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { anchorState, resetGameWorld, SEAS, shipState, windState } from '../src/core/state';
 import { archipelagoTerrain } from '../src/world/archipelago';
+import { SPAWN } from '../src/world/islands/landmarks';
 import { shipModel } from '../src/ship/ship';
 import { updShipPhysics } from '../src/ship/updShipPhysics';
 
@@ -12,6 +13,10 @@ const WIND = { ang: 0, vx: 0, vz: 10 };
 
 function resetShip() {
   resetGameWorld();
+  // a origem do mundo é a Ilha do Kraken: o navio parte do píer pirata
+  shipState.px = SPAWN.x;
+  shipState.pz = SPAWN.z;
+  shipState.hd = SPAWN.heading;
   windState.s = 10;
   windState.vx = WIND.vx;
   windState.vz = WIND.vz;
