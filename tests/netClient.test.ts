@@ -439,3 +439,30 @@ describe('sala + clientes (em memória)', () => {
     expect(c.c.worldSnapshot().fine).toEqual([[cell, -0.25, 0.8, 0]]);
   });
 });
+
+describe('NetClient: contadores do painel de desempenho', () => {
+  it('conta mensagens, bytes e tempo por tipo (estados binários e JSON) e os jogadores remotos', async () => {
+    const { netStats, takeWindow } = await import('../src/debug/offLoop');
+    takeWindow();
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    const ws = f.sockets[0];
+    ws.open();
+    ws.recv(welcome({ players: [{ slot: 0, name: 'Ana' }, { slot: 2, name: 'Bia' }] }));
+    expect(netStats.remote).toBe(2);
+    ws.recv(encodeStates(60_000, [{ slot: 0, s: state() }]));
+    ws.recv({ t: 'fx', k: 'boom', x: 0, y: 0, z: 0, from: 0 });
+    f.run(500);
+    const w = takeWindow();
+    expect(w.msgIn).toBe(3);
+    expect(w.kinds.welcome.n).toBe(1);
+    expect(w.kinds.states.n).toBe(1);
+    expect(w.kinds.states.bytes).toBeGreaterThan(0);
+    expect(w.kinds.fx.n).toBe(1);
+    expect(w.msgOut).toBe(ws.sent.length);
+    expect(w.bytesOut).toBeGreaterThan(0);
+    c.stop();
+    expect(netStats.remote).toBe(0);
+  });
+});

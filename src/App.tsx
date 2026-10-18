@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { Profiler, useEffect, useRef, useState } from 'react';
+import { countRender, onReactRender } from './debug/offLoop';
 import { OceanScene, NavTelemetry, TerrainStats } from './ocean/OceanScene';
 import { OceanUI } from './components/OceanUI';
 import { PerfOverlay } from './components/PerfOverlay';
@@ -17,6 +18,8 @@ import { START } from './core/startConditions';
 const WORLD_STORAGE_KEY = 'mar-de-pivetes:world';
 
 export default function App() {
+  // Renders do App por 10 s no histórico do painel de desempenho (vale em produção, ao contrário do Profiler)
+  countRender('App');
   const containerRef = useRef<HTMLDivElement>(null);
   const oceanSceneRef = useRef<OceanScene | null>(null);
 
@@ -250,6 +253,7 @@ export default function App() {
     <div className="relative w-screen h-screen overflow-hidden bg-[#050b1c] select-none">
       <div ref={containerRef} className="absolute inset-0 w-full h-full" />
       <RotateNotice />
+      <Profiler id="OceanUI" onRender={onReactRender}>
       <OceanUI
         timeStr={timeStr}
         hour={hour}
@@ -293,10 +297,15 @@ export default function App() {
         onResetCamera={handleResetCamera}
         onZoomCamera={handleZoomCamera}
       />
-      <PerfOverlay />
+      </Profiler>
+      <Profiler id="PerfOverlay" onRender={onReactRender}>
+        <PerfOverlay />
+      </Profiler>
       <FpsCounter />
       <BuildBadge />
-      <OnlineHud client={net} />
+      <Profiler id="OnlineHud" onRender={onReactRender}>
+        <OnlineHud client={net} />
+      </Profiler>
       <TuningPanel />
       {loading !== null && (
         <div

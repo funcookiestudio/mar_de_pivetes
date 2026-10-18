@@ -1,7 +1,7 @@
 /**
  * Tempo de GPU por quadro com EXT_disjoint_timer_query_webgl2: uma consulta para o passe das nuvens e outra para o
- * desenho da cena (sombras incluídas). Só mede com `enabled` (painel de FPS aberto); fechado, `begin`/`end` só
- * testam um booleano. As respostas chegam alguns quadros depois: `poll` junta as prontas e publica médias a cada 0,5 s.
+ * desenho da cena (sombras incluídas). Só mede com `enabled` (painel de FPS aberto) ou `burst` (rajada do histórico);
+ * fora disso, `begin`/`end` só testam um booleano. As respostas chegam alguns quadros depois: `poll` junta as prontas e publica médias a cada 0,5 s.
  */
 
 interface TimerExt {
@@ -15,6 +15,8 @@ const MAX_PENDING = 48;
 
 class GpuTimer {
   enabled = false;
+  /** Rajada do histórico (`perfHistory`): mede por ~1,5 s antes de cada amostra de 10 s, com o painel fechado. */
+  burst = false;
   private gl: WebGL2RenderingContext | null = null;
   private ext: TimerExt | null = null;
   private probed = false;
@@ -48,7 +50,7 @@ class GpuTimer {
   }
 
   begin(label: GpuLabel): void {
-    if (!this.enabled || this.active || !this.available()) return;
+    if ((!this.enabled && !this.burst) || this.active || !this.available()) return;
     const gl = this.gl!;
     if (this.pending.length >= MAX_PENDING) return; // GPU sem responder: não empilha consultas
     const q = this.pool.pop() ?? gl.createQuery();
@@ -66,7 +68,7 @@ class GpuTimer {
 
   /** Recolhe as consultas prontas (em ordem) e, a cada 0,5 s, publica as médias. */
   poll(now: number): void {
-    if (!this.gl || !this.ext || (!this.enabled && !this.pending.length)) return;
+    if (!this.gl || !this.ext || (!this.enabled && !this.burst && !this.pending.length)) return;
     const gl = this.gl;
     // Disjunção (GPU trocou de frequência, aba escondida...): as medidas em voo não valem
     const disjoint = !!gl.getParameter(this.ext.GPU_DISJOINT_EXT);

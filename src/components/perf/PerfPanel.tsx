@@ -35,6 +35,8 @@ import {
   type ResChoice,
 } from '../../debug/perfDiag';
 import { AdvancedStats, SYSTEMS } from './AdvancedPerf';
+import { collectHistoryReport, HistoryTable, OffLoopStats } from './HistoryPanel';
+import { subscribeHistory } from '../../debug/perfHistory';
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 const fpsColor = (fps: number) => (fps >= 55 ? '#4ade80' : fps >= 35 ? '#facc15' : '#f87171');
@@ -100,11 +102,12 @@ const grid = (min: number): React.CSSProperties => ({
 const PANEL_CSS = `
 .pp-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));align-items:start}
 @media (min-width:560px){.pp-wide{grid-column:span 2}}
+.pp-full{grid-column:1/-1}
 `;
 
-const Card: React.FC<{ title: string; children: React.ReactNode; wide?: boolean }> = ({ title, children, wide }) => (
+const Card: React.FC<{ title: string; children: React.ReactNode; wide?: boolean; full?: boolean }> = ({ title, children, wide, full }) => (
   <section
-    className={wide ? 'pp-wide' : undefined}
+    className={full ? 'pp-full' : wide ? 'pp-wide' : undefined}
     style={{
       backgroundColor: 'rgba(15, 23, 42, 0.86)',
       border: '1px solid rgba(255,255,255,0.14)',
@@ -240,6 +243,8 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const renderer = getPerfRenderer();
   const device: DeviceInfo | null = useMemo(() => (renderer ? readDeviceInfo(renderer.getContext()) : null), [renderer]);
   const gpuOk = useMemo(() => gpuTimer.available(), []);
+  // Nova amostra do histórico (a cada 10 s): redesenha a tabela
+  useEffect(() => subscribeHistory(rerender), []);
 
   // Aberto: mede a GPU e liga o modo avançado (tempo por sistema). Ao fechar, volta tudo como estava, inclusive a
   // resolução e a escala das nuvens de teste.
@@ -314,6 +319,7 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       systems: dbg ? SYSTEMS.map(([k, label]) => [label, dbg.times[k].current, dbg.times[k].max]) : [],
       csv: getPerfReport(),
       log: debugProfiler.getLog(),
+      history: collectHistoryReport(),
     });
 
   const setRes = (c: ResChoice | null) => {
@@ -490,6 +496,14 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
         <Card title="Tempo por sistema">
           {dbg ? <AdvancedStats s={dbg} /> : <div style={{ color: '#94a3b8' }}>Medindo... (1 s)</div>}
+        </Card>
+
+        <Card title="Fora do loop (long tasks, LoAF, rede, React)" wide>
+          <OffLoopStats />
+        </Card>
+
+        <Card title="Histórico (10 s, mais nova em cima; Δ = última − primeira)" full>
+          <HistoryTable />
         </Card>
 
         <Card title="Ações">
