@@ -49,6 +49,19 @@ export class FXSystem {
     for (const s of this.splashes) s.ring.visible = s.cone.visible = v;
   }
 
+  /**
+   * Amostras (fora da cena) da faísca e do respingo, com materiais iguais aos que nascem no tiro: a pré-compilação
+   * de shaders (`ocean/shaderWarmup.ts`) compila e guarda os programas, que assim nunca são compilados no meio do jogo.
+   */
+  public warmupSamples(): THREE.Object3D[] {
+    const ring = () => new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, side: THREE.DoubleSide });
+    return [
+      new THREE.Mesh(this.sparkBoxGeo, new THREE.MeshBasicMaterial({ color: 0xffffff })),
+      new THREE.Mesh(this.splashRingGeo, ring()),
+      new THREE.Mesh(this.splashConeGeo, ring()),
+    ];
+  }
+
   public static rv(k: number): THREE.Vector3 {
     return new THREE.Vector3((Math.random() - 0.5) * k, (Math.random() - 0.2) * k, (Math.random() - 0.5) * k);
   }

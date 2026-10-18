@@ -13,6 +13,21 @@ function isSlot(o: THREE.Object3D): boolean {
 }
 
 /**
+ * Cria as `LIGHT_SLOTS` luzes de serviço (uma vez). Chamado antes da pré-compilação de shaders: o número de luzes
+ * pontuais entra na chave do programa, então elas precisam existir antes de compilar.
+ */
+export function ensureLightSlots(scene: THREE.Scene): void {
+  if (slots.length) return;
+  for (let i = 0; i < LIGHT_SLOTS; i++) {
+    const l = new THREE.PointLight(0xffffff, 0, 1);
+    l.name = `light_slot_${i}`;
+    l.userData.lightSlot = true;
+    scene.add(l);
+    slots.push(l);
+  }
+}
+
+/**
  * Luzes pontuais por orçamento (`core/lightBudget.ts`): roda por último, já com as lanternas, a fogueira e a câmera
  * deste quadro. Esconde as luzes pontuais de verdade (também as que surgiram agora, como a do pavio da bomba) e
  * copia as mais importantes para as `LIGHT_SLOTS` luzes de serviço.
@@ -20,15 +35,7 @@ function isSlot(o: THREE.Object3D): boolean {
 export const lightBudgetSystem: SceneSystem = {
   name: 'lightBudget',
   update(rt) {
-    if (!slots.length) {
-      for (let i = 0; i < LIGHT_SLOTS; i++) {
-        const l = new THREE.PointLight(0xffffff, 0, 1);
-        l.name = `light_slot_${i}`;
-        l.userData.lightSlot = true;
-        rt.scene.add(l);
-        slots.push(l);
-      }
-    }
+    ensureLightSlots(rt.scene);
     found.length = 0;
     rt.scene.traverse((o) => {
       const l = o as THREE.PointLight;

@@ -105,6 +105,8 @@ export class IslandProps {
   private disposed = false;
   private idleHandle: number | null = null;
   private dist = islandVisibleDistances(GRAPHICS.renderDistance);
+  /** Antes de uma ilha baixada depois entrar na cena (pré-compilação dos shaders dela; ver `OceanScene`). */
+  prepare: ((root: THREE.Object3D) => Promise<unknown>) | null = null;
 
   constructor() {
     this.group.name = 'island_props';
@@ -132,7 +134,9 @@ export class IslandProps {
     p.started = true;
     const job = p
       .load()
-      .then((isl) => {
+      .then(async (isl) => {
+        if (this.disposed) return;
+        if (this.prepare) await this.prepare(isl.root).catch(() => undefined);
         if (this.disposed) return;
         this.place(isl);
         applyDetail(isl.vegetation, this.level);
