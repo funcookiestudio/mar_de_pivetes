@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { wrapCell } from '../../core/torus';
+import { REBASE_OFFSET } from '../../core/rebaseCore';
 import { createArticulatedFishMesh, swim, type ArticulatedFishMesh } from '../fish';
 
 /**
@@ -267,16 +268,18 @@ const GEOMETRY: Record<SeabedKind, () => THREE.BufferGeometry> = {
 /** Tipos que balançam com a correnteza (o shader dobra o topo). */
 const SWAYS: Partial<Record<SeabedKind, number>> = { kelp: 0.07, grass: 0.3, fan: 0.05, anemone: 0.12 };
 
-/** Corrente: dobra o vértice pelo quadrado da altura local, com fase pela posição da instância. */
+/** Corrente: dobra o vértice pelo quadrado da altura local, com fase pela posição da instância (somada ao deslocamento dos rebases). */
 function swayMaterial(amount: number, time: { value: number }, side: THREE.Side): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, side });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uSeaTime = time;
-    shader.vertexShader = 'uniform float uSeaTime;\n' + shader.vertexShader.replace(
+    shader.uniforms.uRebaseOff = REBASE_OFFSET;
+    shader.vertexShader = 'uniform float uSeaTime;\nuniform vec2 uRebaseOff;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
       {
         vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        ip.xz += uRebaseOff; // posição "virtual" (sem rebases): a fase do balanço não pisca ao rebasear
         float k = ${amount.toFixed(3)} * transformed.y * transformed.y;
         transformed.x += sin(uSeaTime * 1.3 + ip.x * 0.37 + ip.z * 0.23) * k;
         transformed.z += cos(uSeaTime * 1.05 + ip.x * 0.21 - ip.z * 0.31) * k * 0.7;
