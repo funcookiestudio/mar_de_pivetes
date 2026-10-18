@@ -208,6 +208,11 @@ export class RemoteShips {
 
   constructor(private readonly scene: THREE.Object3D) {}
 
+  /** Rebase do quadro local (as posições vêm da rede a cada quadro; só o que guarda o quadro anterior muda). */
+  rebase(dx: number, dz: number): void {
+    for (const s of this.ships.values()) s.character.rebase(dx, dz);
+  }
+
   update(players: RemotePlayer[], camera: THREE.Vector3, dt: number, renderDistance: number): void {
     const seen = new Set<number>();
     this.order.length = 0;

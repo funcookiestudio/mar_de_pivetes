@@ -34,6 +34,14 @@ export class RemoteCharacter {
   private prevAboard = NOT_ABOARD;
   private prevMode = -1;
   private started = false;
+
+  /** Rebase do quadro local: a posição anterior (no mundo, fora de navio) acompanha, senão a velocidade estimada dispara. */
+  rebase(dx: number, dz: number): void {
+    if (this.prevAboard === NOT_ABOARD) {
+      this.prevX -= dx;
+      this.prevZ -= dz;
+    }
+  }
   private name: string;
 
   private faction: Faction;

@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { REBASE_OFFSET } from '../../core/rebaseCore';
 import { WAVES_GLSL } from '../../ocean/shaders/wavesShader';
 import { WET_SAND_GLSL } from './wetSandGlsl';
 
@@ -26,6 +27,7 @@ export function applyWetSand(
     Object.assign(shader.uniforms, waveUniforms, {
       uWetDry: { value: drySeconds },
       uWetEnabled: WET_SAND_ENABLED,
+      uRebaseOff: REBASE_OFFSET,
     });
 
     shader.vertexShader = `varying vec3 vWetP;\n` + shader.vertexShader;

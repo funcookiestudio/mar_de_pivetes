@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../core/math';
 import { COARSE_CELLS, WORLD_SIZE, nearestImage, wrapCell } from '../core/torus';
 import { Audio } from '../core/audio';
+import { onRebase } from '../core/rebaseCore';
 import { perfCount } from '../debug/perfMetrics';
 import { shadeColor, tmpColor } from './terrain/terrainColor';
 import { landmarkGround } from './islands/landmarks';
@@ -125,6 +126,31 @@ export class ArchipelagoTerrainManager {
 
   public get cameraShake(): number {
     return this.effects.cameraShake;
+  }
+
+  /**
+   * Rebase do quadro local (ver `core/rebase.ts`): subtrai dx/dz (múltiplos de W) das chaves e das posições dos chunks.
+   * As alturas são periódicas, então os chunks seguem válidos; só mudam de índice e de lugar.
+   */
+  public rebase(dx: number, dz: number): void {
+    const sx = Math.round(dx / CW), sz = Math.round(dz / CW);
+    const all = [...this.chunks.values()];
+    this.chunks.clear();
+    for (const ch of all) {
+      ch.cx -= sx;
+      ch.cz -= sz;
+      ch.mesh.position.set(ch.cx * CW, 0, ch.cz * CW);
+      this.chunks.set(`${ch.cx},${ch.cz}`, ch);
+    }
+    if (this.job) {
+      this.job.cx -= sx;
+      this.job.cz -= sz;
+    }
+    this.focusCx -= sx;
+    this.focusCz -= sz;
+    this.lastStreamKey = '';
+    this.selection = [];
+    this.effects.rebase(dx, dz);
   }
 
   /** Mostra (mergulhando) ou esconde o fundo abaixo de `UNDERWATER_HIDE_Y`. */
@@ -954,6 +980,8 @@ export class ArchipelagoTerrainManager {
 
 /** Instância atual do terreno (ligação viva do ES; troca depois de `recreateArchipelagoTerrain()`). */
 export let archipelagoTerrain = new ArchipelagoTerrainManager();
+
+onRebase((dx, dz) => archipelagoTerrain.rebase(dx, dz));
 
 /** Descarta a instância atual (chunks, materiais e edições) e cria um terreno novo e vazio. */
 export function recreateArchipelagoTerrain(): ArchipelagoTerrainManager {

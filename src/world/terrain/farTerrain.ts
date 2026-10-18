@@ -201,6 +201,16 @@ class FarLevel {
     this.dirty = true;
   }
 
+  /** Rebase do quadro local: a janela de alturas (periódicas) segue valendo; só o índice de rede anda. */
+  rebase(dx: number, dz: number): void {
+    this.ox -= Math.round(dx / this.cell);
+    this.oz -= Math.round(dz / this.cell);
+    this.mesh.position.x -= dx;
+    this.mesh.position.z -= dz;
+    this.uniforms.uFocus.value.x -= dx;
+    this.uniforms.uFocus.value.y -= dz;
+  }
+
   /** Calcula alturas exatas das células provisórias até `deadline` (performance.now), no mínimo 8 por chamada. */
   refine(deadline: number): void {
     if (this.pending > 0) {
@@ -360,6 +370,11 @@ export class FarTerrain {
     const deadline = performance.now() + this.refineBudgetMs;
     this.level1.refine(deadline); // o nível 1 (mais perto) tem prioridade
     this.level2.refine(deadline);
+  }
+
+  public rebase(dx: number, dz: number): void {
+    this.level1.rebase(dx, dz);
+    this.level2.rebase(dx, dz);
   }
 
   /** Termina todas as alturas pendentes de uma vez (testes e teleporte). */

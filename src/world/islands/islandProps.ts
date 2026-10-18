@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DEFAULT_RENDER_DISTANCE, GRAPHICS, subscribeGraphicsSettings, type IslandDetail } from '../../core/graphicsSettings';
 import { HAZARDS, moveCollider, WORLD_COLLIDERS, WORLD_INTERIORS, type Collider, type Hazard } from './colliders';
 import { CAVEIRA, KRAKEN, LUA, MARINHA, PIRATE_OUTPOST, toWorld, VOLCANO, type Landmark } from './landmarks';
+import { nearestImage, wrapDelta } from '../../core/torus';
 import { buildPirateDetails } from './pirateDetails';
 import { buildPirateDock } from './pirateDock';
 import { animateFire, buildPirateOutpost, lightLanterns } from './pirateOutpost';
@@ -244,10 +245,14 @@ export class IslandProps {
     // Com a distância de renderização no máximo, baixa antes de a ilha entrar na vista
     const loadDist = Math.max(ISLAND_LOAD_DIST, this.dist.props + 200);
     for (const p of this.pending) {
-      if (!p.started && Math.hypot(camX - p.landmark.x, camZ - p.landmark.z) < loadDist) void this.start(p);
+      if (!p.started && Math.hypot(wrapDelta(camX, p.landmark.x), wrapDelta(camZ, p.landmark.z)) < loadDist) void this.start(p);
     }
     for (const isl of this.islands) {
-      const d = Math.hypot(camX - isl.landmark.x, camZ - isl.landmark.z);
+      // Mundo em toro: a ilha fica na imagem mais perto da câmera (com W = 8192 e alcance máx. 1500 m, uma só basta)
+      const L = isl.landmark;
+      const d = Math.hypot(wrapDelta(camX, L.x), wrapDelta(camZ, L.z));
+      isl.root.position.x = nearestImage(L.x, camX);
+      isl.root.position.z = nearestImage(L.z, camZ);
       isl.root.visible = d < this.dist.props;
       isl.vegetation.visible = d < this.dist.vegetation;
       isl.details.visible = d < this.dist.details && this.level !== 'low';

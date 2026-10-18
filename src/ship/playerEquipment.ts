@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onRebase } from '../core/rebaseCore';
 import { cam } from '../core/renderer';
 import { disposeObject3D } from '../core/disposeObject';
 import { archipelagoTerrain } from '../world/archipelago';
@@ -641,6 +642,14 @@ class PlayerEquipmentManager {
     if (this.toolHeld) this.useTool();
   }
 
+  /** Rebase do quadro local: as bombas em voo andam com o mundo (a mira é refeita todo quadro). */
+  public rebase(dx: number, dz: number): void {
+    for (const b of this.thrownBombs) {
+      b.pos.x -= dx; b.pos.z -= dz;
+      b.mesh.position.x -= dx; b.mesh.position.z -= dz;
+    }
+  }
+
   /**
    * Atualiza animações dos modelos e física de bombas arremessadas no loop
    */
@@ -834,6 +843,7 @@ class PlayerEquipmentManager {
 
 /** Instância atual (ligação viva do ES; troca depois de `recreatePlayerEquipment()`). */
 export let playerEquipment = new PlayerEquipmentManager();
+onRebase((dx, dz) => playerEquipment.rebase(dx, dz));
 
 /** Descarta a instância atual (tirando seus itens da câmera) e cria uma nova. */
 export function recreatePlayerEquipment(): PlayerEquipmentManager {

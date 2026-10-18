@@ -261,6 +261,31 @@ export class TerrainHeightmap {
     return false;
   }
 
+  /** Rebase do quadro local: os texels (alturas periódicas) valem; só as origens andam. */
+  public rebase(dx: number, dz: number): void {
+    this.activeOriginX -= dx;
+    this.activeOriginZ -= dz;
+    this.activeCenter.x -= dx;
+    this.activeCenter.y -= dz;
+    this.rebuildGridCenterX -= dx;
+    this.rebuildGridCenterZ -= dz;
+    this.rebuildOriginX -= dx;
+    this.rebuildOriginZ -= dz;
+    this.rebuildBoundCenterX -= dx;
+    this.rebuildBoundCenterZ -= dz;
+    this.center.x -= dx;
+    this.center.y -= dz;
+    if (this.hasDirtyRegion) {
+      this.dirtyMinX -= dx;
+      this.dirtyMaxX -= dx;
+      this.dirtyMinZ -= dz;
+      this.dirtyMaxZ -= dz;
+    }
+    const b = this.uniforms.uTerrainBounds.value;
+    b.x -= dx;
+    b.y -= dz;
+  }
+
   /**
    * Notifica que uma área foi modificada.
    * Marca apenas o retângulo afetado como sujo, agrupando chamadas do mesmo frame.

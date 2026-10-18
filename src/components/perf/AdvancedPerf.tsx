@@ -1,4 +1,6 @@
 import React from 'react';
+import { shipState } from '../../core/state';
+import { canonicalPos, rebaseState } from '../../core/rebaseCore';
 import type { DebugSnapshot, SystemName } from '../../core/debugProfiler';
 
 export const SYSTEMS: Array<[SystemName, string]> = [
@@ -35,6 +37,16 @@ export const AdvancedStats: React.FC<{ s: DebugSnapshot }> = ({ s }) => (
       <div>· Faíscas: <b>{s.extras.sparks}</b> | Balas: <b>{s.extras.balas}</b> | Fumaça: <b>{s.extras.fumaca}</b></div>
       <div>· Peixes: <b>{s.extras.peixes}</b> | Partículas chão: <b>{s.extras.particulas}</b></div>
       <div>· Archipelago edits: <b>{s.extras.edits}</b></div>
+    </Section>
+    <Section title="Mundo em toro:">
+      <div>
+        · Local: <b>{shipState.px.toFixed(0)}, {shipState.pz.toFixed(0)}</b> | Canônica: <b>{canonicalPos(shipState.px, shipState.pz).map((v) => v.toFixed(0)).join(', ')}</b> | Rebases: <b>{rebaseState.count}</b>
+      </div>
+      {s.instrumented && (
+        <button type="button" style={{ marginTop: 2 }} onClick={() => (window as unknown as { __torus?: { goToSeam(): void } }).__torus?.goToSeam()}>
+          Ir à emenda (F9)
+        </button>
+      )}
     </Section>
     <Section title="DOM, memória e eventos:">
       <div>· Nós DOM: <b>{s.domNodes}</b> | Heap JS: <b>{s.heap}</b></div>

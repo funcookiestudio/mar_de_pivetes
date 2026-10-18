@@ -1,0 +1,29 @@
+import { anchorState, playerState, shipState } from '../core/state';
+import { canonicalPos, rebaseIfNeeded, rebaseState, rebaseWorld } from '../core/rebase';
+import { WORLD_SIZE } from '../core/torus';
+import { placeShip } from '../ocean/systems/remoteShipsSystem';
+import type { OceanScene } from '../ocean/OceanScene';
+
+/** Ajudas do mundo em toro, só com `?debug=1` (arquivo à parte, baixado sob demanda): testes e Playwright usam `window.__torus`. */
+
+/** Leva o navio a `dist` m antes da emenda em x (W/2), rumo +x, parado. */
+export function goToSeam(scene: OceanScene, dist = 40): void {
+  placeShip(scene, WORLD_SIZE / 2 - dist, shipState.pz, Math.PI / 2);
+}
+
+/** Linha de texto para o painel: posição local (contínua), canônica e rebases. */
+export function torusLine(): string {
+  const [cx, cz] = canonicalPos(shipState.px, shipState.pz);
+  return `local ${shipState.px.toFixed(1)}, ${shipState.pz.toFixed(1)} | canônica ${cx.toFixed(1)}, ${cz.toFixed(1)} | rebases ${rebaseState.count}`;
+}
+
+export function installTorusDebug(scene: OceanScene): void {
+  const api = { shipState, playerState, anchorState, rebaseState, rebaseWorld, rebaseIfNeeded, canonicalPos, goToSeam: () => goToSeam(scene), torusLine, WORLD_SIZE };
+  (window as unknown as { __torus: typeof api }).__torus = api;
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'F9') {
+      e.preventDefault();
+      goToSeam(scene);
+    }
+  });
+}

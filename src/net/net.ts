@@ -1,4 +1,5 @@
 import { NetClient, serverUrl, type SocketLike } from './client';
+import { shipState } from '../core/state';
 import { readLocalState } from './localState';
 import { cleanPlayerName, isFaction, type Faction } from './faction';
 import { setSeaClockSource } from './seaClock';
@@ -76,6 +77,7 @@ export function startNet(faction: Faction = savedFaction()): NetClient | null {
       setTimeout: (fn, ms) => window.setTimeout(fn, ms),
       clearTimeout: (h) => window.clearTimeout(h as number),
       readLocal: readLocalState,
+      frame: shipState,
     },
     savedName(),
     faction

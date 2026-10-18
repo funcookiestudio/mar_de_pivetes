@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { worldScene } from '../core/renderer';
 import { waveHeightAt } from './ocean';
+import { onRebase } from '../core/rebaseCore';
 
 const T = THREE;
 
@@ -159,3 +160,17 @@ export function getSplashesCount(): number {
   return splashes.length;
 }
 
+
+// Rebase do quadro local (core/rebase.ts): ondulações e respingos andam com o mundo
+onRebase((dx, dz) => {
+  for (const r of ripples) {
+    r.x -= dx;
+    r.z -= dz;
+    r.mesh.position.x -= dx;
+    r.mesh.position.z -= dz;
+  }
+  for (const s of splashes) {
+    s.mesh.position.x -= dx;
+    s.mesh.position.z -= dz;
+  }
+});
