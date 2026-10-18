@@ -58,6 +58,19 @@ export class CannonRig {
     this.fx.setVisible(v);
   }
 
+  /** Amostras (fora da cena) do que só nasce no tiro: balas, fumaça, faíscas e respingos (ver `fx.warmupSamples`). */
+  public warmupSamples(): THREE.Object3D[] {
+    const u = this.k, br = this.c.br;
+    return [
+      createBallMesh(0, u, br, false, this.ballM),
+      createBallMesh(1, u, br, false, this.ballM),
+      createBallMesh(0, u, br, true, this.ballM),
+      new THREE.Mesh(this.pg, new THREE.MeshStandardMaterial({ color: 0xcfcfcf, transparent: true, opacity: 0.7, flatShading: true })),
+      new THREE.Mesh(this.rodGeo, this.rodMat),
+      ...this.fx.warmupSamples(),
+    ];
+  }
+
   public get c(): CannonLevelConfig { return LV[this.level] || LV[0]; }
   public get k(): number { return this.root.getWorldScale(new THREE.Vector3()).x; }
 

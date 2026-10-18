@@ -555,6 +555,17 @@ class PlayerEquipmentManager {
     return moved > 0;
   }
 
+  /**
+   * Pré-compilação de shaders (`ocean/shaderWarmup.ts`): cria já a mira (anel e arco, que nasceriam no primeiro uso
+   * de ferramenta) e devolve uma bomba de amostra, sem a luz do pavio (as luzes pontuais da cena são fixas).
+   */
+  public warmupSamples(): THREE.Object3D[] {
+    this.ensureAimFx();
+    const { group, light } = this.buildBombMesh();
+    light.removeFromParent();
+    return [group];
+  }
+
   /** Arremessa a bomba ao longo do arco da mira. */
   public throwBomb(): boolean {
     if (this.currentTool !== 'bomb' || this.bombThrowCooldown > 0) return false;

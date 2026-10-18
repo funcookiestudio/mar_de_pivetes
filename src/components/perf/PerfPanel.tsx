@@ -396,6 +396,9 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <Row label="Compilações">
             {perfStalls.compileFrames} quadros, +{perfStalls.newPrograms} ({perfStalls.compileMs.toFixed(0)} ms, pior {perfStalls.compileWorstMs.toFixed(0)})
           </Row>
+          <Row label="Compilou no jogo" color={perfStalls.compiledSinceStart ? '#f87171' : undefined}>
+            {perfStalls.programsAtStart < 0 ? 'carregando' : `+${perfStalls.compiledSinceStart} (início ${perfStalls.programsAtStart})`}
+          </Row>
           <Row label="Quadros >100ms" color={perfStalls.longFrames ? '#f87171' : undefined}>
             {perfStalls.longFrames} ({perfStalls.longMs.toFixed(0)} ms)
           </Row>

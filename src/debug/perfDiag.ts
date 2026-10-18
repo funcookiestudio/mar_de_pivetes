@@ -50,7 +50,21 @@ export class StallTracker {
   newPrograms = 0;
   longFrames = 0;
   longMs = 0;
+  /** Programas existentes quando o jogo começou (fim da pré-compilação), ou -1 antes disso. */
+  programsAtStart = -1;
+  /** Programas compilados depois do começo do jogo (não zera com `reset`): o ideal é ficar em 0. */
+  get compiledSinceStart(): number {
+    return this.programsAtStart < 0 ? 0 : Math.max(0, this.programs - this.programsAtStart);
+  }
   private started = false;
+
+  /** O jogo começou (a tela de carregamento saiu): conta daqui em diante os programas compilados no meio do jogo. */
+  markStart(programs: number): void {
+    this.programsAtStart = programs;
+    this.programs = programs;
+    // As compilações da tela de carregamento não são travadas no jogo
+    this.reset();
+  }
 
   /** Um quadro: programas existentes agora e duração dele (ms). Diz o que aconteceu, para o log. */
   observe(programs: number, frameMs: number): { compiled: number; long: boolean } {
@@ -159,6 +173,7 @@ export function buildDiagReport(r: DiagReportInput): string {
     r.gpu ? `GPU total ${f1(r.gpu.total)} ms | nuvens ${f1(r.gpu.cloud)} ms | cena ${f1(r.gpu.main)} ms` : `GPU: ${r.gpuNote}`,
     '--- Compilação de shader / quadros longos ---',
     `Programas ${r.stalls.programs} | quadros com compilação ${r.stalls.compileFrames} (+${r.stalls.newPrograms} programas, ${f1(r.stalls.compileMs)} ms, pior ${f1(r.stalls.compileWorstMs)} ms)`,
+    `Compilados depois do início do jogo: ${r.stalls.programsAtStart < 0 ? 'jogo ainda carregando' : `${r.stalls.compiledSinceStart} (no início: ${r.stalls.programsAtStart})`}`,
     `Quadros > ${LONG_FRAME_MS} ms: ${r.stalls.longFrames} (${f1(r.stalls.longMs)} ms)`,
   ];
   if (r.systems.length) {

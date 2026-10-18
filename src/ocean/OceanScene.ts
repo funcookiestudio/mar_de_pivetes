@@ -39,6 +39,14 @@ import { SCENE_SYSTEMS, type FrameState, type SceneRuntime } from './systems';
 import { setupPerfMetrics, setPerfRenderer, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfMetrics';
 import { resOverride } from '../debug/perfDiag';
 import { gpuTimer } from '../debug/gpuTimer';
+import { perfStalls } from '../debug/perfMetrics';
+import { ensureLightSlots } from './systems/lightBudgetSystem';
+import { compileFor, warmupShaders, withTimeout } from './shaderWarmup';
+import { RemoteShip } from '../ship/remote/remoteShips';
+import { spawnRipple, spawnSplash } from '../world/weather';
+
+/** Teto da pré-compilação de shaders na abertura: passou disso, o jogo começa assim mesmo. */
+const WARMUP_TIMEOUT_MS = 15000;
 
 export interface NavTelemetry {
   speedKnots: number;
@@ -73,6 +81,8 @@ export interface OceanSceneOptions {
   onNavUpdate?: (telemetry: NavTelemetry) => void;
   onTerrainUpdate?: (stats: TerrainStats) => void;
   onFpvChange?: (isFpv: boolean) => void;
+  /** Tela de carregamento: texto a mostrar, ou null quando o jogo começou. */
+  onLoading?: (label: string | null) => void;
 }
 
 export class OceanScene implements SceneRuntime {
@@ -119,6 +129,9 @@ export class OceanScene implements SceneRuntime {
   public onNavUpdate?: (telemetry: NavTelemetry) => void;
   public onTerrainUpdate?: (stats: TerrainStats) => void;
   public onFpvChange?: (isFpv: boolean) => void;
+  public onLoading?: (label: string | null) => void;
+  /** Fica true quando a pré-compilação de shaders termina (ou estoura o tempo) e a tela de carregamento sai. */
+  public gameStarted = false;
 
   private onResizeBound: () => void;
   private unsubscribeGraphics?: () => void;
@@ -130,6 +143,7 @@ export class OceanScene implements SceneRuntime {
     this.onNavUpdate = options.onNavUpdate;
     this.onTerrainUpdate = options.onTerrainUpdate;
     this.onFpvChange = options.onFpvChange;
+    this.onLoading = options.onLoading;
     archipelagoTerrain.toolMode = 'none';
 
     if (options.initialWindSpeed !== undefined) {
@@ -383,8 +397,65 @@ export class OceanScene implements SceneRuntime {
       this.onFpvChange?.(true);
     }
 
-    // 9. Iniciar Loop de Renderização
+    // Luzes de serviço já na cena: o número de luzes pontuais entra na chave dos shaders compilados abaixo
+    ensureLightSlots(this.scene);
+    // Ilhas que chegam depois (baixadas sob demanda) compilam os shaders antes de entrar na cena
+    this.islandProps.prepare = (root) => withTimeout(compileFor(this.renderer, root, this.camera, this.scene), 5000);
+
+    // 9. Iniciar Loop de Renderização (por trás da tela de carregamento) e pré-compilar os shaders
     this.startLoop();
+    void this.warmup();
+  }
+
+  /**
+   * Tela de carregamento: deixa os sistemas rodarem uns quadros (ilha, peixes, terreno e luzes nascem neles), cria
+   * amostras do que só aparece no meio do jogo e compila tudo (`shaderWarmup.ts`). Só então o jogo começa.
+   */
+  /** Amostras do que só nasce no meio do jogo, para a pré-compilação (ficam guardadas em `shaderWarmup`). */
+  private collectWarmupSamples(samples: THREE.Object3D[]): void {
+    for (const rig of this.shipCannons?.rigs ?? []) {
+      samples.push(...rig.warmupSamples());
+      break; // os canhões dividem as mesmas combinações de material
+    }
+    samples.push(...playerEquipment.warmupSamples());
+    // Navio e pirata de outro jogador (fica guardado, sem nunca entrar na cena)
+    const remote = new RemoteShip(-1, ' ');
+    remote.group.visible = true;
+    remote.setLod('detail');
+    samples.push(remote.group, remote.far, remote.label, remote.character.rig.root, remote.character.label);
+    // Ondulação e respingo na água (os materiais são fixos; só as malhas nascem no uso)
+    spawnRipple(shipState.px, shipState.pz, 0.01, 0.2);
+    spawnSplash(shipState.px, shipState.pz, 1, 0.1);
+  }
+
+  /** Pré-compilação em curso (uma troca de renderizador no meio começa outra; só a última encerra a tela). */
+  private warmupRun = 0;
+
+  private async warmup(rewarm = false): Promise<void> {
+    const run = ++this.warmupRun;
+    const t0 = performance.now();
+    this.gameStarted = false;
+    this.onLoading?.('Preparando shaders…');
+    const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+    for (let i = 0; i < 3; i++) await frame();
+    if (this.isDestroyed || run !== this.warmupRun) return;
+    try {
+      const samples: THREE.Object3D[] = [];
+      if (!rewarm) this.collectWarmupSamples(samples);
+      const res = await withTimeout(
+        warmupShaders({ renderer: this.renderer, scene: this.scene, camera: this.camera, samples }),
+        WARMUP_TIMEOUT_MS
+      );
+      if (res === 'timeout') console.warn('[shaders] pré-compilação passou de ' + WARMUP_TIMEOUT_MS + ' ms; o jogo começa assim mesmo');
+    } catch (err) {
+      console.warn('[shaders] falha na pré-compilação', err);
+    }
+    // Um quadro com tudo compilado (as sombras e a câmera de sombra desenham aqui) antes de mostrar
+    await frame();
+    if (this.isDestroyed || run !== this.warmupRun) return;
+    this.gameStarted = true;
+    perfStalls.markStart(this.renderer.info.programs?.length ?? 0);
+    this.onLoading?.(null);
   }
 
   private onKeyDownBound?: (e: KeyboardEvent) => void;
@@ -398,6 +469,7 @@ export class OceanScene implements SceneRuntime {
 
   private setupInputListeners(): void {
     this.onKeyDownBound = (e: KeyboardEvent) => {
+      if (!this.gameStarted) return; // ainda na tela de carregamento
       keys[e.code] = 1;
       if (e.code === 'KeyV') {
         this.toggleFpv();
@@ -535,6 +607,9 @@ export class OceanScene implements SceneRuntime {
 
     old.dispose();
     old.forceContextLoss();
+    // Contexto novo, sem nenhum programa: compila tudo de novo por trás da tela de carregamento (as amostras do que
+    // nasce no meio do jogo já estão guardadas em `shaderWarmup`)
+    void this.warmup(true);
   }
 
   public toggleFpv(): void {
