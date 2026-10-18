@@ -14,8 +14,10 @@ import { PLAYER_NAME_MAX, type Faction, type FactionCounts } from './faction';
  * as chaves de célula de terreno já eram canônicas); a sala mede tudo com `wrapDelta`. `hello` leva `w` e `welcome`
  * leva `worldSize`: tamanhos diferentes não conversam (erro `world`). Um cliente 4 mandaria posições sem volta e
  * a sala 5 as leria como teleporte, então a versão sobe.
+ * 6 (novo layout das ilhas, `LAYOUT_VERSION` 2): as 6 ilhas mudaram de lugar; vagas, nascimento e edições de terreno
+ * só fazem sentido com o mesmo layout, então cliente 5 e sala 6 (ou o contrário) não conversam (erro `version`).
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 /** Folga (m) além de ±W/2 aceita numa coordenada recebida (float32 arredonda 4095,9999 para 4096); a sala embrulha. */
 export const CANON_SLACK = 1;
 /** Jogadores por sala ("mar"). */
@@ -100,6 +102,8 @@ export interface WorldData {
    * infinitas): a sala re-chaveia pelo módulo. Diferente do `WORLD_SIZE` atual: as edições são descartadas.
    */
   w?: number;
+  /** Versão do layout das ilhas (`LAYOUT_VERSION`) em que as edições foram gravadas. Ausente = layout 1. Diferente: descartadas. */
+  layout?: number;
 }
 
 export interface PlayerInfo {

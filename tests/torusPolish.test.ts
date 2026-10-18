@@ -15,6 +15,7 @@ import { anchorState, cameraState, playerState, shipState } from '../src/core/st
 import { SeabedLife } from '../src/world/sea/seabedLife';
 import { REBASE_OFFSET } from '../src/core/rebaseCore';
 import { rebaseWorld } from '../src/core/rebase';
+import { LAYOUT_VERSION } from '../src/world/islands/layout';
 import { parseTerrainWorld } from '../src/world/terrain/worldState';
 
 const W = WORLD_SIZE;
@@ -291,7 +292,7 @@ describe('toro: mundo salvo no navegador', () => {
     const x = i * CELL, z = j * CELL;
     const h0 = b.getHeight(x, z);
     expect(Math.abs(b.getHeight(x + W, z) - h0) + Math.abs(b.getHeight(x - W, z) - h0)).toBe(0);
-    const legacy = JSON.stringify({ seedX: 0, seedZ: 0, edits: [[(i + W / CELL + 1e6) * 2e6 + (j + 1e6), 1.25, 0, 0]] });
+    const legacy = JSON.stringify({ seedX: 0, seedZ: 0, layout: LAYOUT_VERSION, edits: [[(i + W / CELL + 1e6) * 2e6 + (j + 1e6), 1.25, 0, 0]] });
     const c = new ArchipelagoTerrainManager();
     c.importState(parseTerrainWorld(legacy)!);
     expect(c.getHeight(x, z)).toBeCloseTo(h0, 5);

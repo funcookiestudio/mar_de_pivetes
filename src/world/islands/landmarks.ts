@@ -7,6 +7,7 @@ import { BERTH, BERTHS, pirateGround, pirateHeight, pirateShoreRadius } from './
 import { MARINHA_REACH, marinhaGround, marinhaHeight, marinhaShoreRadius } from './marinhaIsland';
 import { GROUND } from './palette';
 import { wrapDelta } from '../../core/torus';
+import { LAYOUT } from './layout';
 
 /**
  * Ilhas desenhadas ("marcos") encaixadas no relevo procedural. Cada uma tem a própria função de altura em coordenadas
@@ -36,13 +37,13 @@ const CLEAR_DEPTH = -8;
 const FLOOR = -24;
 
 /**
- * A ilha pirata fica de modo que a vaga do navio caia na origem do mundo, onde o jogo começa:
- * o navio nasce atracado ao lado do píer, com a proa para o mar.
+ * O posto pirata: o jogo começa com o navio atracado na primeira vaga do píer dele (`SPAWN`), com a proa para o mar.
+ * As posições de todas as ilhas estão em `layout.ts`.
  */
 export const PIRATE_OUTPOST: Landmark = {
   id: 'pirate',
-  x: -BERTH.x,
-  z: -BERTH.z,
+  x: LAYOUT.pirate.x,
+  z: LAYOUT.pirate.z,
   ry: 0,
   height: pirateHeight,
   ground: pirateGround,
@@ -53,24 +54,15 @@ export const PIRATE_OUTPOST: Landmark = {
 };
 
 /**
- * A Ilha Pirata é a do centro; as outras ficam em volta dela, a `RING` m do centro dela (de centro a centro): perto o
- * bastante para serem vistas do navio através da neblina do dia, longe o bastante para a vegetação e os enfeites delas
- * só aparecerem chegando perto (ver `VEGETATION_VISIBLE_DIST`). `bearing` é o rumo a partir da Ilha Pirata (0 = +z, a
- * proa do navio na partida; positivo para +x).
+ * Os `*_BEARING` abaixo não posicionam mais nada (ver `layout.ts`): só dão o giro (`ry`) de cada ilha, como quando elas
+ * ficavam em anel em volta da Ilha Pirata (0 = +z; positivo para +x), para a "frente" de cada uma seguir igual.
  */
-export const RING = 340;
-const around = (bearing: number): [number, number] => [
-  Math.round(PIRATE_OUTPOST.x + RING * Math.sin(bearing)),
-  Math.round(PIRATE_OUTPOST.z + RING * Math.cos(bearing)),
-];
-
 /** Ilha da Caveira: à frente e à direita da proa. Girada para a caveira e a praia ficarem de frente para a Ilha Pirata. */
 const CAVEIRA_BEARING = 0.5;
-const [CAVEIRA_X, CAVEIRA_Z] = around(CAVEIRA_BEARING);
 export const CAVEIRA: Landmark = {
   id: 'caveira',
-  x: CAVEIRA_X,
-  z: CAVEIRA_Z,
+  x: LAYOUT.caveira.x,
+  z: LAYOUT.caveira.z,
   ry: CAVEIRA_BEARING - Math.PI,
   height: caveiraHeight,
   ground: caveiraGround,
@@ -86,11 +78,10 @@ export const CAVEIRA: Landmark = {
  * dentro dela) ficar de frente para a Ilha Pirata.
  */
 const LUA_BEARING = -1.0;
-const [LUA_X, LUA_Z] = around(LUA_BEARING);
 export const LUA: Landmark = {
   id: 'lua',
-  x: LUA_X,
-  z: LUA_Z,
+  x: LAYOUT.lua.x,
+  z: LAYOUT.lua.z,
   // a baía abre para +x local, que no mundo aponta para (cos ry, −sin ry): para a Ilha Pirata
   ry: Math.atan2(Math.cos(LUA_BEARING), -Math.sin(LUA_BEARING)),
   height: luaHeight,
@@ -106,11 +97,10 @@ export const LUA: Landmark = {
  * Ilha Pirata, com o vulcão ao fundo.
  */
 const VOLCANO_BEARING = -2.55;
-const [VOLCANO_X, VOLCANO_Z] = around(VOLCANO_BEARING);
 export const VOLCANO: Landmark = {
   id: 'volcano',
-  x: VOLCANO_X,
-  z: VOLCANO_Z,
+  x: LAYOUT.volcano.x,
+  z: LAYOUT.volcano.z,
   // o −x local (a vila) aponta para a Ilha Pirata: (−cos ry, sin ry) = −(sin b, cos b)
   ry: Math.atan2(-Math.cos(VOLCANO_BEARING), Math.sin(VOLCANO_BEARING)),
   height: volcanoHeight,
@@ -126,11 +116,10 @@ export const VOLCANO: Landmark = {
  * naufrágio na areia) ficar de frente para a Ilha Pirata.
  */
 const KRAKEN_BEARING = 2.0;
-const [KRAKEN_X, KRAKEN_Z] = around(KRAKEN_BEARING);
 export const KRAKEN: Landmark = {
   id: 'kraken',
-  x: KRAKEN_X,
-  z: KRAKEN_Z,
+  x: LAYOUT.kraken.x,
+  z: LAYOUT.kraken.z,
   // o +z local (a praia sul) aponta para (sin ry, cos ry) = −(sin b, cos b)
   ry: KRAKEN_BEARING + Math.PI,
   height: krakenHeight,
@@ -141,16 +130,12 @@ export const KRAKEN: Landmark = {
   reach: 230,
 };
 
-/**
- * Posto da Marinha: num segundo anel, bem à frente da proa e um pouco à esquerda, mais longe que as outras (`MARINHA_RING`
- * m da Ilha Pirata). Girado para o porto (+z local) ficar de frente para a Ilha Pirata.
- */
-export const MARINHA_RING = 580;
+/** Posto da Marinha: do lado oposto do toro ao posto pirata. Giro como antes (porto, +z local, de frente para o rumo). */
 const MARINHA_BEARING = -0.3;
 export const MARINHA: Landmark = {
   id: 'marinha',
-  x: Math.round(PIRATE_OUTPOST.x + MARINHA_RING * Math.sin(MARINHA_BEARING)),
-  z: Math.round(PIRATE_OUTPOST.z + MARINHA_RING * Math.cos(MARINHA_BEARING)),
+  x: LAYOUT.marinha.x,
+  z: LAYOUT.marinha.z,
   ry: MARINHA_BEARING + Math.PI,
   height: marinhaHeight,
   ground: marinhaGround,

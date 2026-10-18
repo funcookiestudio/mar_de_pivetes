@@ -5,7 +5,7 @@ import { Audio } from '../core/audio';
 import { onRebase } from '../core/rebaseCore';
 import { perfCount } from '../debug/perfMetrics';
 import { shadeColor, tmpColor } from './terrain/terrainColor';
-import { landmarkGround } from './islands/landmarks';
+import { landmarkGround, SPAWN } from './islands/landmarks';
 import { GROUND_COLORS } from './islands/palette';
 import type { TerrainWorldState } from './terrain/worldState';
 import { TerrainEffects } from './terrain/terrainEffects';
@@ -39,6 +39,7 @@ export {
   setTerrainSeedOffset
 } from './terrain/heightField';
 import { baseH, getTerrainSeedOffset, setTerrainSeedOffset } from './terrain/heightField';
+import { LAYOUT_VERSION } from './islands/layout';
 
 /** Chunks em volta do mundo por eixo (mundo em toro). */
 const CHUNKS_AROUND = COARSE_CELLS / CS;
@@ -922,7 +923,8 @@ export class ArchipelagoTerrainManager {
     const sx = seedX !== undefined ? seedX : rng() * 1e4;
     const sz = seedZ !== undefined ? seedZ : rng() * 1e4;
     setTerrainSeedOffset(sx, sz);
-    return { ...this.findLand(0, 0, avoidX, avoidZ), seedX: sx, seedZ: sz };
+    // a partida é o píer pirata (a origem do mundo é a Ilha do Kraken)
+    return { ...this.findLand(SPAWN.x, SPAWN.z, avoidX, avoidZ), seedX: sx, seedZ: sz };
   }
 
   /** Estado serializável do mundo: seed e edições do jogador (JSON-safe). */
@@ -930,7 +932,7 @@ export class ArchipelagoTerrainManager {
     const seed = getTerrainSeedOffset();
     const edits: number[][] = [];
     for (const [key, e] of this.edits) edits.push([key, e[0], e[1], e[2]]);
-    return { seedX: seed.x, seedZ: seed.z, worldSize: WORLD_SIZE, edits, fine: this.fine.export() };
+    return { seedX: seed.x, seedZ: seed.z, worldSize: WORLD_SIZE, layout: LAYOUT_VERSION, edits, fine: this.fine.export() };
   }
 
   public importState(state: TerrainWorldState): void {
@@ -940,6 +942,12 @@ export class ArchipelagoTerrainManager {
     if (state.worldSize !== undefined && state.worldSize !== WORLD_SIZE) {
       // Mundo salvo com outro tamanho: os índices das células não batem com este mundo, então as edições são descartadas
       console.info(`[terreno] mundo salvo com W=${state.worldSize} m, este tem W=${WORLD_SIZE} m: edições descartadas (seed mantida)`);
+      this.fine.clear();
+      return;
+    }
+    if ((state.layout ?? 1) !== LAYOUT_VERSION) {
+      // As ilhas mudaram de lugar: edições gravadas perto das posições antigas cairiam em mar aberto
+      console.info(`[terreno] mundo salvo com layout ${state.layout ?? 1}, este tem layout ${LAYOUT_VERSION}: edições descartadas (seed mantida)`);
       this.fine.clear();
       return;
     }

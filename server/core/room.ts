@@ -33,6 +33,7 @@ import {
   type TerrainCell,
   type WorldData,
 } from '../../src/net/protocol';
+import { LAYOUT_VERSION } from '../../src/world/islands/layout';
 import { cellsPer, COARSE_CELLS, FINE_CELLS, HALF_WORLD, WORLD_SIZE, wrap, wrapDelta } from '../../src/core/torus';
 import { canJoinFaction, cleanPlayerName, countFactions, FACTION_MAX, isFaction, type Faction, type FactionCounts } from '../../src/net/faction';
 
@@ -124,6 +125,10 @@ export class Room {
       // Mundo salvo com outro tamanho: os índices das células não batem com este mundo, então as edições são descartadas
       console.info(`[sala] mundo salvo com W=${world.w} m, este tem W=${WORLD_SIZE} m: edições descartadas`);
       this.dirty = true;
+    } else if (world && (world.layout ?? 1) !== LAYOUT_VERSION) {
+      // As ilhas mudaram de lugar: edições gravadas perto das posições antigas cairiam em mar aberto
+      console.info(`[sala] mundo salvo com layout ${world.layout ?? 1}, este tem layout ${LAYOUT_VERSION}: edições descartadas`);
+      this.dirty = true;
     } else if (world) {
       // Sem `w` é um mundo salvo antes do toro (chaves em coordenadas infinitas). As edições só existem perto das ilhas
       // (|coord| << W/2), onde o módulo não muda o índice: re-chavear pelo canônico é sem perdas.
@@ -149,7 +154,7 @@ export class Room {
 
   /** Mundo atual da sala (o que é salvo e mandado a quem entra). */
   world(): WorldData {
-    return { edits: [...this.coarse.values()], fine: [...this.fine.values()], w: WORLD_SIZE };
+    return { edits: [...this.coarse.values()], fine: [...this.fine.values()], w: WORLD_SIZE, layout: LAYOUT_VERSION };
   }
 
   open(conn: ConnId): void {
