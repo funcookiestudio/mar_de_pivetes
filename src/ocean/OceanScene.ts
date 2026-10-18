@@ -381,8 +381,9 @@ export class OceanScene implements SceneRuntime {
     });
 
     setCanvas(this.renderer.domElement);
-    if (IS_DEBUG && typeof window !== 'undefined') {
-      (window as any).oceanScene = this;
+    if (typeof window !== 'undefined') {
+      if (IS_DEBUG) (window as any).oceanScene = this;
+      // F9 e os botões "Ir à emenda" valem sempre (a prévia não aceita `?debug=1`); as ajudas de teste só com `?debug=1`
       void import('../debug/torusDebug').then((m) => m.installTorusDebug(this));
     }
 

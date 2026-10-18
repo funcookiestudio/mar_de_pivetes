@@ -42,11 +42,14 @@ export const AdvancedStats: React.FC<{ s: DebugSnapshot }> = ({ s }) => (
       <div>
         · Local: <b>{shipState.px.toFixed(0)}, {shipState.pz.toFixed(0)}</b> | Canônica: <b>{canonicalPos(shipState.px, shipState.pz).map((v) => v.toFixed(0)).join(', ')}</b> | Rebases: <b>{rebaseState.count}</b>
       </div>
-      {s.instrumented && (
-        <button type="button" style={{ marginTop: 2 }} onClick={() => (window as unknown as { __torus?: { goToSeam(): void } }).__torus?.goToSeam()}>
+      <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
+        <button type="button" onClick={() => (window as unknown as { __torus?: { goToSeam(): void } }).__torus?.goToSeam()}>
           Ir à emenda (F9)
         </button>
-      )}
+        <button type="button" onClick={() => (window as unknown as { __torus?: { goHome(): void } }).__torus?.goHome()}>
+          Voltar ao píer
+        </button>
+      </div>
     </Section>
     <Section title="DOM, memória e eventos:">
       <div>· Nós DOM: <b>{s.domNodes}</b> | Heap JS: <b>{s.heap}</b></div>
