@@ -55,6 +55,7 @@ export const remoteShipsSystem: SceneSystem = {
           const spot = pickSpawn(c.slot, occupied, (x, z) => ILHAS.tH(x, z), DOCK_SPAWNS);
           placeShip(rt, spot.x, spot.z, spot.heading);
         }
+        c.markPlaced();
       }
     }
 

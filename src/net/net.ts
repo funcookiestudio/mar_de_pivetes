@@ -41,6 +41,7 @@ export function startNet(): NetClient | null {
     savedName()
   );
   const c = client;
+  c.holdUntilPlaced = true;
   setSeaClockSource(() => c.seaTime());
   c.start();
   return c;

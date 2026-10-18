@@ -90,6 +90,13 @@ export class NetClient {
   private pingTimer: unknown = null;
   private retryTimer: unknown = null;
   private respawn = false;
+  /**
+   * Com isto ligado, depois de cada entrada o próprio estado só começa a ir quando o jogo avisa (`markPlaced`) que já
+   * pôs o navio na vaga dele: assim ninguém vê, por um instante, o navio de quem entra em cima do seu no píer (e a
+   * colisão empurra o seu para longe).
+   */
+  holdUntilPlaced = false;
+  private placed = false;
   private listeners = new Set<() => void>();
 
   /** Conta as entradas na sala: muda a cada `welcome` (o mundo da sala deve ser aplicado de novo). */
@@ -141,6 +148,11 @@ export class NetClient {
   /** O próximo estado leva o aviso de renascimento (a posição pode saltar). */
   markRespawn(): void {
     this.respawn = true;
+  }
+
+  /** O navio já está na vaga de partida desta entrada: o próprio estado pode começar a ir. */
+  markPlaced(): void {
+    this.placed = true;
   }
 
   /** Manda células de terreno mudadas pelo próprio jogador (valores absolutos); false sem conexão. */
@@ -278,6 +290,7 @@ export class NetClient {
     switch (msg.t) {
       case 'welcome':
         this.slot = msg.slot;
+        this.placed = false;
         this.epoch = msg.epoch;
         this.players = [...msg.players.map(({ slot, name }) => ({ slot, name })), { slot: msg.slot, name: this.name }].sort((a, b) => a.slot - b.slot);
         this.hp.clear();
@@ -353,6 +366,10 @@ export class NetClient {
 
   private sendLoop(): void {
     if (!this.ws || this.status !== 'online') return;
+    if (this.holdUntilPlaced && !this.placed) {
+      this.sendTimer = this.deps.setTimeout(() => this.sendLoop(), SEND_MS);
+      return;
+    }
     const s = this.deps.readLocal(this.slot);
     if (this.respawn) {
       s.mode |= 0x80;
