@@ -23,7 +23,6 @@ import { keys, interactionState, GAME } from '../core/state';
 import { countRender } from '../debug/offLoop';
 
 interface OceanUIProps {
-  timeStr: string;
   hour: number;
   autoTime: boolean;
   dayDuration: number;
@@ -67,7 +66,6 @@ interface OceanUIProps {
 }
 
 export const OceanUI: React.FC<OceanUIProps> = ({
-  timeStr,
   hour,
   autoTime,
   dayDuration,

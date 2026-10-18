@@ -221,15 +221,37 @@ export class NetClient {
     return now === null ? null : (now - this.epoch) / 1000;
   }
 
+  private readonly remoteOut: RemotePlayer[] = [];
+  private readonly remotePool = new Map<number, RemotePlayer>();
+
   /** Os outros jogadores, com o estado suavizado `delay` ms no passado (hora do servidor). */
   remotePlayers(delay = INTERP_DELAY): RemotePlayer[] {
     const now = this.serverNow();
-    return this.players
-      .filter((p) => p.slot !== this.slot)
-      .map((p) => {
-        const buf = this.buffers.get(p.slot);
-        return { slot: p.slot, name: p.name, faction: p.faction, s: now !== null && buf?.length ? sampleAt(buf, now - delay) : null };
-      });
+    // Reaproveita a lista e os objetos por vaga: sem alocação por quadro (o resultado vale até a próxima chamada)
+    const out = this.remoteOut;
+    out.length = 0;
+    for (const p of this.players) {
+      if (p.slot === this.slot) continue;
+      const buf = this.buffers.get(p.slot);
+      let r = this.remotePool.get(p.slot);
+      if (!r) {
+        r = { slot: p.slot, name: p.name, faction: p.faction, s: null };
+        this.remotePool.set(p.slot, r);
+      }
+      r.name = p.name;
+      r.faction = p.faction;
+      if (now !== null && buf?.length) {
+        r.s = sampleAt(buf, now - delay, r.s ?? ({} as NetState));
+      } else {
+        r.s = null;
+      }
+      out.push(r);
+    }
+    if (this.remotePool.size > this.players.length + 8) {
+      const live = new Set(this.players.map((p) => p.slot));
+      for (const k of this.remotePool.keys()) if (!live.has(k)) this.remotePool.delete(k);
+    }
+    return out;
   }
 
   /** Avisa quando muda o status ou a lista de jogadores (para a interface). */
@@ -328,7 +350,7 @@ export class NetClient {
         this.rejected = null;
         this.players = [...msg.players.map(({ slot, name, faction, berth }) => ({ slot, name, faction, berth })), { ...msg.me, slot: msg.slot }].sort(
           (a, b) => a.slot - b.slot
-        );
+       );
         this.hp.clear();
         for (const p of msg.players) if (typeof p.hp === 'number') this.hp.set(p.slot, p.hp);
         // Primeira estimativa do relógio (sem contar a ida); os pings refinam
@@ -453,37 +475,36 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const lerpAng = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 /** Estado no instante `t` (hora do servidor): entre os dois que o cercam; depois do último, segue pela velocidade. */
-export function sampleAt(buf: { t: number; s: NetState }[], t: number): NetState {
-  if (t <= buf[0].t) return { ...buf[0].s };
+export function sampleAt(buf: { t: number; s: NetState }[], t: number, out: NetState = {} as NetState): NetState {
+  if (t <= buf[0].t) return Object.assign(out, buf[0].s);
   for (let i = 1; i < buf.length; i++) {
     const a = buf[i - 1];
     const b = buf[i];
     if (t > b.t) continue;
     const k = (t - a.t) / (b.t - a.t);
     // Mudou de modo ou de navio: sem mistura (as coordenadas do personagem mudam de base)
-    if (a.s.mode !== b.s.mode || a.s.aboard !== b.s.aboard) return { ...(k < 0.5 ? a.s : b.s) };
-    return {
-      sx: lerp(a.s.sx, b.s.sx, k),
-      sz: lerp(a.s.sz, b.s.sz, k),
-      sy: lerp(a.s.sy, b.s.sy, k),
-      hd: lerpAng(a.s.hd, b.s.hd, k),
-      v: lerp(a.s.v, b.s.v, k),
-      heel: lerpAng(a.s.heel, b.s.heel, k),
-      pitch: lerpAng(a.s.pitch, b.s.pitch, k),
-      sail: lerp(a.s.sail, b.s.sail, k),
-      helm: lerp(a.s.helm, b.s.helm, k),
-      anchor: lerp(a.s.anchor, b.s.anchor, k),
-      mode: b.s.mode,
-      aboard: b.s.aboard,
-      px: lerp(a.s.px, b.s.px, k),
-      py: lerp(a.s.py, b.s.py, k),
-      pz: lerp(a.s.pz, b.s.pz, k),
-      yaw: lerpAng(a.s.yaw, b.s.yaw, k),
-    };
+    if (a.s.mode !== b.s.mode || a.s.aboard !== b.s.aboard) return Object.assign(out, k < 0.5 ? a.s : b.s);
+    out.sx = lerp(a.s.sx, b.s.sx, k);
+    out.sz = lerp(a.s.sz, b.s.sz, k);
+    out.sy = lerp(a.s.sy, b.s.sy, k);
+    out.hd = lerpAng(a.s.hd, b.s.hd, k);
+    out.v = lerp(a.s.v, b.s.v, k);
+    out.heel = lerpAng(a.s.heel, b.s.heel, k);
+    out.pitch = lerpAng(a.s.pitch, b.s.pitch, k);
+    out.sail = lerp(a.s.sail, b.s.sail, k);
+    out.helm = lerp(a.s.helm, b.s.helm, k);
+    out.anchor = lerp(a.s.anchor, b.s.anchor, k);
+    out.mode = b.s.mode;
+    out.aboard = b.s.aboard;
+    out.px = lerp(a.s.px, b.s.px, k);
+    out.py = lerp(a.s.py, b.s.py, k);
+    out.pz = lerp(a.s.pz, b.s.pz, k);
+    out.yaw = lerpAng(a.s.yaw, b.s.yaw, k);
+    return out;
   }
   const last = buf[buf.length - 1];
   const dt = Math.min(t - last.t, EXTRAPOLATE_MAX) / 1000;
-  const s = { ...last.s };
+  const s = Object.assign(out, last.s);
   // Rumo 0 anda para +Z (sin -> X, cos -> Z), como na física do navio
   s.sx += Math.sin(s.hd) * s.v * dt;
   s.sz += Math.cos(s.hd) * s.v * dt;

@@ -302,6 +302,57 @@ describe('NetClient', () => {
   });
 });
 
+describe('remotePlayers sem alocação por quadro', () => {
+  it('devolve a mesma lista e os mesmos objetos a cada chamada, com os valores atualizados', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    const ws = f.sockets[0];
+    ws.open();
+    f.setNow(0);
+    ws.recv(welcome({ now: 10_000 }));
+    ws.recv(encodeStates(9_800, [{ slot: 0, s: state({ sx: 0 }) }]));
+    ws.recv(encodeStates(9_900, [{ slot: 0, s: state({ sx: 10 }) }]));
+    const a = c.remotePlayers();
+    const p0 = a[0];
+    const s0 = p0.s;
+    expect(s0!.sx).toBeCloseTo(8, 3);
+    ws.recv(encodeStates(10_000, [{ slot: 0, s: state({ sx: 20 }) }]));
+    f.setNow(100);
+    const b = c.remotePlayers();
+    expect(b).toBe(a);
+    expect(b[0]).toBe(p0);
+    expect(b[0].s).toBe(s0);
+    expect(b[0].s!.sx).toBeGreaterThan(8);
+    // quem sai some da lista; quem chega entra com objeto próprio
+    ws.recv({ t: 'leave', slot: 0 });
+    expect(c.remotePlayers()).toHaveLength(0);
+    ws.recv({ t: 'join', p: { slot: 2, name: 'Bia', faction: 'marinha', berth: 0 } });
+    const d = c.remotePlayers();
+    expect(d).toHaveLength(1);
+    expect(d[0].name).toBe('Bia');
+    expect(d[0].faction).toBe('marinha');
+    expect(d[0].s).toBeNull();
+  });
+
+  it('sampleAt escreve no objeto dado (sem criar outro) e dá o mesmo resultado', () => {
+    const buf = [
+      { t: 0, s: state({ sx: 0, hd: 0.2, v: 5 }) },
+      { t: 100, s: state({ sx: 10, hd: 0.4, v: 5 }) },
+    ];
+    const out = state({});
+    for (const t of [-5, 50, 100, 400]) {
+      const ref = sampleAt(buf, t);
+      expect(sampleAt(buf, t, out)).toBe(out);
+      expect(out).toEqual(ref);
+    }
+    // o último estado do buffer não é alterado ao extrapolar
+    const last = { t: 0, s: state({ hd: 0, v: 10 }) };
+    sampleAt([last], 100, out);
+    expect(last.s.sz).toBe(0);
+  });
+});
+
 describe('suavização', () => {
   const buf = [
     { t: 0, s: state({ sx: 0, hd: Math.PI - 0.1, v: 5 }) },
