@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onRebase } from '../../core/rebaseCore';
 import { netClient } from '../../net/net';
 import type { NetClient } from '../../net/client';
 import { HULL_HP, SINK_MS, type Shot } from '../../net/protocol';
@@ -24,6 +25,7 @@ export const combatShake = { v: 0 };
 let bound: NetClient | null = null;
 /** Canhão sem modelo, no mundo, que desenha as balas dos outros com os mesmos efeitos. */
 let remoteRig: CannonRig | null = null;
+onRebase((dx, dz) => remoteRig?.rebase(dx, dz));
 let remoteEnv: ReturnType<typeof createGameBallisticsEnv> | null = null;
 /** Manda à sala cada bala do próprio navio (a última de cada disparo). */
 let shotHook: ShotCallback | null = null;

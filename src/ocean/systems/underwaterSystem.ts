@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onRebase } from '../../core/rebaseCore';
 import { cameraState, playerState } from '../../core/state';
 import { archipelagoTerrain } from '../../world/archipelago';
 import { SeabedLife } from '../../world/sea/seabedLife';
@@ -66,6 +67,15 @@ interface Fx {
 }
 
 let fx: Fx | null = null;
+onRebase((dx, dz) => {
+  if (!fx) return;
+  fx.sea.rebase(dx, dz);
+  for (let i = 0; i < fx.life.length; i++) {
+    if (fx.life[i] <= 0) continue;
+    fx.pos[i * 3] -= dx;
+    fx.pos[i * 3 + 2] -= dz;
+  }
+});
 
 /** A vida do fundo do mar (para testes e o modo de depuração); null antes do primeiro mergulho em 1ª pessoa. */
 export function seabedLifeInstance(): SeabedLife | null {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { worldScene } from '../core/renderer';
 import { waveHeightAt } from './ocean';
+import { onRebase } from '../core/rebaseCore';
 import { spawnRipple } from './weather';
 import { sampleWind, WIND, WindSample } from './wind';
 
@@ -80,3 +81,11 @@ export function updWindFx(dt: number, cx: number, cz: number): void {
     spawnRipple(cx + Math.cos(a) * d, cz + Math.sin(a) * d, 1 + Math.random() * 1.5, 1.2);
   }
 }
+
+// Rebase do quadro local (core/rebase.ts)
+onRebase((dx, dz) => {
+  for (let i = 0; i < N; i++) {
+    px[i] -= dx;
+    pz[i] -= dz;
+  }
+});

@@ -1,3 +1,4 @@
+import { rebaseState } from '../../core/rebaseCore';
 import { TUNING } from '../../core/tuning';
 import type { SceneSystem } from './types';
 
@@ -23,7 +24,8 @@ export const skySystem: SceneSystem = {
     // Posiciona cúpula celeste e nuvens centradas na posição mundial da câmera
     rt.skyMesh.position.copy(rt.cameraWorldPos);
     // As nuvens são raymarched no shader do céu, ancoradas no mundo: só precisam saber onde a câmera está
-    rt.uniforms.uCamPos.value.copy(rt.cameraWorldPos);
+    // (somada ao deslocamento dos rebases: as nuvens não mudam quando o quadro local é reiniciado)
+    rt.uniforms.uCamPos.value.set(rt.cameraWorldPos.x + rebaseState.offX, rt.cameraWorldPos.y, rt.cameraWorldPos.z + rebaseState.offZ);
 
     // Atualiza direção da câmera para os halos reativos do céu
     rt.camera.getWorldDirection(rt.cameraWorldDir);

@@ -11,6 +11,8 @@ import { CameraController } from './CameraController';
 import { shipModel } from '../ship/ship';
 import { archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
 import { SEAS, shipState, cameraState, fpvView, keys, interactionState, anchorState, helmState, ladderState } from '../core/state';
+import { onRebase, rebaseIfNeeded } from '../core/rebase';
+import { nearestImage } from '../core/torus';
 import { START } from '../core/startConditions';
 import { SPAWN } from '../world/islands/landmarks';
 import { IslandProps } from '../world/islands/islandProps';
@@ -143,6 +145,7 @@ export class OceanScene implements SceneRuntime {
 
   private onResizeBound: () => void;
   private unsubscribeGraphics?: () => void;
+  private unsubscribeRebase?: () => void;
 
   constructor(container: HTMLElement, options: OceanSceneOptions = {}) {
     this.container = container;
@@ -380,6 +383,7 @@ export class OceanScene implements SceneRuntime {
     setCanvas(this.renderer.domElement);
     if (IS_DEBUG && typeof window !== 'undefined') {
       (window as any).oceanScene = this;
+      void import('../debug/torusDebug').then((m) => m.installTorusDebug(this));
     }
 
     // Inicializa o ecossistema marinho procedural com as 15 espécies
@@ -426,6 +430,27 @@ export class OceanScene implements SceneRuntime {
     this.islandProps.prepare = (root) => withTimeout(compileFor(this.renderer, root, this.camera, this.scene), 5000);
 
     // 9. Iniciar Loop de Renderização (por trás da tela de carregamento) e pré-compilar os shaders
+    // Rebase do quadro local (core/rebase.ts): o que esta cena guarda em coordenadas do mundo anda junto
+    this.unsubscribeRebase = onRebase((dx, dz) => {
+      this.terrainHeightmap.rebase(dx, dz);
+      this.farTerrain.rebase(dx, dz);
+      for (const rig of this.shipCannons?.rigs ?? []) rig.rebase(dx, dz);
+      this.aimGuide?.rebase();
+      this.cameraWorldPos.x -= dx;
+      this.cameraWorldPos.z -= dz;
+      this.cameraController.target.x -= dx;
+      this.cameraController.target.z -= dz;
+      this.skyMesh.position.x -= dx;
+      this.skyMesh.position.z -= dz;
+      shipModel.ship.position.x -= dx;
+      shipModel.ship.position.z -= dz;
+      const u = this.uniforms;
+      u.uShipPos.value.x -= dx;
+      u.uShipPos.value.z -= dz;
+      u.uPlayerPos.value.x -= dx;
+      u.uPlayerPos.value.z -= dz;
+    });
+
     this.startLoop();
     void this.warmup();
   }
@@ -724,6 +749,8 @@ export class OceanScene implements SceneRuntime {
       this.timer.update();
       const dt = Math.min(this.timer.getDelta(), 0.05);
       this.frame.dt = dt;
+      // Antes de tudo: se o foco foi longe demais da origem do quadro local, reinicia o quadro (invisível; ver core/rebase.ts)
+      rebaseIfNeeded();
       for (const system of SCENE_SYSTEMS) system.update(this, this.frame);
 
       // Renderiza frame
@@ -881,8 +908,9 @@ export class OceanScene implements SceneRuntime {
 
   public resetTerrainWorld(seedX?: number, seedZ?: number): void {
     const land = archipelagoTerrain.resetWorld(seedX, seedZ, shipState.px, shipState.pz);
-    shipState.px = land.x + 80;
-    shipState.pz = land.z + 80;
+    // `findLand` devolve a posição canônica: leva para a imagem mais perto do quadro local atual
+    shipState.px = nearestImage(land.x + 80, shipState.px);
+    shipState.pz = nearestImage(land.z + 80, shipState.pz);
     archipelagoTerrain.stream(shipState.px, shipState.pz, true);
     this.terrainHeightmap.update(shipState.px, shipState.pz, true);
   }
@@ -911,6 +939,7 @@ export class OceanScene implements SceneRuntime {
 
   public dispose(): void {
     this.isDestroyed = true;
+    this.unsubscribeRebase?.();
     this.islandProps?.dispose();
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);

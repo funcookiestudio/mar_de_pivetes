@@ -3,6 +3,7 @@ import { rnd } from '../core/math';
 import { worldScene } from '../core/renderer';
 import { waveHeightAt } from './ocean';
 import { shipState } from '../core/state';
+import { onRebase } from '../core/rebaseCore';
 import { spawnSplash, spawnRipple } from './weather';
 import { mergeFishMeshes } from './fishMerge';
 
@@ -694,3 +695,13 @@ export function recreateFishManager(): FishWorldManager {
 function exposeForDebug(): void {
   if (typeof window !== 'undefined') (window as unknown as { fishManager: FishWorldManager }).fishManager = fishManager;
 }
+
+// Rebase do quadro local (core/rebase.ts): os peixes andam com o mundo
+onRebase((dx, dz) => {
+  for (const f of fishManager.fishList) {
+    f.wx -= dx;
+    f.wz -= dz;
+    f.group.position.x = f.wx;
+    f.group.position.z = f.wz;
+  }
+});

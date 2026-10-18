@@ -1,3 +1,5 @@
+import { nearestImage, wrapDelta } from '../../core/torus';
+import { onRebase } from '../../core/rebaseCore';
 import { netClient, netRespawn } from '../../net/net';
 import type { NetClient } from '../../net/client';
 import { pickBerth } from '../../net/spawn';
@@ -16,6 +18,7 @@ import { waveHeightAt } from '../../world/ocean';
 import type { SceneRuntime, SceneSystem } from './types';
 
 let ships: RemoteShips | null = null;
+onRebase((dx, dz) => ships?.rebase(dx, dz));
 /** Já escolheu onde o navio nasce nesta conexão? E há quanto tempo (s) espera os outros navios aparecerem. */
 let spawned = false;
 /** Cores do lado já postas no próprio navio (refeitas se o navio é remontado). */
@@ -85,7 +88,7 @@ export const remoteShipsSystem: SceneSystem = {
 
 /** O navio ainda está onde o jogo começa ou no píer do próprio lado (quem saiu navegando e reconectou fica onde está). */
 function atStart(c: NetClient): boolean {
-  const near = (x: number, z: number) => Math.hypot(shipState.px - x, shipState.pz - z) < SPAWN_AT_DOCK;
+  const near = (x: number, z: number) => Math.hypot(wrapDelta(shipState.px, x), wrapDelta(shipState.pz, z)) < SPAWN_AT_DOCK;
   return near(SPAWN.x, SPAWN.z) || FACTION_BERTHS[c.faction].some((b) => near(b.x, b.z));
 }
 
@@ -100,11 +103,13 @@ export function spawnAtBerth(rt: SceneRuntime, c: NetClient): void {
   placeShip(rt, b.x, b.z, b.heading);
   anchorState.t = anchorState.d = anchorState.set = 1;
   for (const s of shipModel.sails) s.t = s.d = 0;
-  placeOnFoot(rt.camera, rt.scene, b.foot.x, b.foot.y, b.foot.z, b.foot.yaw);
+  placeOnFoot(rt.camera, rt.scene, b.foot.x, b.foot.y, b.foot.z, b.foot.yaw, shipState);
 }
 
 /** Leva o navio local (parado, com a âncora no lugar) para (x, z) com o rumo dado; a sala aceita o salto. */
-export function placeShip(rt: SceneRuntime, x: number, z: number, heading: number): void {
+export function placeShip(rt: SceneRuntime, cx: number, cz: number, heading: number): void {
+  // Mundo em toro: o alvo é canônico; vai para a imagem mais perto do quadro local atual
+  const x = nearestImage(cx, shipState.px), z = nearestImage(cz, shipState.pz);
   if (x === shipState.px && z === shipState.pz) return;
   shipState.px = x;
   shipState.pz = z;

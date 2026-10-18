@@ -58,6 +58,11 @@ export class AimGuide {
     });
   }
 
+  /** Rebase do quadro local: o arco guardado ficou no quadro antigo; recalcula já no próximo quadro. */
+  rebase(): void {
+    this.acc = 1;
+  }
+
   dispose(): void {
     for (const g of this.guides) {
       this.world.remove(g.line); this.world.remove(g.ring);

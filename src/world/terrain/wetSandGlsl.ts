@@ -24,12 +24,14 @@ float wetNoise(vec2 p) {
 }
 
 uniform float uCaustic;
+// Soma dos rebases do quadro local: o ruído por posição continua o mesmo depois de um rebase
+uniform vec2 uRebaseOff;
 uniform float uLit;
 
 /** Cáusticas: a luz do sol focada pelas ondas dançando no fundo raso (só mergulhando). */
 float causticLight(vec3 P) {
   if (uCaustic < 0.01 || P.y > -0.2) return 0.0;
-  vec2 q = P.xz * 0.45;
+  vec2 q = (P.xz + uRebaseOff) * 0.45;
   float t = uT * 0.8;
   float a = sin(q.x * 1.7 + t + sin(q.y * 1.3 - t * 0.7) * 1.6);
   float b = sin(q.y * 1.9 - t * 0.9 + sin(q.x * 1.1 + t * 0.6) * 1.6);
@@ -43,8 +45,8 @@ float sandWetness(vec3 P) {
   if (uWetEnabled < 0.5 || y > 4.0 || y < -0.6) return 0.0;
   vec3 d; float J;
   float shoal = 0.10 + 0.90 * smoothstep(0.0, 7.0, -y);
-  float dry = uWetDry * (0.7 + 0.6 * wetNoise(P.xz * 0.35));
-  float jit = wetHash(P.xz * 3.1);
+  float dry = uWetDry * (0.7 + 0.6 * wetNoise((P.xz + uRebaseOff) * 0.35));
+  float jit = wetHash((P.xz + uRebaseOff) * 3.1);
   float wet = 0.0;
   for (int k = 0; k < 12; k++) {
     float age = (float(k) + jit) * 1.2;

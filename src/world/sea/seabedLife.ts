@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { wrapCell } from '../../core/torus';
 import { createArticulatedFishMesh, swim, type ArticulatedFishMesh } from '../fish';
 
 /**
@@ -23,6 +24,8 @@ export const SEABED_KINDS: SeabedKind[] = ['branch', 'brain', 'fan', 'sponge', '
 export const LIFE_CELL = 16;
 export const LIFE_RING = 3;
 export const LIFE_TRIES = 26;
+/** Células em volta do mundo (W / 16 = 512). */
+const LIFE_CELLS_AROUND = 8192 / LIFE_CELL;
 /** Mais raso que isto (m de água) não há vida de fundo: é praia. */
 const MIN_DEPTH = 1.2;
 
@@ -80,7 +83,8 @@ const SIZE: Record<SeabedKind, [number, number]> = {
  * escolhido pela fundura. `heightAt` é a altura do relevo.
  */
 export function cellLife(i: number, j: number, heightAt: (x: number, z: number) => number): SeabedItem[] {
-  const rng = cellRng(i, j);
+  // Mundo em toro: o sorteio usa o índice canônico (a célula i e i + 512 têm o mesmo recife)
+  const rng = cellRng(wrapCell(i, LIFE_CELLS_AROUND), wrapCell(j, LIFE_CELLS_AROUND));
   const out: SeabedItem[] = [];
   for (let k = 0; k < LIFE_TRIES; k++) {
     const x = (i + rng()) * LIFE_CELL;
@@ -435,6 +439,14 @@ export class SeabedLife {
       im.count = counts.get(kind)!;
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+  }
+
+  /** Rebase do quadro local: as instâncias são refeitas na posição nova (o sorteio é periódico, o recife é o mesmo). */
+  rebase(dx: number, dz: number): void {
+    this.cellKey = '';
+    for (const s of this.schools) {
+      s.cx -= dx; s.tx -= dx; s.cz -= dz; s.tz -= dz;
     }
   }
 

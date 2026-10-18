@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, wrapA, D2 } from '../core/math';
+import { nearestImage, wrapDelta } from '../core/torus';
 import { GC } from '../core/state';
 import { shipState, interactionState, playerState, cameraState, anchorState, helmState, fpvView, keys, joy, camJoy, VIRTUAL_ANALOGS, GAME, originRef } from '../core/state';
 import { waveHeightAt, getWaveDisplacement } from '../world/ocean';
@@ -128,12 +129,17 @@ export function applyTeleport(camera: THREE.PerspectiveCamera, scene: THREE.Scen
   pendingTeleport = -1;
   const t = teleportTarget(idx);
   if (!t) return;
-  placeOnFoot(camera, scene, t.x, t.y, t.z, Math.atan2(t.x - t.cx, t.z - t.cz));
+  placeOnFoot(camera, scene, t.x, t.y, t.z, Math.atan2(wrapDelta(t.cx, t.x), wrapDelta(t.cz, t.z)));
   showOrderToast(`📍 ${t.name}`);
 }
 
 /** Põe o jogador de pé em (x, y, z), fora do navio, olhando para `yaw` (teletransporte e partida no píer). */
-export function placeOnFoot(camera: THREE.PerspectiveCamera, scene: THREE.Scene, x: number, y: number, z: number, yaw: number): void {
+export function placeOnFoot(camera: THREE.PerspectiveCamera, scene: THREE.Scene, cx: number, y: number, cz: number, yaw: number, ref?: { px: number; pz: number }): void {
+  // Mundo em toro: o alvo é canônico; vai para a imagem mais perto do quadro local (do navio, ou do jogador a pé/nadando)
+  const aboard = playerState.m === 'ship' || playerState.m === 'climb';
+  const rx = ref ? ref.px : aboard ? shipState.px : playerState.wx;
+  const rz = ref ? ref.pz : aboard ? shipState.pz : playerState.wz;
+  const x = nearestImage(cx, rx), z = nearestImage(cz, rz);
   if (!cameraState.fpv) setFpv(true, camera);
   if (playerState.m === 'climb') interactionState.grab = null;
   playerState.m = 'swim';

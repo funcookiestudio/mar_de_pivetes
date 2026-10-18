@@ -3,6 +3,7 @@ import {
   decodeStates,
   encodeState,
   HULL_HP,
+  NOT_ABOARD,
   PROTOCOL_VERSION,
   type Shot,
   type FxKind,
@@ -12,6 +13,7 @@ import {
   type TerrainCell,
   type WorldData,
 } from './protocol';
+import { nearestImage } from '../core/torus';
 import { countFactions, type Faction, type FactionCounts } from './faction';
 import { dataBytes, netKind, netStats, noteNetIn, noteNetOut, type NetKind } from '../debug/offLoop';
 
@@ -43,6 +45,8 @@ export interface NetDeps {
   clearTimeout(h: unknown): void;
   /** Estado do próprio navio e personagem; `slot` é a própria vaga (para `aboard`). */
   readLocal(slot: number): NetState;
+  /** PROVISÓRIO (etapa 3 do toro): posição local do próprio navio; os outros são levados à imagem mais perto dela. */
+  frame?: { px: number; pz: number };
 }
 
 /** Intervalo (ms) entre os estados mandados (~12 Hz). */
@@ -242,6 +246,16 @@ export class NetClient {
       r.faction = p.faction;
       if (now !== null && buf?.length) {
         r.s = sampleAt(buf, now - delay, r.s ?? ({} as NetState));
+        const f = this.deps.frame;
+        if (f) {
+          // Mundo em toro (provisório): a rede é canônica; o jogo local, contínuo
+          r.s.sx = nearestImage(r.s.sx, f.px);
+          r.s.sz = nearestImage(r.s.sz, f.pz);
+          if (r.s.aboard === NOT_ABOARD) {
+            r.s.px = nearestImage(r.s.px, f.px);
+            r.s.pz = nearestImage(r.s.pz, f.pz);
+          }
+        }
       } else {
         r.s = null;
       }
@@ -452,6 +466,16 @@ export class NetClient {
       let buf = this.buffers.get(slot);
       if (!buf) this.buffers.set(slot, (buf = []));
       if (buf.length && buf[buf.length - 1].t >= m.now) continue;
+      if (buf.length) {
+        // Sequência contínua por jogador (a emenda não pode virar um salto de 8 km na interpolação)
+        const prev = buf[buf.length - 1].s;
+        s.sx = nearestImage(s.sx, prev.sx);
+        s.sz = nearestImage(s.sz, prev.sz);
+        if (s.aboard === NOT_ABOARD && prev.aboard === NOT_ABOARD) {
+          s.px = nearestImage(s.px, prev.px);
+          s.pz = nearestImage(s.pz, prev.pz);
+        }
+      }
       buf.push({ t: m.now, s });
       if (buf.length > BUFFER_MAX) buf.shift();
     }

@@ -180,6 +180,17 @@ export class CannonRig {
     this.fx.update(dt);
   }
 
+  /** Rebase do quadro local: balas, fumaça, clarão e efeitos andam com o mundo. */
+  public rebase(dx: number, dz: number): void {
+    for (const b of this.balls) {
+      b.p.x -= dx; b.p.z -= dz; b.o.x -= dx; b.o.z -= dz;
+      b.m.position.x -= dx; b.m.position.z -= dz;
+    }
+    for (const p of this.puffs) { p.m.position.x -= dx; p.m.position.z -= dz; }
+    this.fl.position.x -= dx; this.fl.position.z -= dz;
+    this.fx.rebase(dx, dz);
+  }
+
   public dispose(): void {
     this.mount.remove(this.root); this.world.remove(this.fl); this.flGeo.dispose(); this.flMat.dispose();
     this.balls.forEach((b) => removeBallFromWorld(this.world, b)); this.balls.length = 0;

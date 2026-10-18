@@ -133,6 +133,16 @@ export class FXSystem {
     }
   }
 
+  /** Rebase do quadro local: faíscas e respingos vivos andam com o mundo. */
+  public rebase(dx: number, dz: number): void {
+    for (const s of this.sparks) { s.m.position.x -= dx; s.m.position.z -= dz; }
+    for (const s of this.splashes) {
+      s.p.x -= dx; s.p.z -= dz;
+      s.ring.position.x -= dx; s.ring.position.z -= dz;
+      s.cone.position.x -= dx; s.cone.position.z -= dz;
+    }
+  }
+
   public dispose(): void {
     this.sparks.forEach((sp) => this.world.remove(sp.m));
     this.sparks.length = 0;

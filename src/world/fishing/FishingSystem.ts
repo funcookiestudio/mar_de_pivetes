@@ -12,6 +12,7 @@ import { updateReel } from './reelState';
 import { buildRod, buildBobber } from './rodModel';
 import { updateRodPose } from './rodPose';
 import { FishingHaptics, VIBE } from './haptics';
+import { onRebase } from '../../core/rebaseCore';
 import { RODS, CAP, FS, TIER, POLE, fmtWeight } from './rods';
 import { updateIdle, updateCharge, updateCast, updateWait, updateApproach, updateBite, updateBitePause, updateSuspicious, updateEscape, updateCatch, type FrameCtx } from './states';
 
@@ -535,6 +536,17 @@ export class FishingSystem {
     }
   }
 
+  /** Rebase do quadro local (core/rebase.ts): a isca e a linha andam com o mundo, e o navio "anda" o mesmo no cache. */
+  public rebase(dx: number, dz: number): void {
+    this.followShip(-dx, -dz);
+    this.bp.x -= dx;
+    this.bp.z -= dz;
+    this.pbp.x -= dx;
+    this.pbp.z -= dz;
+    this.lastShipX -= dx;
+    this.lastShipZ -= dz;
+  }
+
   /** Liga o motor de vibração do celular; ignorado onde não existe (os momentos e padrões ficam em `haptics.ts`). */
   public buzz(pattern: number | readonly number[]): void {
     try {
@@ -707,6 +719,7 @@ export class FishingSystem {
  * instância depois de `recreateFishingSystem()`.
  */
 export let fishingSystem = new FishingSystem();
+onRebase((dx, dz) => fishingSystem.rebase(dx, dz));
 exposeForDebug();
 
 /** Descarta a instância atual (listeners, objetos da cena e da câmera) e cria uma nova. */

@@ -122,6 +122,16 @@ export class TerrainEffects {
     }
   }
 
+  /** Rebase do quadro local: leva partículas e onda de choque junto. */
+  public rebase(dx: number, dz: number): void {
+    for (const p of this.particles) {
+      p.mesh.position.x -= dx;
+      p.mesh.position.z -= dz;
+    }
+    this.shockwaveMesh.position.x -= dx;
+    this.shockwaveMesh.position.z -= dz;
+  }
+
   public clear(): void {
     for (const p of this.particles) {
       this.particleGroup.remove(p.mesh);
