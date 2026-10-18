@@ -29,10 +29,14 @@ export const DEBUG_FLAGS = {
   nearTerrain: true,
   ship: true,
   shadows: true,
-  wetSand: true
+  wetSand: true,
+  /** Luzes pontuais (lanternas, fogueira...): desligadas, saem do shader de todos os materiais. */
+  lights: true,
+  /** Materiais com luz física (PBR); desligado, trocados por materiais de luz simples (Lambert), para medir o custo. */
+  pbr: true
 };
 
-export type DebugToggle = 'lensFlare' | 'fish' | 'weatherRipples' | 'audio' | 'ocean' | 'farTerrain' | 'nearTerrain' | 'ship' | 'shadows' | 'wetSand';
+export type DebugToggle = 'lensFlare' | 'fish' | 'weatherRipples' | 'audio' | 'ocean' | 'farTerrain' | 'nearTerrain' | 'ship' | 'shadows' | 'wetSand' | 'lights' | 'pbr';
 
 /** Liga ou desliga uma parte do jogo para isolar o custo dela. */
 export function setDebugFlag(key: DebugToggle, value: boolean): void {

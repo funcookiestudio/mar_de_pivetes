@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DEBUG_FLAGS } from '../../core/debugProfiler';
 import { LIGHT_SLOTS, pickLights, type LightCandidate } from '../../core/lightBudget';
 import type { SceneSystem } from './types';
 
@@ -48,6 +49,8 @@ export const lightBudgetSystem: SceneSystem = {
       for (let p = l.parent; p; p = p.parent) if (!p.visible) shown = false;
       cands[i] = { x: wp.x, y: wp.y, z: wp.z, intensity: shown ? l.intensity : 0, distance: l.distance };
     }
+    // Chave "Luzes" do painel de FPS: sem luzes pontuais no shader (recompila uma vez ao trocar)
+    for (const s of slots) s.visible = DEBUG_FLAGS.lights;
     const cam = rt.camera.getWorldPosition(wp);
     const pick = pickLights(cands, cam.x, cam.y, cam.z);
     for (let k = 0; k < slots.length; k++) {
