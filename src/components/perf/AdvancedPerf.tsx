@@ -28,6 +28,8 @@ const TOGGLES: Array<[DebugToggle, string]> = [
   ['nearTerrain', 'Terreno perto'],
   ['ship', 'Navio'],
   ['shadows', 'Sombras'],
+  ['lights', 'Luzes'],
+  ['pbr', 'Luz PBR'],
   ['wetSand', 'Areia molhada'],
 ];
 

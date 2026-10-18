@@ -8,6 +8,37 @@ import { remoteShips } from './remoteShipsSystem';
 import type { SceneSystem } from './types';
 
 let lastShadows: boolean | null = null;
+let lastPbr = true;
+/** Material simples (Lambert) de cada material PBR, criado na primeira troca e reaproveitado. */
+const simple = new WeakMap<THREE.Material, THREE.Material>();
+const original = new WeakMap<THREE.Material, THREE.Material>();
+
+function lambertOf(m: THREE.MeshStandardMaterial): THREE.Material {
+  let l = simple.get(m);
+  if (!l) {
+    l = new THREE.MeshLambertMaterial({
+      color: m.color, map: m.map, vertexColors: m.vertexColors, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity,
+      emissiveMap: m.emissiveMap, transparent: m.transparent, opacity: m.opacity, side: m.side, alphaTest: m.alphaTest,
+      flatShading: m.flatShading,
+    });
+    simple.set(m, l);
+    original.set(l, m);
+  }
+  return l;
+}
+
+/** Troca, em toda a cena, os materiais PBR pelos simples (ou volta aos originais). */
+function swapPbr(scene: THREE.Scene, pbr: boolean): void {
+  scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const swap = (m: THREE.Material) => {
+      if (pbr) return original.get(m) ?? m;
+      return (m as THREE.MeshStandardMaterial).isMeshStandardMaterial ? lambertOf(m as THREE.MeshStandardMaterial) : m;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+  });
+}
 
 /**
  * Chaves de isolamento de custo (painel de FPS → Avançado): escondem uma parte da cena para medir quanto ela pesa.
@@ -28,6 +59,10 @@ export const debugFlagsSystem: SceneSystem = {
       }
     }
     WET_SAND_ENABLED.value = DEBUG_FLAGS.wetSand ? 1 : 0;
+    if (DEBUG_FLAGS.pbr !== lastPbr) {
+      lastPbr = DEBUG_FLAGS.pbr;
+      swapPbr(rt.scene, lastPbr);
+    }
 
     const shadows = DEBUG_FLAGS.shadows && GRAPHICS.shadowQuality !== 'low';
     if (shadows !== lastShadows) {
