@@ -12,6 +12,7 @@ import {
   type TerrainCell,
   type WorldData,
 } from './protocol';
+import { countFactions, type Faction, type FactionCounts } from './faction';
 import { dataBytes, netKind, netStats, noteNetIn, noteNetOut, type NetKind } from '../debug/offLoop';
 
 /**
@@ -63,6 +64,7 @@ const RETRY_MAX = 30_000;
 export interface RemotePlayer {
   slot: number;
   name: string;
+  faction: Faction;
   /** Estado suavizado (null se ainda não chegou nenhum). */
   s: NetState | null;
 }
@@ -122,12 +124,24 @@ export class NetClient {
   constructor(
     private readonly url: string,
     private readonly deps: NetDeps,
-    public name: string
+    public name: string,
+    public faction: Faction = 'pirata'
   ) {}
+
+  /** Vaga do píer do próprio lado nesta entrada (a sala decide; -1 sem entrada). */
+  berth = -1;
+  /** A sala recusou a entrada (lado cheio): o cliente para de tentar e a tela de início volta. */
+  rejected: { code: 'faction_full'; counts: FactionCounts } | null = null;
+
+  /** Jogadores de cada lado na sala (com o próprio). */
+  counts(): FactionCounts {
+    return countFactions(this.players);
+  }
 
   start(): void {
     if (this.running) return;
     this.running = true;
+    this.rejected = null;
     this.connect();
   }
 
@@ -214,7 +228,7 @@ export class NetClient {
       .filter((p) => p.slot !== this.slot)
       .map((p) => {
         const buf = this.buffers.get(p.slot);
-        return { slot: p.slot, name: p.name, s: now !== null && buf?.length ? sampleAt(buf, now - delay) : null };
+        return { slot: p.slot, name: p.name, faction: p.faction, s: now !== null && buf?.length ? sampleAt(buf, now - delay) : null };
       });
   }
 
@@ -246,7 +260,7 @@ export class NetClient {
     }
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => send(ws, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: this.name }));
+    ws.onopen = () => send(ws, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: this.name, faction: this.faction }));
     ws.onmessage = (ev) => this.onMessage(ev.data);
     ws.onerror = () => {};
     ws.onclose = () => {
@@ -270,6 +284,7 @@ export class NetClient {
     this.deps.clearTimeout(this.pingTimer);
     this.sendTimer = this.pingTimer = null;
     this.slot = -1;
+    this.berth = -1;
     this.players = [];
     this.buffers.clear();
     this.hp.clear();
@@ -309,7 +324,11 @@ export class NetClient {
         this.slot = msg.slot;
         this.placed = false;
         this.epoch = msg.epoch;
-        this.players = [...msg.players.map(({ slot, name }) => ({ slot, name })), { slot: msg.slot, name: this.name }].sort((a, b) => a.slot - b.slot);
+        this.berth = msg.me.berth;
+        this.rejected = null;
+        this.players = [...msg.players.map(({ slot, name, faction, berth }) => ({ slot, name, faction, berth })), { ...msg.me, slot: msg.slot }].sort(
+          (a, b) => a.slot - b.slot
+        );
         this.hp.clear();
         for (const p of msg.players) if (typeof p.hp === 'number') this.hp.set(p.slot, p.hp);
         // Primeira estimativa do relógio (sem contar a ida); os pings refinam
@@ -361,6 +380,13 @@ export class NetClient {
         this.emit();
         break;
       case 'error':
+        if (msg.code === 'faction_full') {
+          // Lado cheio: não adianta reconectar sozinho; quem joga escolhe o outro lado ou espera
+          this.rejected = { code: 'faction_full', counts: msg.counts ?? { pirata: 0, marinha: 0 } };
+          this.stop();
+          this.emit();
+          break;
+        }
         console.warn(`servidor: ${msg.msg}`);
         break;
     }

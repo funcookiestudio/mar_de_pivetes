@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { PropBuilder, propMaterial } from '../../world/islands/propMesh';
+import { FACTION_STYLE } from '../factionStyle';
+import type { Faction } from '../../net/faction';
 
 const T = THREE;
 
-/** Cores do pirata. */
-const COL = {
+/** Cores do pirata (a roupa muda com o lado: `FACTION_STYLE.outfit`). */
+const BASE_COL = {
   skin: 0xd9a77e,
   shirt: 0xe8e0c8,
   vest: 0x6b4226,
@@ -30,11 +32,16 @@ interface PirateGeometry {
   leg: THREE.BufferGeometry;
 }
 
-let shared: PirateGeometry | null = null;
+const shared: Partial<Record<Faction, PirateGeometry>> = {};
 
-/** Peças do pirata, montadas uma vez e compartilhadas por todos (cor por vértice, faces planas). Olha para +Z. */
-export function pirateGeometry(): PirateGeometry {
-  if (shared) return shared;
+/**
+ * Peças do pirata, montadas uma vez por lado e compartilhadas por todos (cor por vértice, faces planas). Olha para
+ * +Z. O marinheiro é o mesmo boneco com a roupa da Marinha (camisa branca, casaca e chapéu azuis).
+ */
+export function pirateGeometry(f: Faction = 'pirata'): PirateGeometry {
+  const cached = shared[f];
+  if (cached) return cached;
+  const COL = { ...BASE_COL, ...FACTION_STYLE[f].outfit };
   // Tronco, cabeça e chapéu, relativos aos quadris
   const t = new PropBuilder();
   t.box(0.47, 0.52, 0.27, 0, 0.3, 0, COL.shirt);
@@ -52,8 +59,9 @@ export function pirateGeometry(): PirateGeometry {
   const l = new PropBuilder();
   l.box(0.15, 0.7, 0.17, 0, -0.35, 0, COL.pants);
   l.box(0.17, 0.22, 0.26, 0, -0.79, 0.04, COL.boot);
-  shared = { torso: t.build(), arm: a.build(), leg: l.build() };
-  return shared;
+  const g = { torso: t.build(), arm: a.build(), leg: l.build() };
+  shared[f] = g;
+  return g;
 }
 
 export interface PirateRig {
@@ -68,8 +76,8 @@ export interface PirateRig {
 }
 
 /** Um pirata articulado: 5 malhas (tronco, dois braços, duas pernas) que dividem geometrias e material. */
-export function createPirate(): PirateRig {
-  const g = pirateGeometry();
+export function createPirate(f: Faction = 'pirata'): PirateRig {
+  const g = pirateGeometry(f);
   const mat = propMaterial();
   const limb = (geo: THREE.BufferGeometry, x: number, y: number): THREE.Group => {
     const pivot = new T.Group();
@@ -88,4 +96,17 @@ export function createPirate(): PirateRig {
   const root = new T.Group();
   root.add(body);
   return { root, body, armL, armR, legL, legR };
+}
+
+/** Troca a roupa (as geometrias do lado `f`) de um boneco já montado. */
+export function dressPirate(rig: PirateRig, f: Faction): void {
+  const g = pirateGeometry(f);
+  const set = (pivot: THREE.Object3D, geo: THREE.BufferGeometry) => {
+    for (const c of pivot.children) if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).geometry = geo;
+  };
+  set(rig.body, g.torso);
+  set(rig.armL, g.arm);
+  set(rig.armR, g.arm);
+  set(rig.legL, g.leg);
+  set(rig.legR, g.leg);
 }

@@ -128,6 +128,12 @@ export function applyTeleport(camera: THREE.PerspectiveCamera, scene: THREE.Scen
   pendingTeleport = -1;
   const t = teleportTarget(idx);
   if (!t) return;
+  placeOnFoot(camera, scene, t.x, t.y, t.z, Math.atan2(t.x - t.cx, t.z - t.cz));
+  showOrderToast(`📍 ${t.name}`);
+}
+
+/** Põe o jogador de pé em (x, y, z), fora do navio, olhando para `yaw` (teletransporte e partida no píer). */
+export function placeOnFoot(camera: THREE.PerspectiveCamera, scene: THREE.Scene, x: number, y: number, z: number, yaw: number): void {
   if (!cameraState.fpv) setFpv(true, camera);
   if (playerState.m === 'climb') interactionState.grab = null;
   playerState.m = 'swim';
@@ -136,19 +142,18 @@ export function applyTeleport(camera: THREE.PerspectiveCamera, scene: THREE.Scen
   playerState.wet = false;
   playerState.onLand = true;
   playerState.o2 = 1;
-  playerState.wx = t.x;
-  playerState.wz = t.z;
+  playerState.wx = x;
+  playerState.wz = z;
   netRespawn();
-  playerState.y = t.y;
+  playerState.y = y;
   playerState.vx = playerState.vz = playerState.vy = 0;
-  fpvView.yaw = Math.atan2(t.x - t.cx, t.z - t.cz);
+  fpvView.yaw = yaw;
   fpvView.pit = 0;
   resetViewBlend(fpvBlend);
   swimMix = 0;
   interactionState.grab = null;
   scene.add(camera);
   camera.rotation.order = 'YXZ';
-  showOrderToast(`📍 ${t.name}`);
 }
 
 export function initHudEventListeners(): void {

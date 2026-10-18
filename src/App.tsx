@@ -6,7 +6,7 @@ import { PerfOverlay } from './components/PerfOverlay';
 import { FpsCounter } from './components/FpsCounter';
 import { BuildBadge } from './components/BuildBadge';
 import { OnlineHud } from './components/OnlineHud';
-import { startNet, stopNet } from './net/net';
+import { MultiplayerStart } from './components/MultiplayerStart';
 import type { NetClient } from './net/client';
 import { TuningPanel } from './components/TuningPanel';
 import { cameraState, GAME, anchorState } from './core/state';
@@ -81,12 +81,8 @@ export default function App() {
     };
   }, []);
 
-  // Multiplayer: conecta se a página veio de um servidor (sem servidor, o jogo segue sozinho)
+  // Multiplayer: com servidor, a tela de início (`MultiplayerStart`) conecta depois de "Zarpar"; sem, o jogo segue sozinho
   const [net, setNet] = useState<NetClient | null>(null);
-  useEffect(() => {
-    setNet(startNet());
-    return () => stopNet();
-  }, []);
 
   useEffect(() => {
     const cleanupFullscreen = initForceFullscreenOnTouch();
@@ -309,6 +305,7 @@ export default function App() {
         <OnlineHud client={net} />
       </Profiler>
       <TuningPanel />
+      <MultiplayerStart ready={loading === null} onClient={setNet} />
       {loading !== null && <LoadingScreen state={loading} />}
     </div>
   );

@@ -85,7 +85,7 @@ function fakeDeps(local: (slot: number) => NetState = () => state()) {
 }
 
 const welcome = (o: Partial<Extract<ServerMsg, { t: 'welcome' }>> = {}): ServerMsg => ({
-  t: 'welcome', v: PROTOCOL_VERSION, slot: 1, now: 50_000, epoch: 20_000, players: [{ slot: 0, name: 'Ana' }],
+  t: 'welcome', v: PROTOCOL_VERSION, slot: 1, me: { slot: 1, name: 'Zé', faction: 'pirata', berth: 0 }, now: 50_000, epoch: 20_000, players: [{ slot: 0, name: 'Ana', faction: 'pirata', berth: 0 }],
   world: { edits: [], fine: [] }, ...o,
 });
 
@@ -99,6 +99,31 @@ describe('endereço do servidor', () => {
 });
 
 describe('NetClient', () => {
+  it('lado cheio: guarda as contagens, para e não reconecta sozinho; o welcome traz a vaga e o lado', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Duda', 'marinha');
+    let calls = 0;
+    c.subscribe(() => calls++);
+    c.start();
+    f.sockets[0].open();
+    expect(f.sockets[0].json()[0]).toMatchObject({ t: 'hello', faction: 'marinha' });
+    f.sockets[0].recv({ t: 'error', code: 'faction_full', msg: 'lado cheio', counts: { pirata: 1, marinha: 3 } });
+    expect(c.rejected).toEqual({ code: 'faction_full', counts: { pirata: 1, marinha: 3 } });
+    expect(c.status).toBe('off');
+    expect(calls).toBeGreaterThan(0);
+    f.run(60_000);
+    expect(f.sockets).toHaveLength(1);
+    // Tentando de novo (outro lado): limpa a recusa e entra
+    c.faction = 'pirata';
+    c.start();
+    expect(c.rejected).toBeNull();
+    f.sockets[1].open();
+    f.sockets[1].recv(welcome({ me: { slot: 1, name: 'Duda', faction: 'pirata', berth: 4 } }));
+    expect(c.berth).toBe(4);
+    expect(c.counts()).toEqual({ pirata: 2, marinha: 0 });
+    expect(c.remotePlayers()[0].faction).toBe('pirata');
+  });
+
   it('apresenta-se com o nome, entra e manda o estado ~12 vezes por segundo', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');
@@ -106,7 +131,7 @@ describe('NetClient', () => {
     expect(c.status).toBe('connecting');
     const ws = f.sockets[0];
     ws.open();
-    expect(ws.json()[0]).toEqual({ t: 'hello', v: PROTOCOL_VERSION, name: 'Zé' });
+    expect(ws.json()[0]).toEqual({ t: 'hello', v: PROTOCOL_VERSION, name: 'Zé', faction: 'pirata' });
     ws.recv(welcome());
     expect(c.status).toBe('online');
     expect(c.players.map((p) => p.name)).toEqual(['Ana', 'Zé']);
@@ -186,10 +211,10 @@ describe('NetClient', () => {
     c.onRevive = (slot) => ev.push(['revive', slot]);
     c.start();
     f.sockets[0].open();
-    f.sockets[0].recv(welcome({ players: [{ slot: 0, name: 'Ana', hp: 50 }] }));
+    f.sockets[0].recv(welcome({ players: [{ slot: 0, name: 'Ana', faction: 'pirata', berth: 0, hp: 50 }] }));
     expect(c.hpOf(0)).toBe(50);
     expect(c.hpOf()).toBe(100);
-    expect(c.players).toEqual([{ slot: 0, name: 'Ana' }, { slot: 1, name: 'Zé' }]);
+    expect(c.players).toEqual([{ slot: 0, name: 'Ana', faction: 'pirata', berth: 0 }, { slot: 1, name: 'Zé', faction: 'pirata', berth: 0 }]);
     expect(c.sendShot(1.23456, 2, 3, 20, 5, 0, 0, 1, 0)).toBe(true);
     const m = f.sockets[0].json().at(-1);
     expect(m).toMatchObject({ t: 'shot', x: 1.235, vx: 20, am: 0, wx: 1 });
@@ -269,7 +294,7 @@ describe('NetClient', () => {
     expect(r).toHaveLength(1);
     expect(r[0].name).toBe('Ana');
     expect(r[0].s!.sx).toBeCloseTo(8, 3);
-    ws.recv({ t: 'join', p: { slot: 2, name: 'Bia' } });
+    ws.recv({ t: 'join', p: { slot: 2, name: 'Bia', faction: 'pirata', berth: 0 } });
     expect(c.remotePlayers().map((p) => p.name)).toEqual(['Ana', 'Bia']);
     expect(c.remotePlayers()[1].s).toBeNull();
     ws.recv({ t: 'leave', slot: 0 });
@@ -348,7 +373,7 @@ describe('sala + clientes (em memória)', () => {
     };
     const hub = new Hub(host, (n) => roomStorage(memoryKv(), n));
     let n = 0;
-    const mk = (name: string, local: NetState) => {
+    const mk = (name: string, local: NetState, faction: 'pirata' | 'marinha' = 'pirata') => {
       const f = fakeDeps(() => ({ ...local }));
       f.deps.socket = (u) => {
         const id = `c${++n}`;
@@ -369,7 +394,7 @@ describe('sala + clientes (em memória)', () => {
         queueMicrotask(() => s.open());
         return s;
       };
-      const c = new NetClient('ws://x/ws', f.deps, name);
+      const c = new NetClient('ws://x/ws', f.deps, name, faction);
       c.start();
       return { c, f };
     };
@@ -402,7 +427,7 @@ describe('sala + clientes (em memória)', () => {
     const host: RoomHost = { send: (c, d) => sockets.get(c)?.recv(d), close: (c, code) => sockets.get(c)?.close(code), now: () => t };
     const hub = new Hub(host, (n) => roomStorage(memoryKv(), n));
     let n = 0;
-    const mk = (name: string, local: NetState) => {
+    const mk = (name: string, local: NetState, faction: 'pirata' | 'marinha' = 'pirata') => {
       const f = fakeDeps(() => ({ ...local }));
       f.deps.socket = (u) => {
         const id = `c${++n}`;
@@ -417,7 +442,7 @@ describe('sala + clientes (em memória)', () => {
         queueMicrotask(() => s.open());
         return s;
       };
-      const c = new NetClient('ws://x/ws', f.deps, name);
+      const c = new NetClient('ws://x/ws', f.deps, name, faction);
       c.start();
       return { c, f };
     };
@@ -434,7 +459,8 @@ describe('sala + clientes (em memória)', () => {
     expect(a.c.sendTerrain([], [[cell, -0.25, 0.8, 0]])).toBe(true);
     expect(got).toEqual([{ coarse: [], fine: [[cell, -0.25, 0.8, 0]], from: 0 }]);
     expect(b.c.worldSnapshot().fine).toEqual([[cell, -0.25, 0.8, 0]]);
-    const c = mk('Caio', state({ sx: 90, aboard: 0 }));
+    // Terceiro pirata seria recusado (lado com 2 a mais): Caio entra na Marinha
+    const c = mk('Caio', state({ sx: 90, aboard: 0 }), 'marinha');
     await new Promise((r) => setTimeout(r, 0));
     expect(c.c.worldSnapshot().fine).toEqual([[cell, -0.25, 0.8, 0]]);
   });
@@ -449,7 +475,7 @@ describe('NetClient: contadores do painel de desempenho', () => {
     c.start();
     const ws = f.sockets[0];
     ws.open();
-    ws.recv(welcome({ players: [{ slot: 0, name: 'Ana' }, { slot: 2, name: 'Bia' }] }));
+    ws.recv(welcome({ players: [{ slot: 0, name: 'Ana', faction: 'pirata', berth: 0 }, { slot: 2, name: 'Bia', faction: 'pirata', berth: 0 }] }));
     expect(netStats.remote).toBe(2);
     ws.recv(encodeStates(60_000, [{ slot: 0, s: state() }]));
     ws.recv({ t: 'fx', k: 'boom', x: 0, y: 0, z: 0, from: 0 });

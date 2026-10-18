@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shipModel } from '../ship';
 import { LANTERN } from '../lantern';
+import { paintStripe } from '../factionStyle';
+import type { Faction } from '../../net/faction';
 
 /**
  * Peças do navio dos outros jogadores, montadas uma vez a partir do navio local e compartilhadas por todos os navios
@@ -22,6 +24,9 @@ export interface TemplatePart {
 
 export interface RemoteShipTemplate {
   parts: TemplatePart[];
+  /** Peça da madeira e do pano (`parts[hullPart]`) em cada lado: só muda a cor da faixa do casco. */
+  hullPart: number;
+  hullByFaction: Record<Faction, THREE.BufferGeometry>;
   far: { geometry: THREE.BufferGeometry; material: THREE.Material };
   sailMaterial: THREE.Material;
   /** Geometrias criadas aqui (as demais são do navio local). */
@@ -53,7 +58,8 @@ function buildTemplate(model: typeof shipModel): RemoteShipTemplate {
 
   // Escadas e cabo da âncora mudam o tempo todo: ficam de fora
   const skip = new Set<THREE.Object3D>();
-  collectObjects([model.ladders, model.arope], skip);
+  // A bandeira vai em cada navio, com as velas (cada lado tem a sua)
+  collectObjects([model.ladders, model.arope, model.fl], skip);
   const lanternMats = new Set<THREE.Material>(model.lanterns.map((l) => l.mat));
 
   // Um material para a madeira e o pano, outro para os metais e um por brilho (vidro das lanternas, janelas)
@@ -118,12 +124,23 @@ function buildTemplate(model: typeof shipModel): RemoteShipTemplate {
     parts.push({ geometry: merged, material, matrix: new THREE.Matrix4() });
   }
 
+  // Faixa do casco de cada lado: a peça da madeira em duas versões (mesmo material, mesmo número de desenhos)
+  const hullPart = parts.findIndex((p) => p.material === base);
+  const variant = (f: Faction) => {
+    const g = parts[hullPart].geometry.clone();
+    paintStripe(g.attributes.color.array as Float32Array, f);
+    owned.push(g);
+    return g;
+  };
+  const hullByFaction = { pirata: variant('pirata'), marinha: variant('marinha') };
+
   const far = buildFar();
   owned.push(far.geometry);
   ownedMats.push(far.material);
-  const sailMaterial = new THREE.MeshLambertMaterial({ color: 0xf1e6cc, side: THREE.DoubleSide });
+  // Velas e bandeira com cor por vértice (a cor de cada lado vai nos vértices de cada navio)
+  const sailMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   ownedMats.push(sailMaterial);
-  return { parts, far, sailMaterial, owned, ownedMats, source: model };
+  return { parts, hullPart, hullByFaction, far, sailMaterial, owned, ownedMats, source: model };
 }
 
 /** Casco (proa em ponta), mastros e vergas numa geometria com cor por vértice. */

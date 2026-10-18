@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { RemoteShips, REMOTE_LOD } from '../src/ship/remote/remoteShips';
 import { CHARACTER_LOD } from '../src/ship/remote/remoteCharacter';
-import { remoteShipTemplate } from '../src/ship/remote/template';
+import { remoteShipTemplate, SAIL_VERTS } from '../src/ship/remote/template';
+import { FLAG_VERTS } from '../src/ship/factionStyle';
 import { shipModel } from '../src/ship/ship';
 import { resolveShipContact, HULL_CAPSULE } from '../src/ship/physics/shipContact';
 import { NOT_ABOARD, type NetState } from '../src/net/protocol';
@@ -14,7 +15,7 @@ const state = (sx: number, sz: number, extra: Partial<NetState> = {}): NetState 
   mode: 0, aboard: 1, px: 0, py: 0, pz: 0, yaw: 0, ...extra,
 });
 const player = (slot: number, sx: number, sz = 0, extra: Partial<NetState> = {}): RemotePlayer => ({
-  slot, name: 'P' + slot, s: state(sx, sz, { aboard: slot, ...extra }),
+  slot, name: 'P' + slot, faction: 'pirata', s: state(sx, sz, { aboard: slot, ...extra }),
 });
 const cam = new THREE.Vector3();
 const inside = (o: THREE.Object3D, root: THREE.Object3D) => {
@@ -86,9 +87,12 @@ describe('ship/remoteShips', () => {
     // Só as velas são de cada navio
     const own = [...ga].filter((g) => !gb.has(g));
     expect(own).toEqual([a.sails.geometry]);
-    expect(a.sails.geometry.attributes.position.count).toBeLessThan(40);
+    // Velas e bandeira numa malha só (a bandeira e as cores são de cada lado)
+    expect(a.sails.geometry.attributes.position.count).toBe(SAIL_VERTS + FLAG_VERTS);
+    expect(a.sails.geometry.attributes.position.count).toBeLessThan(80);
     // Nada é copiado do navio local por navio: as peças são as do molde, feitas uma vez
-    const parts = new Set(remoteShipTemplate().parts.map((p) => p.geometry));
+    const t = remoteShipTemplate();
+    const parts = new Set([...t.parts.map((p) => p.geometry), t.hullByFaction.pirata, t.hullByFaction.marinha]);
     for (const g of ga) if (g !== a.sails.geometry) expect(parts.has(g) || g === remoteShipTemplate().far.geometry || g === a.cable.geometry).toBe(true);
     const local = new Set<THREE.BufferGeometry>();
     shipModel.ship.traverse((o) => (o as THREE.Mesh).isMesh && local.add((o as THREE.Mesh).geometry));
@@ -112,7 +116,7 @@ describe('ship/remoteShips', () => {
     const ships = new RemoteShips(new THREE.Scene());
     ships.update([player(1, 10, 0, { sail: 0, anchor: 1 })], cam, 0.016, 650);
     const s = ships.ships.get(1)!;
-    expect(s.sails.visible).toBe(false);
+    // Pano recolhido: as velas viram uma tira na verga (a bandeira, na mesma malha, continua)
     expect(s.cable.visible).toBe(true);
     ships.update([player(1, 10, 0, { sail: 1 })], cam, 0.016, 650);
     expect(s.sails.visible).toBe(true);

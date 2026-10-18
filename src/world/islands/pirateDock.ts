@@ -96,7 +96,7 @@ function plankDeck(b: PropBuilder): void {
 }
 
 /**
- * Píer do posto pirata (do modelo): passarela ao longo da praia, quatro dedos de 11 m rumo ao mar, estacas até o fundo
+ * Píer do posto pirata (do modelo): passarela ao longo da praia, um dedo de 11 m rumo ao mar de cada lado de cada uma das 9 vagas, estacas até o fundo
  * e a rampa que desce da vila. Coordenadas locais da ilha. De perto o assoalho é de tábuas soltas com frestas; de longe,
  * liso (`DOCK_DETAIL_DIST`): cada nível é uma malha só, com as estacas e os corrimãos. Tábuas e rampa são chão para o
  * jogador (colisores contínuos, ninguém tropeça nas frestas); as estacas o bloqueiam (dá para nadar entre elas).

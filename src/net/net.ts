@@ -1,33 +1,72 @@
 import { NetClient, serverUrl, type SocketLike } from './client';
 import { readLocalState } from './localState';
-import { NAME_MAX } from './protocol';
+import { cleanPlayerName, isFaction, type Faction } from './faction';
 import { setSeaClockSource } from './seaClock';
 
 /** A conexão do jogo (uma só): ligada pelo App quando a página veio de um servidor. */
 
 const NAME_KEY = 'mar-de-pivetes:nome';
+const FACTION_KEY = 'mar-de-pivetes:lado';
 export const DEFAULT_NAME = 'Pirata';
 
 let client: NetClient | null = null;
 
-export function savedName(): string {
+/** Nome guardado no aparelho (vazio se nunca escolheu: a tela de início mostra o campo vazio). */
+export function storedName(): string {
   try {
-    return localStorage.getItem(NAME_KEY)?.slice(0, NAME_MAX) || DEFAULT_NAME;
+    const raw = localStorage.getItem(NAME_KEY);
+    return raw ? cleanPlayerName(raw, savedFaction()) : '';
   } catch {
-    return DEFAULT_NAME;
+    return '';
   }
 }
 
-/** Liga a rede se der: página servida por http(s), fora do arquivo único da prévia. Devolve o cliente ou null. */
-export function startNet(): NetClient | null {
-  if (client) return client;
+export function savedName(): string {
+  return storedName() || cleanPlayerName('', savedFaction());
+}
+
+/** Lado guardado no aparelho (Pirata se nunca escolheu). */
+export function savedFaction(): Faction {
+  try {
+    const f = localStorage.getItem(FACTION_KEY);
+    return isFaction(f) ? f : 'pirata';
+  } catch {
+    return 'pirata';
+  }
+}
+
+/** Já escolheu um lado neste aparelho? (para pré-marcar o cartão) */
+export function hasSavedFaction(): boolean {
+  try {
+    return isFaction(localStorage.getItem(FACTION_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export function saveFaction(f: Faction): void {
+  try {
+    localStorage.setItem(FACTION_KEY, f);
+  } catch {}
+}
+
+/**
+ * Endereço do servidor de jogo, se a rede pode ligar: página servida por http(s), fora do arquivo único da prévia e,
+ * no `bun run dev`, só com VITE_SERVER_URL. Sem endereço, o jogo abre direto sozinho (sem tela de início).
+ */
+export function netServerUrl(): string | null {
   if (typeof __NET__ !== 'undefined' && !__NET__) return null;
   if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return null;
   const room = new URLSearchParams(location.search).get('sala') ?? undefined;
   const override = import.meta.env.VITE_SERVER_URL as string | undefined;
-  // No `bun run dev` não há servidor de jogo, a não ser que VITE_SERVER_URL aponte para um
   if (import.meta.env.DEV && !override) return null;
-  const url = serverUrl(location, override, room);
+  return serverUrl(location, override, room);
+}
+
+/** Liga a rede com o lado escolhido na tela de início. Devolve o cliente ou null (sem servidor). */
+export function startNet(faction: Faction = savedFaction()): NetClient | null {
+  if (client) return client;
+  const url = netServerUrl();
   if (!url) return null;
   client = new NetClient(
     url,
@@ -38,7 +77,8 @@ export function startNet(): NetClient | null {
       clearTimeout: (h) => window.clearTimeout(h as number),
       readLocal: readLocalState,
     },
-    savedName()
+    savedName(),
+    faction
   );
   const c = client;
   c.holdUntilPlaced = true;
@@ -57,9 +97,9 @@ export function netClient(): NetClient | null {
   return client;
 }
 
-/** Troca e guarda o nome do jogador. */
+/** Troca e guarda o nome do jogador (limpo: até 14 caracteres; vazio vira "Pirata" ou "Marinheiro"). */
 export function setPlayerName(name: string): void {
-  const n = name.replace(/\p{C}/gu, '').trim().slice(0, NAME_MAX) || DEFAULT_NAME;
+  const n = cleanPlayerName(name, client?.faction ?? savedFaction());
   try {
     localStorage.setItem(NAME_KEY, n);
   } catch {}

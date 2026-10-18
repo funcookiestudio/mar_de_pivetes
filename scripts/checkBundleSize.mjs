@@ -12,7 +12,9 @@ const BUDGETS = [
   // +10 kB: terreno compartilhado do multiplayer (fase 6). +10 kB: combate e tripulação (fase 7, ~7 kB).
   // +10 kB: histórico de desempenho de 10 s e medição fora do loop (long tasks, LoAF, WebSocket, React; ~7 kB), que
   // precisa rodar desde o início do jogo e por isso não pode ir no arquivo do painel.
-  { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 490 * KB },
+  // +10 kB: lados do multiplayer (Pirata e Marinha: regra de equilíbrio, vagas dos dois píeres, cores dos navios e das
+  // roupas, contagens antes de entrar; ~7 kB). A tela de início em si vai à parte (StartScreen, sob demanda).
+  { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 500 * KB },
   { prefix: 'caveiraBuild-', ext: '.js', label: 'Ilha da Caveira (sob demanda)', maxBytes: 30 * KB },
   { prefix: 'luaBuild-', ext: '.js', label: 'Ilha da Lua (sob demanda)', maxBytes: 25 * KB },
   { prefix: 'volcanoBuild-', ext: '.js', label: 'Ilha do Vulcão (sob demanda)', maxBytes: 25 * KB },
@@ -23,7 +25,7 @@ const BUDGETS = [
   { prefix: 'SettingsModal-', ext: '.js', label: 'painel de ajustes (sob demanda)', maxBytes: 55 * KB },
   { prefix: 'index-', ext: '.css', label: 'estilos', maxBytes: 65 * KB },
 ];
-const TOTAL_JS_MAX = 1570 * KB; // +20 kB: histórico de desempenho (~7 kB no código do jogo, ~8 kB na tabela/relatório do PerfPanel, sob demanda); +5 kB: pré-compilação de shaders na abertura (~2 kB); +10 kB: painel de diagnóstico do FPS (PerfPanel, ~15 kB, só baixado ao abrir o monitor); +10 kB: combate e tripulação (fase 7); +10 kB: personagens dos outros jogadores (multiplayer, fase 5); antes +15 kB: navios (fase 4)
+const TOTAL_JS_MAX = 1585 * KB; // +15 kB: lados do multiplayer e tela de início (~11 kB, ~4 kB sob demanda); +20 kB: histórico de desempenho (~7 kB no código do jogo, ~8 kB na tabela/relatório do PerfPanel, sob demanda); +5 kB: pré-compilação de shaders na abertura (~2 kB); +10 kB: painel de diagnóstico do FPS (PerfPanel, ~15 kB, só baixado ao abrir o monitor); +10 kB: combate e tripulação (fase 7); +10 kB: personagens dos outros jogadores (multiplayer, fase 5); antes +15 kB: navios (fase 4)
 
 const dir = process.argv[2] ?? 'dist/assets';
 const files = readdirSync(dir);

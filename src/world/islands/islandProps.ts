@@ -180,6 +180,14 @@ export class IslandProps {
     await Promise.all(this.loads);
   }
 
+  /** A ilha do marco já está montada (com os colisores)? Se não, começa a baixar agora. */
+  ensureLoaded(L: Landmark): boolean {
+    if (this.islands.some((i) => i.landmark === L)) return true;
+    const p = this.pending.find((q) => q.landmark === L);
+    if (p && !p.started) void this.start(p);
+    return false;
+  }
+
   /** Quantas ilhas ainda não chegaram. */
   get pendingCount(): number {
     return this.pending.filter((p) => !this.islands.some((i) => i.landmark === p.landmark)).length;

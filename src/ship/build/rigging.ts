@@ -55,8 +55,24 @@ export function buildRigging(c: ReturnType<typeof buildBase> & ReturnType<typeof
   cl.position.z = -0.95;
   j2.rotation.y = Math.PI;
   cl.add(new T.Mesh(new T.PlaneGeometry(1.9, 1.2), blk), j1, j2);
-  fl.add(cl);
+  // Bandeira da Marinha no mesmo mastro (multiplayer): pano azul com cruz branca; só uma das duas aparece
+  const navy = new T.Group();
+  navy.rotation.y = Math.PI / 2;
+  navy.position.z = -0.95;
+  navy.visible = false;
+  const navyM = c.M('#1f3f8f');
+  navy.add(new T.Mesh(new T.PlaneGeometry(1.9, 1.2), navyM));
+  for (const x of [0.01, -0.01]) {
+    const band = (w: number, h: number) => {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), wht);
+      m.position.z = x;
+      navy.add(m);
+    };
+    band(1.9, 0.22);
+    band(0.22, 1.2);
+  }
+  fl.add(cl, navy);
   ship.add(fl);
 
-  return { fl };
+  return { fl, flagJolly: cl, flagNavy: navy };
 }

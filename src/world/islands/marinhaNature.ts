@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cylCollider, type Collider } from './colliders';
 import { hyp } from './islandMath';
-import { BASIN, marinhaHeight as H, polySd, WALL } from './marinhaIsland';
+import { BASIN, marinhaHeight as H, NAVY_PIER, polySd, WALL } from './marinhaIsland';
 import { PIERS } from './marinhaTown';
 import type { Ctx } from './marinhaKit';
 import { instanced, palmGeometry, type Inst } from './pirateVegetation';
@@ -19,7 +19,10 @@ const slope = (x: number, z: number) => hyp(H(x + 1, z) - H(x - 1, z), H(x, z + 
 const inYard = (x: number, z: number) => polySd(PLATEAU, x, z) < 2.5;
 /** Terraço do cais e a enseada: livres de plantas e pedras. */
 const onTerrace = (x: number, z: number) => x > -28 && x < 47 && z > 0 && z < 36 && H(x, z) < 2.4;
-const nearPier = (x: number, z: number) => PIERS.some((p) => p.pts.some(([px, pz], i) => i < p.pts.length - 1 && distSeg(x, z, px, pz, p.pts[i + 1][0], p.pts[i + 1][1]) < 4));
+const inNavyDock = (x: number, z: number) =>
+  (x > NAVY_PIER.walk.x0 - 3 && x < NAVY_PIER.walk.x1 + 3 && z > NAVY_PIER.walk.z - 5 && z < 68) ||
+  (Math.abs(x - NAVY_PIER.bridge.x) < 4 && z > NAVY_PIER.bridge.z0 - 2 && z < NAVY_PIER.walk.z);
+const nearPier = (x: number, z: number) => inNavyDock(x, z) || PIERS.some((p) => p.pts.some(([px, pz], i) => i < p.pts.length - 1 && distSeg(x, z, px, pz, p.pts[i + 1][0], p.pts[i + 1][1]) < 4));
 const inBasin = (x: number, z: number) => hyp((x - BASIN.x) / BASIN.rx, (z - BASIN.z) / BASIN.rz) < 1.35;
 
 function distSeg(x: number, z: number, ax: number, az: number, bx: number, bz: number): number {

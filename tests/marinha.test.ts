@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { baseH } from '../src/world/terrain/heightField';
 import { MARINHA, toWorld } from '../src/world/islands/landmarks';
-import { BASIN, DOCK_Y, EAST_TRAIL, marinhaGround, marinhaHeight, marinhaShoreRadius, PLATEAU_Y, WALL } from '../src/world/islands/marinhaIsland';
+import { BASIN, DOCK_Y, EAST_TRAIL, marinhaGround, marinhaHeight, marinhaShoreRadius, NAVY_BERTHS, NAVY_PIER, PLATEAU_Y, WALL } from '../src/world/islands/marinhaIsland';
 import { KEEP } from '../src/world/islands/marinhaFort';
 import { BODY_HEIGHT, ColliderSet, PLAYER_RADIUS, STEP_HEIGHT } from '../src/world/islands/colliders';
 import { GROUND } from '../src/world/islands/palette';
@@ -95,6 +95,30 @@ describe('world/islands: montagem do Posto da Marinha', () => {
     const a = glow.opacity;
     w.isl.animate(2, 1);
     expect(glow.opacity).toBeGreaterThan(a);
+  }, 60000);
+
+  it('cais das vagas: do terraço, pela ponte e pela passarela, até o dedo ao lado de cada vaga; cascos livres de estacas', async () => {
+    const w = await walker();
+    const top = NAVY_PIER.deckTop;
+    const { walk, bridge } = NAVY_PIER;
+    for (const b of [NAVY_BERTHS[0], NAVY_BERTHS[4], NAVY_BERTHS[8]]) {
+      const fx = b.x + 5;
+      const r = w.path([[-4, 16], [bridge.x, 27], [bridge.x, walk.z], [fx, walk.z], [fx, b.z - 3]]);
+      expect(Math.hypot(r.x - fx, r.z - (b.z - 3)), `vaga ${b.x}`).toBeLessThan(0.3);
+      expect(r.feet).toBeCloseTo(top, 1);
+    }
+    // Nenhum colisor dentro do casco atracado (boca ±3,05 m, de −6,1 m a +9,3 m) com 0,4 m de folga
+    const { ColliderSet: CS } = await import('../src/world/islands/colliders');
+    const set = new CS();
+    set.addAll(w.isl.colliders);
+    const out = { x: 0, z: 0 };
+    for (const b of NAVY_BERTHS) {
+      for (let x = -3.45; x <= 3.45; x += 0.3) {
+        for (let z = -6.1; z <= 9.3; z += 0.5) {
+          expect(set.resolve(b.x + x, b.z + z, -1, 3, 0.05, out), `(${b.x + x}, ${b.z + z})`).toBe(false);
+        }
+      }
+    }
   }, 60000);
 
   it('sobe a pé pela trilha leste até o platô', async () => {

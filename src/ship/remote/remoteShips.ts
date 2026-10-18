@@ -7,6 +7,8 @@ import { remoteShipTemplate, SAIL_VERTS, writeSails } from './template';
 import { makeLabel, relabel } from './label';
 import { CHARACTER_LOD, RemoteCharacter } from './remoteCharacter';
 import { sinkPose } from '../../combat/sinking';
+import { FACTION_STYLE, FLAG_VERTS, writeFlag, writeSailColors } from '../factionStyle';
+import type { Faction } from '../../net/faction';
 
 /** Distâncias (m) e limites dos navios dos outros. */
 export const REMOTE_LOD = {
@@ -48,6 +50,8 @@ export class RemoteShip {
   readonly character: RemoteCharacter;
   lod: RemoteLod = 'hidden';
   name: string;
+  faction: Faction | null = null;
+  private hullMesh: THREE.Mesh | null = null;
   /** Pose suavizada, para a colisão. */
   x = 0;
   z = 0;
@@ -59,23 +63,27 @@ export class RemoteShip {
   private roll = 0;
   private started = false;
 
-  constructor(readonly slot: number, name: string) {
+  constructor(readonly slot: number, name: string, faction: Faction = 'pirata') {
     this.name = name;
     const t = remoteShipTemplate();
-    for (const p of t.parts) {
-      const m = new THREE.Mesh(p.geometry, p.material);
+    t.parts.forEach((p, i) => {
+      const m = new THREE.Mesh(i === t.hullPart ? t.hullByFaction[faction] : p.geometry, p.material);
       m.matrixAutoUpdate = false;
       m.matrix.copy(p.matrix);
+      if (i === t.hullPart) this.hullMesh = m;
       this.detail.add(m);
-    }
+    });
     this.far = new THREE.Mesh(t.far.geometry, t.far.material);
+    // Velas e bandeira numa malha só, com cor por vértice (o lado muda só as cores e o emblema)
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SAIL_VERTS * 3), 3));
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SAIL_VERTS + FLAG_VERTS) * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array((SAIL_VERTS + FLAG_VERTS) * 3), 3));
     this.sails = new THREE.Mesh(g, t.sailMaterial);
     this.cable = new THREE.Mesh(cableGeo, cableMat);
     this.cable.visible = false;
-    this.label = makeLabel(name);
-    this.character = new RemoteCharacter(name);
+    this.label = makeLabel(name, FACTION_STYLE[faction].label);
+    this.character = new RemoteCharacter(name, faction);
+    this.setFaction(faction);
     this.group.rotation.order = 'YXZ';
     this.group.add(this.detail, this.far, this.sails, this.cable);
     this.group.visible = false;
@@ -85,8 +93,29 @@ export class RemoteShip {
   setName(name: string): void {
     if (name === this.name) return;
     this.name = name;
-    relabel(this.label, name);
+    relabel(this.label, name, FACTION_STYLE[this.faction ?? 'pirata'].label);
     this.character.setName(name);
+  }
+
+  /** Cores do lado: faixa do casco (geometria da variante), velas e bandeira (vértices), roupa e cor do nome. */
+  setFaction(f: Faction): void {
+    if (f === this.faction) return;
+    const first = this.faction === null;
+    this.faction = f;
+    const t = remoteShipTemplate();
+    if (this.hullMesh) this.hullMesh.geometry = t.hullByFaction[f];
+    const g = this.sails.geometry;
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    writeFlag(pos.array as Float32Array, SAIL_VERTS * 3, f);
+    pos.needsUpdate = true;
+    const col = g.attributes.color as THREE.BufferAttribute;
+    writeSailColors(col.array as Float32Array, SAIL_VERTS, f);
+    col.needsUpdate = true;
+    this.sailK = -1;
+    if (!first) {
+      relabel(this.label, this.name, FACTION_STYLE[f].label);
+      this.character.setFaction(f);
+    }
   }
 
   setLod(lod: RemoteLod): void {
@@ -135,7 +164,7 @@ export class RemoteShip {
       this.sails.geometry.computeVertexNormals();
       this.sails.geometry.computeBoundingSphere();
     }
-    this.sails.visible = s.sail > 0.02;
+    // A bandeira vai na mesma malha: com o pano recolhido, as velas viram uma tira fina na verga
 
     // Âncora lançada: um cabo da proa até a água
     this.cable.visible = this.lod === 'detail' && s.anchor > 0.5;
@@ -186,11 +215,12 @@ export class RemoteShips {
       seen.add(p.slot);
       let ship = this.ships.get(p.slot);
       if (!ship) {
-        ship = new RemoteShip(p.slot, p.name);
+        ship = new RemoteShip(p.slot, p.name, p.faction);
         this.ships.set(p.slot, ship);
         this.scene.add(ship.group, ship.label, ship.character.label);
       }
       ship.setName(p.name);
+      ship.setFaction(p.faction);
       if (!p.s) {
         ship.setLod('hidden');
         ship.updateLabel(Infinity);

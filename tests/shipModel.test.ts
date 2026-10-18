@@ -6,7 +6,8 @@ import { shipModel } from '../src/ship/ship';
 /**
  * Impressão digital do modelo 3D do navio. Foi gerada antes de dividir `ship.ts` em `ship/build/` e prova que a
  * divisão não alterou a geometria. Se você mudar o navio de propósito, atualize os números (última mudança: porão
- * sem anteparas, com o piso e os forros até onde o casco fecha, e as duas lanternas penduradas nos vaus).
+ * sem anteparas, com o piso e os forros até onde o casco fecha, e as duas lanternas penduradas nos vaus; depois, a
+ * bandeira da Marinha escondida no mesmo mastro da Jolly Roger, para o lado escolhido no multiplayer).
  */
 describe('ship/shipModel', () => {
   const stats = { meshes: 0, groups: 0, verts: 0, lights: 0, sumPos: 0, tris: 0, wx: 0, wy: 0, wz: 0, wsq: 0 };
@@ -33,22 +34,22 @@ describe('ship/shipModel', () => {
 
   it('mantém a contagem de malhas, vértices, grupos e luzes', () => {
     // 550 malhas antes de fundir as estáticas por material (mergeStaticMeshes); triângulos e vértices não mudam.
-    expect(stats.meshes).toBe(207);
-    expect(stats.tris).toBe(15282);
-    expect(stats.verts).toBe(24366);
-    expect(stats.groups).toBe(9);
+    expect(stats.meshes).toBe(212);
+    expect(stats.tris).toBe(15292);
+    expect(stats.verts).toBe(24386);
+    expect(stats.groups).toBe(10);
     expect(stats.lights).toBe(8);
   });
 
   it('mantém as posições dos objetos restantes (soma ponderada; as malhas fundidas ficam na origem)', () => {
-    expect(stats.sumPos).toBeCloseTo(278.045, 2);
+    expect(stats.sumPos).toBeCloseTo(274.53, 2);
   });
 
   it('a fusão preserva a geometria em coordenadas de mundo (soma dos vértices igual à do modelo sem fusão)', () => {
     expect(stats.wx).toBeCloseTo(-990.791, 2);
-    expect(stats.wy).toBeCloseTo(37537.289, 1);
-    expect(stats.wz).toBeCloseTo(-31873.718, 1);
-    expect(stats.wsq).toBeCloseTo(468501.76, 0);
+    expect(stats.wy).toBeCloseTo(37754.289, 1);
+    expect(stats.wz).toBeCloseTo(-31888.718, 1);
+    expect(stats.wsq).toBeCloseTo(470882.8, 0);
   });
 
   it('expõe as peças interativas e de gameplay', () => {
@@ -57,7 +58,7 @@ describe('ship/shipModel', () => {
     expect(shipModel.inter).toHaveLength(21);
     expect(shipModel.lanterns).toHaveLength(8);
     expect(shipModel.ladders).toHaveLength(2);
-    expect(shipModel.mats).toHaveLength(117);
+    expect(shipModel.mats).toHaveLength(118);
   });
 
   it('tem as velas esperadas e os tipos de interação', () => {

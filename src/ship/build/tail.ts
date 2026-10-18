@@ -14,13 +14,15 @@ import type { buildWalkway } from './walkway';
 
 /** Fecha o navio e devolve o modelo com todas as peças expostas. */
 export function buildTail(c: ReturnType<typeof buildBase> & ReturnType<typeof buildHull> & ReturnType<typeof buildDecks> & ReturnType<typeof buildCabin> & ReturnType<typeof buildStairs> & ReturnType<typeof buildStern> & ReturnType<typeof buildHelmStation> & ReturnType<typeof buildSails> & ReturnType<typeof buildRigging> & ReturnType<typeof buildRopeLadders> & ReturnType<typeof buildWalkway>) {
-  const { G, anc, arope, cap, fl, inter, ladderDims, ladders, lanterns, mats, rigs, sails, ship, walk, wh, whm } = c;
+  const { G, anc, arope, cap, fl, flagJolly, flagNavy, inter, ladderDims, ladders, lanterns, mats, rigs, sailM, sails, ship, vc, walk, wh, whm } = c;
 
   ship.rotation.order = 'YXZ';
 
   const model = {
     ship,
     fl,
+    /** Lado (multiplayer): as duas bandeiras, o pano das velas e o material da cor por vértice (faixa do casco). */
+    faction: { flagJolly, flagNavy, sail: sailM, vc },
     mats,
     sails,
     rigs,
