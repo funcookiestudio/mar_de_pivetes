@@ -12,7 +12,12 @@
 export const FINE = 0.5;
 export const SUB = 4;
 
-const key = (i: number, j: number): number => (i + 1e6) * 2e6 + (j + 1e6);
+import { COARSE_CELLS, FINE_CELLS, wrapCell } from '../../core/torus';
+
+/** Chave de vértice fino (a, b), módulo `FINE_CELLS`: mundo em toro, as duas imagens de uma célula são a mesma chave. */
+const key = (i: number, j: number): number => (wrapCell(i, FINE_CELLS) + 1e6) * 2e6 + (wrapCell(j, FINE_CELLS) + 1e6);
+/** Chave de célula grossa (i, j) da grade de 2 m, módulo `COARSE_CELLS` (a mesma de `EK` em archipelago.ts). */
+const ckey = (i: number, j: number): number => (wrapCell(i, COARSE_CELLS) + 1e6) * 2e6 + (wrapCell(j, COARSE_CELLS) + 1e6);
 
 /**
  * Altura no ponto (u, v) ∈ [0,1]² de uma célula pelos dois triângulos da malha: `flip` = (i + j) & 1 escolhe a
@@ -61,12 +66,12 @@ export class FineLayer {
   private mark(a: number, b: number): void {
     const [i0, i1] = cellsOf(a);
     const [j0, j1] = cellsOf(b);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) this.cells.add(key(i, j));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) this.cells.add(ckey(i, j));
   }
 
   /** A célula grossa (i, j) tem detalhe fino. */
   hasCell(i: number, j: number): boolean {
-    return this.cells.size > 0 && this.cells.has(key(i, j));
+    return this.cells.size > 0 && this.cells.has(ckey(i, j));
   }
 
   private dh(a: number, b: number): number {
@@ -79,7 +84,7 @@ export class FineLayer {
     if (this.cells.size === 0) return 0;
     const ci = Math.floor(x / 2);
     const cj = Math.floor(z / 2);
-    if (!this.cells.has(key(ci, cj))) return 0;
+    if (!this.cells.has(ckey(ci, cj))) return 0;
     const gx = x / FINE;
     const gz = z / FINE;
     const a = Math.floor(gx);

@@ -1,4 +1,5 @@
 import { clamp } from '../../core/math';
+import { wrap } from '../../core/torus';
 import { TP } from './terrainParams';
 import { applyLandmarks } from '../islands/landmarks';
 
@@ -140,6 +141,9 @@ function islandField(wx: number, wz: number): void {
  * Função de altura base procedural: pura e determinística em (x, z).
  */
 export function baseH(x: number, z: number): number {
+  // Mundo em toro: qualquer imagem (x + k·W) dá a mesma altura que a canônica. Dentro de ±W/2 não muda nada.
+  x = wrap(x);
+  z = wrap(z);
   let wx = x + SX, wz = z + SZ;
   const qx = terrainNoise(wx * TP.warpFreq + 11.7, wz * TP.warpFreq - 5.3) - 0.5;
   const qz = terrainNoise(wx * TP.warpFreq - 31.1, wz * TP.warpFreq + 17.9) - 0.5;

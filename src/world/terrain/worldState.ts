@@ -3,6 +3,8 @@ export interface TerrainWorldState {
   seedZ: number;
   /** Cada item: [chave do vértice, delta de altura, terra exposta, queimado]. */
   edits: number[][];
+  /** Lado do mundo (m) em que as chaves foram gravadas. Ausente = salvo antes do mundo em toro (chaves em coordenadas infinitas). */
+  worldSize?: number;
   /** Detalhe fino (0,5 m): [chave do vértice fino, altura, terra, queimado]. Ausente em mundos salvos antes dele. */
   fine?: number[][];
 }
@@ -21,7 +23,14 @@ export function parseTerrainWorld(json: string): TerrainWorldState | null {
         if (!Array.isArray(e) || e.length !== 4 || !e.every(Number.isFinite)) return null;
       }
     }
-    return { seedX: s.seedX as number, seedZ: s.seedZ as number, edits: s.edits, ...(s.fine ? { fine: s.fine } : {}) };
+    if (s.worldSize !== undefined && !Number.isFinite(s.worldSize)) return null;
+    return {
+      seedX: s.seedX as number,
+      seedZ: s.seedZ as number,
+      ...(s.worldSize !== undefined ? { worldSize: s.worldSize } : {}),
+      edits: s.edits,
+      ...(s.fine ? { fine: s.fine } : {})
+    };
   } catch {
     return null;
   }

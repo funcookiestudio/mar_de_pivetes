@@ -6,6 +6,7 @@ import { volcanoGround, volcanoHeight, volcanoShoreRadius } from './volcanoIslan
 import { BERTH, BERTHS, pirateGround, pirateHeight, pirateShoreRadius } from './pirateIsland';
 import { MARINHA_REACH, marinhaGround, marinhaHeight, marinhaShoreRadius } from './marinhaIsland';
 import { GROUND } from './palette';
+import { wrapDelta } from '../../core/torus';
 
 /**
  * Ilhas desenhadas ("marcos") encaixadas no relevo procedural. Cada uma tem a própria função de altura em coordenadas
@@ -163,8 +164,9 @@ export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA, LUA, VOL
 
 /** Coordenadas locais da ilha `L` para o ponto do mundo (x, z). */
 export function toLocal(L: Landmark, x: number, z: number): [number, number] {
-  const dx = x - L.x;
-  const dz = z - L.z;
+  // Mundo em toro: a imagem de (x, z) mais perto da ilha (L.x, L.z ficam canônicos, em [-W/2, W/2))
+  const dx = wrapDelta(L.x, x);
+  const dz = wrapDelta(L.z, z);
   if (!L.ry) return [dx, dz];
   const c = Math.cos(L.ry);
   const s = Math.sin(L.ry);
@@ -191,8 +193,8 @@ export const DOCK_SPAWNS = BERTHS.map((b, k) => (k === 0 ? SPAWN : { x: PIRATE_O
 /** Material do chão no ponto do mundo (só dentro da ilha propriamente dita, onde ela não se mistura ao mar). */
 export function landmarkGround(x: number, z: number, h: number, slope: number): number {
   for (const L of LANDMARKS) {
-    const dx = x - L.x;
-    const dz = z - L.z;
+    const dx = wrapDelta(L.x, x);
+    const dz = wrapDelta(L.z, z);
     if (dx * dx + dz * dz > L.reach * L.reach) continue;
     const [lx, lz] = toLocal(L, x, z);
     if (L.shore(lx, lz) >= L.blend[0]) continue;
@@ -212,8 +214,8 @@ const shoreAt = new Float64Array(LANDMARKS.length);
 export function applyLandmarks(x: number, z: number, h: number): number {
   for (let k = 0; k < LANDMARKS.length; k++) {
     const L = LANDMARKS[k];
-    const dx = x - L.x;
-    const dz = z - L.z;
+    const dx = wrapDelta(L.x, x);
+    const dz = wrapDelta(L.z, z);
     shoreAt[k] = Infinity;
     if (dx * dx + dz * dz > L.reach * L.reach) continue;
     const [lx, lz] = toLocal(L, x, z);
