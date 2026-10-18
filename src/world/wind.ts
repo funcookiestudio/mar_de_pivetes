@@ -12,6 +12,8 @@
  *  3. Acoplamento com o mar: altura das ondas segue a força do vento com inércia.
  */
 
+import { snapWavenumber } from '../core/torus';
+
 export interface WindConfig {
   /** Direção base para onde o vento sopra (rad). */
   dir: number;
@@ -73,11 +75,19 @@ const MAX_SWELL_TURN = 0.04;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+/** Números de onda do campo de rajadas, na rede do toro (múltiplos de 2π/W): o campo é periódico em W nos dois eixos. */
+const GK = {
+  a1: snapWavenumber(0.021), b1: snapWavenumber(0.017),
+  a2: snapWavenumber(-0.013), b2: snapWavenumber(0.024),
+  a3: snapWavenumber(0.047), b3: snapWavenumber(-0.039),
+  a4: snapWavenumber(0.03), b4: snapWavenumber(-0.02)
+};
+
 /**
  * Campo de rajadas: padrões que são carregados pelo vento (advecção).
- * Mundo em toro (etapa 1): recebe a posição SEM embrulhar de propósito. As senoides não são periódicas em W, então
- * embrulhar faria o vento saltar ao cruzar a emenda; sem embrulhar ele segue contínuo no quadro local (que nunca
- * teleporta). Fica por conta das etapas seguintes decidir se o campo vira periódico (para a rede, o vento vem da sala).
+ * Mundo em toro (etapa 2): todas as senoides têm número de onda na rede 2π(m,n)/W, então gustField(x, z) =
+ * gustField(x + W, z) = gustField(x, z + W) em qualquer instante (servidor e clientes concordam com a posição canônica,
+ * e cruzar a emenda não salta). A posição pode entrar com ou sem embrulhar.
  */
 function gustField(x: number, z: number): { g: number; g2: number } {
   const ux = Math.sin(WIND.baseAng);
@@ -85,11 +95,11 @@ function gustField(x: number, z: number): { g: number; g2: number } {
   const drift = WIND.baseSpeed * 0.55;
   const ax = x - ux * drift * WIND.t;
   const az = z - uz * drift * WIND.t;
-  const s1 = Math.sin(ax * 0.021 + az * 0.017 + 1.3);
-  const s2 = Math.sin(ax * -0.013 + az * 0.024 + 4.1);
-  const s3 = Math.sin(ax * 0.047 - az * 0.039 + 2.2);
+  const s1 = Math.sin(ax * GK.a1 + az * GK.b1 + 1.3);
+  const s2 = Math.sin(ax * GK.a2 + az * GK.b2 + 4.1);
+  const s3 = Math.sin(ax * GK.a3 + az * GK.b3 + 2.2);
   const g = clamp(0.6 * s1 * s2 * 1.6 + 0.4 * s3, -1, 1);
-  const g2 = Math.sin(ax * 0.03 - az * 0.02 + 5.7);
+  const g2 = Math.sin(ax * GK.a4 + az * GK.b4 + 5.7);
   return { g, g2 };
 }
 

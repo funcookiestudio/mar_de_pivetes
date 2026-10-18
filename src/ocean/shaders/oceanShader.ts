@@ -1,3 +1,4 @@
+import { snapGlsl } from './chunks/lattice';
 import { SKY_GLSL } from './skyShader';
 import { WAVES_GLSL } from './wavesShader';
 import { FOAM_GLSL } from './chunks/foam';
@@ -20,11 +21,13 @@ uniform float uF, uT;
 uniform vec2 uMeshOffset;
 uniform vec2 uMeshCell;
 uniform float uCellS;
+uniform float uPer;   // período do mundo em células da malha (inteiro)
 uniform float uFlat;
 
 void main() {
   // Jitter low-poly estável: sai do índice mundial do vértice, então não muda quando a câmera anda
-  vec2 wi = mod(aL.xy + uMeshCell, 256.0);
+  // Índice mundial do vértice módulo o período do mundo (W / uCellS células): o sorteio repete a cada W, sem emenda no toro
+  vec2 wi = mod(aL.xy + uMeshCell, uPer) * (256.0 / uPer);
   vec2 jit = (vec2(hash(wi), hash(wi + vec2(37.1, 11.7))) - 0.5) * 0.7 * uCellS * aL.z;
   vec2 worldPos = position.xz + jit + uMeshOffset;
   // Estilo low poly (uFlat): espuma, tom e cor por triângulo, amostrados no centro dele; liso: tudo por vértice
@@ -57,7 +60,10 @@ void main() {
 
   float hn = clamp(dc.y / (3.6 * uH + 0.001) * 0.5 + 0.5, 0.0, 1.0);
   // Liso: variação suave e lenta; low poly: sorteio por polígono
-  float r = lowPoly ? hash(worldCentroid) : 0.5 + 0.5 * sin(worldPos.x * 0.093 + sin(worldPos.y * 0.071) * 2.0) * sin(worldPos.y * 0.083 + 1.3);
+  // Low poly: sorteio por triângulo a partir do índice do reticulado (periódico em W, bit a bit igual dos dois lados da emenda);
+  // liso: senoides com número de onda na rede do toro
+  float r = lowPoly ? hash((aC / uCellS + mod(uMeshCell, uPer)) * (256.0 / uPer))
+                    : 0.5 + 0.5 * sin(worldPos.x * ${snapGlsl(0.093)} + sin(worldPos.y * ${snapGlsl(0.071)}) * 2.0) * sin(worldPos.y * ${snapGlsl(0.083)} + 1.3);
   float f = smoothstep(0.72, 0.32, Jc) * smoothstep(0.3, 0.72, hn + (r - 0.5) * 0.35);
   float tr = smoothstep(0.62, 0.28, Jl) * 0.6 * (lowPoly ? step(0.4, r) : smoothstep(0.35, 0.45, r));
 
@@ -161,9 +167,10 @@ void main() {
   body += vec3(0.05, 0.55, 0.45) * sss * 0.7 * uLit;
 
   // Sombras orgânicas de nuvens deslizando suavemente pela superfície do mar com o vento
-  vec2 cloudCoord = (vW.xz + vec2(uT * 5.2, uT * 2.8)) * 0.0032;
-  float cN1 = sin(cloudCoord.x * 2.2 + sin(cloudCoord.y * 1.8));
-  float cN2 = cos(cloudCoord.y * 2.4 + cos(cloudCoord.x * 1.5));
+  // (números de onda na rede do toro: o padrão fecha a volta do mundo)
+  vec2 cloudCoord = vW.xz + vec2(uT * 5.2, uT * 2.8);
+  float cN1 = sin(cloudCoord.x * ${snapGlsl(0.0032 * 2.2)} + sin(cloudCoord.y * ${snapGlsl(0.0032 * 1.8)}));
+  float cN2 = cos(cloudCoord.y * ${snapGlsl(0.0032 * 2.4)} + cos(cloudCoord.x * ${snapGlsl(0.0032 * 1.5)}));
   float cloudDensity = smoothstep(0.20, 0.80, cN1 * cN2 * 0.5 + 0.5);
   float cloudShadow = mix(1.0, 0.68, cloudDensity * uLit * su);
   body *= cloudShadow;

@@ -1,4 +1,5 @@
 import { TERRAIN_SAMPLE_GLSL } from './terrainSample';
+import { snapGlsl as K } from './lattice';
 
 /**
  * Shader Chunk: Costa e Águas Rasas (Shoreline & Shallows)
@@ -50,12 +51,12 @@ float computeShorelineFoam(vec3 worldPos, float t) {
   float washLine = smoothstep(1.3, 0.02, max(0.0, rawDepth));
 
   // 2. Ondulação rítmica e vaivém das marés na praia (pulsação natural)
-  float shoreWave = sin(t * 2.4 - rawDepth * 4.5 + sin(worldPos.x * 0.35 + worldPos.z * 0.35) * 1.8) * 0.5 + 0.5;
+  float shoreWave = sin(t * 2.4 - rawDepth * 4.5 + sin(worldPos.x * ${K(0.35)} + worldPos.z * ${K(0.35)}) * 1.8) * 0.5 + 0.5;
   shoreWave = pow(shoreWave, 2.0);
 
   // 3. Ruído de microbolhas e textura de arrebentação
-  float shoreNoise = sin(worldPos.x * 1.8 + worldPos.z * 1.2 + t * 0.8) * 0.2
-                   + cos(worldPos.x * 0.9 - worldPos.z * 1.7 - t * 0.6) * 0.2 + 0.6;
+  float shoreNoise = sin(worldPos.x * ${K(1.8)} + worldPos.z * ${K(1.2)} + t * 0.8) * 0.2
+                   + cos(worldPos.x * ${K(0.9)} - worldPos.z * ${K(1.7)} - t * 0.6) * 0.2 + 0.6;
 
   // 4. Espuma estática na beira imediata da praia (borda d'água onde a areia encontra o mar)
   float sandRim = smoothstep(0.35, 0.0, abs(rawDepth - 0.05)) * 0.85;

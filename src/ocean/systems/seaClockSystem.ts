@@ -1,8 +1,8 @@
 import { SEAS } from '../../core/state';
-import { setWaveHeading } from '../../world/ocean';
+import { followWaveHeading } from '../../world/ocean';
 import { stepSwellHeading, windSeaFactor } from '../../world/wind';
 import { sharedSeaTime, waveTime } from '../../net/seaClock';
-import { DEFAULT_WAVE_PARAMS } from '../OceanMesh';
+import { syncWaveUniforms } from '../OceanMesh';
 import type { SceneSystem } from './types';
 
 /** Relógio do mar: avança o tempo das ondas e deixa altura e direção do mar seguirem o vento. */
@@ -23,12 +23,8 @@ export const seaClockSystem: SceneSystem = {
 
     // Direção: as ondas giram devagar rumo à direção do vento (CPU e GPU usam o mesmo ângulo)
     SEAS.swellDir = stepSwellHeading(SEAS.swellDir, dt);
-    setWaveHeading(SEAS.swellDir);
-    const wa = rt.uniforms.uWa.value;
-    for (let i = 0; i < wa.length; i++) {
-      const base = DEFAULT_WAVE_PARAMS[i].angle + SEAS.swellDir;
-      wa[i].x = Math.cos(base);
-      wa[i].y = Math.sin(base);
-    }
+    // Na rede do toro (CPU e GPU leem as mesmas vagas): troca suave de vetor quando o mar gira; ver world/waveLattice.ts
+    followWaveHeading(SEAS.swellDir, dt);
+    syncWaveUniforms(rt.uniforms);
   },
 };

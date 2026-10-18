@@ -134,7 +134,7 @@ describe('ajustes de gráficos mudam a cena', () => {
   });
 
   it('qualidade das ondas recria a malha do mar com outra densidade; reflexo liga/desliga no shader', () => {
-    const u = { uWa: { value: [] }, uWb: { value: [] }, uRefl: { value: 1 }, uCellS: { value: 1 } } as unknown as OceanUniforms;
+    const u = { uWa: { value: [] }, uWb: { value: [] }, uWn: { value: 6 }, uRefl: { value: 1 }, uCellS: { value: 1 }, uPer: { value: 1 } } as unknown as OceanUniforms;
     const mesh = createOceanMesh(u, 2);
     const mid = mesh.geometry.attributes.position.count;
     const old = mesh.geometry;

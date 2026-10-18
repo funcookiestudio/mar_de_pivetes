@@ -41,3 +41,11 @@ export function wrapCell(i: number, n: number): number {
   const h = n / 2;
   return i >= -h && i < h ? i : i - n * Math.floor((i + h) / n);
 }
+
+/** Menor número de onda (rad/m) que cabe um número inteiro de vezes no mundo: 2π/W. Toda senoide periódica usa múltiplos dele. */
+export const BASE_WAVENUMBER = (2 * Math.PI) / WORLD_SIZE;
+
+/** Leva uma frequência espacial (rad/m) ao múltiplo inteiro de 2π/W mais próximo: a senoide passa a ter período W (ou um divisor). */
+export function snapWavenumber(freq: number): number {
+  return Math.round(freq / BASE_WAVENUMBER) * BASE_WAVENUMBER;
+}

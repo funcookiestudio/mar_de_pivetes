@@ -238,6 +238,8 @@ export class OceanScene implements SceneRuntime {
       uShal: { value: new THREE.Color() },
       uWa: { value: [] },
       uWb: { value: [] },
+      uWn: { value: 6 },
+      uPer: { value: 6240 },
       uShipPos: { value: new THREE.Vector3(0, 0, 0) },
       uShipHeading: { value: 0 },
       uShipPitch: { value: 0 },

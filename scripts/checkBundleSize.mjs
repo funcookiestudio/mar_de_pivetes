@@ -17,7 +17,8 @@ const BUDGETS = [
   // +10 kB: otimizações de desempenho (~7 kB): peixes fundidos, malha instanciada das escadas, sombras de peças pequenas,
   // agendador de chunks do terreno (estoque, ordem, orçamento), cache do terreno distante e comparação da telemetria do App.
   // O arquivo estava a 0,7 kB do teto antes.
-  { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 510 * KB },
+  // +3 kB: ondas do mar na rede do toro (waveLattice.ts: quantização, transição de direção, vagas; ~2 kB) e a estreia do mundo em toro (etapa 2 de 5); o arquivo fechou a etapa 2 em 510,0 kB, colado no teto.
+  { prefix: 'index-', ext: '.js', label: 'código do jogo', maxBytes: 513 * KB },
   { prefix: 'caveiraBuild-', ext: '.js', label: 'Ilha da Caveira (sob demanda)', maxBytes: 30 * KB },
   { prefix: 'luaBuild-', ext: '.js', label: 'Ilha da Lua (sob demanda)', maxBytes: 25 * KB },
   { prefix: 'volcanoBuild-', ext: '.js', label: 'Ilha do Vulcão (sob demanda)', maxBytes: 25 * KB },
@@ -28,7 +29,7 @@ const BUDGETS = [
   { prefix: 'SettingsModal-', ext: '.js', label: 'painel de ajustes (sob demanda)', maxBytes: 55 * KB },
   { prefix: 'index-', ext: '.css', label: 'estilos', maxBytes: 65 * KB },
 ];
-const TOTAL_JS_MAX = 1600 * KB; // +10 kB: otimizações de desempenho (~7 kB, ver o teto do código do jogo); +5 kB: preset Celular, detecção do aparelho e resolução dinâmica (~3 kB de código + interface); +15 kB: lados do multiplayer e tela de início (~11 kB, ~4 kB sob demanda); +20 kB: histórico de desempenho (~7 kB no código do jogo, ~8 kB na tabela/relatório do PerfPanel, sob demanda); +5 kB: pré-compilação de shaders na abertura (~2 kB); +10 kB: painel de diagnóstico do FPS (PerfPanel, ~15 kB, só baixado ao abrir o monitor); +10 kB: combate e tripulação (fase 7); +10 kB: personagens dos outros jogadores (multiplayer, fase 5); antes +15 kB: navios (fase 4)
+const TOTAL_JS_MAX = 1603 * KB; // +3 kB: ondas do mar na rede do toro (ver o teto do código do jogo); +10 kB: otimizações de desempenho (~7 kB, ver o teto do código do jogo); +5 kB: preset Celular, detecção do aparelho e resolução dinâmica (~3 kB de código + interface); +15 kB: lados do multiplayer e tela de início (~11 kB, ~4 kB sob demanda); +20 kB: histórico de desempenho (~7 kB no código do jogo, ~8 kB na tabela/relatório do PerfPanel, sob demanda); +5 kB: pré-compilação de shaders na abertura (~2 kB); +10 kB: painel de diagnóstico do FPS (PerfPanel, ~15 kB, só baixado ao abrir o monitor); +10 kB: combate e tripulação (fase 7); +10 kB: personagens dos outros jogadores (multiplayer, fase 5); antes +15 kB: navios (fase 4)
 
 const dir = process.argv[2] ?? 'dist/assets';
 const files = readdirSync(dir);

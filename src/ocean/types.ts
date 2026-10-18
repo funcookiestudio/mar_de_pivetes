@@ -32,6 +32,10 @@ export interface OceanUniforms {
   uShal: { value: THREE.Color };
   uWa: { value: THREE.Vector4[] };
   uWb: { value: THREE.Vector2[] };
+  /** Quantas vagas somar: 6 em repouso, 12 enquanto o mar troca de direção. */
+  uWn: { value: number };
+  /** Período do mundo em células da malha (W / uCellS), inteiro: o jitter e os sorteios por triângulo repetem a cada W. */
+  uPer: { value: number };
   uShipPos: { value: THREE.Vector3 };
   uShipHeading: { value: number };
   uShipPitch: { value: number };

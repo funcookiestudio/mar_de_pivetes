@@ -1,31 +1,58 @@
 import * as THREE from 'three';
 import { oceanVertexShader, oceanFragmentShader } from './shaders/oceanShader';
 import { OceanUniforms } from './types';
+import { WORLD_SIZE } from '../core/torus';
+import { WAVE_COUNT, WAVE_DESIGN, WAVE_SLOTS, waveSlots, waveState } from '../world/waveLattice';
 import { oceanSegmentsFor, type GraphicsSettings } from '../core/graphicsSettings';
 
-export const DEFAULT_WAVE_PARAMS = [
-  { angle: 0.3, length: 70, amplitude: 1.6, steepness: 0.30 },
-  { angle: 0.9, length: 45, amplitude: 0.9, steepness: 0.22 },
-  { angle: -0.5, length: 28, amplitude: 0.55, steepness: 0.18 },
-  { angle: 1.5, length: 18, amplitude: 0.3, steepness: 0.14 },
-  { angle: -1.1, length: 12, amplitude: 0.18, steepness: 0.10 },
-  { angle: 0.1, length: 9.5, amplitude: 0.08, steepness: 0.06 }
-];
+/** Ondas de projeto (antes de quantizar à rede do toro). As usadas de fato estão em world/waveLattice.ts. */
+export const DEFAULT_WAVE_PARAMS = WAVE_DESIGN;
 
+/** Cria os uniformes das ondas (12 vagas: 6 principais + 6 de transição do mar girando) e os preenche. */
 export function initWaveUniforms(uniforms: OceanUniforms): void {
   uniforms.uWa.value = [];
   uniforms.uWb.value = [];
-
-  DEFAULT_WAVE_PARAMS.forEach(({ angle, length, amplitude, steepness }) => {
-    const k = (2 * Math.PI) / length;
-    const w = Math.sqrt(9.8 * k) * 0.85;
-    uniforms.uWa.value.push(new THREE.Vector4(Math.cos(angle), Math.sin(angle), k, w));
-    uniforms.uWb.value.push(new THREE.Vector2(amplitude, steepness));
-  });
+  for (let i = 0; i < WAVE_SLOTS; i++) {
+    uniforms.uWa.value.push(new THREE.Vector4());
+    uniforms.uWb.value.push(new THREE.Vector2());
+  }
+  uniforms.uWn.value = WAVE_COUNT;
+  syncWaveUniforms(uniforms, true);
 }
 
-/** Espaçamento (m) da grade no centro da malha; o mar só se desloca em múltiplos de 2x isso. */
-export const oceanCellSize = (gridSegments: number, extent: number = 420): number => (0.25 * extent) / (gridSegments / 2);
+let syncedVersion = -1;
+
+/** Copia as vagas de world/waveLattice.ts (as mesmas que a CPU soma) para os uniformes do shader. Só mexe se algo mudou. */
+export function syncWaveUniforms(uniforms: OceanUniforms, force = false): void {
+  if (!force && syncedVersion === waveState.version) return;
+  syncedVersion = waveState.version;
+  const wa = uniforms.uWa.value;
+  const wb = uniforms.uWb.value;
+  for (let i = 0; i < WAVE_SLOTS; i++) {
+    const w = waveSlots[i];
+    wa[i].set(w.dx, w.dy, w.k, w.w);
+    wb[i].set(w.A, w.s);
+  }
+  uniforms.uWn.value = waveState.active;
+}
+
+/**
+ * Espaçamento (m) da grade no centro da malha; o mar só se desloca em múltiplos de 2x isso. Ajustado para que
+ * W / (2·espaçamento) seja inteiro (o mar tem período W: a malha e o jitter fecham a volta do mundo sem emenda); a
+ * mudança é de ~0,02%.
+ */
+export const oceanCellSize = (gridSegments: number, extent: number = 420): number => {
+  const raw = (0.25 * extent) / (gridSegments / 2);
+  return WORLD_SIZE / (2 * Math.round(WORLD_SIZE / (2 * raw)));
+};
+
+/** Células da grade por volta do mundo (W / espaçamento): período, em índices do reticulado, do jitter e dos sorteios por triângulo. */
+export const oceanPeriodCells = (cell: number): number => Math.round(WORLD_SIZE / cell);
+
+function setCell(uniforms: OceanUniforms, cell: number): void {
+  uniforms.uCellS.value = cell;
+  uniforms.uPer.value = oceanPeriodCells(cell);
+}
 
 /**
  * Cria a malha do oceano: grade densa e regular no centro (cada vértice tem um índice de reticulado `aL`) que vai
@@ -93,7 +120,7 @@ export function createOceanMesh(uniforms: OceanUniforms, waveQuality = 2): THREE
   initWaveUniforms(uniforms);
   const geometry = createOceanGeometry(oceanSegmentsFor(waveQuality));
   geometry.userData.segments = oceanSegmentsFor(waveQuality);
-  uniforms.uCellS.value = geometry.userData.cell;
+  setCell(uniforms, geometry.userData.cell);
 
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -123,7 +150,7 @@ export function applyOceanGraphics(
     mesh.geometry.dispose();
     mesh.geometry = createOceanGeometry(seg);
     mesh.geometry.userData.segments = seg;
-    uniforms.uCellS.value = mesh.geometry.userData.cell;
+    setCell(uniforms, mesh.geometry.userData.cell);
   }
   uniforms.uRefl.value = g.reflection === 'off' ? 0 : 1;
 }
