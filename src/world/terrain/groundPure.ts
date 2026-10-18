@@ -5,7 +5,8 @@
  * amplitude padrão e o raso pelo mesmo terreno. O cliente pode somar edições e ondas ao vivo só para o visual.
  */
 import { wrapDelta } from '../../core/torus';
-import { LANDMARKS } from '../islands/landmarks';
+import { ISLET_MAX_Y } from '../islands/isletLayout';
+import { TERRAIN_LANDMARKS } from '../islands/landmarks';
 import { WAVE_COUNT, WAVE_DESIGN, waveSlots } from '../waveLattice';
 import { baseH } from './heightField';
 
@@ -29,9 +30,9 @@ export const MAX_WAVE_Y = WAVE_DESIGN.reduce((s, d) => s + d.amplitude, 0) * SER
 
 /** Teto do terreno da ilha cujo alcance contém (x, z), ou -Infinity se não há nenhuma. */
 function landmarkCap(x: number, z: number): number {
-  for (const L of LANDMARKS) {
+  for (const L of TERRAIN_LANDMARKS) {
     const dx = wrapDelta(L.x, x), dz = wrapDelta(L.z, z);
-    if (dx * dx + dz * dz <= L.reach * L.reach) return LANDMARK_MAX_Y[L.id] ?? MAX_TERRAIN_Y;
+    if (dx * dx + dz * dz <= L.reach * L.reach) return LANDMARK_MAX_Y[L.id] ?? (L.id.startsWith('islet') ? ISLET_MAX_Y : MAX_TERRAIN_Y);
   }
   return -Infinity;
 }

@@ -8,6 +8,7 @@ import { MARINHA_REACH, marinhaGround, marinhaHeight, marinhaShoreRadius } from 
 import { GROUND } from './palette';
 import { wrapDelta } from '../../core/torus';
 import { LAYOUT } from './layout';
+import { ISLET_DEFS, ISLET_REACH_K, isletGround, isletHeight, isletShore } from './isletLayout';
 
 /**
  * Ilhas desenhadas ("marcos") encaixadas no relevo procedural. Cada uma tem a própria função de altura em coordenadas
@@ -147,6 +148,23 @@ export const MARINHA: Landmark = {
 
 export const LANDMARKS: readonly Landmark[] = [PIRATE_OUTPOST, CAVEIRA, LUA, VOLCANO, KRAKEN, MARINHA];
 
+/** As ilhotas (ver `isletLayout.ts`) no formato de marco, só para o relevo: ficam fora de `LANDMARKS` (bússola, spawn, teleportes). */
+export const ISLETS: readonly Landmark[] = ISLET_DEFS.map((d, i) => ({
+  id: `islet${i}`,
+  x: d.x,
+  z: d.z,
+  ry: 0,
+  height: (lx, lz) => isletHeight(d, lx, lz),
+  ground: (lx, lz, h) => isletGround(d, lx, lz, h),
+  shore: (lx, lz) => isletShore(d, lx, lz),
+  blend: [1.3, 1.6],
+  clear: 2,
+  reach: d.r * ISLET_REACH_K,
+}));
+
+/** Tudo que molda o relevo: as ilhas desenhadas e as ilhotas. */
+export const TERRAIN_LANDMARKS: readonly Landmark[] = [...LANDMARKS, ...ISLETS];
+
 /** Coordenadas locais da ilha `L` para o ponto do mundo (x, z). */
 export function toLocal(L: Landmark, x: number, z: number): [number, number] {
   // Mundo em toro: a imagem de (x, z) mais perto da ilha (L.x, L.z ficam canônicos, em [-W/2, W/2))
@@ -177,7 +195,7 @@ export const DOCK_SPAWNS = BERTHS.map((b, k) => (k === 0 ? SPAWN : { x: PIRATE_O
 
 /** Material do chão no ponto do mundo (só dentro da ilha propriamente dita, onde ela não se mistura ao mar). */
 export function landmarkGround(x: number, z: number, h: number, slope: number): number {
-  for (const L of LANDMARKS) {
+  for (const L of TERRAIN_LANDMARKS) {
     const dx = wrapDelta(L.x, x);
     const dz = wrapDelta(L.z, z);
     if (dx * dx + dz * dz > L.reach * L.reach) continue;
@@ -189,7 +207,7 @@ export function landmarkGround(x: number, z: number, h: number, slope: number): 
 }
 
 /** Raio de costa de cada marco no ponto da última consulta (∞ fora do alcance), entre as duas passadas abaixo. */
-const shoreAt = new Float64Array(LANDMARKS.length);
+const shoreAt = new Float64Array(TERRAIN_LANDMARKS.length);
 
 /**
  * Aplica os marcos sobre a altura procedural `h` no ponto do mundo (x, z). Primeiro o relevo procedural afunda em volta
@@ -197,8 +215,8 @@ const shoreAt = new Float64Array(LANDMARKS.length);
  * a terra de outra vizinha.
  */
 export function applyLandmarks(x: number, z: number, h: number): number {
-  for (let k = 0; k < LANDMARKS.length; k++) {
-    const L = LANDMARKS[k];
+  for (let k = 0; k < TERRAIN_LANDMARKS.length; k++) {
+    const L = TERRAIN_LANDMARKS[k];
     const dx = wrapDelta(L.x, x);
     const dz = wrapDelta(L.z, z);
     shoreAt[k] = Infinity;
@@ -210,8 +228,8 @@ export function applyLandmarks(x: number, z: number, h: number): number {
     const clearW = 1 - sstep(L.blend[1], L.clear, r);
     h -= clearW * Math.max(0, h - CLEAR_DEPTH);
   }
-  for (let k = 0; k < LANDMARKS.length; k++) {
-    const L = LANDMARKS[k];
+  for (let k = 0; k < TERRAIN_LANDMARKS.length; k++) {
+    const L = TERRAIN_LANDMARKS[k];
     const r = shoreAt[k];
     if (r >= L.blend[1]) continue;
     const w = 1 - sstep(L.blend[0], L.blend[1], r);

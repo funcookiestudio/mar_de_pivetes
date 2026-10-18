@@ -40,6 +40,6 @@ describe('world/islands: ilhas longe da partida sob demanda', () => {
     await settle();
     await props.loadAll();
     expect(props.islands.length).toBe(1);
-    expect(props.group.children.length).toBe(1);
+    expect(props.group.children.length).toBe(2); // a Ilha Pirata + o grupo das ilhotas
   }, 60000);
 });
