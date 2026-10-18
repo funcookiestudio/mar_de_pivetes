@@ -3,6 +3,7 @@ import { DEFAULT_RENDER_DISTANCE, GRAPHICS, subscribeGraphicsSettings, type Isla
 import { HAZARDS, moveCollider, WORLD_COLLIDERS, WORLD_INTERIORS, type Collider, type Hazard } from './colliders';
 import { CAVEIRA, KRAKEN, LUA, MARINHA, PIRATE_OUTPOST, SPAWN, toWorld, VOLCANO, type Landmark } from './landmarks';
 import { nearestImage, wrapDelta } from '../../core/torus';
+import { IsletProps } from './isletProps';
 import { buildPirateDetails } from './pirateDetails';
 import { buildPirateDock } from './pirateDock';
 import { animateFire, buildPirateOutpost, lightLanterns } from './pirateOutpost';
@@ -101,6 +102,8 @@ export class IslandProps {
   readonly group = new THREE.Group();
   /** Ilhas já montadas (a Ilha Pirata desde a abertura; as outras conforme chegam). */
   readonly islands: IslandBuild[] = [];
+  /** Ilhotas (palmeiras e pedras): sempre montadas, são pequenas. */
+  readonly islets = new IsletProps();
   private readonly pending: PendingIsland[];
   private loads: Promise<void>[] = [];
   private level: IslandDetail = GRAPHICS.islandDetail ?? 'high';
@@ -116,6 +119,7 @@ export class IslandProps {
 
   constructor() {
     this.group.name = 'island_props';
+    this.group.add(this.islets.group);
     // A ilha da partida fica pronta já na abertura: o jogo começa nela
     this.place(buildPirateIsland());
     this.pending = LAZY_ISLANDS.map((p) => ({ ...p, started: false }));
@@ -234,6 +238,7 @@ export class IslandProps {
         HAZARDS.push({ ...h, x, z });
       }
     }
+    for (const k of this.islets.colliders()) WORLD_COLLIDERS.add(k);
     for (const isl of this.islands) {
       const { x, z, ry } = isl.landmark;
       const add = (list: readonly Collider[]) => {
@@ -258,6 +263,7 @@ export class IslandProps {
     for (const p of this.pending) {
       if (!p.started && Math.hypot(wrapDelta(camX, p.landmark.x), wrapDelta(camZ, p.landmark.z)) < loadDist) void this.start(p);
     }
+    this.islets.update(camX, camZ, this.dist.vegetation);
     for (const isl of this.islands) {
       // Mundo em toro: a ilha fica na imagem mais perto da câmera (com W = 8192 e alcance máx. 1500 m, uma só basta)
       const L = isl.landmark;
@@ -278,6 +284,7 @@ export class IslandProps {
       window.clearTimeout(this.idleHandle);
     }
     this.unsubscribe();
+    this.islets.dispose();
     WORLD_COLLIDERS.clear();
     WORLD_INTERIORS.clear();
     HAZARDS.length = 0;

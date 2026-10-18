@@ -5,7 +5,7 @@ import { PROTOCOL_VERSION } from '../src/net/protocol';
 import { FishWorldManager } from '../src/world/fish';
 import { FACTION_BERTHS } from '../src/world/islands/berths';
 import { ISLAND_LOAD_DIST, IslandProps } from '../src/world/islands/islandProps';
-import { CAVEIRA, KRAKEN, LANDMARKS, LUA, MARINHA, PIRATE_OUTPOST, SPAWN, VOLCANO, applyLandmarks, landmarkGround, toLocal, type Landmark } from '../src/world/islands/landmarks';
+import { CAVEIRA, KRAKEN, LANDMARKS, TERRAIN_LANDMARKS, LUA, MARINHA, PIRATE_OUTPOST, SPAWN, VOLCANO, applyLandmarks, landmarkGround, toLocal, type Landmark } from '../src/world/islands/landmarks';
 import { LAYOUT, LAYOUT_VERSION, minPairwiseTorusDistance, seamOverrun, torusDistance } from '../src/world/islands/layout';
 import { baseH, proceduralIslands } from '../src/world/terrain/heightField';
 
@@ -90,7 +90,7 @@ describe('world/islands: layout no toro', () => {
     expect(proceduralIslands()).toBe(false);
     for (let x = -3300; x <= 3300; x += 53) {
       for (let z = -3300; z <= 3300; z += 59) {
-        const near = LANDMARKS.some((L) => Math.hypot(x - L.x, z - L.z) < L.reach);
+        const near = TERRAIN_LANDMARKS.some((L) => Math.hypot(x - L.x, z - L.z) < L.reach);
         if (!near) expect(baseH(x, z), `(${x}, ${z})`).toBeLessThan(-20);
       }
     }

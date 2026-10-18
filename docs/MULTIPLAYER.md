@@ -324,3 +324,7 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
    afundamento; entrar como tripulante no navio de outro (só de passageiro). *(feita)*
 8. **Lados**: tela de início (nome e lado), Pirata ou Marinha com equilíbrio dos times, cores de cada lado e partida no
    píer de cada lado. *(esta PR)*
+
+## Ilhotas
+
+`src/world/islands/isletLayout.ts` lista 9 ilhotas fixas (areia, palmeiras e pedras; sem construções, fora da bússola, do spawn e dos teleportes). O relevo entra em `applyLandmarks`/`landmarkGround` via `TERRAIN_LANDMARKS` e em `groundPure.ts`, então o servidor as considera nos tiros com o mesmo cálculo do cliente. Sem mudança de protocolo nem de `LAYOUT_VERSION` (as ilhotas ocupam mar vazio). Tabela: `bun scripts/isletGen.ts`.
