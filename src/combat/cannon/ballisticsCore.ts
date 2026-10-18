@@ -68,7 +68,7 @@ export interface ShotTrace {
 
 /**
  * Voo completo da bala a partir de `p0` com velocidade `v0`: o primeiro casco que ela atravessa (os alvos andam pelo
- * rumo e velocidade durante o voo) ou onde ela cai abaixo de `water` (mar sem ondas: a sala não as calcula).
+ * rumo e velocidade durante o voo) ou onde ela bate no chão (`ground`: terreno e ondas) ou cai abaixo de `water` (mar plano, sem `ground`).
  */
 export function traceShot(
   p0: Vec3,
@@ -78,6 +78,8 @@ export function traceShot(
   targets: readonly HullTarget[],
   water = 0,
   maxT = 15,
+  /** Chão (terreno ou onda) em (x, z) no tempo de voo t e altura y; a bala para quando y <= chão (ver `groundPure.ts`). */
+  ground?: (x: number, z: number, t: number, y: number) => number,
 ): ShotTrace {
   const p = { ...p0 }, v = { ...v0 };
   let t = 0;
@@ -88,7 +90,7 @@ export function traceShot(
       const sx = s.x + Math.sin(s.hd) * s.v * t, sz = s.z + Math.cos(s.hd) * s.v * t;
       if (insideHull(p.x, p.y, p.z, sx, s.y, sz, s.hd)) return { id: s.id, t, ...p };
     }
-    if (p.y < water) return { id: -1, t, ...p };
+    if (ground ? p.y <= ground(p.x, p.z, t, p.y) : p.y < water) return { id: -1, t, ...p };
   }
   return { id: -1, t, ...p };
 }
