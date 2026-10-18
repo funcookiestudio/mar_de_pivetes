@@ -10,7 +10,8 @@ export interface GraphicsSettings {
   pixelRatio: number;        // Escala de resolução do renderizador (ex: 0.75, 1.0, 1.25, 1.5, 2.0)
   waveQuality: number;       // Densidade da malha do mar (1 = Baixa, 2 = Média, 3 = Alta)
   antialias: boolean;        // Suavização de serrilhado (recria o renderizador na hora)
-  cloudsAndSky: boolean;     // Nuvens volumétricas (ray march no céu)
+  /** Nuvens volumétricas (ray march no céu): desligadas sempre ao abrir o jogo; só o painel de FPS liga, para testes. */
+  cloudsAndSky: boolean;
   lensFlare: boolean;        // Efeito de brilho solar na lente
   shadowQuality: ShadowQuality; // low = sem sombras; medium/high/ultra = mapa 1024/2048/4096
   shadowDistance: number;    // Alcance (m) das sombras em volta do jogador
@@ -63,7 +64,7 @@ const PRESETS = {
     pixelRatio: 1.0,
     waveQuality: 2,
     antialias: false,
-    cloudsAndSky: true,
+    cloudsAndSky: false,
     lensFlare: false,
     shadowQuality: 'medium',
     shadowDistance: 40,
@@ -79,7 +80,7 @@ const PRESETS = {
     pixelRatio: 1.5,
     waveQuality: 2,
     antialias: true,
-    cloudsAndSky: true,
+    cloudsAndSky: false,
     lensFlare: true,
     shadowQuality: 'high',
     shadowDistance: 60,
@@ -95,7 +96,7 @@ const PRESETS = {
     pixelRatio: 2,
     waveQuality: 3,
     antialias: true,
-    cloudsAndSky: true,
+    cloudsAndSky: false,
     lensFlare: true,
     shadowQuality: 'ultra',
     shadowDistance: 120,
@@ -147,7 +148,8 @@ function loadStoredGraphicsSettings(): GraphicsSettings {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_GRAPHICS_SETTINGS };
     const parsed = JSON.parse(raw);
-    return sanitizeGraphicsSettings(parsed && typeof parsed === 'object' ? parsed : {});
+    // As nuvens nunca voltam ligadas do que foi salvo: só o painel de FPS as liga, durante a sessão
+    return { ...sanitizeGraphicsSettings(parsed && typeof parsed === 'object' ? parsed : {}), cloudsAndSky: false };
   } catch {
     return { ...DEFAULT_GRAPHICS_SETTINGS };
   }

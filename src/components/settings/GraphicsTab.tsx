@@ -167,15 +167,6 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
             />
           </label>
           <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
-            <span className="font-medium text-white/90">Nuvens Volumétricas & Céu</span>
-            <input
-              type="checkbox"
-              checked={graphics.cloudsAndSky}
-              onChange={(e) => updateGraphicsSetting('cloudsAndSky', e.target.checked)}
-              className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
-            />
-          </label>
-          <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
             <span className="font-medium text-white/90">Lens Flare (Brilho Solar)</span>
             <input
               type="checkbox"
