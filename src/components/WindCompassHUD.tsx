@@ -1,5 +1,7 @@
 import React from 'react';
 import { NavTelemetry } from '../ocean/OceanScene';
+import { ISLAND_NAMES } from '../world/islands/compassMarks';
+import { IslandGlyph, useIslandMarks } from './IslandMarks';
 
 interface WindCompassHUDProps {
   navTelemetry?: NavTelemetry;
@@ -72,6 +74,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   
   const smoothDir = useSmoothRotation(dirDeg);
   const smoothHeading = useSmoothRotation(360 - headingDeg);
+  const { marks, headingDeg: markHeading } = useIslandMarks();
 
   return (
     <div
@@ -79,8 +82,8 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
       title={`Bússola do Vento: vem de ${Math.round(dirDeg)}° (${cardinal}), ${speed.toFixed(1)} m/s`}
       className="fixed z-[var(--z-hud)] flex flex-col items-center select-none pointer-events-none"
       style={{
-        top: 'max(8px, var(--sa-top))',
-        right: 'max(8px, var(--sa-right))'
+        top: 'max(20px, var(--sa-top))',
+        right: 'max(20px, var(--sa-right))'
       }}
     >
       {/* Mostrador Redondo da Bússola */}
@@ -158,6 +161,26 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
           <text x="86" y="53" fill="rgba(255,255,255,0.7)" fontSize="7" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">L</text>
           <text x="50" y="89" fill="rgba(255,255,255,0.7)" fontSize="7" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">S</text>
           <text x="14" y="53" fill="rgba(255,255,255,0.7)" fontSize="7" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">O</text>
+        </svg>
+
+        {/* Pista externa dos marcadores de ilhas (quadro do mostrador: o N fica fixo; ângulo = -(rumo relativo + proa)) */}
+        <svg
+          viewBox="-12 -12 124 124"
+          className="absolute pointer-events-none"
+          style={{ inset: '-10%', width: '120%', height: '120%', overflow: 'visible' }}
+          data-testid="island-track"
+        >
+          {marks.map((m) => {
+            const a = (-(m.bearing + markHeading) * Math.PI) / 180;
+            const x = 50 + 54 * Math.sin(a);
+            const y = 50 - 54 * Math.cos(a);
+            return (
+              <g key={m.id} data-island={m.id} data-discovered={m.discovered ? '1' : '0'} transform={`translate(${x - 6} ${y - 6})`} style={{ color: m.discovered ? '#ffd400' : '#9fb3c8' }}>
+                <circle cx="6" cy="6" r="6.5" fill="#0b121c" stroke="currentColor" strokeWidth="0.8" />
+                <svg x="1.5" y="1.5" width="9" height="9" viewBox="0 0 10 10"><IslandGlyph id={m.id} discovered={m.discovered} /></svg>
+              </g>
+            );
+          })}
         </svg>
 
         {/* Silhueta Central do Navio (Gira com a proa/heading do navio) */}
@@ -271,6 +294,19 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
           )}
         </div>
       </div>
+
+      {/* Lista das ilhas mais próximas: nome (só das descobertas) e distância */}
+      {marks.length > 0 && (
+        <div className="mt-1 px-1.5 py-0.5 rounded-md flex flex-col gap-px shadow-lg" style={{ background: 'rgba(21,11,6,0.82)', border: '1px solid rgba(255,194,71,0.6)' }} data-testid="island-list">
+          {marks.map((m) => (
+            <div key={m.id} className="flex items-center gap-1 leading-none text-[10px] font-mono font-bold whitespace-nowrap" style={{ color: m.discovered ? '#ffd400' : '#9fb3c8' }}>
+              <span className="inline-block w-[11px] h-[11px]"><IslandGlyph id={m.id} discovered={m.discovered} /></span>
+              <span>{m.discovered ? ISLAND_NAMES[m.id] : '???'}</span>
+              <span className="text-white/75 font-normal">{m.band}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
