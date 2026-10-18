@@ -4,8 +4,10 @@ import { GRAPHICS } from '../../core/graphicsSettings';
 import { archipelagoTerrain } from '../../world/archipelago';
 import { shipModel } from '../../ship/ship';
 import { WET_SAND_ENABLED } from '../../world/terrain/wetSand';
+import { setWeatherFxVisible } from '../../world/weather';
+import { setWindFxVisible } from '../../world/windFx';
 import { remoteShips } from './remoteShipsSystem';
-import type { SceneSystem } from './types';
+import type { SceneRuntime, SceneSystem } from './types';
 
 let lastShadows: boolean | null = null;
 let lastPbr = true;
@@ -40,6 +42,54 @@ function swapPbr(scene: THREE.Scene, pbr: boolean): void {
   });
 }
 
+/** Esconde (ou devolve) um objeto, lembrando o que foi escondido aqui para não reacender o que outro código apagou. */
+function hide(o: THREE.Object3D, off: boolean): void {
+  if (off) {
+    if (o.visible) {
+      o.visible = false;
+      o.userData.perfHidden = true;
+    }
+  } else if (o.userData.perfHidden) {
+    o.visible = true;
+    o.userData.perfHidden = false;
+  }
+}
+
+/** Assinatura das chaves das ilhas no quadro anterior: com tudo ligado e nada mudado, o sistema não percorre nada. */
+let lastIslandKey = '';
+let lastEffects = true;
+
+/**
+ * Ilhas: `islandProps.update` (antes deste sistema) já decide a visibilidade da vegetação pela distância a cada
+ * quadro, então basta apagá-la; as construções, as pessoas/animais (`userData.perfKind = 'fauna'`) e a fogueira
+ * (`'effects'`) passam por `hide`. Ilhas que chegam depois entram no próximo quadro.
+ */
+function applyIslands(rt: SceneRuntime): void {
+  const key = `${DEBUG_FLAGS.islands}${DEBUG_FLAGS.vegetation}${DEBUG_FLAGS.fauna}${DEBUG_FLAGS.effects}${rt.islandProps.islands.length}`;
+  const allOn = DEBUG_FLAGS.islands && DEBUG_FLAGS.vegetation && DEBUG_FLAGS.fauna && DEBUG_FLAGS.effects;
+  if (allOn && key === lastIslandKey) return;
+  lastIslandKey = key;
+  for (const isl of rt.islandProps.islands) {
+    if (!DEBUG_FLAGS.vegetation) isl.vegetation.visible = isl.details.visible = false;
+    for (const child of isl.root.children) {
+      if (child === isl.vegetation || child === isl.details) continue;
+      const kind = child.userData.perfKind as string | undefined;
+      const flag = kind === 'fauna' ? DEBUG_FLAGS.fauna : kind === 'effects' ? DEBUG_FLAGS.effects : DEBUG_FLAGS.islands;
+      hide(child, !flag);
+    }
+  }
+}
+
+/** Efeitos soltos na cena: respingos/ondulações, riscos de vento e a fumaça/faíscas dos canhões (que nascem a todo quadro). */
+function applyEffects(rt: SceneRuntime): void {
+  const on = DEBUG_FLAGS.effects;
+  if (on && lastEffects) return;
+  lastEffects = on;
+  setWeatherFxVisible(on);
+  setWindFxVisible(on);
+  for (const r of rt.shipCannons?.rigs ?? []) r.setFxVisible(on);
+}
+
 /**
  * Chaves de isolamento de custo (painel de FPS → Avançado): escondem uma parte da cena para medir quanto ela pesa.
  * Tudo ligado, que é o normal, não muda nada: só atribui valores que já são esses.
@@ -50,14 +100,17 @@ export const debugFlagsSystem: SceneSystem = {
     rt.oceanMesh.visible = DEBUG_FLAGS.ocean;
     rt.farTerrain.group.visible = DEBUG_FLAGS.farTerrain;
     archipelagoTerrain.group.visible = DEBUG_FLAGS.nearTerrain;
+    rt.skyMesh.visible = DEBUG_FLAGS.sky;
     shipModel.ship.visible = DEBUG_FLAGS.ship;
-    // A chave do navio esconde também os navios dos outros jogadores (e os nomes), para medir o custo de todos
-    if (!DEBUG_FLAGS.ship) {
+    // Navios dos outros jogadores (e os nomes) numa chave à parte; o sistema deles acende de novo a cada quadro
+    if (!DEBUG_FLAGS.remoteShips) {
       for (const s of remoteShips()?.ships.values() ?? []) {
         s.group.visible = false;
         s.label.visible = false;
       }
     }
+    applyIslands(rt);
+    applyEffects(rt);
     WET_SAND_ENABLED.value = DEBUG_FLAGS.wetSand ? 1 : 0;
     if (DEBUG_FLAGS.pbr !== lastPbr) {
       lastPbr = DEBUG_FLAGS.pbr;

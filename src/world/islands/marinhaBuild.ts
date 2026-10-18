@@ -28,7 +28,9 @@ export function buildMarinhaIsland(): IslandBuild {
   buildTown(c);
   const ring = buildRing(c);
   fort.posts.push(...ring.posts);
-  buildPeople(c, fort);
+  // Pessoas numa malha própria (uma chamada de desenho a mais), para a chave "Pessoas/animais" do painel de FPS
+  const peopleOut = new PropBuilder();
+  buildPeople({ ...c, out: peopleOut }, fort);
   cliffSpires(c);
   root.userData.ring = ring;
   root.add(fort.flag, fort.glow);
@@ -37,7 +39,13 @@ export function buildMarinhaIsland(): IslandBuild {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   root.add(mesh);
-  colliders.push(...out.colliders);
+  const people = new T.Mesh(peopleOut.build(), propMaterial());
+  people.name = 'marinha_people';
+  people.castShadow = true;
+  people.receiveShadow = true;
+  people.userData.perfKind = 'fauna';
+  root.add(people);
+  colliders.push(...out.colliders, ...peopleOut.colliders);
   const vegetation = buildMarinhaVegetation(c);
   const details = buildMarinhaDetails(c);
   root.add(vegetation, details);

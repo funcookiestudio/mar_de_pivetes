@@ -4,6 +4,8 @@ import type { OceanUniforms } from './types';
 
 /** Fração da resolução da tela (em cada eixo) em que as nuvens são calculadas: 0,5 = um quarto dos pixels. */
 export const CLOUD_SCALE = 0.5;
+/** Escala em uso; o painel de FPS troca (0,25 / 0,5 / 1) para medir o custo das nuvens. Não é salva. */
+export const cloudScale = { value: CLOUD_SCALE };
 
 /**
  * Nuvens volumétricas em resolução reduzida: o ray march (o trecho mais caro do quadro) roda num alvo menor, antes do
@@ -43,8 +45,8 @@ export class CloudPass {
     this.skyMaterial.uniforms.uCloudLow.value = on ? 1 : 0;
     if (!on) return;
     renderer.getDrawingBufferSize(this.size);
-    const w = Math.max(1, Math.round(this.size.x * CLOUD_SCALE));
-    const h = Math.max(1, Math.round(this.size.y * CLOUD_SCALE));
+    const w = Math.max(1, Math.round(this.size.x * cloudScale.value));
+    const h = Math.max(1, Math.round(this.size.y * cloudScale.value));
     if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h);
     this.skyMaterial.uniforms.uCloudInvRes.value.set(1 / this.size.x, 1 / this.size.y);
     this.material.uniforms.uProjInv.value.copy(camera.projectionMatrixInverse);

@@ -1,49 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import {
-  DEBUG_FLAGS,
-  debugProfiler,
-  getDebugSnapshot,
-  setDebugFlag,
-  subscribeDebug,
-  type DebugSnapshot,
-  type DebugToggle,
-  type SystemName,
-} from '../../core/debugProfiler';
+import React from 'react';
+import type { DebugSnapshot, SystemName } from '../../core/debugProfiler';
 
-const SYSTEMS: Array<[SystemName, string]> = [
+export const SYSTEMS: Array<[SystemName, string]> = [
   ['lensFlare', 'LensFlare'],
   ['fish', 'Peixes'],
   ['weather', 'Clima/Ondulações'],
   ['terrain', 'Terreno'],
   ['render', 'Render'],
 ];
-
-const TOGGLES: Array<[DebugToggle, string]> = [
-  ['lensFlare', 'Flare'],
-  ['fish', 'Peixes'],
-  ['weatherRipples', 'Clima'],
-  ['audio', 'Áudio'],
-  ['ocean', 'Oceano'],
-  ['farTerrain', 'Terreno longe'],
-  ['nearTerrain', 'Terreno perto'],
-  ['ship', 'Navio'],
-  ['shadows', 'Sombras'],
-  ['lights', 'Luzes'],
-  ['pbr', 'Luz PBR'],
-  ['wetSand', 'Areia molhada'],
-];
-
-const chip = (active: boolean): React.CSSProperties => ({
-  padding: '3px 7px',
-  margin: '2px 3px 2px 0',
-  fontSize: 10,
-  fontFamily: 'inherit',
-  backgroundColor: active ? '#15803d' : '#334155',
-  color: '#fff',
-  border: '1px solid ' + (active ? '#22c55e' : '#64748b'),
-  borderRadius: 4,
-  cursor: 'pointer',
-});
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div style={{ marginBottom: 6 }}>
@@ -92,68 +56,3 @@ export const AdvancedStats: React.FC<{ s: DebugSnapshot }> = ({ s }) => (
     </div>
   </div>
 );
-
-/** Parte "Avançado" do painel de FPS: chaves liga/desliga para isolar custos, medições extras e o log de 10 s. */
-export const AdvancedPerf: React.FC<{ onFallback: (text: string) => void }> = ({ onFallback }) => {
-  const snap = useSyncExternalStore(subscribeDebug, getDebugSnapshot, getDebugSnapshot);
-  const [, force] = useState(0);
-  const [copyLabel, setCopyLabel] = useState('Copiar log (10 s)');
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const copy = useCallback(() => {
-    const text = debugProfiler.getLog();
-    const flash = () => {
-      setCopyLabel('✓ Copiado!');
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopyLabel('Copiar log (10 s)'), 1500);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(flash).catch(() => onFallback(text));
-    } else {
-      onFallback(text);
-    }
-  }, [onFallback]);
-
-  return (
-    <div
-      id="perf-overlay-advanced"
-      style={{
-        pointerEvents: 'auto',
-        marginTop: 8,
-        paddingTop: 6,
-        borderTop: '1px solid rgba(255, 255, 255, 0.15)',
-        maxHeight: 'min(46vh, 340px)',
-        overflowY: 'auto',
-        touchAction: 'pan-y',
-        userSelect: 'text',
-      }}
-    >
-      <div style={{ display: 'flex', flexWrap: 'wrap', marginBottom: 4 }}>
-        {TOGGLES.map(([key, label]) => (
-          <button
-            key={key}
-            style={chip(DEBUG_FLAGS[key])}
-            onClick={(e) => {
-              e.stopPropagation();
-              setDebugFlag(key, !DEBUG_FLAGS[key]);
-              force((n) => n + 1);
-            }}
-          >
-            {label}: {DEBUG_FLAGS[key] ? 'ON' : 'OFF'}
-          </button>
-        ))}
-      </div>
-      {snap ? <AdvancedStats s={snap} /> : <div style={{ color: '#94a3b8' }}>Medindo... (1 s)</div>}
-      <button
-        style={{ ...chip(false), width: '100%', margin: '6px 0 0', backgroundColor: 'rgba(56, 189, 248, 0.25)', borderColor: 'rgba(56, 189, 248, 0.55)', color: '#38bdf8' }}
-        onClick={(e) => {
-          e.stopPropagation();
-          copy();
-        }}
-      >
-        {copyLabel}
-      </button>
-    </div>
-  );
-};

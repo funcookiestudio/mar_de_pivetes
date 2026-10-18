@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { StallTracker } from './perfDiag';
 
 export interface PerfOverlayOptions {
   renderer: THREE.WebGLRenderer;
@@ -52,6 +53,14 @@ const activityCounts: Record<string, number> = {
   ch_del: 0,
   mods: 0
 };
+
+/** Compilações de shader e quadros longos (painel de FPS e relatório). */
+export const perfStalls = new StallTracker();
+/** Fim do quadro anterior (relógio de parede): o `dt` do jogo é limitado a 50 ms e esconderia os quadros lentos. */
+let lastFrameEnd = 0;
+/** Eventos de travada ainda não escritos no CSV (juntados para não encher o relatório na abertura). */
+let stallNote = { compiled: 0, compileFrames: 0, long: 0, worstMs: 0 };
+let stallTimer = 0;
 
 const recentFrames: FrameRecord[] = [];
 let csvLines: string[] = [CSV_HEADER];
@@ -122,6 +131,11 @@ function buildSnapshot(): PerfSnapshot | null {
 function notify(): void {
   snapshot = buildSnapshot();
   listeners.forEach((fn) => fn());
+}
+
+/** Renderizador ligado à coleta (para o painel de FPS ler o aparelho e a resolução); `null` antes do jogo. */
+export function getPerfRenderer(): THREE.WebGLRenderer | null {
+  return activeOpts?.renderer ?? null;
 }
 
 /** Estado atual para a interface; `null` até a coleta ser ligada. O objeto só muda quando há novidade. */
@@ -265,6 +279,7 @@ export function markPerf(label?: string): void {
 export function clearPerf(): void {
   csvLines = [CSV_HEADER];
   resetInterval();
+  perfStalls.reset();
   worstTotalMs = 0;
   notify();
 }
@@ -282,12 +297,36 @@ export function setupPerfMetrics(opts: PerfOverlayOptions): void {
   notify();
 }
 
-export function perfFrame(dt: number): void {
+export function perfFrame(gameDt: number): void {
   if (!activeOpts) return;
 
   const tEnd = performance.now();
-  const dtMs = dt * 1000;
+  // Duração real do quadro (entre quadros desenhados): o `dt` do jogo vem limitado a 50 ms, o que escondia os quadros
+  // lentos e inflava o FPS abaixo de 20. Mais de 1 s é pausa (aba escondida), não quadro lento: fica o `dt` do jogo.
+  const wallMs = lastFrameEnd ? tEnd - lastFrameEnd : 0;
+  lastFrameEnd = tEnd;
+  const dtMs = wallMs > 1000 ? gameDt * 1000 : Math.max(gameDt * 1000, wallMs);
+  const dt = dtMs / 1000;
   totalTime += dt;
+
+  const st = perfStalls.observe(activeOpts.renderer.info.programs?.length ?? 0, dtMs);
+  if (st.compiled || st.long) {
+    stallNote.compiled += st.compiled;
+    if (st.compiled) stallNote.compileFrames++;
+    if (st.long) stallNote.long++;
+    stallNote.worstMs = Math.max(stallNote.worstMs, dtMs);
+  }
+  stallTimer += dt;
+  // No máximo uma linha a cada 5 s: num aparelho travando a todo quadro, o CSV (80 linhas) não enche só disso
+  if (stallTimer >= 5 && (stallNote.compiled || stallNote.long)) {
+    stallTimer = 0;
+    const parts: string[] = [];
+    if (stallNote.compiled) parts.push(`compilou +${stallNote.compiled} programas em ${stallNote.compileFrames} quadros`);
+    if (stallNote.long) parts.push(`${stallNote.long} quadros >100 ms`);
+    const worst = Math.round(stallNote.worstMs);
+    stallNote = { compiled: 0, compileFrames: 0, long: 0, worstMs: 0 };
+    markPerf(`travada: ${parts.join(', ')} (pior ${worst} ms)`);
+  } else if (stallTimer >= 5) stallTimer = 0;
 
   // Cálculo de CPU timings
   const updMs = tBeforeRender > tBegin ? tBeforeRender - tBegin : 0;

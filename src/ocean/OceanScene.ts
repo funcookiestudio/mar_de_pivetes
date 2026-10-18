@@ -36,6 +36,8 @@ import { resetGameServices } from '../core/services';
 import { GRAPHICS, fogScaleFor, subscribeGraphicsSettings } from '../core/graphicsSettings';
 import { SCENE_SYSTEMS, type FrameState, type SceneRuntime } from './systems';
 import { setupPerfMetrics, perfFrame, perfBeginFrame, perfBeforeRender } from '../debug/perfMetrics';
+import { resOverride } from '../debug/perfDiag';
+import { gpuTimer } from '../debug/gpuTimer';
 
 export interface NavTelemetry {
   speedKnots: number;
@@ -171,6 +173,7 @@ export class OceanScene implements SceneRuntime {
     const fog = new THREE.FogExp2(0xffffff, 0.0043);
     this.scene.fog = fog;
 
+    gpuTimer.attach(this.renderer.getContext());
     setupPerfMetrics({
       renderer: this.renderer,
       scene: this.scene,
@@ -505,8 +508,13 @@ export class OceanScene implements SceneRuntime {
 
       // Troca de resolução pedida nos Ajustes: aplicada aqui, antes de qualquer desenho, para o buffer novo
       // ser pintado neste mesmo quadro (trocar depois do render mostraria um quadro vazio).
+      // Resolução de teste do painel de FPS (não salva): vale por cima da dos Ajustes até ser desfeita
+      if (resOverride.dirty) {
+        resOverride.dirty = false;
+        this.pendingPixelRatio = Math.min(GRAPHICS.pixelRatio, this.maxPixelRatio);
+      }
       if (this.pendingPixelRatio !== null) {
-        this.renderer.setPixelRatio(this.pendingPixelRatio);
+        this.renderer.setPixelRatio(resOverride.ratio ?? this.pendingPixelRatio);
         this.pendingPixelRatio = null;
       }
 
@@ -518,8 +526,14 @@ export class OceanScene implements SceneRuntime {
       const t0Render = performance.now();
       perfBeforeRender();
       this.camera.updateWorldMatrix(true, false);
-      this.cloudPass.render(this.renderer, this.camera);
+      // Sem o céu (chave do painel de FPS), as nuvens não têm onde aparecer: o passe delas também sai
+      gpuTimer.begin('cloud');
+      if (this.skyMesh.visible) this.cloudPass.render(this.renderer, this.camera);
+      gpuTimer.end();
+      gpuTimer.begin('main');
       this.renderer.render(this.scene, this.camera);
+      gpuTimer.end();
+      gpuTimer.poll(performance.now());
       perfFrame(dt);
       debugProfiler.recordTime('render', performance.now() - t0Render);
 

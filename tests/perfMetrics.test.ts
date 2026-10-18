@@ -104,6 +104,20 @@ describe('perfMetrics', () => {
     expect(lines[0].startsWith('t,fps')).toBe(true);
   });
 
+  it('mede a duração real do quadro (o dt do jogo vem limitado a 50 ms) e conta os quadros longos', () => {
+    let now = 5000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    for (let i = 0; i < 50; i++) {
+      now += 120;
+      perf.perfFrame(0.05);
+    }
+    spy.mockRestore();
+    expect(perf.getPerfSnapshot()!.worstTotalMs).toBeCloseTo(120);
+    expect(perf.perfStalls.longFrames).toBeGreaterThanOrEqual(49);
+    expect(perf.getPerfSnapshot()!.fps).toBeLessThanOrEqual(9);
+    expect(perf.getPerfReport()).toContain('travada:');
+  });
+
   it('religar a coleta (cena recriada) troca a fonte sem duplicar nada', () => {
     perf.setupPerfMetrics({ renderer: fakeRenderer(), scene: new THREE.Scene(), getExtra: () => ({ chunks: 99 }) });
     expect(perf.getPerfSnapshot()!.extras).toEqual({ chunks: 99 });

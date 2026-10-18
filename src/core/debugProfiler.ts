@@ -33,10 +33,22 @@ export const DEBUG_FLAGS = {
   /** Luzes pontuais (lanternas, fogueira...): desligadas, saem do shader de todos os materiais. */
   lights: true,
   /** Materiais com luz física (PBR); desligado, trocados por materiais de luz simples (Lambert), para medir o custo. */
-  pbr: true
+  pbr: true,
+  /** Domo do céu inteiro (e o passe das nuvens, que só serve a ele). */
+  sky: true,
+  /** Construções das ilhas desenhadas: posto, píer, fortes, casas (sem vegetação, pessoas e efeitos). */
+  islands: true,
+  /** Vegetação e enfeites de perto das ilhas (árvores, arbustos, capim, conchas...). */
+  vegetation: true,
+  /** Pessoas e animais das ilhas (soldados da Marinha, urubus da Caveira). */
+  fauna: true,
+  /** Navios dos outros jogadores (a chave `ship` fica só com o navio do jogador). */
+  remoteShips: true,
+  /** Efeitos: fogueira, fumaça e faíscas dos canhões, respingos, ondulações e riscos de vento. */
+  effects: true,
 };
 
-export type DebugToggle = 'lensFlare' | 'fish' | 'weatherRipples' | 'audio' | 'ocean' | 'farTerrain' | 'nearTerrain' | 'ship' | 'shadows' | 'wetSand' | 'lights' | 'pbr';
+export type DebugToggle = keyof typeof DEBUG_FLAGS;
 
 /** Liga ou desliga uma parte do jogo para isolar o custo dela. */
 export function setDebugFlag(key: DebugToggle, value: boolean): void {
@@ -45,6 +57,21 @@ export function setDebugFlag(key: DebugToggle, value: boolean): void {
   // Deixa o momento da troca nos dois relatórios (CSV de 15 s e log de 10 s): sem isso não dá para saber, depois, com
   // quais chaves ligadas cada linha foi medida.
   const label = `${key}=${value ? 'ON' : 'OFF'}`;
+  markPerf(label);
+  debugProfiler.noteEvent(label);
+}
+
+/** Liga ou desliga todas as chaves de uma vez (uma marca só no relatório). */
+export function setAllDebugFlags(value: boolean): void {
+  let changed = false;
+  for (const k of Object.keys(DEBUG_FLAGS) as DebugToggle[]) {
+    if (DEBUG_FLAGS[k] !== value) {
+      DEBUG_FLAGS[k] = value;
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  const label = `todas=${value ? 'ON' : 'OFF'}`;
   markPerf(label);
   debugProfiler.noteEvent(label);
 }
