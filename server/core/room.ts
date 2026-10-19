@@ -1,6 +1,6 @@
 import { groundHeightPure, terrainHeightPure } from '../../src/world/terrain/groundPure';
 import { waveTime } from '../../src/net/seaClock';
-import { AMMO_CD, traceShot, type HullTarget } from '../../src/combat/cannon/ballisticsCore';
+import { AMMO_CD, traceShot, type BodyTarget, type HullTarget } from '../../src/combat/cannon/ballisticsCore';
 import {
   CANON_SLACK,
   cellIndex,
@@ -8,6 +8,10 @@ import {
   CREW_BOUNDS,
   AMMO_HULL_DAMAGE,
   AMMO_RIG_DAMAGE,
+  BODY_DAMAGE,
+  BODY_DEAD_MS,
+  BODY_HEAL_MS,
+  BODY_HP,
   HULL_HP,
   RIG_MAX,
   SHOT_REACH,
@@ -103,12 +107,18 @@ interface Peer {
   /** Integridade do velame (0..RIG_MAX): cai com as balas, volta no reparo. */
   rig: number;
   sunkAt: number | null;
+  /** Vida do corpo (fora de navio), quando foi atingido pela última vez e desde quando está morto (null: vivo). */
+  body: number;
+  bodyHitAt: number;
+  bodyDeadAt: number | null;
 }
 
 /** Bala que vai acertar um navio quando chegar a hora (`due`). */
 interface PendingHit {
   due: number;
   target: ConnId;
+  /** Acerto no corpo de quem está fora de navio, não no casco. */
+  person?: boolean;
   by: number;
   /** Munição da bala (decide o dano no casco e no velame). */
   am: number;
@@ -185,6 +195,9 @@ export class Room {
       hp: HULL_HP,
       rig: RIG_MAX,
       sunkAt: null,
+      body: BODY_HP,
+      bodyHitAt: 0,
+      bodyDeadAt: null,
     });
   }
 
@@ -421,7 +434,15 @@ export class Room {
       targets.push({ id: ids.length, x: wrap(t.sx + Math.sin(t.hd) * t.v * dt), y: t.sy, z: wrap(t.sz + Math.cos(t.hd) * t.v * dt), hd: t.hd, v: t.v });
       ids.push(q.conn);
     }
-    if (!targets.length) return;
+    // Corpos: quem está fora de navio (nadando ou em terra), vivo
+    const bodies: BodyTarget[] = [];
+    const bodyIds: ConnId[] = [];
+    for (const q of this.peers.values()) {
+      if (q === p || !q.info || !q.state || q.state.aboard !== NOT_ABOARD || q.bodyDeadAt !== null) continue;
+      bodies.push({ id: bodyIds.length, x: wrap(q.state.px), y: q.state.py, z: wrap(q.state.pz) });
+      bodyIds.push(q.conn);
+    }
+    if (!targets.length && !bodies.length) return;
     const r = traceShot(
       { x: wrap(shot.x), y: shot.y, z: wrap(shot.z) },
       { x: shot.vx, y: shot.vy, z: shot.vz },
@@ -431,8 +452,13 @@ export class Room {
       0,
       15,
       // Chão: ilhas (sem edições) e ondas de repouso no relógio da sala, desde o instante do disparo
-      (gx, gz, ft, gy) => groundHeightPure(gx, gz, waveTime((now - lag - this.epoch) / 1000 + ft), gy)
+      (gx, gz, ft, gy) => groundHeightPure(gx, gz, waveTime((now - lag - this.epoch) / 1000 + ft), gy),
+      bodies
     );
+    if (r.body >= 0) {
+      this.pending.push({ due: now - lag + r.t * 1000, target: bodyIds[r.body], person: true, by: p.info!.slot, am: shot.am, x: wrap(r.x), y: r.y, z: wrap(r.z) });
+      return;
+    }
     if (r.id < 0) return;
     this.pending.push({ due: now - lag + r.t * 1000, target: ids[r.id], by: p.info!.slot, am: shot.am, x: wrap(r.x), y: r.y, z: wrap(r.z) });
   }
@@ -476,6 +502,15 @@ export class Room {
       this.pending = this.pending.filter((h) => h.due > now);
       for (const h of due) {
         const q = this.peers.get(h.target);
+        if (h.person) {
+          if (!q?.info || q.bodyDeadAt !== null || q.state?.aboard !== NOT_ABOARD) continue;
+          q.body = Math.max(0, q.body - BODY_DAMAGE[h.am]);
+          q.bodyHitAt = now;
+          if (q.body === 0) q.bodyDeadAt = now;
+          const rr = (v: number) => Math.round(v * 100) / 100;
+          this.broadcast({ t: 'phit', slot: q.info.slot, by: h.by, hp: q.body, x: rr(h.x), y: rr(h.y), z: rr(h.z) });
+          continue;
+        }
         if (!q?.info || q.sunkAt !== null) continue;
         q.hp = Math.max(0, q.hp - AMMO_HULL_DAMAGE[h.am]);
         q.rig = Math.max(0, q.rig - AMMO_RIG_DAMAGE[h.am]);
@@ -483,6 +518,16 @@ export class Room {
         const r = (v: number) => Math.round(v * 100) / 100;
         this.broadcast({ t: 'hit', slot: q.info.slot, by: h.by, hp: q.hp, rig: q.rig, x: r(h.x), y: r(h.y), z: r(h.z) });
       }
+    }
+    for (const q of this.peers.values()) {
+      if (!q.info) continue;
+      if (q.bodyDeadAt !== null && now - q.bodyDeadAt >= BODY_DEAD_MS) {
+        q.bodyDeadAt = null;
+        q.body = BODY_HP;
+        // Renasce noutro lugar: o próximo salto é aceito
+        q.respawnAt = -Infinity;
+        this.broadcast({ t: 'previve', slot: q.info.slot });
+      } else if (q.bodyDeadAt === null && q.body < BODY_HP && now - q.bodyHitAt >= BODY_HEAL_MS) q.body = BODY_HP;
     }
     for (const q of this.peers.values()) {
       if (q.info && q.sunkAt !== null && now - q.sunkAt >= SINK_MS) {
@@ -499,6 +544,11 @@ export class Room {
   /** Vida do casco de quem está na vaga (para testes e quem hospeda). */
   hpOf(slot: number): number | null {
     return this.bySlot(slot)?.hp ?? null;
+  }
+
+  /** Vida do corpo (fora de navio) de quem está na vaga. */
+  bodyOf(slot: number): number | null {
+    return this.bySlot(slot)?.body ?? null;
   }
 
   /** Integridade do velame de quem está na vaga. */

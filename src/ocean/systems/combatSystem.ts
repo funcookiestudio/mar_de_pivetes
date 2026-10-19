@@ -15,6 +15,7 @@ import { playCannonSound } from '../../combat/cannon/sfx';
 import type { CannonHitResult, HitCallback } from '../../combat/cannon/projectiles';
 import { sinkPose } from '../../combat/sinking';
 import { remoteShips, spawnAtBerth } from './remoteShipsSystem';
+import { resetPlayer } from '../../player/playerController';
 import type { SceneRuntime, SceneSystem } from './types';
 
 /** Até onde (m) as balas dos outros aparecem e até onde se ouvem. */
@@ -96,6 +97,18 @@ function bind(c: NetClient, rt: SceneRuntime): void {
       if (hp <= 0 && crewState.slot === slot) leaveCrew();
     }
   };
+  c.onPersonHit = (slot, hp, _by, x, y, z) => {
+    const rig = ensureRig(rt);
+    const p = _a.set(x, y, z);
+    for (let i = 0; i < 8; i++) rig.fx.spark(p, FXSystem.rv(4).add(_b.set(0, 2, 0)), 0xb03030, 0.12, 0.9, 7);
+    if (slot !== c.slot) return;
+    combatShake.v = hp > 0 ? 0.4 : 0.8;
+    showOrderToast(hp > 0 ? `Você foi atingido! (${hp}%)` : 'Você foi atingido e caiu! Renasce no navio em instantes.');
+  };
+  c.onPersonRevive = (slot) => {
+    // Renasce no convés do próprio navio, como ao entrar
+    if (slot === c.slot) resetPlayer(rt.camera);
+  };
   c.onRevive = (slot) => {
     if (slot !== c.slot) {
       const ship = remoteShips()?.ships.get(slot);
@@ -110,7 +123,7 @@ function bind(c: NetClient, rt: SceneRuntime): void {
 }
 
 function unbind(): void {
-  if (bound) bound.onShot = bound.onHit = bound.onRevive = null;
+  if (bound) bound.onShot = bound.onHit = bound.onRevive = bound.onPersonHit = bound.onPersonRevive = null;
   bound = null;
   shotHook = null;
   sinkT = null;
