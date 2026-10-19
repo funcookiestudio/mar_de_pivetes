@@ -1,7 +1,7 @@
 import { benchState, notifyBench } from './benchState';
 import { diffText, loadRuns, makeRun, previousOf, saveRun } from './benchHistory';
 import {
-  BENCH_PLAN, BENCH_WEATHER, DayRecorder, MATRIX_PLAN, MATRIX_STEPS, PAUSE_MS, buildDayReport, buildMatrixReport, cameraAzimuthAt, costRows, dayStats, hourAt, matrixSeconds, statsOf,
+  BENCH_PLAN, BENCH_WEATHER, DayRecorder, MATRIX_PLAN, MATRIX_STEPS, OBSERVE_PLAN, OBSERVE_STEPS, PAUSE_MS, buildDayReport, buildMatrixReport, cameraAzimuthAt, costRows, dayStats, hourAt, matrixSeconds, observeSeconds, statsOf,
   type StepResult,
 } from './benchCore';
 import { DEBUG_FLAGS, type DebugToggle } from '../core/debugProfiler';
@@ -61,6 +61,11 @@ function refuse(msg: string): void {
   notifyBench();
 }
 
+const observing = (): boolean => benchState.mode === 'observe';
+const stepList = () => (observing() ? OBSERVE_STEPS : MATRIX_STEPS);
+const stepTimes = () => (observing() ? OBSERVE_PLAN : MATRIX_PLAN);
+const warmupSeconds = () => (observing() ? OBSERVE_PLAN.warmupS : BENCH_PLAN.warmupS);
+
 /** Guarda o que a rodada vai mexer e devolve a função que põe tudo de volta. */
 function takeOver(rt: SceneRuntime): () => void {
   const dn = rt.dayNightCycle;
@@ -75,29 +80,34 @@ function takeOver(rt: SceneRuntime): () => void {
     flags: { ...DEBUG_FLAGS },
     gpu: gpuTimer.enabled,
   };
-  dn.isPlaying = false;
-  dn.dayDurationSec = BENCH_PLAN.daySeconds;
-  dn.setTime(BENCH_PLAN.dayStartHour, rt.cameraWorldPos);
-  cameraState.fpv = false;
-  cc.autoRotate = false;
-  cc.elevation = 0.2;
-  cc.radius = 58;
-  GRAPHICS.dynamicResolution = false; // só na memória: não salva nos Ajustes
-  setUserSea({ amp: BENCH_WEATHER.waveHeight, chop: BENCH_WEATHER.choppiness });
-  WIND_CFG.speed = BENCH_WEATHER.windSpeed;
-  WIND_CFG.gustiness = BENCH_WEATHER.gustiness;
-  WIND_CFG.auto = false;
+  if (!observing()) {
+    dn.isPlaying = false;
+    dn.dayDurationSec = BENCH_PLAN.daySeconds;
+    dn.setTime(BENCH_PLAN.dayStartHour, rt.cameraWorldPos);
+    cameraState.fpv = false;
+    cc.autoRotate = false;
+    cc.elevation = 0.2;
+    cc.radius = 58;
+    GRAPHICS.dynamicResolution = false; // só na memória: não salva nos Ajustes
+    setUserSea({ amp: BENCH_WEATHER.waveHeight, chop: BENCH_WEATHER.choppiness });
+    WIND_CFG.speed = BENCH_WEATHER.windSpeed;
+    WIND_CFG.gustiness = BENCH_WEATHER.gustiness;
+    WIND_CFG.auto = false;
+  }
   Object.assign(DEBUG_FLAGS, Object.fromEntries(Object.keys(DEBUG_FLAGS).map((k) => [k, true])));
   gpuTimer.enabled = true;
+  const watching = observing();
   return () => {
-    dn.dayDurationSec = saved.duration;
-    dn.setTime(saved.hour, rt.cameraWorldPos);
-    dn.isPlaying = saved.playing;
-    cameraState.fpv = saved.fpv;
-    cc.azimuth = saved.cam.az; cc.elevation = saved.cam.el; cc.radius = saved.cam.r; cc.autoRotate = saved.cam.auto;
-    GRAPHICS.dynamicResolution = saved.dyn;
-    setUserSea({ amp: saved.amp, chop: saved.chop });
-    Object.assign(WIND_CFG, { speed: saved.wind.speed, gustiness: saved.wind.gust, auto: saved.wind.auto, dir: saved.wind.dir });
+    if (!watching) {
+      dn.dayDurationSec = saved.duration;
+      dn.setTime(saved.hour, rt.cameraWorldPos);
+      dn.isPlaying = saved.playing;
+      cameraState.fpv = saved.fpv;
+      cc.azimuth = saved.cam.az; cc.elevation = saved.cam.el; cc.radius = saved.cam.r; cc.autoRotate = saved.cam.auto;
+      GRAPHICS.dynamicResolution = saved.dyn;
+      setUserSea({ amp: saved.amp, chop: saved.chop });
+      Object.assign(WIND_CFG, { speed: saved.wind.speed, gustiness: saved.wind.gust, auto: saved.wind.auto, dir: saved.wind.dir });
+    }
     Object.assign(DEBUG_FLAGS, saved.flags);
     gpuTimer.enabled = saved.gpu;
     if (!saved.gpu) gpuTimer.result = null;
@@ -105,8 +115,8 @@ function takeOver(rt: SceneRuntime): () => void {
 }
 
 function begin(rt: SceneRuntime): void {
-  if (isOnline()) return refuse('O benchmark só roda offline (o servidor decide hora, vento e ondas).');
-  if (playerState.m !== 'ship') return refuse('Volte ao navio para rodar o benchmark.');
+  if (isOnline() && !observing()) return refuse('O benchmark só roda offline (o servidor decide hora, vento e ondas).');
+  if (playerState.m !== 'ship' && !observing()) return refuse('Volte ao navio para rodar o benchmark.');
   const restore = takeOver(rt);
   try {
     const nav = navigator as unknown as { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
@@ -122,13 +132,14 @@ function begin(rt: SceneRuntime): void {
   benchState.phase = 'warmup';
   benchState.result = null;
   benchState.message = 'Toque em Cancelar para parar. Não mexa no jogo durante a rodada.';
-  benchState.total = BENCH_PLAN.warmupS;
+  benchState.total = warmupSeconds();
   benchState.step = '';
   notifyBench();
 }
 
 /** Segundos de cada fase da rodada, conforme o modo (a soma é o total do progresso). */
 function planSeconds(): { day: number; matrix: number; total: number } {
+  if (observing()) return { day: 0, matrix: observeSeconds(), total: OBSERVE_PLAN.warmupS + observeSeconds() };
   const day = benchState.mode === 'matrix' ? 0 : BENCH_PLAN.daySeconds;
   const matrix = benchState.mode === 'day' ? 0 : matrixSeconds();
   return { day, matrix, total: BENCH_PLAN.warmupS + day + matrix };
@@ -149,9 +160,9 @@ function startMatrixStep(rt: SceneRuntime, i: number): void {
   run.stepGpuSum = 0;
   run.stepGpuN = 0;
   run.gpuSeen = null;
-  applyStepFlags(MATRIX_STEPS[i].key);
-  benchState.step = MATRIX_STEPS[i].label;
-  if (i === 0) {
+  applyStepFlags(stepList()[i].key);
+  benchState.step = stepList()[i].label;
+  if (i === 0 && !observing()) {
     rt.dayNightCycle.setTime(MATRIX_PLAN.hour, rt.cameraWorldPos);
     // Câmera de frente para o sol (o pior caso: halo, flare e reflexo no mar): olha para onde o sol está
     const sun = rt.uniforms.uSunD.value;
@@ -163,9 +174,9 @@ function enterMatrix(rt: SceneRuntime): void {
   if (!run) return;
   run.phase = 'matrix';
   run.t = 0;
-  run.elapsed += benchState.mode === 'matrix' ? 0 : BENCH_PLAN.daySeconds;
+  run.elapsed += benchState.mode === 'matrix' || observing() ? 0 : BENCH_PLAN.daySeconds;
   benchState.phase = 'matrix';
-  benchState.total = matrixSeconds();
+  benchState.total = observing() ? observeSeconds() : matrixSeconds();
   startMatrixStep(rt, 0);
   notifyBench();
 }
@@ -174,8 +185,9 @@ function end(rt: SceneRuntime, ok: boolean): void {
   const r = run;
   if (!r) return;
   run = null;
-  const withDay = benchState.mode !== 'matrix';
+  const withDay = benchState.mode !== 'matrix' && !observing();
   const withMatrix = benchState.mode !== 'day';
+  const obsTitle = observing() ? `--- Observação (${isOnline() ? 'online' : 'offline'}; hora, clima e câmera como estão; cada parte desligada sozinha) ---` : '';
   const day = ok && withDay ? dayStats(r.rec) : null;
   const dev = readDeviceInfo(rt.renderer.getContext());
   const when = new Date().toISOString();
@@ -189,9 +201,9 @@ function end(rt: SceneRuntime, ok: boolean): void {
     if (day) {
       parts.push(buildDayReport({ when, device: dev.renderer, preset: GRAPHICS.preset, resolution, day, gpuMs: r.gpuN ? r.gpuSum / r.gpuN : null, heapStartMB: r.heap0, heapEndMB: heapEnd, compiled }));
     } else {
-      parts.push(`=== Benchmark: custo por recurso (${when}) ===\nAparelho: ${dev.renderer}\nPreset: ${GRAPHICS.preset} | resolução: ${resolution}`);
+      parts.push(`=== Benchmark: ${observing() ? 'observação' : 'custo por recurso'} (${when}) ===\nAparelho: ${dev.renderer}\nPreset: ${GRAPHICS.preset} | resolução: ${resolution}`);
     }
-    if (withMatrix) parts.push(buildMatrixReport(r.steps));
+    if (withMatrix) parts.push(buildMatrixReport(r.steps, obsTitle));
     const cost = withMatrix ? Object.fromEntries(costRows(r.steps).rows.map((c) => [c.key, c.savedMs])) : null;
     const saved = makeRun({ when, device: dev.renderer, preset: GRAPHICS.preset, resolution }, day, cost);
     const before = previousOf(saved, loadRuns());
@@ -232,13 +244,15 @@ export const benchRunSystem: SceneSystem = {
     if (newGpu) run.gpuSeen = g;
 
     if (run.phase === 'warmup') {
-      rt.dayNightCycle.setTime(BENCH_PLAN.dayStartHour, rt.cameraWorldPos);
-      rt.cameraController.azimuth = run.az0;
-      if (run.t >= BENCH_PLAN.warmupS) {
-        run.elapsed = BENCH_PLAN.warmupS;
+      if (!observing()) {
+        rt.dayNightCycle.setTime(BENCH_PLAN.dayStartHour, rt.cameraWorldPos);
+        rt.cameraController.azimuth = run.az0;
+      }
+      if (run.t >= warmupSeconds()) {
+        run.elapsed = warmupSeconds();
         run.heap0 = heapMB();
         run.programs0 = programCount(rt);
-        if (benchState.mode === 'matrix') enterMatrix(rt);
+        if (benchState.mode === 'matrix' || observing()) enterMatrix(rt);
         else {
           run.phase = 'day';
           run.t = 0;
@@ -262,25 +276,28 @@ export const benchRunSystem: SceneSystem = {
       }
     } else {
       // Matriz: hora e câmera fixas; espera o recompilar dos shaders e mede o resto do passo
-      rt.dayNightCycle.setTime(MATRIX_PLAN.hour, rt.cameraWorldPos);
-      rt.cameraController.azimuth = run.az0;
+      if (!observing()) {
+        rt.dayNightCycle.setTime(MATRIX_PLAN.hour, rt.cameraWorldPos);
+        rt.cameraController.azimuth = run.az0;
+      }
+      const times = stepTimes();
       run.stepT += ms / 1000;
-      if (run.stepT >= MATRIX_PLAN.settleS) {
+      if (run.stepT >= times.settleS) {
         run.stepFrames.push(ms);
         if (newGpu) {
           run.stepGpuSum += newGpu.total;
           run.stepGpuN++;
         }
       }
-      if (run.stepT >= MATRIX_PLAN.settleS + MATRIX_PLAN.measureS) {
-        const st = MATRIX_STEPS[run.step];
+      if (run.stepT >= times.settleS + times.measureS) {
+        const st = stepList()[run.step];
         run.steps.push({ key: st.key, label: st.label, stats: statsOf(run.stepFrames), gpuMs: run.stepGpuN ? run.stepGpuSum / run.stepGpuN : null });
-        if (run.step + 1 >= MATRIX_STEPS.length) return end(rt, true);
+        if (run.step + 1 >= stepList().length) return end(rt, true);
         startMatrixStep(rt, run.step + 1);
       }
     }
 
-    const within = run.phase === 'matrix' ? run.stepT + run.step * (MATRIX_PLAN.settleS + MATRIX_PLAN.measureS) : run.t;
+    const within = run.phase === 'matrix' ? run.stepT + run.step * (stepTimes().settleS + stepTimes().measureS) : run.t;
     benchState.t = run.phase === 'matrix' ? within : run.t;
     benchState.progress = Math.min(1, (run.elapsed + (run.phase === 'warmup' ? run.t : within)) / planSeconds().total);
     if (now - run.lastNotify > 250) {

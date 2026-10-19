@@ -231,6 +231,23 @@ export const MATRIX_STEPS: readonly MatrixStep[] = [
   { key: 'all', label: 'Tudo desligado (o que sobra)' },
 ];
 
+/**
+ * Modo "observar": roda online ou offline sem mexer em hora, clima, câmera nem navio. Mede o jogo como está e, em passos
+ * curtos, desliga uma parte por vez (navios dos outros, partículas, sons...) para ver quanto o online pesa.
+ */
+export const OBSERVE_PLAN = { warmupS: 5, settleS: 3, measureS: 10 } as const;
+export const OBSERVE_STEPS: readonly MatrixStep[] = [
+  { key: 'base', label: 'Como está (referência)' },
+  { key: 'remoteShips', label: 'Navios dos outros jogadores' },
+  { key: 'shipFx', label: 'Partículas do barco' },
+  { key: 'effects', label: 'Fogueiras das ilhas' },
+  { key: 'windFx', label: 'Vento (riscos)' },
+  { key: 'fauna', label: 'Pessoas e animais' },
+  { key: 'audio', label: 'Áudio' },
+  { key: 'all', label: 'Tudo desligado (o que sobra)' },
+];
+export const observeSeconds = (): number => OBSERVE_STEPS.length * (OBSERVE_PLAN.settleS + OBSERVE_PLAN.measureS);
+
 /** Segundos totais da matriz. */
 export const matrixSeconds = (): number => MATRIX_STEPS.length * (MATRIX_PLAN.settleS + MATRIX_PLAN.measureS);
 
@@ -281,12 +298,12 @@ export function costRows(steps: readonly StepResult[]): { base: StepResult | nul
 }
 
 /** Texto da matriz de custo para o relatório. */
-export function buildMatrixReport(steps: readonly StepResult[]): string {
+export function buildMatrixReport(steps: readonly StepResult[], title = ''): string {
   const { base, floor, rows } = costRows(steps);
   if (!base || !base.stats.n) return '--- Custo por recurso ---\n(sem medida)';
   const vs = vsyncBound(base.stats);
   const L = [
-    `--- Custo por recurso (hora fixa ${MATRIX_PLAN.hour} h, sol de frente; cada recurso desligado sozinho) ---`,
+    title || `--- Custo por recurso (hora fixa ${MATRIX_PLAN.hour} h, sol de frente; cada recurso desligado sozinho) ---`,
     `Referência: quadro ${f1(base.stats.avgMs)} ms (${f1(base.stats.fps)} FPS)${base.gpuMs !== null ? `, GPU ${f1(base.gpuMs)} ms` : ''}`,
     vs ? 'Aviso: a referência está presa a ~60 FPS (vsync): o custo em ms de quadro some; use a coluna de GPU quando houver.' : '',
     ...rows.map((r) => `${r.noise ? '  ≈' : r.savedMs > 0 ? '  −' : '  +'} ${r.label}: ${r.savedMs >= 0 ? '' : '+'}${f1(Math.abs(r.savedMs))} ms (${f1(Math.abs(r.pct))}%)${r.savedGpuMs !== null ? ` | GPU ${f1(r.savedGpuMs)} ms` : ''}${r.noise ? ' (dentro do ruído)' : ''}`),
