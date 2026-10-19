@@ -103,6 +103,9 @@ export function netClient(): NetClient | null {
   return client;
 }
 
+/** Jogando online (há cliente de rede): o servidor decide hora, ondas e vento, e o mundo. */
+export const isOnline = (): boolean => client !== null;
+
 /** Troca e guarda o nome do jogador (limpo: até 14 caracteres; vazio vira "Pirata" ou "Marinheiro"). */
 export function setPlayerName(name: string): void {
   const n = cleanPlayerName(name, client?.faction ?? savedFaction());
