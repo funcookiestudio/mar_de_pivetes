@@ -229,7 +229,9 @@ describe('NetClient', () => {
     f.sockets[0].open();
     f.sockets[0].recv(welcome());
     f.sockets[0].recv({ t: 'phit', slot: 1, by: 0, hp: 50, x: 1, y: 2, z: 3 });
+    expect(c.bodyOfSlot(1)).toBe(50);
     f.sockets[0].recv({ t: 'previve', slot: 1 });
+    expect(c.bodyOfSlot(1)).toBe(100);
     expect(ev).toEqual([['phit', 1, 50, 0], ['previve', 1]]);
   });
 
@@ -288,6 +290,9 @@ describe('NetClient', () => {
     expect(c.bodyOf()).toBe(100);
     f.sockets[0].recv({ t: 'phit', slot: 0, by: 1, hp: 40, x: 0, y: 0, z: 0 }); // de outro
     expect(c.bodyOf()).toBe(100);
+    expect(c.bodyOfSlot(0)).toBe(40); // o outro fica ferido e também se cura
+    f.run(10_100);
+    expect(c.bodyOfSlot(0)).toBe(100);
     f.sockets[0].recv({ t: 'phit', slot: 1, by: 0, hp: 40, x: 0, y: 0, z: 0 }); // o próprio (vaga 1)
     expect(c.bodyOf()).toBe(40);
     f.run(10_100);
