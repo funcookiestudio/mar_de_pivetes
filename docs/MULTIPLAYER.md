@@ -361,7 +361,7 @@ Quem está a bordo do navio de outro (tripulante) pode mandar ordens ao dono: le
 
 ### Clima pelo servidor
 
-A sala decide o vento e o mar de todos: a cada `WEATHER_MS` (6 min) troca o tempo, escolhido por `weatherFor(índice, semente)` entre Calmaria, Brisa leve, Vento ideal, Vento forte e Tempestade (pesos 1, 2, 3, 2, 1; nunca o mesmo duas vezes seguidas; direção em passos de 15°). A semente é o início do relógio da sala, então reiniciar a sala não embaralha o clima. `welcome` leva o clima de agora (`weather`) e `weather` vai a todos na virada. O jogo (online) aplica a velocidade, a direção e as rajadas do vento, a altura das ondas e a agitação, aproximando-se do novo tempo em ~25 s e avisando "O tempo mudou". Os ajustes locais de vento e mar não existem online.
+A sala decide o vento e o mar de todos: a cada `WEATHER_MS` (4 min) troca o tempo, escolhido por `weatherFor(índice, semente)` entre Calmaria, Brisa leve, Vento ideal, Vento forte e Tempestade (pesos 1, 2, 3, 2, 1; nunca o mesmo duas vezes seguidas; direção em passos de 15°). A semente é o início do relógio da sala, então reiniciar a sala não embaralha o clima. `welcome` leva o clima de agora (`weather`) e `weather` vai a todos na virada. O jogo (online) aplica a velocidade, a direção e as rajadas do vento, a altura das ondas e a agitação, aproximando-se do novo tempo em ~25 s e avisando "O tempo mudou". Os ajustes locais de vento e mar não existem online.
 
 ### Identidade assinada
 
@@ -370,3 +370,5 @@ Com a variável **`IDENTITY_KEY`** definida no servidor (na Railway: Variables; 
 ### Pontos por jogador entre sessões
 
 Com `IDENTITY_KEY` ligada, a sala guarda (chave `career` do armazenamento, junto com o mundo) os afundados, abates e mortes de cada id de jogador, até 2000 ids (os mais antigos saem primeiro). Ao entrar com o token, o jogador volta com os próprios pontos no placar (Tab). Sem chave não há id e nada é guardado. Os totais dos lados continuam valendo só para a sala atual do volume.
+
+O mar e o vento online são calibrados pelo jogo offline (onda 0,4, agitação 0,5, vento 8 m/s): Calmaria 0,2 de onda e 2 m/s; Vento ideal 0,4 e 8 m/s; Tempestade 0,65 e 16 m/s (o vento ainda multiplica a onda por até 1,6). Por cima do tempo da sala o jogo aplica uma variação lenta do relógio compartilhado (`driftWeather`: vento ±15%, direção ±10°, onda ±12%), igual para todos, para o clima não ficar parado entre as trocas.

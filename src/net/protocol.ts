@@ -68,7 +68,7 @@ export const BODY_HEAL_MS = 10_000;
  * de `weatherFor(índice, semente)` (a semente é o início do relógio da sala), então reiniciar a sala não o embaralha.
  * `dir` é a direção do vento em graus (de onde vai, como no resto do jogo), `wave` a altura das ondas (m), `chop` a agitação.
  */
-export const WEATHER_MS = 6 * 60_000;
+export const WEATHER_MS = 4 * 60_000;
 export interface Weather {
   i: number;
   name: string;
@@ -79,11 +79,11 @@ export interface Weather {
   chop: number;
 }
 const WEATHER_KINDS = [
-  { name: 'Calmaria', speed: 2, gust: 0.15, wave: 0.5, chop: 0.3 },
-  { name: 'Brisa leve', speed: 5, gust: 0.35, wave: 0.8, chop: 0.5 },
-  { name: 'Vento ideal', speed: 8, gust: 0.5, wave: 1.1, chop: 0.7 },
-  { name: 'Vento forte', speed: 14, gust: 0.7, wave: 1.7, chop: 0.9 },
-  { name: 'Tempestade', speed: 20, gust: 0.9, wave: 2.3, chop: 1.1 },
+  { name: 'Calmaria', speed: 2, gust: 0.15, wave: 0.2, chop: 0.3 },
+  { name: 'Brisa leve', speed: 5, gust: 0.3, wave: 0.3, chop: 0.4 },
+  { name: 'Vento ideal', speed: 8, gust: 0.45, wave: 0.4, chop: 0.5 },
+  { name: 'Vento forte', speed: 12, gust: 0.6, wave: 0.55, chop: 0.6 },
+  { name: 'Tempestade', speed: 16, gust: 0.75, wave: 0.65, chop: 0.75 },
 ] as const;
 /** Pesos do sorteio dos tempos (vento ideal é o mais comum; calmaria e tempestade, os mais raros). */
 const WEATHER_BAG = [0, 1, 1, 2, 2, 2, 3, 3, 4] as const;

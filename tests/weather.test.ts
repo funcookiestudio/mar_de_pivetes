@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROTOCOL_VERSION, WEATHER_MS, weatherFor, weatherIndex, type ServerMsg, type Weather } from '../src/net/protocol';
-import { approachWeather, WEATHER_TAU, type WeatherState } from '../src/net/weather';
+import { approachWeather, driftWeather, WEATHER_TAU, type WeatherState } from '../src/net/weather';
 import { Room, type RoomHost, type RoomStorage } from '../server/core/room';
 import { WIND_CFG } from '../src/world/wind';
 
@@ -90,3 +90,30 @@ describe('sala: clima', () => {
   });
 });
 
+describe('clima: calibragem e variação', () => {
+  it('nenhum tempo passa de uma onda moderada (a onda de partida offline é 0,4)', () => {
+    for (let i = 0; i < 200; i++) {
+      const w = weatherFor(i, 77);
+      expect(w.wave).toBeLessThanOrEqual(0.65);
+      expect(w.speed).toBeLessThanOrEqual(16);
+      expect(w.chop).toBeLessThanOrEqual(0.75);
+    }
+  });
+  it('a variação é lenta, limitada e igual para o mesmo relógio', () => {
+    const base: WeatherState = { speed: 8, dir: 0, gust: 0.45, wave: 0.4, chop: 0.5 };
+    expect(driftWeather(base, 123)).toEqual(driftWeather(base, 123));
+    let lo = Infinity, hi = -Infinity, maxStep = 0, prev = driftWeather(base, 0);
+    for (let t = 1; t < 1200; t++) {
+      const d = driftWeather(base, t);
+      lo = Math.min(lo, d.wave);
+      hi = Math.max(hi, d.wave);
+      maxStep = Math.max(maxStep, Math.abs(d.speed - prev.speed));
+      expect(d.speed).toBeGreaterThan(8 * 0.84);
+      expect(d.speed).toBeLessThan(8 * 1.16);
+      expect(d.wave).toBeLessThan(0.4 * 1.13);
+      prev = d;
+    }
+    expect(hi - lo).toBeGreaterThan(0.04); // mexe de verdade
+    expect(maxStep).toBeLessThan(0.3); // sem saltos
+  });
+});
