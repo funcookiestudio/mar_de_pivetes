@@ -1,14 +1,18 @@
-import type { DayStats } from './benchCore';
+import type { DayStats, StepResult } from './benchCore';
 
 /**
  * Estado da rodada do benchmark visto pela interface. A rodada em si roda no `benchSystem`; a aba "Benchmark" do painel
  * de FPS e o aviso na tela só leem este objeto e chamam `startBench`/`stopBench`.
  */
-export type BenchPhase = 'idle' | 'warmup' | 'day' | 'done' | 'aborted' | 'refused';
+export type BenchPhase = 'idle' | 'warmup' | 'day' | 'matrix' | 'done' | 'aborted' | 'refused';
+
+/** O que a rodada faz depois do aquecimento: o dia completo, a matriz de custo por recurso, ou os dois. */
+export type BenchMode = 'full' | 'day' | 'matrix';
 
 export interface BenchResult {
   report: string;
-  day: DayStats;
+  day: DayStats | null;
+  matrix: StepResult[] | null;
 }
 
 export interface BenchState {
@@ -23,9 +27,12 @@ export interface BenchState {
   result: BenchResult | null;
   /** Pedido de começar ou parar, atendido no próximo quadro pelo `benchSystem`. */
   request: 'start' | 'stop' | null;
+  mode: BenchMode;
+  /** Rótulo do passo da matriz em andamento. */
+  step: string;
 }
 
-export const benchState: BenchState = { phase: 'idle', t: 0, total: 0, progress: 0, message: '', result: null, request: null };
+export const benchState: BenchState = { phase: 'idle', t: 0, total: 0, progress: 0, message: '', result: null, request: null, mode: 'full', step: '' };
 
 const listeners = new Set<() => void>();
 let version = 0;
@@ -45,10 +52,11 @@ export function notifyBench(): void {
   listeners.forEach((fn) => fn());
 }
 
-export const benchRunning = (): boolean => benchState.phase === 'warmup' || benchState.phase === 'day';
+export const benchRunning = (): boolean => benchState.phase === 'warmup' || benchState.phase === 'day' || benchState.phase === 'matrix';
 
-export function startBench(): void {
+export function startBench(mode: BenchMode = 'full'): void {
   if (benchRunning()) return;
+  benchState.mode = mode;
   benchState.request = 'start';
 }
 
