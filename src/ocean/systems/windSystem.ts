@@ -4,6 +4,7 @@ import { sharedSeaTime } from '../../net/seaClock';
 import { netClient } from '../../net/net';
 import { approachWeather, driftWeather, type WeatherState } from '../../net/weather';
 import type { NetClient } from '../../net/client';
+import { setRoomSea } from '../seaControl';
 import { showOrderToast } from '../../ui/radialOrders';
 import type { SceneSystem } from './types';
 
@@ -43,11 +44,11 @@ export const windSystem: SceneSystem = {
       const rad = (live.dir * Math.PI) / 180;
       WIND_CFG.dir = Math.atan2(Math.sin(rad), Math.cos(rad));
       WIND_CFG.gustiness = live.gust;
-      SEAS.userAmp = live.wave;
-      rt.uniforms.uC.value = live.chop;
+      setRoomSea({ amp: live.wave, chop: live.chop });
     } else {
       appliedFor = null;
       toldWeather = -1;
+      setRoomSea(null); // fora da sala o mar volta ao que o jogador escolheu
     }
     // 1. Atualiza dinâmica física do vento e rajadas no ponto do navio
     const { vwx, vwz, wang } = updWind(dt, shipState.px, shipState.pz, sharedSeaTime());

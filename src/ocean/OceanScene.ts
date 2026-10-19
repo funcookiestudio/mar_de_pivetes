@@ -7,6 +7,7 @@ import { DynamicResolution, dynResState } from '../core/dynamicResolution';
 import { createSkyDome } from './SkyDome';
 import { CloudPass } from './CloudPass';
 import { DayNightCycle } from './DayNightCycle';
+import { setUserSea } from './seaControl';
 import { CameraController } from './CameraController';
 import { shipModel } from '../ship/ship';
 import { archipelagoTerrain, createArchipelagoMesh } from '../world/archipelago';
@@ -149,7 +150,7 @@ export class OceanScene implements SceneRuntime {
 
   constructor(container: HTMLElement, options: OceanSceneOptions = {}) {
     this.container = container;
-    SEAS.userAmp = options.waveHeight ?? 1.0;
+    setUserSea({ amp: options.waveHeight ?? 1.0, chop: options.choppiness ?? 0.85 });
     this.onTimeUpdate = options.onTimeUpdate;
     this.onNavUpdate = options.onNavUpdate;
     this.onTerrainUpdate = options.onTerrainUpdate;
@@ -794,11 +795,11 @@ export class OceanScene implements SceneRuntime {
 
   // Métodos de Controle Público
   public setWaveHeight(height: number): void {
-    SEAS.userAmp = height;
+    setUserSea({ amp: height });
   }
 
   public setChoppiness(choppiness: number): void {
-    this.uniforms.uC.value = choppiness;
+    setUserSea({ chop: choppiness });
   }
 
   public setFoam(foam: number): void {
