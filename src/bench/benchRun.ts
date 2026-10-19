@@ -1,6 +1,7 @@
 import { benchState, notifyBench } from './benchState';
+import { diffText, loadRuns, makeRun, previousOf, saveRun } from './benchHistory';
 import {
-  BENCH_PLAN, BENCH_WEATHER, DayRecorder, MATRIX_PLAN, MATRIX_STEPS, PAUSE_MS, buildDayReport, buildMatrixReport, cameraAzimuthAt, dayStats, hourAt, matrixSeconds, statsOf,
+  BENCH_PLAN, BENCH_WEATHER, DayRecorder, MATRIX_PLAN, MATRIX_STEPS, PAUSE_MS, buildDayReport, buildMatrixReport, cameraAzimuthAt, costRows, dayStats, hourAt, matrixSeconds, statsOf,
   type StepResult,
 } from './benchCore';
 import { DEBUG_FLAGS, type DebugToggle } from '../core/debugProfiler';
@@ -191,6 +192,11 @@ function end(rt: SceneRuntime, ok: boolean): void {
       parts.push(`=== Benchmark: custo por recurso (${when}) ===\nAparelho: ${dev.renderer}\nPreset: ${GRAPHICS.preset} | resolução: ${resolution}`);
     }
     if (withMatrix) parts.push(buildMatrixReport(r.steps));
+    const cost = withMatrix ? Object.fromEntries(costRows(r.steps).rows.map((c) => [c.key, c.savedMs])) : null;
+    const saved = makeRun({ when, device: dev.renderer, preset: GRAPHICS.preset, resolution }, day, cost);
+    const before = previousOf(saved, loadRuns());
+    if (before) parts.push(diffText(saved, before));
+    saveRun(saved);
     benchState.result = { day, matrix: withMatrix ? r.steps : null, report: parts.join('\n') };
     benchState.phase = 'done';
     benchState.message = '';

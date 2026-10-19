@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BenchHud } from './BenchHud';
-import { benchState, subscribeBench } from '../bench/benchState';
+import { benchState, startBench, subscribeBench } from '../bench/benchState';
 import { getPerfSnapshot, refreshPerfSceneCount, subscribePerf } from '../debug/perfMetrics';
 
 // O painel de diagnóstico (tela cheia) só é baixado ao abrir: fechado, custa só o botão de FPS
@@ -69,6 +69,14 @@ export const PerfOverlay: React.FC = () => {
       }),
     [],
   );
+
+  // `?bench=full|day|matrix` no endereço: inicia a rodada sozinha ~3 s depois de abrir (útil para repetir no celular).
+  useEffect(() => {
+    const m = new URLSearchParams(window.location.search).get('bench');
+    if (m !== 'full' && m !== 'day' && m !== 'matrix') return;
+    const id = window.setTimeout(() => startBench(m), 3000);
+    return () => window.clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     if (open) refreshPerfSceneCount();
