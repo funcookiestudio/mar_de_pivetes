@@ -54,17 +54,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   terrainStats,
   currentWindTelemetry
 }) => {
-  // Online o vento é do servidor (aba some); "Mar & Céu" fica só com a aparência da água e a câmera
+  // Online hora, vento e ondas são do servidor: "Ambiente" fica só com a aparência da água e a câmera (e o aviso)
   const online = isOnline();
-  const [activeTab, setActiveTab] = useState<'controls' | 'graphics' | 'wind' | 'environment' | 'terrain'>(
-    online && initialTab === 'wind' ? 'controls' : initialTab || 'controls'
-  );
+  // O vento agora é uma seção da aba Ambiente: quem pedia a aba Vento cai nela
+  const tabFor = (t?: SettingsModalProps['initialTab']): 'controls' | 'graphics' | 'environment' | 'terrain' => (t === 'wind' ? 'environment' : t || 'controls');
+  const [activeTab, setActiveTab] = useState<'controls' | 'graphics' | 'environment' | 'terrain'>(tabFor(initialTab));
 
   useEffect(() => {
-    if (isOpen && initialTab) {
-      setActiveTab(online && initialTab === 'wind' ? 'controls' : initialTab);
-    }
-  }, [isOpen, initialTab, online]);
+    if (isOpen && initialTab) setActiveTab(tabFor(initialTab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialTab]);
 
   const [controlSubMode, setControlSubMode] = useState<'freeCam' | 'fpv'>('freeCam');
 
@@ -242,10 +241,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {[
                 { id: 'controls', label: 'Controles', icon: '🎮' },
                 { id: 'graphics', label: 'Gráficos', icon: '🖥️' },
-                { id: 'wind', label: 'Vento', icon: '💨' },
-                { id: 'environment', label: 'Mar & Céu', icon: '🌊' },
+                { id: 'environment', label: 'Ambiente', icon: '🌤️' },
                 { id: 'terrain', label: 'Ilhas', icon: '🗺️' }
-              ].filter((tab) => !(online && tab.id === 'wind')).map((tab) => {
+              ].map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
@@ -284,15 +282,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <h3 className="text-base font-black text-[#ffd400] uppercase tracking-wide flex items-center gap-2">
                 {activeTab === 'controls' && '🎮 Controles & Joysticks'}
                 {activeTab === 'graphics' && '🖥️ Qualidade Gráfica & Desempenho'}
-                {activeTab === 'wind' && '💨 Controle de Vento & Correntes'}
-                {activeTab === 'environment' && '🌊 Ambiente Náutico & Céu'}
+                {activeTab === 'environment' && '🌤️ Ambiente: hora, mar e vento'}
                 {activeTab === 'terrain' && '🗺️ Arquipélago & Geração de Ilhas'}
               </h3>
               <p className="text-[11px] text-white/60 short:hidden">
                 {activeTab === 'controls' && 'Ajuste zonas mortas, sensibilidade e comportamento dos analógicos em tempo real.'}
                 {activeTab === 'graphics' && 'Selecione presets de desempenho, distância de renderização e efeitos visuais.'}
-                {activeTab === 'wind' && 'Configure força, direção exata e turbulência do vento na simulação.'}
-                {activeTab === 'environment' && 'Controle hora do dia, ciclo automático, ondulações e câmera orbital.'}
+                {activeTab === 'environment' && 'Hora do dia, ondas, espuma, câmera orbital e vento da simulação, num lugar só.'}
                 {activeTab === 'terrain' && 'Monitore o mundo procedural e regenere ilhas sob demanda.'}
               </p>
             </div>
@@ -318,14 +314,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeTab === 'controls' && <ControlsTab settings={settings} controlSubMode={controlSubMode} setControlSubMode={setControlSubMode} curProfile={curProfile} updateSetting={updateSetting} handleResetControls={handleResetControls} setSettings={setSettings} />}
 
             {/* ========================================================================= */}
-            {/* ABA: VENTO                                                                */}
+            {/* ABA: AMBIENTE (hora, mar e vento)                                         */}
             {/* ========================================================================= */}
-            {activeTab === 'wind' && <WindTab windSpeed={windSpeed} windDirDeg={windDirDeg} windAuto={windAuto} windGustiness={windGustiness} onWindSpeedChange={onWindSpeedChange} onWindDirChange={onWindDirChange} onWindAutoChange={onWindAutoChange} onWindGustinessChange={onWindGustinessChange} currentWindTelemetry={currentWindTelemetry} showToast={showToast} />}
-
-            {/* ========================================================================= */}
-            {/* ABA: MAR & CÉU (ENVIRONMENT)                                              */}
-            {/* ========================================================================= */}
-            {activeTab === 'environment' && <EnvironmentTab online={online} hour={hour} autoTime={autoTime} dayDuration={dayDuration} waveHeight={waveHeight} choppiness={choppiness} foam={foam} autoCamera={autoCamera} onHourChange={onHourChange} onAutoTimeChange={onAutoTimeChange} onDayDurationChange={onDayDurationChange} onWaveHeightChange={onWaveHeightChange} onChoppinessChange={onChoppinessChange} onFoamChange={onFoamChange} onAutoCameraChange={onAutoCameraChange} />}
+            {activeTab === 'environment' && (
+              <>
+                <EnvironmentTab online={online} hour={hour} autoTime={autoTime} dayDuration={dayDuration} waveHeight={waveHeight} choppiness={choppiness} foam={foam} autoCamera={autoCamera} onHourChange={onHourChange} onAutoTimeChange={onAutoTimeChange} onDayDurationChange={onDayDurationChange} onWaveHeightChange={onWaveHeightChange} onChoppinessChange={onChoppinessChange} onFoamChange={onFoamChange} onAutoCameraChange={onAutoCameraChange} />
+                {/* Vento da simulação (online é do servidor: a seção some) */}
+                {!online && (
+                  <section data-section="vento" className="mt-6 space-y-4">
+                    <div className="font-black text-xs text-[#7fe3f0] uppercase border-b border-white/10 pb-2">💨 Vento e correntes</div>
+                    <WindTab windSpeed={windSpeed} windDirDeg={windDirDeg} windAuto={windAuto} windGustiness={windGustiness} onWindSpeedChange={onWindSpeedChange} onWindDirChange={onWindDirChange} onWindAutoChange={onWindAutoChange} onWindGustinessChange={onWindGustinessChange} currentWindTelemetry={currentWindTelemetry} showToast={showToast} />
+                  </section>
+                )}
+              </>
+            )}
 
             {/* ========================================================================= */}
             {/* ABA: TERRAIN / ILHAS                                                      */}
