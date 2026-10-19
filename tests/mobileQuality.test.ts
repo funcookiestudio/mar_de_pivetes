@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { classifyDevice, type DeviceHints } from '../src/core/deviceClass';
+import { classifyDevice, mobilePresetVisible, type DeviceHints } from '../src/core/deviceClass';
 import {
   applyPreset,
   DEFAULT_GRAPHICS_SETTINGS,
@@ -181,5 +181,19 @@ describe('DynamicResolution', () => {
     phase(40, 10); phase(8, 30); phase(40, 10); phase(8, 30);
     for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(900);
     expect(d.current).toBeGreaterThan(0.6);
+  });
+});
+
+describe('preset Celular só em aparelho mobile', () => {
+  it('aparece em mobile, e no desktop só se já estiver em uso', () => {
+    expect(mobilePresetVisible('mobile', 'high')).toBe(true);
+    expect(mobilePresetVisible('desktop', 'high')).toBe(false);
+    expect(mobilePresetVisible('desktop', 'mobile')).toBe(true);
+    expect(mobilePresetVisible('desktop', 'auto-mobile')).toBe(true);
+  });
+  it('sem GPU lida, o user agent de celular ainda classifica como mobile', () => {
+    const h = { renderer: '', userAgent: 'Mozilla/5.0 (Linux; Android 10; K) Chrome/155 Mobile Safari/537.36', coarsePointer: true, touch: true, screenMinSide: 411 };
+    expect(classifyDevice(h)).toBe('mobile');
+    expect(classifyDevice({ ...h, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/155', coarsePointer: false, touch: false, screenMinSide: 1080 })).toBe('desktop');
   });
 });

@@ -10,6 +10,7 @@ import {
   SHADOW_DISTANCE_MIN,
   SHADOW_DISTANCE_MAX
 } from '../../core/graphicsSettings';
+import { mobilePresetVisible } from '../../core/deviceClass';
 import { DYN_MIN_SCALE_MAX, DYN_MIN_SCALE_MIN, DYN_TARGET_FPS_OPTIONS } from '../../core/dynamicResolution';
 
 export interface GraphicsTabProps {
@@ -24,6 +25,9 @@ const SHADOW_DESC = { low: 'Sem sombras', medium: 'Mapa 1024', high: 'Mapa 2048'
 const btn = (on: boolean) =>
   `py-1.5 px-2 rounded-xl text-[10px] font-bold cursor-pointer ${on ? 'bg-[#ffc247] text-black' : 'bg-white/10'}`;
 
+const presetsFor = (g: GraphicsSettings) =>
+  (['mobile', 'low', 'medium', 'high', 'ultra'] as const).slice(mobilePresetVisible(DETECTED.cls, g.preset) ? 0 : 1);
+
 export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphicsSetting, showToast }: GraphicsTabProps) => (
     <div className="space-y-4">
       {/* Presets */}
@@ -37,8 +41,8 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
             <p className="text-[10px] text-white/60">Aplica instantaneamente o perfil gráfico ideal</p>
           </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {(['mobile', 'low', 'medium', 'high', 'ultra'] as const).map((p) => (
+        <div className={`grid grid-cols-2 gap-2 ${presetsFor(graphics).length > 4 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
+          {presetsFor(graphics).map((p) => (
             <button
               key={p}
               onClick={() => applyPreset(p)}

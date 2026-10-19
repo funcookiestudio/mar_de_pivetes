@@ -48,8 +48,11 @@ export function readGpuRenderer(): string {
   }
 }
 
-/** Pistas do navegador atual (vazias fora do navegador). */
-export function readDeviceHints(): DeviceHints {
+/**
+ * Pistas do navegador atual (vazias fora do navegador). `withGpu` false pula a leitura da GPU (que cria um contexto
+ * WebGL descartável): a classificação fica só com o user agent, o toque e o tamanho da tela.
+ */
+export function readDeviceHints(withGpu = true): DeviceHints {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return { renderer: '', userAgent: '', coarsePointer: false, touch: false, screenMinSide: 0 };
   }
@@ -58,10 +61,15 @@ export function readDeviceHints(): DeviceHints {
     coarse = !!window.matchMedia?.('(pointer: coarse)').matches;
   } catch {}
   return {
-    renderer: readGpuRenderer(),
+    renderer: withGpu ? readGpuRenderer() : '',
     userAgent: navigator.userAgent || '',
     coarsePointer: coarse,
     touch: (navigator.maxTouchPoints || 0) > 0,
     screenMinSide: Math.min(window.screen?.width || window.innerWidth, window.screen?.height || window.innerHeight)
   };
+}
+
+/** O botão do preset Celular só aparece em aparelho mobile (ou se o preset já está em uso, para não esconder o ativo). */
+export function mobilePresetVisible(cls: DeviceClass, currentPreset: string): boolean {
+  return cls === 'mobile' || currentPreset.endsWith('mobile');
 }

@@ -225,13 +225,11 @@ function loadStoredGraphicsSettings(): GraphicsSettings {
   try {
     raw = localStorage.getItem(STORAGE_KEY);
   } catch {}
-  // Só detecta o aparelho na primeira abertura (a leitura da GPU cria um contexto WebGL descartável)
-  if (!raw) {
-    const hints = readDeviceHints();
-    DETECTED.gpu = hints.renderer;
-    DETECTED.cls = classifyDevice(hints);
-    return { ...defaultsForDevice(DETECTED.cls, dpr()) };
-  }
+  // A GPU só é lida na primeira abertura (cria um contexto WebGL descartável); depois bastam user agent, toque e tela
+  const hints = readDeviceHints(!raw);
+  DETECTED.gpu = hints.renderer;
+  DETECTED.cls = classifyDevice(hints);
+  if (!raw) return { ...defaultsForDevice(DETECTED.cls, dpr()) };
   return resolveInitialSettings(raw, DEFAULT_GRAPHICS_SETTINGS);
 }
 
