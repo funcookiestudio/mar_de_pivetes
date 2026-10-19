@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NOT_ABOARD, type NetState } from '../../net/protocol';
+import { HULL_HP, NOT_ABOARD, RIG_MAX, type NetState } from '../../net/protocol';
 import { INTERP_DELAY, type RemotePlayer } from '../../net/client';
 import { waveHeightAt } from '../../world/ocean';
 import { SEAS } from '../../core/state';
@@ -35,6 +35,16 @@ function waveTilt(x: number, z: number, hd: number, t: number): { y: number; pit
   return { y: hw(0, 0), pitch: -Math.atan2(hb - hs, 10.4), roll: Math.atan2(hp - ht, 4.4) };
 }
 
+/** Fração do pano que continua içável com o velame que sobrou: nunca some de vez antes de zerar. */
+export const rigSailScale = (rig: number): number => (rig <= 0 ? 0 : 0.35 + 0.65 * Math.min(1, rig / RIG_MAX));
+
+/** Cor da barra de casco: verde cheio, amarelo no meio, vermelho no fim. */
+export function hullBarColor(frac: number): number {
+  return frac > 0.6 ? 0x4cd964 : frac > 0.3 ? 0xf5c542 : 0xe5484d;
+}
+
+const barBgMat = new THREE.SpriteMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false, fog: false });
+
 const cableGeo = new THREE.CylinderGeometry(0.04, 0.04, 1, 4, 1, true);
 const cableMat = new THREE.MeshLambertMaterial({ color: 0x3a2a1a });
 
@@ -46,6 +56,11 @@ export class RemoteShip {
   readonly sails: THREE.Mesh;
   readonly cable: THREE.Mesh;
   readonly label: THREE.Sprite;
+  /** Barra de casco sobre o nome: só aparece com o navio avariado. */
+  readonly bar = new THREE.Group();
+  private readonly barFill: THREE.Sprite;
+  hp = HULL_HP;
+  rig = RIG_MAX;
   /** O pirata do jogador, a bordo (filho do navio) ou fora dele (filho da cena). */
   readonly character: RemoteCharacter;
   lod: RemoteLod = 'hidden';
@@ -83,6 +98,14 @@ export class RemoteShip {
     this.cable.visible = false;
     this.label = makeLabel(name, FACTION_STYLE[faction].label);
     this.character = new RemoteCharacter(name, faction);
+    const bg = new THREE.Sprite(barBgMat);
+    this.barFill = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x4cd964, depthWrite: false, fog: false }));
+    this.barFill.center.set(0, 0.5);
+    this.barFill.position.x = -0.5;
+    bg.renderOrder = 10;
+    this.barFill.renderOrder = 11;
+    this.bar.add(bg, this.barFill);
+    this.bar.visible = false;
     this.setFaction(faction);
     this.group.rotation.order = 'YXZ';
     this.group.add(this.detail, this.far, this.sails, this.cable);
@@ -116,6 +139,17 @@ export class RemoteShip {
       relabel(this.label, this.name, FACTION_STYLE[f].label);
       this.character.setFaction(f);
     }
+  }
+
+  /** Casco e velame vindos do servidor: o pano encolhe (e some sem velame) e a barra mostra o casco. */
+  setHealth(hp: number, rig: number): void {
+    if (hp === this.hp && rig === this.rig) return;
+    this.hp = hp;
+    this.rig = rig;
+    this.sailK = -1;
+    const frac = Math.max(0, Math.min(1, hp / HULL_HP));
+    this.barFill.scale.set(frac, 1, 1);
+    (this.barFill.material as THREE.SpriteMaterial).color.setHex(hullBarColor(frac));
   }
 
   setLod(lod: RemoteLod): void {
@@ -155,7 +189,8 @@ export class RemoteShip {
     this.group.position.set(s.sx, y, s.sz);
     this.group.rotation.set(Math.max(-0.2, Math.min(0.2, pitch)), s.hd, -roll);
 
-    const k = Math.round(s.sail * 50) / 50;
+    const k = Math.round(s.sail * rigSailScale(this.rig) * 50) / 50;
+    this.sails.visible = this.rig > 0;
     if (k !== this.sailK) {
       this.sailK = k;
       const pos = this.sails.geometry.attributes.position as THREE.BufferAttribute;
@@ -174,6 +209,7 @@ export class RemoteShip {
     }
 
     this.label.position.set(s.sx, y + 12, s.sz);
+    this.bar.position.set(s.sx, y + 11.4, s.sz);
   }
 
   /** Nome pelo tamanho e opacidade da distância; some além de `REMOTE_LOD.label`. */
@@ -181,15 +217,19 @@ export class RemoteShip {
     const { label, labelFade } = REMOTE_LOD;
     const a = dist >= label ? 0 : Math.min(1, (label - dist) / labelFade);
     this.label.visible = a > 0 && this.group.visible;
+    this.bar.visible = this.label.visible && this.hp > 0 && (this.hp < HULL_HP || this.rig < RIG_MAX);
     if (!this.label.visible) return;
     (this.label.material as THREE.SpriteMaterial).opacity = a;
     const h = THREE.MathUtils.clamp(dist * 0.035, 0.8, 4);
     this.label.scale.set(h * 4, h, 1);
+    this.bar.scale.set(h * 3, h * 0.3, 1);
   }
 
   dispose(): void {
     this.group.removeFromParent();
     this.label.removeFromParent();
+    this.bar.removeFromParent();
+    (this.barFill.material as THREE.SpriteMaterial).dispose();
     this.character.dispose();
     this.sails.geometry.dispose();
     const lm = this.label.material as THREE.SpriteMaterial;
@@ -213,7 +253,13 @@ export class RemoteShips {
     for (const s of this.ships.values()) s.character.rebase(dx, dz);
   }
 
-  update(players: RemotePlayer[], camera: THREE.Vector3, dt: number, renderDistance: number): void {
+  update(
+    players: RemotePlayer[],
+    camera: THREE.Vector3,
+    dt: number,
+    renderDistance: number,
+    health?: (slot: number) => { hp: number; rig: number },
+  ): void {
     const seen = new Set<number>();
     this.order.length = 0;
     for (const p of players) {
@@ -222,7 +268,7 @@ export class RemoteShips {
       if (!ship) {
         ship = new RemoteShip(p.slot, p.name, p.faction);
         this.ships.set(p.slot, ship);
-        this.scene.add(ship.group, ship.label, ship.character.label);
+        this.scene.add(ship.group, ship.label, ship.bar, ship.character.label);
       }
       ship.setName(p.name);
       ship.setFaction(p.faction);
@@ -256,6 +302,10 @@ export class RemoteShips {
     for (const p of players) {
       const ship = this.ships.get(p.slot);
       if (!ship || !p.s) continue;
+      if (health) {
+        const h = health(p.slot);
+        ship.setHealth(h.hp, h.rig);
+      }
       ship.apply(p.s, dt);
       // A bordo o pirata aparece com o navio detalhado; fora dele, pela própria distância
       const aboard = p.s.aboard !== NOT_ABOARD;
