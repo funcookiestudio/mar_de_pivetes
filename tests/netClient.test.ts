@@ -219,6 +219,20 @@ describe('NetClient', () => {
     expect(c.rigOf()).toBe(60);
   });
 
+  it('nadadores: avisa quando alguém fora de navio leva bala, morre e renasce', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    const ev: unknown[] = [];
+    c.onPersonHit = (slot, hp, by) => ev.push(['phit', slot, hp, by]);
+    c.onPersonRevive = (slot) => ev.push(['previve', slot]);
+    c.start();
+    f.sockets[0].open();
+    f.sockets[0].recv(welcome());
+    f.sockets[0].recv({ t: 'phit', slot: 1, by: 0, hp: 50, x: 1, y: 2, z: 3 });
+    f.sockets[0].recv({ t: 'previve', slot: 1 });
+    expect(ev).toEqual([['phit', 1, 50, 0], ['previve', 1]]);
+  });
+
   it('combate: manda a bala com a hora do servidor, guarda a vida de cada um e avisa acertos e renascer', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');

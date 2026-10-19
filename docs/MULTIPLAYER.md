@@ -346,3 +346,7 @@ Cada navio tem duas integridades que a sala decide: o **casco** (`hp`, 0..100, a
 - `repair` (cliente → sala, no máximo 2 por segundo): com a âncora lançada (extensão ≥ 0,9) e o navio quase parado (< 0,6 m/s), devolve 1 de casco por pedido; com o casco cheio, 2 de velame. A resposta é `cond` (`slot`, `hp`, `rig`) para todos. Online o jogo gasta a madeira e manda um `repair` por segundo; sozinho o casco sobe localmente.
 - `ground` (cliente → sala, até 3 por segundo): o jogo avisa a velocidade de impacto no fundo. A sala só aceita com fundo raso sob o navio (relevo > −4 m) e impacto até a velocidade do navio + 2 m/s, calcula o dano com a mesma conta (`groundDamage`: 10 por m/s acima de 2, máximo 20 por aviso) e responde `cond`; se o casco zera, o navio afunda (`hit` com `by` = o próprio).
 - Online o jogo não aplica dano nem reparo local: a vida do casco vem sempre da sala.
+
+### Nadadores e quem anda fora de navio
+
+Quem está fora de navio (nadando ou em terra, `aboard = NOT_ABOARD`) tem **vida do corpo** (`BODY_HP` 100) e leva bala: a balística da sala testa o corpo (cilindro de raio 0,7 m, de 0,6 m abaixo a 1,3 m acima do `py`) junto com os cascos, o primeiro que a bala atravessa vale. Dano por munição: maciça 50, corrente 15, metralha 35 (`BODY_DAMAGE`). `phit` (`slot`, `by`, `hp`, ponto do acerto) vai a todos; com 0 o jogador cai e `previve` chega `BODY_DEAD_MS` (3 s) depois: o jogo o devolve ao convés do próprio navio. Sem levar bala por 10 s a vida do corpo volta ao máximo. Quem está a bordo de um navio é protegido pelo casco.

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BALLISTICS, insideHull, stepBall, traceShot, HULL_HIT } from '../src/combat/cannon/ballisticsCore';
+import { BALLISTICS, BODY_HIT, insideBody, insideHull, stepBall, traceShot, HULL_HIT } from '../src/combat/cannon/ballisticsCore';
 import { BAL, step } from '../src/combat/cannon/ballistics';
 import { AMMO } from '../src/combat/cannon/ammo';
 import { AMMO_CD } from '../src/combat/cannon/ballisticsCore';
@@ -9,6 +9,9 @@ import {
   encodeState,
   AMMO_HULL_DAMAGE,
   AMMO_RIG_DAMAGE,
+  BODY_DEAD_MS,
+  BODY_HEAL_MS,
+  BODY_HP,
   HULL_HP,
   MODE,
   NOT_ABOARD,
@@ -234,6 +237,70 @@ describe('sala: combate', () => {
       { slot: 0, name: 'a', faction: 'pirata', berth: 0, hp: HULL_HP, rig: RIG_MAX },
       { slot: 1, name: 'b', faction: 'marinha', berth: 0, hp: HULL_HP - SHOT_DAMAGE, rig: RIG_MAX - 4 },
     ]);
+  });
+});
+
+describe('sala: nadadores', () => {
+  const swimmer = (o: Partial<NetState> = {}) => state({ sx: OX + 200, aboard: NOT_ABOARD, mode: MODE.swim, px: OX + 30, py: SY, pz: OZ, ...o });
+  const hurt = async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', swimmer());
+    return r;
+  };
+
+  it('a bala acerta quem nada no caminho: dano por munição, aviso a todos', async () => {
+    for (const [am, dmg] of [[0, 50], [1, 15], [2, 35]] as const) {
+      const r = await hurt();
+      r.room.message('a', r.shot({ am }));
+      r.advance(1500);
+      expect(r.room.bodyOf(1), `munição ${am}`).toBe(BODY_HP - dmg);
+      expect(r.room.hpOf(1)).toBe(HULL_HP);
+      for (const c of ['a', 'b']) expect(r.json(c)).toContainEqual(expect.objectContaining({ t: 'phit', slot: 1, by: 0, hp: BODY_HP - dmg }));
+    }
+  });
+
+  it('dois acertos matam; renasce depois de BODY_DEAD_MS e a vida volta', async () => {
+    const r = await hurt();
+    r.room.message('a', r.shot());
+    r.advance(1500);
+    r.advance(1000);
+    r.room.message('a', r.shot());
+    r.advance(1500);
+    expect(r.room.bodyOf(1)).toBe(0);
+    r.advance(BODY_DEAD_MS + 200);
+    expect(r.room.bodyOf(1)).toBe(BODY_HP);
+    for (const c of ['a', 'b']) expect(r.json(c)).toContainEqual({ t: 'previve', slot: 1 });
+  });
+
+  it('sem levar bala por BODY_HEAL_MS a vida do corpo volta ao máximo', async () => {
+    const r = await hurt();
+    r.room.message('a', r.shot());
+    r.advance(1500);
+    expect(r.room.bodyOf(1)).toBe(BODY_HP - 50);
+    r.advance(BODY_HEAL_MS + 200);
+    expect(r.room.bodyOf(1)).toBe(BODY_HP);
+  });
+
+  it('quem está a bordo de um navio é protegido pelo casco: o corpo não leva bala', async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: OX + 30, aboard: 1 }));
+    r.room.message('a', r.shot());
+    r.advance(1500);
+    expect(r.room.bodyOf(1)).toBe(BODY_HP);
+    expect(r.room.hpOf(1)).toBe(HULL_HP - 25);
+  });
+
+  it('a balística sabe o corpo: cilindro vertical', () => {
+    expect(insideBody(0, 1, 0.3, 0, 1, 0)).toBe(true);
+    expect(insideBody(2, 1, 0, 0, 1, 0)).toBe(false);
+    expect(insideBody(0, 1 + BODY_HIT.above + 0.1, 0, 0, 1, 0)).toBe(false);
+    const r = traceShot({ x: 2, y: 1.5, z: 0 }, { x: 26, y: 5, z: 0 }, 1, { x: 0, z: 0 }, [], 0, 15, undefined, [{ id: 3, x: 30, y: 0.6, z: 0 }]);
+    expect(r.body).toBe(3);
+    expect(r.id).toBe(-1);
   });
 });
 

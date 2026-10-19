@@ -128,6 +128,10 @@ export class NetClient {
   onShot: ((s: Shot, from: number) => void) | null = null;
   /** Um navio (inclusive o próprio) levou uma bala; `hp` 0 é afundando; `rig` é o velame que sobrou. */
   onHit: ((slot: number, hp: number, by: number, x: number, y: number, z: number, rig: number) => void) | null = null;
+  /** Alguém fora de navio (nadando ou em terra) levou uma bala; `hp` 0 é morto. */
+  onPersonHit: ((slot: number, hp: number, by: number, x: number, y: number, z: number) => void) | null = null;
+  /** Quem morreu fora de navio renasceu. */
+  onPersonRevive: ((slot: number) => void) | null = null;
   /** Um navio afundado renasceu com a vida cheia. */
   onRevive: ((slot: number) => void) | null = null;
   /** Efeito de ferramenta de outro jogador (estouro, pá, picareta). */
@@ -444,6 +448,12 @@ export class NetClient {
         this.rig.set(msg.slot, msg.rig);
         this.onHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z), msg.rig);
         this.emit();
+        break;
+      case 'phit':
+        this.onPersonHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z));
+        break;
+      case 'previve':
+        this.onPersonRevive?.(msg.slot);
         break;
       case 'cond':
         this.hp.set(msg.slot, msg.hp);

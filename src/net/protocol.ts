@@ -57,6 +57,12 @@ export const RIG_MAX = 100;
  */
 export const AMMO_HULL_DAMAGE = [25, 6, 12] as const;
 export const AMMO_RIG_DAMAGE = [4, 30, 18] as const;
+/** Quem está fora de navio (nadando ou em terra) também leva bala: vida do corpo, dano por munição e tempo morto antes de renascer (ms). */
+export const BODY_HP = 100;
+export const BODY_DAMAGE = [50, 15, 35] as const;
+export const BODY_DEAD_MS = 3_000;
+/** Sem levar bala por tanto tempo (ms), a vida do corpo volta ao máximo. */
+export const BODY_HEAL_MS = 10_000;
 /** Reparo: cada pedido válido (no máximo `RATE.repair` por segundo, ancorado e parado) devolve isto ao casco; com o casco cheio, ao velame. */
 export const REPAIR_HULL = 1;
 export const REPAIR_RIG = 2;
@@ -186,6 +192,10 @@ export type ServerMsg =
   | ({ t: 'shot'; from: number } & Shot)
   /** O navio `slot` levou uma bala de `by` e ficou com `hp` no casco (0: afundando) e `rig` no velame. */
   | { t: 'hit'; slot: number; by: number; hp: number; rig: number; x: number; y: number; z: number }
+  /** Quem está fora de navio (`slot`) levou uma bala de `by` e ficou com `hp` (0: morto, renasce em `BODY_DEAD_MS`). */
+  | { t: 'phit'; slot: number; by: number; hp: number; x: number; y: number; z: number }
+  /** Quem morreu (`slot`) renasceu. */
+  | { t: 'previve'; slot: number }
   /** Estado do casco e do velame do navio `slot` depois de um reparo ou encalhe (sem efeito de tiro). */
   | { t: 'cond'; slot: number; hp: number; rig: number }
   /** O navio `slot` acabou de afundar e renasce com a vida e o velame cheios. */
