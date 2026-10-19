@@ -15,6 +15,8 @@ export const MAX_MESSAGE = 64 * 1024;
 export interface Env {
   ASSETS: CfFetcher;
   ROOMS: CfDurableObjectNamespace;
+  /** Chave da identidade assinada (segredo do Worker); sem ela a identidade fica desligada. */
+  IDENTITY_KEY?: string;
 }
 
 /** O que fica guardado em cada WebSocket e sobrevive à hibernação. */
@@ -53,7 +55,7 @@ export class RoomDO {
   private readonly sockets = new Map<ConnId, { ws: CfWebSocket; info: PlayerInfo | null }>();
   private readonly room: Room;
 
-  constructor(private readonly ctx: CfDurableObjectState) {
+  constructor(private readonly ctx: CfDurableObjectState, env?: Env) {
     const host: RoomHost = {
       send: (c, d) => {
         try {
@@ -73,10 +75,14 @@ export class RoomDO {
       },
       now: () => Date.now(),
     };
-    this.room = new Room(host, {
-      get: (k) => ctx.storage.get(k),
-      put: (k, v) => ctx.storage.put(k, v),
-    });
+    this.room = new Room(
+      host,
+      {
+        get: (k) => ctx.storage.get(k),
+        put: (k, v) => ctx.storage.put(k, v),
+      },
+      env?.IDENTITY_KEY || null
+    );
     void ctx.blockConcurrencyWhile(async () => {
       await this.room.load();
       // Acordando da hibernação: as conexões continuam abertas, só a memória foi perdida

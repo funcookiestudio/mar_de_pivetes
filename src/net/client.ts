@@ -54,6 +54,8 @@ export interface NetDeps {
    * à imagem mais perto desta (ou da amostra anterior do mesmo jogador) na entrada. Sem isto, chega como veio.
    */
   frame?: { px: number; pz: number };
+  /** Identidade assinada da sala: o token guardado no aparelho e como guardar o novo que a sala emitir. */
+  token?: { get(): string | null; set(t: string): void };
 }
 
 /** Intervalo (ms) entre os estados mandados (~12 Hz). */
@@ -159,7 +161,7 @@ export class NetClient {
   /** A sala recusou a entrada (lado cheio): o cliente para de tentar e a tela de início volta. */
   rejected:
     | { code: 'faction_full'; counts: FactionCounts }
-    | { code: 'version' | 'world'; msg: string }
+    | { code: 'version' | 'world' | 'name_taken'; msg: string }
     | null = null;
 
   /** Jogadores de cada lado na sala (com o próprio). */
@@ -338,7 +340,7 @@ export class NetClient {
     }
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => send(ws, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, w: WORLD_SIZE, name: this.name, faction: this.faction }));
+    ws.onopen = () => send(ws, JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, w: WORLD_SIZE, name: this.name, faction: this.faction, token: this.deps.token?.get() ?? undefined }));
     ws.onmessage = (ev) => this.onMessage(ev.data);
     ws.onerror = () => {};
     ws.onclose = () => {
@@ -413,6 +415,7 @@ export class NetClient {
           (a, b) => a.slot - b.slot
        );
         this.weather = msg.weather ?? null;
+        if (msg.token) this.deps.token?.set(msg.token);
         this.hp.clear();
         this.rig.clear();
         for (const p of msg.players) {
@@ -506,6 +509,10 @@ export class NetClient {
           this.reject({ code: msg.code, msg: msg.code === 'world' ? 'Esta sala tem outro tamanho de mundo. Atualize a página.' : 'Versão do jogo diferente da sala. Atualize a página.' });
           break;
         }
+        if (msg.code === 'name_taken') {
+          this.reject({ code: 'name_taken', msg: 'Este nome já é de outro jogador. Escolha outro nome.' });
+          break;
+        }
         if (msg.code === 'faction_full') {
           // Lado cheio: não adianta reconectar sozinho; quem joga escolhe o outro lado ou espera
           this.rejected = { code: 'faction_full', counts: msg.counts ?? { pirata: 0, marinha: 0 } };
@@ -519,7 +526,7 @@ export class NetClient {
   }
 
   /** Recusa definitiva (versão ou mundo diferentes): para de tentar e avisa a interface. */
-  private reject(r: { code: 'version' | 'world'; msg: string }): void {
+  private reject(r: { code: 'version' | 'world' | 'name_taken'; msg: string }): void {
     this.rejected = r;
     this.stop();
     this.emit();
