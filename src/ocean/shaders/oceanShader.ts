@@ -15,7 +15,7 @@ ${SHOALING_GLSL}
 attribute vec2 aC;
 attribute vec3 aL;
 varying vec3 vW;
-varying float vF, vN, vR;
+varying float vF, vN, vR, vCl;
 varying vec3 vNrm;
 uniform float uF, uT;
 uniform vec2 uMeshOffset;
@@ -53,6 +53,10 @@ void main() {
   vec3 p = vec3(worldPos.x + d.x, d.y, worldPos.y + d.z);
 
   vW = p;
+  vec2 cloudCoord = p.xz + vec2(uT * 5.2, uT * 2.8);
+  float cN1 = sin(cloudCoord.x * ${snapGlsl(0.0032 * 2.2)} + sin(cloudCoord.y * ${snapGlsl(0.0032 * 1.8)}));
+  float cN2 = cos(cloudCoord.y * ${snapGlsl(0.0032 * 2.4)} + cos(cloudCoord.x * ${snapGlsl(0.0032 * 1.5)}));
+  vCl = smoothstep(0.20, 0.80, cN1 * cN2 * 0.5 + 0.5);
   // espaçamento aproximado da malha no vértice: a grade do centro e o quanto ela abre com a distância
   float gridStep = uCellS + 0.035 * distance(cameraPosition.xz, worldPos);
   vec3 wn = waveNormal(worldPos, uT, gridStep);
@@ -83,7 +87,7 @@ ${SHORELINE_GLSL}
 ${FOAM_GLSL}
 
 varying vec3 vW;
-varying float vF, vN, vR;
+varying float vF, vN, vR, vCl;
 varying vec3 vNrm;
 uniform vec3 uDeep, uShal, uMoonC;
 uniform float uLit;
@@ -117,6 +121,9 @@ vec4 underSurface(vec3 N) {
   return vec4(c, 1.0 - win * 0.8 * (1.0 - fogF));
 }
 
+float fresnel5(float x) { float k = 1.0 - x; float k2 = k * k; return k2 * k2 * k; }
+float cube(float x) { return x * x * x; }
+
 void main() {
   // Casco, contato e esteira só existem perto do navio (casco ±6 m, esteira até 70 m atrás e ~28 m de largura): longe, nada disso é calculado
   vec2 dShip = vW.xz - uShipPos.xz;
@@ -131,6 +138,14 @@ void main() {
     // Blindagem estanque cirúrgica: descarta a água dentro do volume fechado do casco
     if (shouldDiscardInsideHull(loc, hw, keelB, sheerS)) {
       discard;
+    }
+  }
+
+  if (uUnder < 0.5) {
+    vec3 dv = vW - cameraPosition;
+    if (dot(dv, dv) * uFogDensity * uFogActive > 6.9) {
+      gl_FragColor = vec4(uHor, 1.0);
+      return;
     }
   }
 
@@ -155,7 +170,7 @@ void main() {
   float ndm = max(dot(N, Lm), 0.0) * mu;
 
   // Fresnel para reflexão do céu
-  float fr = clamp((0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) * uReflK, 0.0, 1.0);
+  float fr = clamp((0.02 + 0.98 * fresnel5(max(dot(N, V), 0.0))) * uReflK, 0.0, 1.0);
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
 
@@ -170,15 +185,10 @@ void main() {
   body = body * ((0.45 + 0.7 * ndl) * uLit + 0.05) + uMoonC * ndm * 0.22;
 
   // Subsurface scattering sutil
-  float sss = pow(max(dot(normalize(L + N * 0.35), -V), 0.0), 3.0) * smoothstep(0.45, 1.0, vN) * su;
+  float sss = cube(max(dot(normalize(L + N * 0.35), -V), 0.0)) * smoothstep(0.45, 1.0, vN) * su;
   body += vec3(0.05, 0.55, 0.45) * sss * 0.7 * uLit;
 
-  // Sombras orgânicas de nuvens deslizando suavemente pela superfície do mar com o vento
-  // (números de onda na rede do toro: o padrão fecha a volta do mundo)
-  vec2 cloudCoord = vW.xz + vec2(uT * 5.2, uT * 2.8);
-  float cN1 = sin(cloudCoord.x * ${snapGlsl(0.0032 * 2.2)} + sin(cloudCoord.y * ${snapGlsl(0.0032 * 1.8)}));
-  float cN2 = cos(cloudCoord.y * ${snapGlsl(0.0032 * 2.4)} + cos(cloudCoord.x * ${snapGlsl(0.0032 * 1.5)}));
-  float cloudDensity = smoothstep(0.20, 0.80, cN1 * cN2 * 0.5 + 0.5);
+  float cloudDensity = vCl;
   float cloudShadow = mix(1.0, 0.68, cloudDensity * uLit * su);
   body *= cloudShadow;
 
