@@ -503,7 +503,7 @@ describe('toro: cliente', () => {
     k.c.onHit = (_s, _h, _b, x) => (got.hit = x);
     k.c.onFx = (_k, x) => (got.fx = x);
     k.ws.recv({ t: 'shot', from: 0, x: -H + 10, y: 1, z: 0, vx: 1, vy: 1, vz: 1, am: 0, wx: 0, wz: 0, at: 1 });
-    k.ws.recv({ t: 'hit', slot: 1, by: 0, hp: 50, x: -H + 12, y: 1, z: 0 });
+    k.ws.recv({ t: 'hit', slot: 1, by: 0, hp: 50, rig: 50, x: -H + 12, y: 1, z: 0 });
     k.ws.recv({ t: 'fx', from: 0, k: 'boom', x: -H + 14, y: 1, z: 0 });
     expect(got).toEqual({ shot: H + 10, hit: H + 12, fx: H + 14 });
     expect(k.c.sendShot(H + 30, 1, 0, 20, 5, 0, 0, 0, 0)).toBe(true);

@@ -7,11 +7,16 @@ import { AMMO_CD } from '../src/combat/cannon/ballisticsCore';
 import { sinkPose, SINK } from '../src/combat/sinking';
 import {
   encodeState,
+  AMMO_HULL_DAMAGE,
+  AMMO_RIG_DAMAGE,
   HULL_HP,
   MODE,
   NOT_ABOARD,
   PROTOCOL_VERSION,
   RESPAWN_BIT,
+  RIG_MAX,
+  RIG_MIN_FACTOR,
+  rigFactor,
   SHOT_DAMAGE,
   SINK_MS,
   type NetState,
@@ -132,6 +137,39 @@ describe('sala: combate', () => {
     expect(r.room.hpOf(0)).toBe(HULL_HP);
   });
 
+  it('o dano depende da munição: maciça no casco, corrente no velame, metralha um pouco de cada', async () => {
+    const want = [
+      [0, 25, 4],
+      [1, 6, 30],
+      [2, 12, 18],
+    ] as const;
+    for (const [am, hull, rig] of want) {
+      const r = setup();
+      await r.room.load();
+      r.join('a', state({ aboard: 0 }));
+      r.join('b', state({ sx: OX + 30, aboard: 1 }));
+      r.room.message('a', r.shot({ am }));
+      r.advance(1500);
+      expect(r.room.hpOf(1), `munição ${am}: casco`).toBe(HULL_HP - hull);
+      expect(r.room.rigOf(1), `munição ${am}: velame`).toBe(RIG_MAX - rig);
+      for (const c of ['a', 'b']) expect(r.json(c)).toContainEqual(expect.objectContaining({ t: 'hit', slot: 1, hp: HULL_HP - hull, rig: RIG_MAX - rig }));
+    }
+  });
+
+  it('o dano da tabela vem da munição do jogo (k do casco e do pano)', () => {
+    AMMO.forEach((a, i) => {
+      const volley = Math.max(1, (a.pel ?? 1) / 2);
+      expect(AMMO_HULL_DAMAGE[i]).toBe(Math.round(25 * a.k.hull * volley));
+      expect(AMMO_RIG_DAMAGE[i]).toBe(Math.round(10 * a.k.sail * volley));
+    });
+  });
+
+  it('o velame avariado tira propulsão, sem zerar', () => {
+    expect(rigFactor(RIG_MAX)).toBe(1);
+    expect(rigFactor(0)).toBeCloseTo(RIG_MIN_FACTOR, 9);
+    expect(rigFactor(50)).toBeGreaterThan(rigFactor(10));
+  });
+
   it('confere a bala: longe do navio, rápida demais ou malformada não vale', async () => {
     const r = setup();
     await r.room.load();
@@ -175,7 +213,7 @@ describe('sala: combate', () => {
     expect(r.json('a').filter((m) => m.t === 'shot').length).toBe(0);
     r.advance(SINK_MS);
     expect(r.room.hpOf(1)).toBe(HULL_HP);
-    expect(r.json('a')).toContainEqual({ t: 'revive', slot: 1, hp: HULL_HP });
+    expect(r.json('a')).toContainEqual({ t: 'revive', slot: 1, hp: HULL_HP, rig: RIG_MAX });
     // O navio renasce longe: o salto é aceito
     r.room.message('b', encodeState(state({ sx: 400, sz: 300, aboard: 1, mode: MODE.ship | RESPAWN_BIT })));
     r.room.message('a', r.shot({ at: r.now() }));
@@ -193,8 +231,8 @@ describe('sala: combate', () => {
     r.join('c', state({ sx: OX - 200 }));
     const w = r.json('c')[0];
     expect(w.t === 'welcome' && w.players).toEqual([
-      { slot: 0, name: 'a', faction: 'pirata', berth: 0, hp: HULL_HP },
-      { slot: 1, name: 'b', faction: 'marinha', berth: 0, hp: HULL_HP - SHOT_DAMAGE },
+      { slot: 0, name: 'a', faction: 'pirata', berth: 0, hp: HULL_HP, rig: RIG_MAX },
+      { slot: 1, name: 'b', faction: 'marinha', berth: 0, hp: HULL_HP - SHOT_DAMAGE, rig: RIG_MAX - 4 },
     ]);
   });
 });

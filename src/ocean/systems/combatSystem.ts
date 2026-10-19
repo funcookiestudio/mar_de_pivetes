@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { onRebase } from '../../core/rebaseCore';
 import { netClient } from '../../net/net';
 import type { NetClient } from '../../net/client';
-import { HULL_HP, SINK_MS, type Shot } from '../../net/protocol';
+import { HULL_HP, RIG_MAX, SINK_MS, type Shot } from '../../net/protocol';
+import { showOrderToast } from '../../ui/radialOrders';
 import { crewState, leaveCrew } from '../../net/crew';
 import { GAME, shipState } from '../../core/state';
 import { shipModel } from '../../ship/ship';
@@ -32,6 +33,8 @@ let shotHook: ShotCallback | null = null;
 /** O próprio navio afundando há tanto tempo (s), ou null. */
 let sinkT: number | null = null;
 let hudHp = -1;
+/** Velame do próprio navio no último acerto (avisa só quando cai bastante). */
+let lastRig = RIG_MAX;
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -77,7 +80,7 @@ function bind(c: NetClient, rt: SceneRuntime): void {
     if (d > REMOTE_SHOT.visible) return;
     ensureRig(rt).fireAt(_a.set(s.x, s.y, s.z), _b.set(s.vx, s.vy, s.vz), s.am, d < REMOTE_SHOT.audible);
   };
-  c.onHit = (slot, hp, _by, x, y, z) => {
+  c.onHit = (slot, hp, _by, x, y, z, rigLeft) => {
     const rig = ensureRig(rt);
     const p = _a.set(x, y, z);
     for (let i = 0; i < 14; i++) rig.fx.spark(p, FXSystem.rv(5).add(_b.set(0, 3, 0)), 0x9a6a38, 0.16, 1.1, 9);
@@ -85,6 +88,8 @@ function bind(c: NetClient, rt: SceneRuntime): void {
     if (slot === c.slot) {
       combatShake.v = hp > 0 ? 0.5 : 1;
       if (hp <= 0) sinkT = 0;
+      else if (rigLeft < lastRig - 14) showOrderToast(`Capitão: Velame avariado (${Math.round((100 * rigLeft) / RIG_MAX)}%)!`);
+      lastRig = rigLeft;
     } else {
       const ship = remoteShips()?.ships.get(slot);
       if (ship && hp <= 0) ship.sinkT = 0;
@@ -98,6 +103,7 @@ function bind(c: NetClient, rt: SceneRuntime): void {
       return;
     }
     sinkT = null;
+    lastRig = RIG_MAX;
     // Renasce na própria vaga do píer do lado (ou na próxima livre), de pé ao lado do navio, como ao entrar
     spawnAtBerth(rt, c);
   };
@@ -109,6 +115,8 @@ function unbind(): void {
   shotHook = null;
   sinkT = null;
   hudHp = -1;
+  lastRig = RIG_MAX;
+  GAME.rig = 100;
 }
 
 /** Liga (ou desliga, sem conexão) os canhões do próprio navio à sala. */
@@ -121,6 +129,7 @@ function hookRigs(rt: SceneRuntime): void {
 
 /** A vida do casco que a sala decide aparece no anel da bússola (o mesmo `GAME.hp`, 0..100), só quando muda. */
 function updateHud(c: NetClient): void {
+  GAME.rig = Math.round((100 * c.rigOf()) / RIG_MAX);
   const hp = c.hpOf();
   if (hp === hudHp) return;
   hudHp = hp;

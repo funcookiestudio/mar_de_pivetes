@@ -328,3 +328,15 @@ longe. O FPS precisa ser medido no aparelho a cada fase.
 ## Ilhotas
 
 `src/world/islands/isletLayout.ts` lista 9 ilhotas fixas (areia, palmeiras e pedras; sem construções, fora da bússola, do spawn e dos teleportes). O relevo entra em `applyLandmarks`/`landmarkGround` via `TERRAIN_LANDMARKS` e em `groundPure.ts`, então o servidor as considera nos tiros com o mesmo cálculo do cliente. Sem mudança de protocolo nem de `LAYOUT_VERSION` (as ilhotas ocupam mar vazio). Tabela: `bun scripts/isletGen.ts`.
+
+## Protocolo 7: combate de verdade no servidor
+
+Cada navio tem duas integridades que a sala decide: o **casco** (`hp`, 0..100, a 0 afunda) e o **velame** (`rig`, 0..100, rende menos propulsão: `rigFactor`, de 100% a 30%). O dano de uma bala depende da munição (tabelas em `protocol.ts`, derivadas de `AMMO.k`):
+
+| Munição | Casco | Velame |
+|---|---|---|
+| Maciça | 25 | 4 |
+| Corrente | 6 | 30 |
+| Metralha | 12 | 18 |
+
+`hit` e `revive` levam `rig`; `welcome` leva o velame de cada jogador. O jogo mostra o aviso "Velame avariado" no próprio navio e reduz a propulsão de acordo.

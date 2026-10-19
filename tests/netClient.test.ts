@@ -221,12 +221,14 @@ describe('NetClient', () => {
     expect(m).toMatchObject({ t: 'shot', x: 1.235, vx: 20, am: 0, wx: 1 });
     expect(typeof m.at).toBe('number');
     f.sockets[0].recv({ t: 'shot', from: 0, x: 0, y: 0, z: 0, vx: -20, vy: 4, vz: 0, am: 0, wx: 0, wz: 0, at: 1 });
-    f.sockets[0].recv({ t: 'hit', slot: 1, by: 0, hp: 0, x: 0, y: 1, z: 0 });
+    f.sockets[0].recv({ t: 'hit', slot: 1, by: 0, hp: 0, rig: 40, x: 0, y: 1, z: 0 });
     expect(c.hpOf()).toBe(0);
+    expect(c.rigOf()).toBe(40);
     // Afundado não atira
     expect(c.sendShot(0, 0, 0, 1, 1, 1, 0, 0, 0)).toBe(false);
-    f.sockets[0].recv({ t: 'revive', slot: 1, hp: 100 });
+    f.sockets[0].recv({ t: 'revive', slot: 1, hp: 100, rig: 100 });
     expect(c.hpOf()).toBe(100);
+    expect(c.rigOf()).toBe(100);
     expect(ev).toEqual([['shot', 0, -20], ['hit', 1, 0], ['revive', 1]]);
   });
 

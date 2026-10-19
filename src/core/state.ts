@@ -203,6 +203,8 @@ export const GAME = {
   backpack: [] as InventoryFishItem[],
   discoveredSpecies: loadDiscoveredSpecies(),
   hp: 100,
+  /** Integridade do velame (0..100): online a sala decide; sem ela, a propulsão cai (`rigFactor`). */
+  rig: 100,
   wood: 50,
   isRepairing: false
 };
