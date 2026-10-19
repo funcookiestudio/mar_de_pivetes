@@ -58,10 +58,18 @@ export interface EnvironmentTabProps {
   onChoppinessChange: SettingsModalProps['onChoppinessChange'];
   onFoamChange: SettingsModalProps['onFoamChange'];
   onAutoCameraChange: SettingsModalProps['onAutoCameraChange'];
+  /** Online, hora, ondas e vento são do servidor e iguais para todos: esses controles somem. */
+  online?: boolean;
 }
 
-export const EnvironmentTab: React.FC<EnvironmentTabProps> = ({ hour, autoTime, dayDuration, waveHeight, choppiness, foam, autoCamera, onHourChange, onAutoTimeChange, onDayDurationChange, onWaveHeightChange, onChoppinessChange, onFoamChange, onAutoCameraChange }: EnvironmentTabProps) => (
+export const EnvironmentTab: React.FC<EnvironmentTabProps> = ({ hour, autoTime, dayDuration, waveHeight, choppiness, foam, autoCamera, onHourChange, onAutoTimeChange, onDayDurationChange, onWaveHeightChange, onChoppinessChange, onFoamChange, onAutoCameraChange, online }: EnvironmentTabProps) => (
     <div className="space-y-4 text-xs">
+      {online && (
+        <p className="p-3 rounded-2xl bg-black/40 border border-white/10 text-white/70">
+          Online, a hora do dia, as ondas e o vento são do servidor e iguais para todos.
+        </p>
+      )}
+      {!online && (<>
       {/* Time of Day */}
       <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3 shadow-md">
         <div className="flex justify-between items-center border-b border-white/10 pb-2">
@@ -109,6 +117,7 @@ export const EnvironmentTab: React.FC<EnvironmentTabProps> = ({ hour, autoTime, 
           className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
         />
       </div>
+      </>)}
 
       {/* Ocean Waves & Foam */}
       <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/30 space-y-3 shadow-md">
@@ -116,6 +125,7 @@ export const EnvironmentTab: React.FC<EnvironmentTabProps> = ({ hour, autoTime, 
           Hidrodinâmica & Espuma do Oceano
         </div>
 
+        {!online && (<>
         <div className="space-y-1">
           <div className="flex justify-between text-xs">
             <span className="text-white/80">Altura das Ondas</span>
@@ -163,6 +173,7 @@ export const EnvironmentTab: React.FC<EnvironmentTabProps> = ({ hour, autoTime, 
             className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
           />
         </div>
+        </>)}
 
         <WaterOpacitySlider />
       </div>

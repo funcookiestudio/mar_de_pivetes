@@ -7,9 +7,11 @@ export interface TerrainTabProps {
   onLoadTerrainWorld?: SettingsModalProps['onLoadTerrainWorld'];
   terrainStats: SettingsModalProps['terrainStats'];
   showToast: (msg: string) => void;
+  /** Online, só o servidor muda o mundo: gerar, salvar e carregar somem. */
+  online?: boolean;
 }
 
-export const TerrainTab: React.FC<TerrainTabProps> = ({ onResetTerrainWorld, onSaveTerrainWorld, onLoadTerrainWorld, terrainStats, showToast }: TerrainTabProps) => (
+export const TerrainTab: React.FC<TerrainTabProps> = ({ onResetTerrainWorld, onSaveTerrainWorld, onLoadTerrainWorld, terrainStats, showToast, online }: TerrainTabProps) => (
     <div className="space-y-4 text-xs">
       <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3 shadow-md">
         <div className="font-black text-sm text-[#ffd400] uppercase border-b border-white/10 pb-2">
@@ -29,6 +31,7 @@ export const TerrainTab: React.FC<TerrainTabProps> = ({ onResetTerrainWorld, onS
         </div>
       </div>
 
+      {!online && (<>
       <button
         onClick={() => {
           onResetTerrainWorld();
@@ -55,5 +58,6 @@ export const TerrainTab: React.FC<TerrainTabProps> = ({ onResetTerrainWorld, onS
           </button>
         </div>
       )}
+      </>)}
     </div>
 );

@@ -18,6 +18,7 @@ import { ControlsTab } from './settings/ControlsTab';
 import { WindTab } from './settings/WindTab';
 import { EnvironmentTab } from './settings/EnvironmentTab';
 import { TerrainTab } from './settings/TerrainTab';
+import { isOnline } from '../net/net';
 
 
 
@@ -53,15 +54,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   terrainStats,
   currentWindTelemetry
 }) => {
+  // Online o vento é do servidor (aba some); "Mar & Céu" fica só com a aparência da água e a câmera
+  const online = isOnline();
   const [activeTab, setActiveTab] = useState<'controls' | 'graphics' | 'wind' | 'environment' | 'terrain'>(
-    initialTab || 'controls'
+    online && initialTab === 'wind' ? 'controls' : initialTab || 'controls'
   );
 
   useEffect(() => {
     if (isOpen && initialTab) {
-      setActiveTab(initialTab);
+      setActiveTab(online && initialTab === 'wind' ? 'controls' : initialTab);
     }
-  }, [isOpen, initialTab]);
+  }, [isOpen, initialTab, online]);
 
   const [controlSubMode, setControlSubMode] = useState<'freeCam' | 'fpv'>('freeCam');
 
@@ -242,7 +245,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 { id: 'wind', label: 'Vento', icon: '💨' },
                 { id: 'environment', label: 'Mar & Céu', icon: '🌊' },
                 { id: 'terrain', label: 'Ilhas', icon: '🗺️' }
-              ].map((tab) => {
+              ].filter((tab) => !(online && tab.id === 'wind')).map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
@@ -322,12 +325,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* ========================================================================= */}
             {/* ABA: MAR & CÉU (ENVIRONMENT)                                              */}
             {/* ========================================================================= */}
-            {activeTab === 'environment' && <EnvironmentTab hour={hour} autoTime={autoTime} dayDuration={dayDuration} waveHeight={waveHeight} choppiness={choppiness} foam={foam} autoCamera={autoCamera} onHourChange={onHourChange} onAutoTimeChange={onAutoTimeChange} onDayDurationChange={onDayDurationChange} onWaveHeightChange={onWaveHeightChange} onChoppinessChange={onChoppinessChange} onFoamChange={onFoamChange} onAutoCameraChange={onAutoCameraChange} />}
+            {activeTab === 'environment' && <EnvironmentTab online={online} hour={hour} autoTime={autoTime} dayDuration={dayDuration} waveHeight={waveHeight} choppiness={choppiness} foam={foam} autoCamera={autoCamera} onHourChange={onHourChange} onAutoTimeChange={onAutoTimeChange} onDayDurationChange={onDayDurationChange} onWaveHeightChange={onWaveHeightChange} onChoppinessChange={onChoppinessChange} onFoamChange={onFoamChange} onAutoCameraChange={onAutoCameraChange} />}
 
             {/* ========================================================================= */}
             {/* ABA: TERRAIN / ILHAS                                                      */}
             {/* ========================================================================= */}
-            {activeTab === 'terrain' && <TerrainTab onResetTerrainWorld={onResetTerrainWorld} onSaveTerrainWorld={onSaveTerrainWorld} onLoadTerrainWorld={onLoadTerrainWorld} terrainStats={terrainStats} showToast={showToast} />}
+            {activeTab === 'terrain' && <TerrainTab online={online} onResetTerrainWorld={onResetTerrainWorld} onSaveTerrainWorld={onSaveTerrainWorld} onLoadTerrainWorld={onLoadTerrainWorld} terrainStats={terrainStats} showToast={showToast} />}
           </div>
 
           {/* Toast Notification */}

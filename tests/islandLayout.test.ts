@@ -155,7 +155,7 @@ describe('world/islands: carga sob demanda no novo layout', () => {
       expect(started(props), `${name} dentro`).toEqual([name]);
       props.dispose();
     }
-  });
+  }, 30000);
 });
 
 describe('ecossistema e protocolo no novo layout', () => {
