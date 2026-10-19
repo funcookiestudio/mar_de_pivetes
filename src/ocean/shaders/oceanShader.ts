@@ -118,14 +118,20 @@ vec4 underSurface(vec3 N) {
 }
 
 void main() {
-  // Coordenadas locais do fragmento no sistema de referência do navio
-  vec3 loc = toShipLocal(vW);
-  float keelB, sheerS;
-  float hw = getHullHalfWidthAt(loc.z, loc.y, keelB, sheerS);
+  // Casco, contato e esteira só existem perto do navio (casco ±6 m, esteira até 70 m atrás e ~28 m de largura): longe, nada disso é calculado
+  vec2 dShip = vW.xz - uShipPos.xz;
+  bool nearShip = dot(dShip, dShip) < 10000.0;
+  vec3 loc = vec3(0.0);
+  float keelB = 0.0, sheerS = 0.0, hw = 0.0;
+  if (nearShip) {
+    // Coordenadas locais do fragmento no sistema de referência do navio
+    loc = toShipLocal(vW);
+    hw = getHullHalfWidthAt(loc.z, loc.y, keelB, sheerS);
 
-  // Blindagem estanque cirúrgica: descarta a água dentro do volume fechado do casco
-  if (shouldDiscardInsideHull(loc, hw, keelB, sheerS)) {
-    discard;
+    // Blindagem estanque cirúrgica: descarta a água dentro do volume fechado do casco
+    if (shouldDiscardInsideHull(loc, hw, keelB, sheerS)) {
+      discard;
+    }
   }
 
   // Normal suave da onda (Gerstner): sem ondulação fina por cima, que de longe virava um padrão de ruído feio
@@ -157,7 +163,8 @@ void main() {
   vec3 body = mix(uDeep, uShal, smoothstep(0.15, 0.95, vN));
 
   // Modulação de cor em águas rasas costeiras via heightmap (turquesa de recife e esmeralda)
-  float waterDepth = computeWaterDepth(vW);
+  float terrainH = sampleTerrainHeight(vW.xz);
+  float waterDepth = max(vW.y - terrainH, 0.0);
   body = applyShallowWaterColor(body, waterDepth, uLit, su);
 
   body = body * ((0.45 + 0.7 * ndl) * uLit + 0.05) + uMoonC * ndm * 0.22;
@@ -181,30 +188,41 @@ void main() {
 
   // Brilho especular do Sol e da Lua (com atenuação sutil sob sombra de nuvem)
   float specOcclusion = mix(1.0, 0.45, cloudDensity * su);
-  float nh = max(dot(N, normalize(L + V)), 0.0);
-  float nm = max(dot(N, normalize(Lm + V)), 0.0);
-  // O brilho fica mais largo onde a normal varia rápido na tela (longe, cristas): evita o pisca-pisca do especular fino
-  float nVar = clamp(length(fwidth(N)) * 10.0, 0.0, 1.0);
-  float sunShine = mix(uSpecPow, 40.0, nVar);
-  float moonShine = mix(220.0, 36.0, nVar);
-  float sunGain = mix(uSpecGain, uSpecGain * 0.4, nVar);
-  c += (uSunC * su * (pow(nh, sunShine) * sunGain + pow(nh, 30.0) * 0.12) * specOcclusion + uMoonC * mu * pow(nm, moonShine) * 3.0 * mix(1.0, 0.4, nVar)) * uRefl;
+  // O brilho do Sol só de dia e o da Lua só de noite (su e mu vêm de uniformes: o desvio vale para a tela toda)
+  if (su > 0.0 || mu > 0.0) {
+    float nh = max(dot(N, normalize(L + V)), 0.0);
+    float nm = max(dot(N, normalize(Lm + V)), 0.0);
+    // O brilho fica mais largo onde a normal varia rápido na tela (longe, cristas): evita o pisca-pisca do especular fino
+    float nVar = clamp(length(fwidth(N)) * 10.0, 0.0, 1.0);
+    vec3 shine = vec3(0.0);
+    if (su > 0.0) {
+      float sunShine = mix(uSpecPow, 40.0, nVar);
+      float sunGain = mix(uSpecGain, uSpecGain * 0.4, nVar);
+      shine += uSunC * su * (pow(nh, sunShine) * sunGain + pow(nh, 30.0) * 0.12) * specOcclusion;
+    }
+    if (mu > 0.0) {
+      float moonShine = mix(220.0, 36.0, nVar);
+      shine += uMoonC * mu * pow(nm, moonShine) * 3.0 * mix(1.0, 0.4, nVar);
+    }
+    c += shine * uRefl;
+  }
 
   // Variação de tom: por polígono no low poly, suave no liso
   c *= uFlat > 0.5 ? 0.93 + 0.14 * vR : 0.96 + 0.08 * vR;
 
   // 1. Espuma de contato do casco na linha d'água (navio parado e navegando)
-  float contactFoam = computeHullContactFoam(loc, hw, keelB, sheerS, uT);
-  contactFoam *= 1.0 - 0.5 * clamp(uShipSpeed / 6.0, 0.0, 1.0);
-
   // 2. Rastro de esteira contínuo e unificado da proa à popa (apenas em movimento)
-  float wakeFoam = computeShipWakeFoam(loc, hw, uShipSpeed, uT);
+  float contactFoam = 0.0, wakeFoam = 0.0;
+  if (nearShip) {
+    contactFoam = computeHullContactFoam(loc, hw, keelB, sheerS, uT) * (1.0 - 0.5 * clamp(uShipSpeed / 6.0, 0.0, 1.0));
+    wakeFoam = computeShipWakeFoam(loc, hw, uShipSpeed, uT);
+  }
 
   // 3. Espuma sutil e minimalista do jogador na água (parado e nadando)
   float playerFoam = computePlayerWaterFoam(vW, uT);
 
   // 4. Espuma de praia e arrebentação costeira em águas rasas
-  float shorelineFoam = computeShorelineFoam(vW, uT);
+  float shorelineFoam = computeShorelineFoam(vW, uT, terrainH);
 
   // Espuma total unificada (ondas naturais + contato de casco + esteira + nadador + arrebentação)
   float totalFoam = vF + contactFoam + wakeFoam + playerFoam + shorelineFoam;

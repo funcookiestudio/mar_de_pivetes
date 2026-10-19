@@ -9,14 +9,6 @@ export const SHORELINE_GLSL = /* glsl */ `
 ${TERRAIN_SAMPLE_GLSL}
 
 /**
- * Calcula a profundidade da coluna d'água no ponto (nível da água do mar menos cota do relevo).
- */
-float computeWaterDepth(vec3 worldPos) {
-  float terrainH = sampleTerrainHeight(worldPos.xz);
-  return max(worldPos.y - terrainH, 0.0);
-}
-
-/**
  * Modula a cor da água com tonalidades tropicais turquesa/esmeralda em regiões costeiras rasas.
  */
 vec3 applyShallowWaterColor(vec3 baseColor, float waterDepth, float lit, float su) {
@@ -36,10 +28,9 @@ vec3 applyShallowWaterColor(vec3 baseColor, float waterDepth, float lit, float s
 }
 
 /**
- * Gera a máscara de espuma de praia e arrebentação costeira.
+ * Gera a máscara de espuma de praia e arrebentação costeira. terrainH é a cota do relevo em worldPos (amostrada uma só vez por fragmento).
  */
-float computeShorelineFoam(vec3 worldPos, float t) {
-  float terrainH = sampleTerrainHeight(worldPos.xz);
+float computeShorelineFoam(vec3 worldPos, float t, float terrainH) {
   float rawDepth = worldPos.y - terrainH;
 
   // Zona ativa de arrebentação na praia: entre a areia molhada e 1.6m de profundidade
