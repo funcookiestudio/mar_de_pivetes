@@ -93,7 +93,7 @@ describe('ship/remoteShips', () => {
     // Nada é copiado do navio local por navio: as peças são as do molde, feitas uma vez
     const t = remoteShipTemplate();
     const parts = new Set([...t.parts.map((p) => p.geometry), t.hullByFaction.pirata, t.hullByFaction.marinha]);
-    for (const g of ga) if (g !== a.sails.geometry) expect(parts.has(g) || g === remoteShipTemplate().far.geometry || g === a.cable.geometry).toBe(true);
+    for (const g of ga) if (g !== a.sails.geometry) expect(parts.has(g) || g === remoteShipTemplate().far.geometry || g === a.cable.geometry || g === a.broken.geometry).toBe(true);
     const local = new Set<THREE.BufferGeometry>();
     shipModel.ship.traverse((o) => (o as THREE.Mesh).isMesh && local.add((o as THREE.Mesh).geometry));
     for (const g of ga) expect(local.has(g)).toBe(false);
@@ -229,7 +229,7 @@ describe('ship/shipContact', () => {
   });
 });
 
-import { rigSailScale, hullBarColor } from '../src/ship/remote/remoteShips';
+import { rigSailScale, hullBarColor, mastBroken } from '../src/ship/remote/remoteShips';
 
 describe('dano visual dos navios remotos', () => {
   it('o pano encolhe com o velame e some em zero', () => {
@@ -237,6 +237,10 @@ describe('dano visual dos navios remotos', () => {
     expect(rigSailScale(50)).toBeCloseTo(0.675, 3);
     expect(rigSailScale(1)).toBeGreaterThan(0.35);
     expect(rigSailScale(0)).toBe(0);
+  });
+  it('o mastro só quebra com o velame zerado', () => {
+    expect(mastBroken(0)).toBe(true);
+    expect(mastBroken(1)).toBe(false);
   });
   it('a cor da barra vai de verde a vermelho', () => {
     expect(hullBarColor(1)).toBe(0x4cd964);

@@ -43,6 +43,13 @@ export function hullBarColor(frac: number): number {
   return frac > 0.6 ? 0x4cd964 : frac > 0.3 ? 0xf5c542 : 0xe5484d;
 }
 
+/** Com o velame zerado a verga alta do mastro grande aparece partida: um tronco quebrado pendendo de lado. */
+export const mastBroken = (rig: number): boolean => rig <= 0;
+
+const brokenGeo = new THREE.CylinderGeometry(0.2, 0.26, 4.6, 6);
+brokenGeo.translate(0, -2.3, 0);
+const brokenMat = new THREE.MeshLambertMaterial({ color: 0x4a3320 });
+
 const barBgMat = new THREE.SpriteMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false, fog: false });
 
 const cableGeo = new THREE.CylinderGeometry(0.04, 0.04, 1, 4, 1, true);
@@ -55,6 +62,8 @@ export class RemoteShip {
   readonly far: THREE.Mesh;
   readonly sails: THREE.Mesh;
   readonly cable: THREE.Mesh;
+  /** Pedaço quebrado do mastro, visível só sem velame. */
+  readonly broken: THREE.Mesh;
   readonly label: THREE.Sprite;
   /** Barra de casco sobre o nome: só aparece com o navio avariado. */
   readonly bar = new THREE.Group();
@@ -96,6 +105,10 @@ export class RemoteShip {
     this.sails = new THREE.Mesh(g, t.sailMaterial);
     this.cable = new THREE.Mesh(cableGeo, cableMat);
     this.cable.visible = false;
+    this.broken = new THREE.Mesh(brokenGeo, brokenMat);
+    this.broken.position.set(0.2, 7.2, 0.2);
+    this.broken.rotation.set(1.15, 0.5, 0);
+    this.broken.visible = false;
     this.label = makeLabel(name, FACTION_STYLE[faction].label);
     this.character = new RemoteCharacter(name, faction);
     const bg = new THREE.Sprite(barBgMat);
@@ -108,7 +121,7 @@ export class RemoteShip {
     this.bar.visible = false;
     this.setFaction(faction);
     this.group.rotation.order = 'YXZ';
-    this.group.add(this.detail, this.far, this.sails, this.cable);
+    this.group.add(this.detail, this.far, this.sails, this.cable, this.broken);
     this.group.visible = false;
     this.label.visible = false;
   }
@@ -191,6 +204,7 @@ export class RemoteShip {
 
     const k = Math.round(s.sail * rigSailScale(this.rig) * 50) / 50;
     this.sails.visible = this.rig > 0;
+    this.broken.visible = this.lod === 'detail' && mastBroken(this.rig);
     if (k !== this.sailK) {
       this.sailK = k;
       const pos = this.sails.geometry.attributes.position as THREE.BufferAttribute;
