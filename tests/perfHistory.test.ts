@@ -207,16 +207,13 @@ describe('perfHistory: amostra a cada 10 s', () => {
     h.historyFrame(t, 16, 0, 0, null); // primeiro quadro só marca o início
     let samples = 0;
     h.subscribeHistory(() => samples++);
-    let burstSeen = false;
     for (let i = 0; i < 601; i++) {
       t += 1000 / 60;
       if (i === 300) o.noteNetIn('states', 1024, 1);
       h.historyFrame(t, i === 100 ? 140 : 16.7, 3, 5, i === 100 ? 120 : 8);
-      if (i === 540) burstSeen = gpuTimer.burst; // rajada do timer de GPU antes da amostra
     }
-    expect(burstSeen).toBe(true);
     expect(samples).toBe(1);
-    expect(gpuTimer.burst).toBe(false);
+    expect(gpuTimer.enabled).toBe(false); // painel fechado: nenhuma consulta de GPU
     const s = h.getHistory()[0];
     expect(s.t).toBe(10);
     expect(s.fps).toBeCloseTo(60, 0);
