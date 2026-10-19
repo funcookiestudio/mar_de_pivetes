@@ -258,7 +258,7 @@ export class RemoteShips {
     camera: THREE.Vector3,
     dt: number,
     renderDistance: number,
-    health?: (slot: number) => { hp: number; rig: number },
+    health?: (slot: number) => { hp: number; rig: number; body: number },
   ): void {
     const seen = new Set<number>();
     this.order.length = 0;
@@ -268,7 +268,7 @@ export class RemoteShips {
       if (!ship) {
         ship = new RemoteShip(p.slot, p.name, p.faction);
         this.ships.set(p.slot, ship);
-        this.scene.add(ship.group, ship.label, ship.bar, ship.character.label);
+        this.scene.add(ship.group, ship.label, ship.bar, ship.character.label, ship.character.bar);
       }
       ship.setName(p.name);
       ship.setFaction(p.faction);
@@ -305,6 +305,7 @@ export class RemoteShips {
       if (health) {
         const h = health(p.slot);
         ship.setHealth(h.hp, h.rig);
+        ship.character.setHealth(h.body);
       }
       ship.apply(p.s, dt);
       // A bordo o pirata aparece com o navio detalhado; fora dele, pela própria distância

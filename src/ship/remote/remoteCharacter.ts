@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NOT_ABOARD, type NetState } from '../../net/protocol';
+import { BODY_HP, NOT_ABOARD, type NetState } from '../../net/protocol';
 import { createPirate, dressPirate, HIP_Y, PIRATE_HEIGHT, type PirateRig } from './pirateModel';
 import { FACTION_STYLE } from '../factionStyle';
 import type { Faction } from '../../net/faction';
@@ -13,6 +13,11 @@ export const CHARACTER_LOD = { visible: 160, label: 60, labelFade: 20 };
 const TURN_RATE = 10;
 const SPEED_RATE = 12;
 
+/** Cor da barra de vida do corpo: verde, amarelo, vermelho. */
+export const bodyBarColor = (frac: number): number => (frac > 0.6 ? 0x4cd964 : frac > 0.3 ? 0xf5c542 : 0xe5484d);
+
+const barBgMat = new THREE.SpriteMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false, fog: false });
+
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
@@ -22,6 +27,10 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class RemoteCharacter {
   readonly rig: PirateRig;
   readonly label: THREE.Sprite;
+  /** Barra de vida do corpo, sobre o nome: só com o corpo ferido. */
+  readonly bar = new THREE.Group();
+  private readonly barFill: THREE.Sprite;
+  hp = BODY_HP;
   action: Action = 'idle';
   /** Velocidades estimadas (m/s): horizontal e vertical, no sistema de coordenadas em que o jogador está. */
   speed = 0;
@@ -53,6 +62,23 @@ export class RemoteCharacter {
     this.label = makeLabel(name, FACTION_STYLE[faction].label);
     this.label.visible = false;
     this.rig.root.visible = false;
+    const bg = new THREE.Sprite(barBgMat);
+    this.barFill = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x4cd964, depthWrite: false, fog: false }));
+    this.barFill.center.set(0, 0.5);
+    this.barFill.position.x = -0.5;
+    bg.renderOrder = 10;
+    this.barFill.renderOrder = 11;
+    this.bar.add(bg, this.barFill);
+    this.bar.visible = false;
+  }
+
+  /** Vida do corpo vinda da sala (0..BODY_HP). */
+  setHealth(hp: number): void {
+    if (hp === this.hp) return;
+    this.hp = hp;
+    const frac = Math.max(0, Math.min(1, hp / BODY_HP));
+    this.barFill.scale.set(frac, 1, 1);
+    (this.barFill.material as THREE.SpriteMaterial).color.setHex(bodyBarColor(frac));
   }
 
   setName(name: string): void {
@@ -83,6 +109,7 @@ export class RemoteCharacter {
     if (!visible) {
       this.started = false;
       this.label.visible = false;
+      this.bar.visible = false;
       return;
     }
 
@@ -130,19 +157,26 @@ export class RemoteCharacter {
       const h = THREE.MathUtils.clamp(dist * 0.035, 0.35, 1.2);
       this.label.scale.set(h * 4, h, 1);
       // Nadando deitado a cabeça fica perto da água; o nome sobe o bastante para não ficar sob ela
-      this.label.position.set(s.px, s.py + (this.action === 'swim' ? 1.5 : PIRATE_HEIGHT + 0.25), s.pz);
+      const ly = s.py + (this.action === 'swim' ? 1.5 : PIRATE_HEIGHT + 0.25);
+      this.label.position.set(s.px, ly, s.pz);
+      this.bar.position.set(s.px, ly - 0.08, s.pz);
+      this.bar.scale.set(h * 2.2, h * 0.22, 1);
     }
+    this.bar.visible = this.label.visible && this.hp > 0 && this.hp < BODY_HP;
   }
 
   /** Esconde o pirata e o nome (jogador sem estado ainda). */
   hide(): void {
     this.rig.root.visible = false;
     this.label.visible = false;
+    this.bar.visible = false;
     this.started = false;
   }
 
   dispose(): void {
     this.rig.root.removeFromParent();
     disposeLabel(this.label);
+    this.bar.removeFromParent();
+    (this.barFill.material as THREE.SpriteMaterial).dispose();
   }
 }

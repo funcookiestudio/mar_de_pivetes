@@ -132,6 +132,19 @@ export class NetClient {
   /** Vida do corpo do próprio jogador (a sala decide; volta a 100 sem levar bala por `BODY_HEAL_MS`). */
   private bodyHp = BODY_HP;
   private bodyHitAt = 0;
+  /** Vida do corpo dos outros (só quem levou bala; some sem entrada = cheia) e quando foi o último tiro. */
+  private readonly bodies = new Map<number, { hp: number; at: number }>();
+  /** Vida do corpo de outra vaga agora (0..100): volta a cheia sem levar bala por `BODY_HEAL_MS`, como a da sala. */
+  bodyOfSlot(slot: number): number {
+    if (slot === this.slot) return this.bodyOf();
+    const b = this.bodies.get(slot);
+    if (!b) return BODY_HP;
+    if (b.hp > 0 && this.deps.now() - b.at >= BODY_HEAL_MS) {
+      this.bodies.delete(slot);
+      return BODY_HP;
+    }
+    return b.hp;
+  }
   /** Vida do corpo do próprio jogador agora (0..100). */
   bodyOf(): number {
     if (this.bodyHp > 0 && this.bodyHp < BODY_HP && this.deps.now() - this.bodyHitAt >= BODY_HEAL_MS) this.bodyHp = BODY_HP;
@@ -502,11 +515,12 @@ export class NetClient {
         if (msg.slot === this.slot) {
           this.bodyHp = msg.hp;
           this.bodyHitAt = this.deps.now();
-        }
+        } else this.bodies.set(msg.slot, { hp: msg.hp, at: this.deps.now() });
         this.onPersonHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z));
         break;
       case 'previve':
         if (msg.slot === this.slot) this.bodyHp = BODY_HP;
+        else this.bodies.delete(msg.slot);
         this.onPersonRevive?.(msg.slot);
         break;
       case 'cond':
