@@ -250,7 +250,7 @@ export interface PlayerInfo {
 
 // ---- JSON: jogo → servidor ----
 export type ClientMsg =
-  | { t: 'hello'; v: number; name: string; faction: Faction; w?: number }
+  | { t: 'hello'; v: number; name: string; faction: Faction; w?: number; token?: string }
   /** Antes de entrar (tela de início): quantos há em cada lado. Pode repetir; não ocupa vaga. */
   | { t: 'peek' }
   | { t: 'ping'; c: number }
@@ -281,6 +281,8 @@ export type ServerMsg =
       world: WorldData;
       /** Clima de agora (a sala decide; ver `Weather`). */
       weather?: Weather;
+      /** Identidade assinada nova (só quando a sala a emite: primeira vez ou token inválido); o jogo guarda e apresenta no próximo `hello`. */
+      token?: string;
     }
   | { t: 'join'; p: PlayerInfo }
   | { t: 'leave'; slot: number }
@@ -308,7 +310,7 @@ export type ServerMsg =
   /** Resposta ao `peek`. */
   | { t: 'counts'; counts: FactionCounts; max: number }
   /** `faction_full`: o lado escolhido tem 2 ou mais a mais que o outro (vem com as contagens). */
-  | { t: 'error'; code: 'full' | 'version' | 'world' | 'bad' | 'faction_full'; msg: string; counts?: FactionCounts };
+  | { t: 'error'; code: 'full' | 'version' | 'world' | 'bad' | 'faction_full' | 'name_taken'; msg: string; counts?: FactionCounts };
 
 // ---- Binário: estado de navio e personagem ----
 

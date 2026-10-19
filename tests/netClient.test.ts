@@ -233,6 +233,25 @@ describe('NetClient', () => {
     expect(ev).toEqual([['phit', 1, 50, 0], ['previve', 1]]);
   });
 
+  it('identidade: apresenta o token guardado, guarda o novo que a sala emite e mostra nome em uso', () => {
+    const f = fakeDeps();
+    let stored: string | null = 'abc.def';
+    f.deps.token = { get: () => stored, set: (t) => void (stored = t) };
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    f.sockets[0].open();
+    expect(f.sockets[0].json()[0]).toMatchObject({ t: 'hello', token: 'abc.def' });
+    f.sockets[0].recv(welcome({ token: 'novo.token' }));
+    expect(stored).toBe('novo.token');
+    const g = fakeDeps();
+    const d = new NetClient('ws://x/ws', g.deps, 'Zé');
+    d.start();
+    g.sockets[0].open();
+    expect(g.sockets[0].json()[0].token).toBeUndefined();
+    g.sockets[0].recv({ t: 'error', code: 'name_taken', msg: 'x' });
+    expect(d.rejected).toMatchObject({ code: 'name_taken' });
+  });
+
   it('clima: guarda o que a sala decidiu (ao entrar e a cada troca)', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');

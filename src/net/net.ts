@@ -8,6 +8,8 @@ import { setSeaClockSource } from './seaClock';
 /** A conexão do jogo (uma só): ligada pelo App quando a página veio de um servidor. */
 
 const NAME_KEY = 'mar-de-pivetes:nome';
+/** Identidade assinada da sala, guardada no aparelho. */
+const TOKEN_KEY = 'mar-de-pivetes:token';
 const FACTION_KEY = 'mar-de-pivetes:lado';
 export const DEFAULT_NAME = 'Pirata';
 
@@ -82,6 +84,20 @@ export function startNet(faction: Faction = savedFaction()): NetClient | null {
       readLocal: readLocalState,
       // Mundo em toro: o que chega (canônico) é levado à imagem mais perto do próprio navio, na entrada
       frame: shipState,
+      token: {
+        get: () => {
+          try {
+            return localStorage.getItem(TOKEN_KEY);
+          } catch {
+            return null;
+          }
+        },
+        set: (t) => {
+          try {
+            localStorage.setItem(TOKEN_KEY, t);
+          } catch {}
+        },
+      },
     },
     savedName(),
     faction

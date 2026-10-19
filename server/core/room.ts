@@ -55,8 +55,9 @@ import {
   type WorldData,
 } from '../../src/net/protocol';
 import { LAYOUT_VERSION } from '../../src/world/islands/layout';
+import { makeIdentity, type Identity } from './identity';
 import { cellsPer, COARSE_CELLS, FINE_CELLS, HALF_WORLD, WORLD_SIZE, wrap, wrapDelta } from '../../src/core/torus';
-import { canJoinFaction, cleanPlayerName, countFactions, FACTION_MAX, isFaction, type Faction, type FactionCounts } from '../../src/net/faction';
+import { canJoinFaction, cleanPlayerName, countFactions, DEFAULT_NAMES, FACTION_MAX, isFaction, type Faction, type FactionCounts } from '../../src/net/faction';
 
 /**
  * Uma sala do multiplayer (um "mar" com até 16 jogadores e o próprio mundo salvo), sem nada de plataforma: quem
@@ -98,12 +99,14 @@ export const MAX_STRIKES = 5;
 export const SCORE_EVERY = 1_000;
 
 /** Códigos de fechamento (faixa livre do WebSocket). */
-export const CLOSE = { full: 4001, version: 4002, bad: 4003, timeout: 4004, factionFull: 4005, world: 4006 };
+export const CLOSE = { full: 4001, version: 4002, bad: 4003, timeout: 4004, factionFull: 4005, world: 4006, nameTaken: 4007, replaced: 4008 };
 
 interface Peer {
   conn: ConnId;
   openedAt: number;
   info: PlayerInfo | null;
+  /** Identidade assinada (null: sem identidade ou ainda não apresentou). */
+  uid: string | null;
   state: NetState | null;
   stateAt: number;
   respawnAt: number;
@@ -154,10 +157,19 @@ export class Room {
   private scoreSentAt = 0;
   private weatherI = -1;
 
+  /** Identidade assinada (só se a chave do servidor foi dada). */
+  private readonly identity: Identity | null;
+  /** Nomes reservados: nome em minúsculas → id de quem o usa. Guardado com a sala. */
+  private names: Record<string, string> = {};
+
   constructor(
     private readonly host: RoomHost,
-    private readonly storage: RoomStorage
-  ) {}
+    private readonly storage: RoomStorage,
+    /** Chave da identidade assinada (`IDENTITY_KEY`); sem ela a identidade fica desligada. */
+    identityKey?: string | null
+  ) {
+    this.identity = identityKey ? makeIdentity(identityKey) : null;
+  }
 
   /** Lê o mundo salvo (e cria o relógio do mar da sala na primeira vez). Chamar antes de aceitar conexões. */
   async load(): Promise<void> {
@@ -180,6 +192,7 @@ export class Room {
     }
     const fscore = await this.storage.get<Record<Faction, SideScore>>('score');
     if (fscore?.pirata && fscore.marinha) this.fscore = { pirata: [...fscore.pirata], marinha: [...fscore.marinha] } as Record<Faction, SideScore>;
+    this.names = (await this.storage.get<Record<string, string>>('names')) ?? {};
     const epoch = await this.storage.get<number>('epoch');
     if (typeof epoch === 'number') this.epoch = epoch;
     else {
@@ -206,6 +219,7 @@ export class Room {
       conn,
       openedAt: this.host.now(),
       info: null,
+      uid: null,
       state: null,
       stateAt: 0,
       respawnAt: -Infinity,
@@ -339,12 +353,39 @@ export class Room {
     if (p.info) return this.strike(p, 'já apresentado');
     if (msg.v !== PROTOCOL_VERSION) return this.reject(p, 'version', `versão ${msg.v}, servidor ${PROTOCOL_VERSION}`, CLOSE.version);
     if (msg.w !== undefined && msg.w !== WORLD_SIZE) return this.reject(p, 'world', `mundo de ${msg.w} m, sala de ${WORLD_SIZE} m`, CLOSE.world);
+    const faction: Faction = isFaction(msg.faction) ? msg.faction : 'pirata';
+    // Identidade assinada: token válido mantém o id; sem token (ou inválido) a sala emite um novo
+    let uid: string | null = null;
+    let issued: string | undefined;
+    /** Nome a reservar para este id depois de entrar (null: nome genérico, não se reserva). */
+    let reserve: string | null = null;
+    if (this.identity) {
+      uid = this.identity.verify(msg.token);
+      if (!uid) {
+        const t = this.identity.issue();
+        uid = t.uid;
+        issued = t.token;
+      }
+      const name = cleanName(msg.name, faction);
+      const key = name.toLowerCase();
+      const generic = Object.values(DEFAULT_NAMES).some((d) => d.toLowerCase() === key);
+      // Nome já reservado por outro id não vale
+      if (!generic && this.names[key] && this.names[key] !== uid) return this.reject(p, 'name_taken', 'nome já em uso por outro jogador', CLOSE.nameTaken);
+      // O mesmo id reconectando derruba a sessão antiga (conexão meio aberta não trava a volta)
+      for (const q of [...this.peers.values()]) {
+        if (q !== p && q.uid === uid) {
+          this.host.close(q.conn, CLOSE.replaced, 'sessão substituída');
+          this.closed(q.conn);
+        }
+      }
+      if (!generic) reserve = key;
+    }
+    p.uid = uid;
     const joined = [...this.peers.values()].filter((q) => q.info).map((q) => q.info!);
     const used = new Set(joined.map((q) => q.slot));
     let slot = 0;
     while (used.has(slot)) slot++;
     if (slot >= MAX_PLAYERS) return this.reject(p, 'full', 'sala cheia', CLOSE.full);
-    const faction: Faction = isFaction(msg.faction) ? msg.faction : 'pirata';
     const counts = countFactions(joined);
     if (!canJoinFaction(counts, faction)) return this.reject(p, 'faction_full', 'lado cheio', CLOSE.factionFull, counts);
     // Primeira vaga do píer livre no próprio lado (com 16 na sala, um lado tem no máximo FACTION_MAX)
@@ -352,6 +393,12 @@ export class Room {
     let berth = 0;
     while (berths.has(berth)) berth++;
     p.info = { slot, name: cleanName(msg.name, faction), faction, berth };
+    if (uid && reserve && this.names[reserve] !== uid) {
+      // Um id guarda um nome só: o novo substitui o anterior
+      for (const k of Object.keys(this.names)) if (this.names[k] === uid) delete this.names[k];
+      this.names[reserve] = uid;
+      void this.storage.put('names', this.names);
+    }
     this.send(p.conn, {
       t: 'welcome',
       v: PROTOCOL_VERSION,
@@ -363,6 +410,7 @@ export class Room {
       players: [...this.peers.values()].filter((q) => q.info && q !== p).map((q) => ({ ...q.info!, hp: q.hp, rig: q.rig })),
       world: this.world(),
       weather: this.weather(),
+      ...(issued ? { token: issued } : {}),
     });
     this.send(p.conn, this.scoreMsg());
     this.broadcast({ t: 'join', p: p.info }, p.conn);
@@ -667,7 +715,7 @@ export class Room {
     }
   }
 
-  private reject(p: Peer, code: 'full' | 'version' | 'world' | 'bad' | 'faction_full', msg: string, close: number, counts?: FactionCounts): void {
+  private reject(p: Peer, code: 'full' | 'version' | 'world' | 'bad' | 'faction_full' | 'name_taken', msg: string, close: number, counts?: FactionCounts): void {
     this.send(p.conn, counts ? { t: 'error', code, msg, counts } : { t: 'error', code, msg });
     this.host.close(p.conn, close, msg);
     this.closed(p.conn);

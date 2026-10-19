@@ -64,7 +64,9 @@ export class Hub {
   constructor(
     private readonly host: RoomHost,
     private readonly storageFor: (room: string) => RoomStorage,
-    private readonly idleMs = IDLE_MS
+    private readonly idleMs = IDLE_MS,
+    /** Chave da identidade assinada das salas (`IDENTITY_KEY`); sem ela a identidade fica desligada. */
+    private readonly identityKey: string | null = null
   ) {}
 
   get roomCount(): number {
@@ -121,7 +123,7 @@ export class Hub {
   }
 
   private create(name: string): Entry {
-    const room = new Room(this.host, this.storageFor(name));
+    const room = new Room(this.host, this.storageFor(name), this.identityKey);
     const e: Entry = { name, room, ready: false, conns: new Set(), pending: new Map(), emptySince: this.host.now() };
     this.rooms.set(name, e);
     const before = this.saving.get(name) ?? Promise.resolve();

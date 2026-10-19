@@ -33,7 +33,8 @@ const host: RoomHost = {
   now: () => Date.now(),
 };
 const kv = sqliteKv(DATA_DIR);
-const hub = new Hub(host, (name) => roomStorage(kv, name));
+// Identidade assinada: ligada só se a variável IDENTITY_KEY existir (defina um segredo longo e aleatório na Railway)
+const hub = new Hub(host, (name) => roomStorage(kv, name), undefined, process.env.IDENTITY_KEY || null);
 const limiter = new IpLimiter(MAX_PER_IP);
 
 /** IP de quem conecta: atrás do proxy da Railway vem em `x-forwarded-for`. */

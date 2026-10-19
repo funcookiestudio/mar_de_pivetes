@@ -307,7 +307,7 @@ describe('sala: nadadores', () => {
 });
 
 describe('sala: placar', () => {
-  const sunk = async (aFaction?: string) => {
+  const sunk = async () => {
     const r = setup();
     await r.room.load();
     r.join('a', state({ aboard: 0 }));
