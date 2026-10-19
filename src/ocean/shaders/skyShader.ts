@@ -73,7 +73,20 @@ vec3 skyCore(vec3 d, float detail) {
 }
 
 vec3 sky(vec3 d) { return skyCore(d, 1.0); }
-vec3 skyRefl(vec3 d) { return skyCore(d, 0.0); }
+vec3 skyRefl(vec3 d) {
+  float h = max(d.y, 0.0);
+  vec3 c = mix(uHor, uTop, pow(h, 0.5));
+  float s = max(dot(d, uSunD), 0.0);
+  float sunLook = max(dot(uCamDir, uSunD), 0.0);
+  float sunHaloBoost = 1.0 + pow(sunLook, 4.0) * 2.2;
+  c += uSunC * (pow(s, 6.0) * 0.28 * sunHaloBoost + pow(s, 42.0) * 0.45 * sunHaloBoost);
+  float m = dot(d, uMoonD);
+  float moonLook = max(dot(uCamDir, uMoonD), 0.0);
+  float moonHaloBoost = 1.0 + pow(moonLook, 4.0) * 1.6;
+  float phaseFullness = 0.35 + 0.65 * (0.5 - 0.5 * cos(uMoonPhase * 6.2831853));
+  c += uMoonDiskC * pow(max(m, 0.0), 50.0) * 0.35 * uNight * moonHaloBoost * phaseFullness * smoothstep(-0.1, 0.1, d.y);
+  return c;
+}
 `;
 
 
