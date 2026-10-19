@@ -257,9 +257,9 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
               <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">FPS Máximo</h4>
           </div>
-          <p className="text-[10px] text-white/60 -mt-1">30 economiza bateria e esquenta menos o celular.</p>
-          <div className="grid grid-cols-3 gap-2">
-              {([[30, '30'], [60, '60'], [0, 'Sem limite']] as const).map(([v, label]) => (
+          <p className="text-[10px] text-white/60 -mt-1">30 e 45 economizam bateria e esquentam menos o celular.</p>
+          <div className="grid grid-cols-4 gap-2">
+              {([[30, '30'], [45, '45'], [60, '60'], [0, 'Sem limite']] as const).map(([v, label]) => (
                   <button key={v} onClick={() => updateGraphicsSetting('maxFps', v)} className={btn(graphics.maxFps === v)}>
                       {label}
                   </button>

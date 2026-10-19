@@ -10,7 +10,7 @@ export type IslandDetail = 'low' | 'medium' | 'high';
 export type ShadowQuality = 'low' | 'medium' | 'high' | 'ultra';
 export type WaterReflection = 'off' | 'sky';
 /** Teto de quadros por segundo; 0 = sem limite (o do monitor). */
-export type MaxFps = 30 | 60 | 0;
+export type MaxFps = 30 | 45 | 60 | 0;
 
 export interface GraphicsSettings {
   /** 'mobile' = botão do preset leve; 'auto-mobile' = o mesmo, escolhido sozinho na primeira abertura num celular. */
@@ -112,7 +112,7 @@ const PRESETS = {
     dynamicResolutionMin: DYN_MIN_SCALE_DEFAULT,
     dynamicResolutionTarget: DYN_TARGET_FPS_DEFAULT
   },
-  /** Celular / GPU fraca (Mali, Adreno...): sombra 1024 curta, MSAA ligado (barato em GPU de tiles), resolução 1x, sem lens flare. */
+  /** Celular / GPU fraca (Mali, Adreno...): sombra 1024 curta, MSAA ligado (barato em GPU de tiles), resolução 1x com resolução dinâmica, teto e alvo de 45 FPS, sem lens flare. */
   mobile: {
     preset: 'mobile',
     renderDistance: DEFAULT_RENDER_DISTANCE,
@@ -126,11 +126,11 @@ const PRESETS = {
     shadowSoftness: 0.4,
     islandDetail: 'medium',
     reflection: 'sky',
-    maxFps: 60,
+    maxFps: 45,
     showFps: false,
-    dynamicResolution: false,
+    dynamicResolution: true,
     dynamicResolutionMin: DYN_MIN_SCALE_DEFAULT,
-    dynamicResolutionTarget: DYN_TARGET_FPS_DEFAULT
+    dynamicResolutionTarget: 45
   },
   ultra: {
     preset: 'ultra',
@@ -196,7 +196,7 @@ export function sanitizeGraphicsSettings(raw: Partial<Record<keyof GraphicsSetti
     shadowSoftness: clamp(raw.shadowSoftness, 0, 1, d.shadowSoftness),
     islandDetail: oneOf(raw.islandDetail, ['low', 'medium', 'high'] as const, d.islandDetail),
     reflection: oneOf(raw.reflection, ['off', 'sky'] as const, d.reflection),
-    maxFps: oneOf(raw.maxFps, [30, 60, 0] as const, d.maxFps),
+    maxFps: oneOf(raw.maxFps, [30, 45, 60, 0] as const, d.maxFps),
     showFps: typeof raw.showFps === 'boolean' ? raw.showFps : d.showFps,
     dynamicResolution: typeof raw.dynamicResolution === 'boolean' ? raw.dynamicResolution : false,
     dynamicResolutionMin: clamp(raw.dynamicResolutionMin, DYN_MIN_SCALE_MIN, DYN_MIN_SCALE_MAX, DYN_MIN_SCALE_DEFAULT),
@@ -260,14 +260,16 @@ export function saveGraphicsSettings(newSettings: GraphicsSettings): void {
 export function applyPreset(presetName: 'low' | 'medium' | 'high' | 'ultra' | 'mobile'): GraphicsSettings {
   const p = PRESETS[presetName];
   // A resolução do preset nunca passa da tela do aparelho
-  // Resolução dinâmica e FPS na tela são escolhas do jogador, não do preset
+  // Resolução dinâmica e FPS na tela são escolhas do jogador, não do preset; o Celular é a exceção: liga a resolução
+  // dinâmica com alvo de 45 FPS (o mínimo escolhido pelo jogador continua)
+  const mobile = presetName === 'mobile';
   saveGraphicsSettings({
     ...p,
     pixelRatio: Math.min(dpr(), p.pixelRatio),
     showFps: GRAPHICS.showFps,
-    dynamicResolution: GRAPHICS.dynamicResolution,
+    dynamicResolution: mobile ? true : GRAPHICS.dynamicResolution,
     dynamicResolutionMin: GRAPHICS.dynamicResolutionMin,
-    dynamicResolutionTarget: GRAPHICS.dynamicResolutionTarget
+    dynamicResolutionTarget: mobile ? p.dynamicResolutionTarget : GRAPHICS.dynamicResolutionTarget
   });
   return GRAPHICS;
 }

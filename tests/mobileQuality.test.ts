@@ -47,7 +47,7 @@ describe('padrões da primeira abertura', () => {
     expect(g).toMatchObject({
       preset: 'auto-mobile', shadowQuality: 'medium', shadowDistance: 60, pixelRatio: 1, waveQuality: 2,
       antialias: true, renderDistance: 650, lensFlare: false, cloudsAndSky: false, islandDetail: 'medium',
-      reflection: 'sky', maxFps: 60, dynamicResolution: false
+      reflection: 'sky', maxFps: 45, dynamicResolution: true, dynamicResolutionTarget: 45
     });
   });
   it('a resolução nunca passa da tela do aparelho', () => {
@@ -76,14 +76,25 @@ describe('padrões da primeira abertura', () => {
     expect(g.dynamicResolutionMin).toBe(0.5);
     expect(g.dynamicResolutionTarget).toBe(45);
   });
-  it('botão Celular aplica o preset e preserva a escolha de resolução dinâmica', () => {
-    Object.assign(GRAPHICS, { dynamicResolution: true, dynamicResolutionMin: 0.7 });
+  it('botão Celular aplica o preset, liga a resolução dinâmica (alvo 45) e mantém o mínimo escolhido', () => {
+    Object.assign(GRAPHICS, { dynamicResolution: false, dynamicResolutionMin: 0.7, dynamicResolutionTarget: 60 });
     applyPreset('mobile');
     expect(GRAPHICS.preset).toBe('mobile');
     expect(GRAPHICS.shadowQuality).toBe('medium');
     expect(GRAPHICS.antialias).toBe(true);
+    expect(GRAPHICS.maxFps).toBe(45);
     expect(GRAPHICS.dynamicResolution).toBe(true);
+    expect(GRAPHICS.dynamicResolutionTarget).toBe(45);
     expect(GRAPHICS.dynamicResolutionMin).toBe(0.7);
+  });
+  it('os outros presets preservam a escolha de resolução dinâmica', () => {
+    Object.assign(GRAPHICS, { dynamicResolution: false, dynamicResolutionMin: 0.7, dynamicResolutionTarget: 60 });
+    applyPreset('high');
+    expect(GRAPHICS.dynamicResolution).toBe(false);
+    expect(GRAPHICS.dynamicResolutionTarget).toBe(60);
+  });
+  it('o teto de 45 FPS é aceito ao carregar', () => {
+    expect(sanitizeGraphicsSettings({ maxFps: 45 }).maxFps).toBe(45);
   });
 });
 
