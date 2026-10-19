@@ -38,26 +38,35 @@ const props = {
 
 /**
  * Hash do HTML de cada aba. Gerado antes de dividir `SettingsModal.tsx` em `components/settings/`; provou que a
- * divisão não alterou a interface. Ao mudar uma aba de propósito, atualize o hash correspondente (Ambiente: barra da
+ * divisão não alterou a interface. Ao mudar uma aba de propósito, atualize o hash correspondente (Todas: a aba Vento virou seção do Ambiente e a barra lateral mudou; Ambiente: barra da
  * opacidade da água; Gráficos: ajustes de sombra, reflexo, FPS, distâncias, preset Celular e resolução dinâmica).
  */
 const HASHES: Record<string, string> = {
-  controls: '7529a8271c43ee792daefb7efd0b4740a467414b',
-  graphics: 'e3ea67fc61812ee0f61b94f1e7f90ec411a84af3',
-  wind: 'd94996ce45ef34c8047e93a5625a0bb0df30a197',
-  environment: '57501904e66b7974feb0b424687c0ab847f5b1ee',
-  terrain: 'c1478f76ccfcf39c1448b23d5e610dd29999cfc3'
+  controls: '4498b653ee1461fbf8275f21cded74598ad50afa',
+  graphics: '02f6a2aadc88cd804b207702b32849513b9c2619',
+  environment: '698fe244df8849864b40bc593e1496a35d7f2900',
+  terrain: '5f53a4f96e42a11580329e8be316b269e5ed71cb'
 };
 
 const sha1 = (s: string) => createHash('sha1').update(s, 'utf8').digest('hex');
 
 describe('components/SettingsModal', () => {
-  for (const tab of ['controls', 'graphics', 'wind', 'environment', 'terrain'] as const) {
+  for (const tab of ['controls', 'graphics', 'environment', 'terrain'] as const) {
     it(`a aba "${tab}" renderiza o mesmo HTML`, () => {
       const html = renderToStaticMarkup(React.createElement(SettingsModal, { ...props, initialTab: tab }));
       expect(sha1(html)).toBe(HASHES[tab]);
     });
   }
+
+  it('Ambiente junta hora, mar e vento; a aba Vento deixou de existir (quem a pede cai no Ambiente)', () => {
+    const env = renderToStaticMarkup(React.createElement(SettingsModal, { ...props, initialTab: 'environment' }));
+    expect(env).toContain('Hora do Dia');
+    expect(env).toContain('Vento e correntes');
+    expect(env).not.toContain('>Vento<'); // sem a entrada própria na barra lateral
+    expect(env).toContain('>Ambiente<');
+    const wind = renderToStaticMarkup(React.createElement(SettingsModal, { ...props, initialTab: 'wind' }));
+    expect(sha1(wind)).toBe(sha1(env));
+  });
 
   it('não renderiza nada quando fechado', () => {
     expect(renderToStaticMarkup(React.createElement(SettingsModal, { ...props, isOpen: false }))).toBe('');
