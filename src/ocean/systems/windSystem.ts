@@ -2,7 +2,7 @@ import { shipState, windState, SEAS } from '../../core/state';
 import { updWind, WIND, WIND_CFG } from '../../world/wind';
 import { sharedSeaTime } from '../../net/seaClock';
 import { netClient } from '../../net/net';
-import { approachWeather, type WeatherState } from '../../net/weather';
+import { approachWeather, driftWeather, type WeatherState } from '../../net/weather';
 import type { NetClient } from '../../net/client';
 import { showOrderToast } from '../../ui/radialOrders';
 import type { SceneSystem } from './types';
@@ -36,13 +36,15 @@ export const windSystem: SceneSystem = {
         if (toldWeather >= 0) showOrderToast(`Capitão: O tempo mudou: ${w.name}`);
         toldWeather = w.i;
       }
+      // O tempo da sala com a variação lenta do relógio compartilhado: o vento e o mar nunca ficam parados
+      const live = driftWeather(applied, sharedSeaTime() ?? SEAS.wt);
       WIND_CFG.auto = false;
-      WIND_CFG.speed = Math.max(WIND_CFG.minSpeed, Math.min(WIND_CFG.maxSpeed, applied.speed));
-      const rad = (applied.dir * Math.PI) / 180;
+      WIND_CFG.speed = Math.max(WIND_CFG.minSpeed, Math.min(WIND_CFG.maxSpeed, live.speed));
+      const rad = (live.dir * Math.PI) / 180;
       WIND_CFG.dir = Math.atan2(Math.sin(rad), Math.cos(rad));
-      WIND_CFG.gustiness = applied.gust;
-      SEAS.userAmp = applied.wave;
-      rt.uniforms.uC.value = applied.chop;
+      WIND_CFG.gustiness = live.gust;
+      SEAS.userAmp = live.wave;
+      rt.uniforms.uC.value = live.chop;
     } else {
       appliedFor = null;
       toldWeather = -1;

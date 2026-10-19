@@ -24,3 +24,20 @@ export function approachWeather(cur: WeatherState, target: Weather, dt: number, 
   cur.wave += (target.wave - cur.wave) * k;
   cur.chop += (target.chop - cur.chop) * k;
 }
+
+const TAU = Math.PI * 2;
+
+/**
+ * Variação lenta em torno do tempo da sala, do relógio compartilhado `t` (s): o vento sopra e cai, vira uns graus e o mar
+ * enche e baixa devagar, igual para todos. Pequena de propósito (±~15%): o tempo em si continua o da sala.
+ */
+export function driftWeather(w: WeatherState, t: number): WeatherState {
+  const s = (period: number, phase = 0) => Math.sin((t / period + phase) * TAU);
+  return {
+    speed: w.speed * (1 + 0.1 * s(83) + 0.05 * s(37, 0.3)),
+    dir: (w.dir + 10 * s(151, 0.2) + 360) % 360,
+    gust: Math.max(0, Math.min(1, w.gust * (1 + 0.12 * s(59, 0.6)))),
+    wave: w.wave * (1 + 0.12 * s(109, 0.1)),
+    chop: w.chop * (1 + 0.08 * s(67, 0.8)),
+  };
+}
