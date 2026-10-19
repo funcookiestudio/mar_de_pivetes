@@ -17,9 +17,6 @@ import {
 const StartScreen = lazy(() => import('./StartScreen').then((m) => ({ default: m.StartScreen })));
 const preload = () => void import('./StartScreen');
 
-/** Conectando há mais que isto (ms) sem resposta: a tela oferece jogar sozinho. */
-const SLOW_MS = 8000;
-
 type Phase = 'start' | 'connecting' | 'playing';
 
 /**
@@ -42,7 +39,6 @@ export function MultiplayerStart({
   const [phase, setPhase] = useState<Phase>(url ? 'start' : 'playing');
   const [counts, setCounts] = useState<FactionCounts | null>(null);
   const [fullSide, setFullSide] = useState<Faction | null>(null);
-  const [slow, setSlow] = useState(false);
   const [netError, setNetError] = useState<string | null>(null);
   const [client, setClient] = useState<NetClient | null>(null);
 
@@ -90,12 +86,6 @@ export function MultiplayerStart({
     };
   }, [client, onClient]);
 
-  useEffect(() => {
-    if (phase !== 'connecting') return;
-    const id = window.setTimeout(() => setSlow(true), SLOW_MS);
-    return () => window.clearTimeout(id);
-  }, [phase]);
-
   useEffect(() => () => stopNet(), []);
 
   // Antes de zarpar a tela de início aparece por cima de tudo; depois de zarpar, enquanto compila, quem aparece é o
@@ -111,14 +101,12 @@ export function MultiplayerStart({
         counts={counts}
         fullSide={fullSide}
         connecting={phase === 'connecting'}
-        slow={slow}
         error={netError}
         onSail={(name, faction) => {
           saveFaction(faction);
           setPlayerName(name);
           setFullSide(null);
           setNetError(null);
-          setSlow(false);
           const c = startNet(faction);
           setClient(c);
           onClient(c);
