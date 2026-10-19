@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { OCCLUSION_EVERY, ProceduralLensFlare } from '../src/ocean/LensFlare';
+import { OCCLUSION_EVERY, ProceduralLensFlare } from '../src/ocean/light/LensFlare';
 
 describe('lens flare: oclusão a 10 Hz', () => {
   const setup = (blocked: boolean) => {

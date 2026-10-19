@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { onRebase } from '../../../core/rebaseCore';
 import { cameraState, playerState } from '../../../core/state';
 import { DEBUG_FLAGS } from '../../../core/debugProfiler';
-import { blendWaterFog } from '../../fogControl';
+import { blendWaterFog } from '../../sky/fogControl';
 import { archipelagoTerrain } from '../../../world/archipelago';
 import { SeabedLife } from '../../../world/sea/seabedLife';
 import { waveHeightAt } from '../../../world/ocean';

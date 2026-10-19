@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { shipLocalMatrix, shipLocalPoint } from '../src/ocean/shipLocal';
+import { shipLocalMatrix, shipLocalPoint } from '../src/ocean/sea/shipLocal';
 
 describe('ocean: matriz do quadro do navio', () => {
   it('mat3 × vetor = as 6 sin/cos do shader antigo, em várias poses e pontos', () => {

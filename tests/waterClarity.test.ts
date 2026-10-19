@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { getWaterOpacity, setWaterOpacity, WATER_K, WATER_OPACITY_DEFAULT, WATER_T, waterParams } from '../src/ocean/waterClarity';
+import { getWaterOpacity, setWaterOpacity, WATER_K, WATER_OPACITY_DEFAULT, WATER_T, waterParams } from '../src/ocean/sea/waterClarity';
 
 describe('ocean/waterClarity: opacidade da água', () => {
   it('o padrão é 55% e a escala da barra não mudou (30% é o visual original da água transparente)', () => {

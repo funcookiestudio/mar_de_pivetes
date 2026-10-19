@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OceanUniforms } from './types';
+import { OceanUniforms } from '../types';
 
 /**
  * Módulo desativado para evitar sobreposição aditiva não-física nos materiais.

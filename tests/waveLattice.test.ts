@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SEAS } from '../src/core/state';
 import { WORLD_SIZE, snapWavenumber } from '../src/core/torus';
 import { oceanSegmentsFor } from '../src/core/graphicsSettings';
-import { oceanCellSize, oceanPeriodCells, initWaveUniforms, syncWaveUniforms } from '../src/ocean/OceanMesh';
+import { oceanCellSize, oceanPeriodCells, initWaveUniforms, syncWaveUniforms } from '../src/ocean/sea/OceanMesh';
 import type { OceanUniforms } from '../src/ocean/types';
 import { oceanVertexShader } from '../src/ocean/shaders/oceanShader';
 import { shoalFactor } from '../src/world/sea/shoaling';

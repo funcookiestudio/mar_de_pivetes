@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { archipelagoTerrain, getTerrainSeedOffset, MIN_HEIGHT, MAX_HEIGHT, CELL } from '../world/archipelago';
-import { perfCount } from '../debug/perfMetrics';
+import { archipelagoTerrain, getTerrainSeedOffset, MIN_HEIGHT, MAX_HEIGHT, CELL } from '../../world/archipelago';
+import { perfCount } from '../../debug/perfMetrics';
 
 export interface TerrainHeightmapOptions {
   resolution?: number;              // Resolução da textura (ex: 256x256)

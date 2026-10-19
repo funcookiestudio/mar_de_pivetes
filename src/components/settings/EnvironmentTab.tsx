@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { SettingsModalProps } from './types';
-import { getWaterOpacity, setWaterOpacity, WATER_OPACITY_DEFAULT } from '../../ocean/waterClarity';
+import { getWaterOpacity, setWaterOpacity, WATER_OPACITY_DEFAULT } from '../../ocean/sea/waterClarity';
 
 /** Opacidade da água: mexe direto no shader do mar (não passa pelo App) e fica salva no aparelho. */
 const WaterOpacitySlider: React.FC = () => {

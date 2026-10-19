@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { oceanVertexShader, oceanFragmentShader } from './shaders/oceanShader';
-import { OceanUniforms } from './types';
-import { WORLD_SIZE } from '../core/torus';
-import { WAVE_COUNT, WAVE_DESIGN, WAVE_SLOTS, waveSlots, waveState } from '../world/waveLattice';
-import { oceanSegmentsFor, type GraphicsSettings } from '../core/graphicsSettings';
+import { oceanVertexShader, oceanFragmentShader } from '../shaders/oceanShader';
+import { OceanUniforms } from '../types';
+import { WORLD_SIZE } from '../../core/torus';
+import { WAVE_COUNT, WAVE_DESIGN, WAVE_SLOTS, waveSlots, waveState } from '../../world/waveLattice';
+import { oceanSegmentsFor, type GraphicsSettings } from '../../core/graphicsSettings';
 
 /** Ondas de projeto (antes de quantizar à rede do toro). As usadas de fato estão em world/waveLattice.ts. */
 export const DEFAULT_WAVE_PARAMS = WAVE_DESIGN;

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { baseAmp, baseChop, seaControl, setRoomSea, setUserSea } from '../src/ocean/seaControl';
+import { baseAmp, baseChop, seaControl, setRoomSea, setUserSea } from '../src/ocean/sea/seaControl';
 import { seaClockSystem } from '../src/ocean/systems/sea/seaClockSystem';
 import { SEAS } from '../src/core/state';
 import { DEBUG_FLAGS } from '../src/core/debugProfiler';
 import type { SceneRuntime } from '../src/ocean/systems';
 
-vi.mock('../src/ocean/OceanMesh', () => ({ syncWaveUniforms: () => {} }));
+vi.mock('../src/ocean/sea/OceanMesh', () => ({ syncWaveUniforms: () => {} }));
 
 const rtOf = () => ({ uniforms: { uT: { value: 0 }, uH: { value: 9 }, uC: { value: 9 } } }) as unknown as SceneRuntime;
 const tick = (rt: SceneRuntime) => seaClockSystem.update(rt, { dt: 0.016 } as never);

@@ -12,10 +12,10 @@ import {
   type GraphicsSettings
 } from '../src/core/graphicsSettings';
 import { FrameLimiter } from '../src/core/frameLimiter';
-import { applySunShadow } from '../src/ocean/sunShadow';
-import { applyOceanGraphics, createOceanMesh } from '../src/ocean/OceanMesh';
+import { applySunShadow } from '../src/ocean/light/sunShadow';
+import { applyOceanGraphics, createOceanMesh } from '../src/ocean/sea/OceanMesh';
 import { oceanFragmentShader } from '../src/ocean/shaders/oceanShader';
-import { DayNightCycle } from '../src/ocean/DayNightCycle';
+import { DayNightCycle } from '../src/ocean/light/DayNightCycle';
 import { lensFlareSystem } from '../src/ocean/systems/light/lensFlareSystem';
 import type { OceanUniforms } from '../src/ocean/types';
 import type { SceneRuntime } from '../src/ocean/systems/types';

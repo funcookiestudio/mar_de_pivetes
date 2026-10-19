@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { OceanUniforms } from '../types';
-import type { DayNightCycle } from '../DayNightCycle';
+import type { DayNightCycle } from '../light/DayNightCycle';
 import type { CameraController } from '../CameraController';
-import type { ProceduralLensFlare } from '../LensFlare';
-import type { TerrainHeightmap } from '../TerrainHeightmap';
+import type { ProceduralLensFlare } from '../light/LensFlare';
+import type { TerrainHeightmap } from '../sea/TerrainHeightmap';
 import type { FarTerrain } from '../../world/terrain';
 import type { buildShipCannons } from '../../ship/model/cannons';
 import type { AimGuide } from '../../combat/cannon/aimGuide';

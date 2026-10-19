@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { shipModel } from '../../../ship/ship';
-import { shipLocalMatrix } from '../../shipLocal';
+import { shipLocalMatrix } from '../../sea/shipLocal';
 import { updShipPhysics } from '../../../ship/updShipPhysics';
 import { shipState } from '../../../core/state';
 import { onShipGrounding } from '../../../world/terrain/tools/shipImpact';

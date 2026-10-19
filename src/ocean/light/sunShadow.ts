@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { SHADOW_MAP_SIZE, shadowRadiusFor, type GraphicsSettings } from '../core/graphicsSettings';
+import { SHADOW_MAP_SIZE, shadowRadiusFor, type GraphicsSettings } from '../../core/graphicsSettings';
 
 /**
  * Aplica os ajustes de sombra ao sol: tamanho do mapa (qualidade), alcance da câmera de sombra em volta do jogador
