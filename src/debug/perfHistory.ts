@@ -13,7 +13,6 @@ import { installOffLoopObservers, netStats, takeWindow, type OffLoopWindow } fro
 export const HISTORY_EVERY_MS = 10_000;
 export const HISTORY_MAX = 90;
 /** Antecedência (ms) com que o timer de GPU liga antes da amostra. */
-const GPU_BURST_MS = 1500;
 /** Quadro com mais que isto (ms) fora do loop conta como "gap". */
 const GAP_MS = 50;
 
@@ -49,7 +48,6 @@ let sumRen = 0;
 let sumOut = 0;
 let outFrames = 0;
 let gapN = 0;
-let burstOn = false;
 const listeners = new Set<() => void>();
 
 export function setHistorySource(src: HistorySource): void {
@@ -81,10 +79,6 @@ export function historyFrame(now: number, dtMs: number, updMs: number, renMs: nu
     if (outMs > GAP_MS) gapN++;
   }
   const age = now - windowStart;
-  if (!burstOn && age >= HISTORY_EVERY_MS - GPU_BURST_MS) {
-    burstOn = true;
-    gpuTimer.burst = true;
-  }
   if (age >= HISTORY_EVERY_MS) takeSample(now);
 }
 
@@ -144,9 +138,7 @@ function takeSample(now: number): void {
     reactCommits: w.reactCommits,
     appRenders: w.renders.App ?? 0,
   });
-  // Fim da rajada do timer de GPU (se o painel não estiver medindo, a média velha não deve ficar valendo)
-  burstOn = false;
-  gpuTimer.burst = false;
+  // Sem o painel aberto o timer de GPU está desligado: a média velha não deve ficar valendo
   if (!gpuTimer.enabled) gpuTimer.result = null;
   windowStart = now;
   frames = sumDt = worst = sumUpd = sumRen = sumOut = outFrames = gapN = 0;

@@ -71,6 +71,7 @@ describe('perfMetrics', () => {
   });
 
   it('contadores de atividade entram no snapshot e zeram a cada 15 s', () => {
+    perf.setPerfPanelOpen(true);
     perf.perfCount('hm', 3);
     perf.perfCount('mods');
     run(perf, 0.5, 60);
@@ -79,7 +80,15 @@ describe('perfMetrics', () => {
     expect(perf.getPerfSnapshot()!.activity.hm).toBe(0);
   });
 
+  it('com o painel fechado não analisa a cena nem grava o CSV (só zera os contadores)', () => {
+    perf.perfCount('hm', 5);
+    run(perf, 15.5, 60);
+    expect(perf.getPerfReport().split('\n')).toHaveLength(1); // só o cabeçalho
+    expect(perf.getPerfSnapshot()!.activity.hm).toBe(0);
+  });
+
   it('a cada 15 s grava uma linha no CSV, com o cabeçalho primeiro', () => {
+    perf.setPerfPanelOpen(true);
     run(perf, 15.5, 60);
     const lines = perf.getPerfReport().split('\n');
     expect(lines[0].startsWith('t,fps,pior_int')).toBe(true);

@@ -7,6 +7,7 @@ import {
   getPerfSnapshot,
   markPerf,
   perfStalls,
+  setPerfPanelOpen,
   subscribePerf,
   type PerfSnapshot,
 } from '../../debug/perfMetrics';
@@ -252,9 +253,11 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   // resolução e a escala das nuvens de teste.
   useEffect(() => {
     const wasAdvanced = isAdvancedDebug();
+    setPerfPanelOpen(true);
     gpuTimer.enabled = true;
     setAdvancedDebug(true);
     return () => {
+      setPerfPanelOpen(false);
       gpuTimer.enabled = false;
       gpuTimer.result = null;
       if (!wasAdvanced) setAdvancedDebug(false);

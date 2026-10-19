@@ -49,6 +49,13 @@ let countCpuFrames = 0;
 
 // Geometrias órfãs e contagem de cena
 let sceneObjectCount = 0;
+/** Painel de diagnóstico aberto: só então a contagem da cena (2 s) e a análise do CSV (15 s) rodam. */
+let panelOpen = false;
+
+/** O painel de diagnóstico abriu ou fechou (o trabalho de medição periódico só roda com ele aberto). */
+export function setPerfPanelOpen(open: boolean): void {
+  panelOpen = open;
+}
 let orphanGeosCount = 0;
 
 // Contadores de atividade
@@ -387,7 +394,7 @@ export function perfFrame(gameDt: number): void {
   // Atualização a cada 2 s: contagem de objetos
   if (timer2s >= 2.0) {
     timer2s = 0;
-    updateSceneObjectCount();
+    if (panelOpen) updateSceneObjectCount();
   }
 
   // Atualização de métricas a cada 0,5 s no painel
@@ -402,7 +409,8 @@ export function perfFrame(gameDt: number): void {
   // Registro CSV a cada 15 s
   if (timer15s >= 15.0) {
     timer15s = 0;
-    recordHistory();
+    if (panelOpen) recordHistory();
+    else resetInterval(); // sem o painel: só zera os contadores da janela de 15 s
   }
 
   if (notifyFrame) notify();
