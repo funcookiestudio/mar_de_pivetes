@@ -39,6 +39,7 @@ interface OceanUIProps {
   isFpv: boolean;
   navTelemetry?: NavTelemetry;
   hullIntegrity: number;
+  playerIntegrity?: number;
   wood: number;
   terrainTool: 'none' | 'dig' | 'fill' | 'boom';
   terrainRadius: number;
@@ -82,6 +83,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   isFpv,
   navTelemetry,
   hullIntegrity,
+  playerIntegrity,
   wood,
   terrainTool,
   terrainRadius,
@@ -174,6 +176,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
       <WindCompassHUD
         navTelemetry={navTelemetry}
         hullIntegrity={hullIntegrity}
+        playerIntegrity={playerIntegrity}
         wood={wood}
         windSpeed={windSpeed}
         windDirDeg={windDirDeg}

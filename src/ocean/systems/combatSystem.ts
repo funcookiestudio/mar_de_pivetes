@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { onRebase } from '../../core/rebaseCore';
 import { netClient } from '../../net/net';
 import type { NetClient } from '../../net/client';
-import { HULL_HP, RIG_MAX, SINK_MS, type Shot } from '../../net/protocol';
+import { BODY_HP, HULL_HP, RIG_MAX, SINK_MS, type Shot } from '../../net/protocol';
 import { showOrderToast } from '../../ui/radialOrders';
 import { crewCtl, crewOrders, crewState, leaveCrew } from '../../net/crew';
 import { applyRigRotation, applySailHoist } from '../../ui/radial/actions';
@@ -150,6 +150,7 @@ function unbind(): void {
   hudHp = -1;
   lastRig = RIG_MAX;
   GAME.rig = 100;
+  GAME.body = 100;
 }
 
 /** Liga (ou desliga, sem conexão) os canhões do próprio navio à sala. */
@@ -163,6 +164,7 @@ function hookRigs(rt: SceneRuntime): void {
 /** A vida do casco que a sala decide aparece no anel da bússola (o mesmo `GAME.hp`, 0..100), só quando muda. */
 function updateHud(c: NetClient): void {
   GAME.rig = Math.round((100 * c.rigOf()) / RIG_MAX);
+  GAME.body = Math.round((100 * c.bodyOf()) / BODY_HP);
   const hp = c.hpOf();
   if (hp === hudHp) return;
   hudHp = hp;

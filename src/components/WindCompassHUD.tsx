@@ -2,10 +2,13 @@ import React from 'react';
 import { NavTelemetry } from '../ocean/OceanScene';
 import { ISLAND_NAMES } from '../world/islands/compassMarks';
 import { IslandGlyph, useIslandMarks } from './IslandMarks';
+import { VitalsRing } from './VitalsRing';
 
 interface WindCompassHUDProps {
   navTelemetry?: NavTelemetry;
   hullIntegrity: number;
+  /** Vida do jogador (0..100), na metade esquerda do anel. */
+  playerIntegrity?: number;
   wood: number;
   windSpeed: number;
   windDirDeg: number;
@@ -62,6 +65,7 @@ function useSmoothRotation(targetAngle: number): React.RefObject<HTMLDivElement 
 export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   navTelemetry,
   hullIntegrity,
+  playerIntegrity = 100,
   wood,
   windSpeed,
   windDirDeg
@@ -94,9 +98,13 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
           height: 'clamp(87px, 21vmin, 114px)',
           background: 'radial-gradient(circle at 40% 35%, #2a3a52 0%, #121c2b 60%, #080d15 100%)',
           border: '3px solid #ffc247',
+          margin: '10px', // espaço para o anel de vida, que fica por fora do mostrador
           boxShadow: '0 4px 15px rgba(0,0,0,0.7), inset 0 0 10px rgba(0,0,0,0.9), 0 0 12px rgba(255,194,71,0.25)'
         }}
       >
+        {/* Anel de vida por fora do mostrador: jogador (esquerda) e casco (direita) */}
+        <VitalsRing player={playerIntegrity} ship={hullIntegrity} />
+
         {/* Anel Externo de Graduação Náutica */}
         <svg
           viewBox="0 0 100 100"
@@ -119,20 +127,6 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
             stroke="rgba(255, 255, 255, 0.1)"
             strokeWidth="0.5"
             strokeDasharray="2, 2"
-          />
-
-          {/* Medidor de Integridade do Casco */}
-          <circle
-            cx="50"
-            cy="50"
-            r="47"
-            fill="none"
-            stroke={hullIntegrity > 30 ? "#38ef7d" : hullIntegrity > 15 ? "#f59e0b" : "#ff4d4d"}
-            strokeWidth="2"
-            strokeDasharray={`${2 * Math.PI * 47 * (hullIntegrity / 100)} ${2 * Math.PI * 47}`}
-            transform="rotate(-90 50 50)"
-            className={hullIntegrity <= 15 ? "health-blink" : ""}
-            style={{ transition: 'stroke-dasharray 0.3s ease, stroke 0.3s ease' }}
           />
 
           {/* Marcas Cardinais de 45 em 45 graus */}
