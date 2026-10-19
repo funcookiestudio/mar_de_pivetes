@@ -40,6 +40,9 @@ import {
   RESPAWN_BIT,
   type ScoreRow,
   type SideScore,
+  weatherFor,
+  weatherIndex,
+  type Weather,
   TERRAIN_LIMITS,
   TERRAIN_MAX_CELLS,
   TERRAIN_REACH,
@@ -149,6 +152,7 @@ export class Room {
   private fscore: Record<Faction, SideScore> = { pirata: [0, 0, 0], marinha: [0, 0, 0] };
   private scoreDirty = false;
   private scoreSentAt = 0;
+  private weatherI = -1;
 
   constructor(
     private readonly host: RoomHost,
@@ -304,12 +308,22 @@ export class Room {
       }
       if (list.length) this.host.send(to.conn, encodeStates(now, list));
     }
+    const wi = weatherIndex(now - this.epoch);
+    if (wi !== this.weatherI) {
+      if (this.weatherI >= 0) this.broadcast({ t: 'weather', ...this.weather() });
+      this.weatherI = wi;
+    }
     if (this.scoreDirty && now - this.scoreSentAt >= SCORE_EVERY) {
       this.scoreDirty = false;
       this.scoreSentAt = now;
       this.broadcast(this.scoreMsg());
     }
     if (this.dirty && now - this.savedAt >= SAVE_EVERY) void this.save();
+  }
+
+  /** Clima de agora: vento e mar da sala inteira. */
+  weather(): Weather {
+    return weatherFor(weatherIndex(this.host.now() - this.epoch), Math.floor(this.epoch) % 1_000_003);
   }
 
   /** Salva o mundo se mudou. */
@@ -348,6 +362,7 @@ export class Room {
       epoch: this.epoch,
       players: [...this.peers.values()].filter((q) => q.info && q !== p).map((q) => ({ ...q.info!, hp: q.hp, rig: q.rig })),
       world: this.world(),
+      weather: this.weather(),
     });
     this.send(p.conn, this.scoreMsg());
     this.broadcast({ t: 'join', p: p.info }, p.conn);

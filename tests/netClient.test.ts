@@ -233,6 +233,18 @@ describe('NetClient', () => {
     expect(ev).toEqual([['phit', 1, 50, 0], ['previve', 1]]);
   });
 
+  it('clima: guarda o que a sala decidiu (ao entrar e a cada troca)', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    f.sockets[0].open();
+    const w1 = { i: 3, name: 'Vento forte', speed: 14, dir: 90, gust: 0.7, wave: 1.7, chop: 0.9 };
+    f.sockets[0].recv(welcome({ weather: w1 }));
+    expect(c.weather).toEqual(w1);
+    f.sockets[0].recv({ t: 'weather', ...w1, i: 4, name: 'Tempestade', speed: 20 });
+    expect(c.weather).toMatchObject({ i: 4, name: 'Tempestade', speed: 20 });
+  });
+
   it('tripulante: manda a ordem e entrega a que chega do tripulante', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');
