@@ -39,7 +39,7 @@ export const BenchTab: React.FC<{ onStart: () => void; copy: (text: string) => v
         <div style={{ color: C.accent, fontWeight: 700, marginBottom: 8, fontSize: 12 }}>Benchmark: um dia completo do jogo</div>
         <div style={{ color: C.muted, marginBottom: 10 }}>
           Mede o FPS ao longo de um dia inteiro ({mmss(BENCH_PLAN.daySeconds)}) depois de {BENCH_PLAN.warmupS} s de aquecimento (~{mmss(dayTotal)} no total). O navio fica parado, a câmera dá uma volta
-          (o sol passa de frente) e o clima é fixo, igual em todos os aparelhos. O painel fecha durante a rodada e volta com o relatório. Só offline. A medida de custo por recurso (~{mmss(mx)}) liga cada recurso desligado sozinho, às 17:48, e mostra quanto ele pesa.
+          (o sol passa de frente) e o clima é fixo, igual em todos os aparelhos. O painel fecha durante a rodada e volta com o relatório. Só offline. A medida de custo por recurso (~{mmss(mx)}) liga cada recurso desligado sozinho, às 17:48, com a resolução dobrada (carga extra para sair do teto de 60 FPS), e mostra quanto ele pesa.
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button id="bench-start" style={actionBtn('blue')} disabled={benchRunning()} onClick={go('full')}>
