@@ -13,12 +13,16 @@ export const ISLAND_NAMES: Record<IslandId, string> = {
 
 /** Distância (m) em que a ilha passa a ser conhecida. */
 export const DISCOVERY_RADIUS = 600;
+/** A ilha só aparece na bússola a até tantos metros (mais longe ficaria poluindo o anel). */
+export const SHOW_RADIUS = 400;
 /** No máximo tantas ilhas na bússola. */
 export const MAX_MARKS = 5;
 export const DISCOVERED_KEY = 'mar-de-pivetes:discovered';
 
+/** O próprio navio na bússola de quem está fora dele. */
+export const SHIP_MARK = 'ship';
 export interface IslandMark {
-  id: IslandId;
+  id: IslandId | typeof SHIP_MARK;
   /** Rumo da ilha em relação à proa, graus em [-180, 180). */
   bearing: number;
   /** Distância (m) pelo caminho mais curto do toro. */
@@ -36,8 +40,13 @@ export function distanceLabel(d: number, discovered: boolean): string {
   return '> 4 km';
 }
 
-/** Ilhas da mais perto para a mais longe (até `MAX_MARKS`), com rumo relativo à proa (`headingRad`; proa = (sin hd, cos hd)). */
+/** Ilhas a até `SHOW_RADIUS`, da mais perto para a mais longe (até `MAX_MARKS`), com rumo relativo à proa (`headingRad`; proa = (sin hd, cos hd)). */
 export function islandBearings(shipX: number, shipZ: number, headingRad: number, discovered: ReadonlySet<string>): IslandMark[] {
+  return allBearings(shipX, shipZ, headingRad, discovered).filter((m) => m.distance <= SHOW_RADIUS).slice(0, MAX_MARKS);
+}
+
+/** Todas as ilhas, da mais perto para a mais longe, sem o corte por distância. */
+export function allBearings(shipX: number, shipZ: number, headingRad: number, discovered: ReadonlySet<string>): IslandMark[] {
   const out: IslandMark[] = ISLAND_IDS.map((id) => {
     const dx = wrapDelta(shipX, LAYOUT[id].x), dz = wrapDelta(shipZ, LAYOUT[id].z);
     const distance = Math.hypot(dx, dz);
@@ -47,7 +56,16 @@ export function islandBearings(shipX: number, shipZ: number, headingRad: number,
     return { id, bearing: b, distance, band: distanceLabel(distance, d), discovered: d };
   });
   out.sort((a, b) => a.distance - b.distance);
-  return out.slice(0, MAX_MARKS);
+  return out;
+}
+
+/** Marcador do próprio navio visto de (x, z), a qualquer distância (rumo relativo à proa `headingRad`, como as ilhas). */
+export function shipMark(x: number, z: number, shipX: number, shipZ: number, headingRad: number): IslandMark {
+  const dx = wrapDelta(x, shipX), dz = wrapDelta(z, shipZ);
+  const distance = Math.hypot(dx, dz);
+  let b = ((Math.atan2(dx, dz) - headingRad) * 180) / Math.PI;
+  b = b - 360 * Math.floor((b + 180) / 360);
+  return { id: SHIP_MARK, bearing: b, distance, band: distanceLabel(distance, true), discovered: true };
 }
 
 /** Ilhas que nascem descobertas: o posto pirata e o da própria facção. */

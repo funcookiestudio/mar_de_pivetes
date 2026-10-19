@@ -169,7 +169,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
             const x = 50 + 54 * Math.sin(a);
             const y = 50 - 54 * Math.cos(a);
             return (
-              <g key={m.id} data-island={m.id} data-discovered={m.discovered ? '1' : '0'} transform={`translate(${x - 6} ${y - 6})`} style={{ color: m.discovered ? '#ffd400' : '#9fb3c8' }}>
+              <g key={m.id} data-island={m.id} data-discovered={m.discovered ? '1' : '0'} transform={`translate(${x - 6} ${y - 6})`} style={{ color: m.id === 'ship' ? '#5ee1ff' : m.discovered ? '#ffd400' : '#9fb3c8' }}>
                 <circle cx="6" cy="6" r="6.5" fill="#0b121c" stroke="currentColor" strokeWidth="0.8" />
                 <svg x="1.5" y="1.5" width="9" height="9" viewBox="0 0 10 10"><IslandGlyph id={m.id} discovered={m.discovered} /></svg>
               </g>
@@ -295,7 +295,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
           {marks.map((m) => (
             <div key={m.id} className="flex items-center gap-1 leading-none text-[10px] font-mono font-bold whitespace-nowrap" style={{ color: m.discovered ? '#ffd400' : '#9fb3c8' }}>
               <span className="inline-block w-[11px] h-[11px]"><IslandGlyph id={m.id} discovered={m.discovered} /></span>
-              <span>{m.discovered ? ISLAND_NAMES[m.id] : '???'}</span>
+              <span>{m.id === 'ship' ? 'Navio' : m.discovered ? ISLAND_NAMES[m.id] : '???'}</span>
               <span className="text-white/75 font-normal">{m.band}</span>
             </div>
           ))}
