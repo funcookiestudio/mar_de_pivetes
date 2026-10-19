@@ -57,6 +57,18 @@ export const RIG_MAX = 100;
  */
 export const AMMO_HULL_DAMAGE = [25, 6, 12] as const;
 export const AMMO_RIG_DAMAGE = [4, 30, 18] as const;
+/** Reparo: cada pedido válido (no máximo `RATE.repair` por segundo, ancorado e parado) devolve isto ao casco; com o casco cheio, ao velame. */
+export const REPAIR_HULL = 1;
+export const REPAIR_RIG = 2;
+/** Reparar exige a âncora lançada (extensão ≥) e o navio quase parado (m/s <). */
+export const REPAIR_ANCHOR_MIN = 0.9;
+export const REPAIR_SPEED_MAX = 0.6;
+/** Encalhe: dano do casco por impacto (m/s do navio contra o fundo): 10 por m/s acima de 2, no máximo `GROUND_DAMAGE_MAX` por aviso. */
+export const GROUND_DAMAGE_MAX = 20;
+export const groundDamage = (impact: number): number => Math.min(GROUND_DAMAGE_MAX, Math.max(0, Math.floor((impact - 2) * 10)));
+/** Folga (m/s) entre o impacto avisado e a velocidade do navio na sala, e profundidade máxima (m) do fundo sob o navio para valer. */
+export const GROUND_SPEED_SLACK = 2;
+export const GROUND_DEPTH_MAX = -4;
 /** Fração da propulsão que sobra com o velame no pior estado (0 de integridade). */
 export const RIG_MIN_FACTOR = 0.3;
 export const rigFactor = (rig: number): number => RIG_MIN_FACTOR + (1 - RIG_MIN_FACTOR) * Math.max(0, Math.min(1, rig / RIG_MAX));
@@ -143,7 +155,11 @@ export type ClientMsg =
   | { t: 'ping'; c: number }
   | { t: 'terrain'; coarse: TerrainCell[]; fine: TerrainCell[] }
   | { t: 'fx'; k: FxKind; x: number; y: number; z: number }
-  | ({ t: 'shot' } & Shot);
+  | ({ t: 'shot' } & Shot)
+  /** Um passo de reparo do próprio navio (a sala confere âncora e velocidade). */
+  | { t: 'repair' }
+  /** O próprio navio bateu no fundo com esta velocidade de impacto (m/s); a sala confere se há fundo raso e calcula o dano. */
+  | { t: 'ground'; impact: number };
 
 // ---- JSON: servidor → jogo ----
 export type ServerMsg =
@@ -170,6 +186,8 @@ export type ServerMsg =
   | ({ t: 'shot'; from: number } & Shot)
   /** O navio `slot` levou uma bala de `by` e ficou com `hp` no casco (0: afundando) e `rig` no velame. */
   | { t: 'hit'; slot: number; by: number; hp: number; rig: number; x: number; y: number; z: number }
+  /** Estado do casco e do velame do navio `slot` depois de um reparo ou encalhe (sem efeito de tiro). */
+  | { t: 'cond'; slot: number; hp: number; rig: number }
   /** O navio `slot` acabou de afundar e renasce com a vida e o velame cheios. */
   | { t: 'revive'; slot: number; hp: number; rig: number }
   /** Resposta ao `peek`. */

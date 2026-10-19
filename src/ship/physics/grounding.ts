@@ -1,5 +1,6 @@
 import { archipelagoTerrain, CELL } from '../../world/archipelago';
 import { GAME, SEAS } from '../../core/state';
+import { groundDamage } from '../../net/protocol';
 
 const KEEL_B = [-0.8, -1.1, -1.3, -1.35, -1.35, -1.3, -1.2, -1.0, -0.7, -0.3, 0.1];
 const DRAFT_SCALE = 0.7;
@@ -63,9 +64,11 @@ export function resolveGrounding(s: GroundingInput): GroundingResult {
     vz -= 1.1 * vn * nz;
     
     // Apply damage
-    const damage = Math.max(0, Math.floor((impact - 2.0) * 10));
+    // Online a sala decide o dano (o jogo só avisa o impacto); sozinho vale a mesma conta aqui
+    const damage = groundDamage(impact);
     if (damage > 0) {
-      GAME.hp = Math.max(0, GAME.hp - damage);
+      if (GAME.online) GAME.groundHit = Math.max(GAME.groundHit, impact);
+      else GAME.hp = Math.max(0, GAME.hp - damage);
     }
   }
 

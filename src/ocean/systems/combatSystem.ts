@@ -146,6 +146,7 @@ export const combatSystem: SceneSystem = {
   update(rt, frame) {
     const c = netClient();
     const online = !!c && c.status === 'online';
+    GAME.online = online;
     if (!online || !c) {
       if (bound) unbind();
     } else if (bound !== c) bind(c, rt);
@@ -174,6 +175,11 @@ export const combatSystem: SceneSystem = {
       shipModel.ship.position.y = shipState.y + k.dy;
       shipModel.ship.rotation.x = shipState.pt + k.pitch;
       shipModel.ship.rotation.z += -k.roll;
+    }
+    // Encalhe: o jogo avisa o impacto; a sala calcula o dano e devolve a vida do casco
+    if (GAME.groundHit > 0) {
+      c.sendGround(GAME.groundHit);
+      GAME.groundHit = 0;
     }
     updateHud(c);
   },

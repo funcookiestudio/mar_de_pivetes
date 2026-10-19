@@ -1,4 +1,4 @@
-import { groundHeightPure } from '../../src/world/terrain/groundPure';
+import { groundHeightPure, terrainHeightPure } from '../../src/world/terrain/groundPure';
 import { waveTime } from '../../src/net/seaClock';
 import { AMMO_CD, traceShot, type HullTarget } from '../../src/combat/cannon/ballisticsCore';
 import {
@@ -20,12 +20,19 @@ import {
   FINE_CELL,
   FX_KINDS,
   FX_REACH,
+  GROUND_DEPTH_MAX,
+  GROUND_SPEED_SLACK,
+  groundDamage,
   INTEREST_RADIUS,
   MAX_PLAYERS,
   MAX_SPEED,
   MOVE_SLACK,
   NOT_ABOARD,
   PROTOCOL_VERSION,
+  REPAIR_ANCHOR_MIN,
+  REPAIR_HULL,
+  REPAIR_RIG,
+  REPAIR_SPEED_MAX,
   RESPAWN_BIT,
   TERRAIN_LIMITS,
   TERRAIN_MAX_CELLS,
@@ -73,7 +80,7 @@ export const SAVE_EVERY = 5_000;
 /** Renascer libera um salto de posição no máximo a cada tanto tempo (ms). */
 export const RESPAWN_EVERY = 5_000;
 /** Limites de mensagens por segundo (estado, terreno e efeitos) e quantas mensagens erradas derrubam a conexão. */
-export const RATE = { state: 30, terrain: 8, fx: 8, shot: 4, peek: 2 };
+export const RATE = { state: 30, terrain: 8, fx: 8, shot: 4, peek: 2, repair: 2, ground: 3 };
 /** Atraso da rede (ms) descontado do voo de uma bala, no máximo. */
 export const SHOT_LAG_MAX = 500;
 export const MAX_STRIKES = 5;
@@ -89,7 +96,7 @@ interface Peer {
   stateAt: number;
   respawnAt: number;
   /** Mensagens no segundo atual, por tipo. */
-  bucket: { t: number; state: number; terrain: number; fx: number; shot: number; peek: number };
+  bucket: { t: number; state: number; terrain: number; fx: number; shot: number; peek: number; repair: number; ground: number };
   strikes: number;
   /** Vida do casco; afundando desde `sunkAt` (null: navegando). */
   hp: number;
@@ -173,7 +180,7 @@ export class Room {
       state: null,
       stateAt: 0,
       respawnAt: -Infinity,
-      bucket: { t: 0, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0 },
+      bucket: { t: 0, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0, repair: 0, ground: 0 },
       strikes: 0,
       hp: HULL_HP,
       rig: RIG_MAX,
@@ -235,6 +242,8 @@ export class Room {
     if (msg.t === 'terrain') return this.onTerrain(p, msg.coarse, msg.fine);
     if (msg.t === 'fx') return this.onFx(p, msg);
     if (msg.t === 'shot') return this.onShot(p, msg as unknown as Record<string, unknown>);
+    if (msg.t === 'repair') return this.onRepair(p);
+    if (msg.t === 'ground') return this.onGround(p, msg.impact);
     this.strike(p, 'tipo desconhecido');
   }
 
@@ -428,6 +437,38 @@ export class Room {
     this.pending.push({ due: now - lag + r.t * 1000, target: ids[r.id], by: p.info!.slot, am: shot.am, x: wrap(r.x), y: r.y, z: wrap(r.z) });
   }
 
+  /** Reparo do próprio navio: âncora lançada, quase parado e algo a consertar (casco primeiro, depois o velame). */
+  private onRepair(p: Peer): void {
+    if (!this.allow(p, 'repair')) return;
+    const s = p.state;
+    if (!s || p.sunkAt !== null || s.anchor < REPAIR_ANCHOR_MIN || Math.abs(s.v) > REPAIR_SPEED_MAX) return;
+    if (p.hp < HULL_HP) p.hp = Math.min(HULL_HP, p.hp + REPAIR_HULL);
+    else if (p.rig < RIG_MAX) p.rig = Math.min(RIG_MAX, p.rig + REPAIR_RIG);
+    else return;
+    this.broadcast({ t: 'cond', slot: p.info!.slot, hp: p.hp, rig: p.rig });
+  }
+
+  /**
+   * Encalhe: o jogo avisa a velocidade do impacto; a sala só aceita com fundo raso sob o navio e velocidade possível
+   * (a do último estado mais uma folga), calcula o dano com a mesma conta do jogo e afunda o navio se o casco zerar.
+   */
+  private onGround(p: Peer, impact: unknown): void {
+    if (!this.allow(p, 'ground')) return;
+    const s = p.state;
+    if (!s || p.sunkAt !== null || typeof impact !== 'number' || !Number.isFinite(impact)) return;
+    if (impact > Math.abs(s.v) + GROUND_SPEED_SLACK) return;
+    const now = this.host.now();
+    if (terrainHeightPure(s.sx, s.sz) < GROUND_DEPTH_MAX) return;
+    const damage = groundDamage(impact);
+    if (damage <= 0) return;
+    p.hp = Math.max(0, p.hp - damage);
+    const slot = p.info!.slot;
+    if (p.hp === 0) {
+      p.sunkAt = now;
+      this.broadcast({ t: 'hit', slot, by: slot, hp: 0, rig: p.rig, x: Math.round(s.sx * 100) / 100, y: s.sy, z: Math.round(s.sz * 100) / 100 });
+    } else this.broadcast({ t: 'cond', slot, hp: p.hp, rig: p.rig });
+  }
+
   /** Acertos que chegaram (dano e afundamento) e navios afundados que renascem. */
   private combat(now: number): void {
     if (this.pending.length) {
@@ -478,9 +519,9 @@ export class Room {
   }
 
   /** Limite de mensagens por segundo; o que passa é descartado em silêncio. */
-  private allow(p: Peer, kind: 'state' | 'terrain' | 'fx' | 'shot' | 'peek'): boolean {
+  private allow(p: Peer, kind: 'state' | 'terrain' | 'fx' | 'shot' | 'peek' | 'repair' | 'ground'): boolean {
     const sec = Math.floor(this.host.now() / 1000);
-    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0 };
+    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0, repair: 0, ground: 0 };
     return ++p.bucket[kind] <= RATE[kind];
   }
 

@@ -237,6 +237,82 @@ describe('sala: combate', () => {
   });
 });
 
+describe('sala: reparo e encalhe', () => {
+  const hurt = async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: OX + 30, aboard: 1 }));
+    r.room.message('a', r.shot());
+    r.advance(1500);
+    expect(r.room.hpOf(1)).toBe(HULL_HP - 25);
+    return r;
+  };
+  const repair = JSON.stringify({ t: 'repair' });
+
+  it('reparar exige âncora lançada e navio parado; devolve 1 de casco por pedido', async () => {
+    const r = await hurt();
+    r.room.message('b', repair); // sem âncora
+    expect(r.room.hpOf(1)).toBe(HULL_HP - 25);
+    r.room.message('b', encodeState(state({ sx: OX + 30, aboard: 1, anchor: 1, v: 3 })));
+    r.advance(1000);
+    r.room.message('b', repair); // âncora lançada, mas andando
+    expect(r.room.hpOf(1)).toBe(HULL_HP - 25);
+    r.room.message('b', encodeState(state({ sx: OX + 30, aboard: 1, anchor: 1, v: 0 })));
+    r.advance(1000);
+    r.room.message('b', repair);
+    expect(r.room.hpOf(1)).toBe(HULL_HP - 24);
+    for (const c of ['a', 'b']) expect(r.json(c)).toContainEqual({ t: 'cond', slot: 1, hp: HULL_HP - 24, rig: RIG_MAX - 4 });
+  });
+
+  it('reparo: no máximo RATE.repair por segundo; casco cheio, repara o velame de 2 em 2', async () => {
+    const r = await hurt();
+    r.room.message('b', encodeState(state({ sx: OX + 30, aboard: 1, anchor: 1 })));
+    r.advance(1000);
+    for (let i = 0; i < 6; i++) r.room.message('b', repair);
+    expect(r.room.hpOf(1)).toBe(HULL_HP - 25 + RATE.repair);
+    for (let i = 0; i < 40; i++) {
+      r.advance(1000);
+      r.room.message('b', repair);
+      r.room.message('b', repair);
+    }
+    expect(r.room.hpOf(1)).toBe(HULL_HP);
+    expect(r.room.rigOf(1)).toBe(RIG_MAX);
+  });
+
+  it('encalhe: com fundo raso e velocidade possível a sala calcula o dano (no máximo 20); em mar fundo ou rápido demais, ignora', async () => {
+    const r = setup();
+    await r.room.load();
+    const ground = (impact: number) => JSON.stringify({ t: 'ground', impact });
+    // Na Ilhota 0 (fundo raso), navio a 6 m/s
+    r.join('a', state({ sx: 384, sz: 2592, aboard: 0, v: 6 }));
+    r.room.message('a', ground(20)); // mais rápido que o navio + folga
+    expect(r.room.hpOf(0)).toBe(HULL_HP);
+    r.room.message('a', ground(5)); // (5 - 2) · 10 = 30, limitado a 20
+    expect(r.room.hpOf(0)).toBe(HULL_HP - 20);
+    expect(r.json('a')).toContainEqual({ t: 'cond', slot: 0, hp: HULL_HP - 20, rig: RIG_MAX });
+    r.advance(1000);
+    r.room.message('a', ground(2.5)); // (2,5 - 2) · 10 = 5
+    expect(r.room.hpOf(0)).toBe(HULL_HP - 25);
+    // Mar fundo: sem fundo para bater
+    r.join('b', state({ sx: OX, sz: OZ, aboard: 1, v: 6 }));
+    r.room.message('b', ground(5));
+    expect(r.room.hpOf(1)).toBe(HULL_HP);
+  });
+
+  it('encalhes seguidos afundam o navio', async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ sx: 384, sz: 2592, aboard: 0, v: 6 }));
+    for (let i = 0; i < 6; i++) {
+      r.advance(1000);
+      r.room.message('a', JSON.stringify({ t: 'ground', impact: 6 }));
+    }
+    expect(r.room.hpOf(0)).toBe(0);
+    expect(r.json('a')).toContainEqual(expect.objectContaining({ t: 'hit', slot: 0, by: 0, hp: 0 }));
+  });
+});
+
 describe('sala: tripulante', () => {
   it('a bordo do navio de outro, dentro do convés dele; fora disso volta a ser o próprio', async () => {
     const r = setup();

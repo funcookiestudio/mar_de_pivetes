@@ -231,6 +231,20 @@ export class NetClient {
     return true;
   }
 
+  /** Pede um passo de reparo do próprio navio; false sem conexão. */
+  sendRepair(): boolean {
+    if (!this.ws || this.status !== 'online') return false;
+    send(this.ws, JSON.stringify({ t: 'repair' }));
+    return true;
+  }
+
+  /** Avisa que o próprio navio bateu no fundo com esta velocidade de impacto (m/s); false sem conexão. */
+  sendGround(impact: number): boolean {
+    if (!this.ws || this.status !== 'online') return false;
+    send(this.ws, JSON.stringify({ t: 'ground', impact: Math.round(impact * 100) / 100 }));
+    return true;
+  }
+
   /** Hora do servidor (ms) agora, ou null sem conexão. */
   serverNow(): number | null {
     return this.status === 'online' ? this.deps.now() + this.offset : null;
@@ -429,6 +443,11 @@ export class NetClient {
         this.hp.set(msg.slot, msg.hp);
         this.rig.set(msg.slot, msg.rig);
         this.onHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z), msg.rig);
+        this.emit();
+        break;
+      case 'cond':
+        this.hp.set(msg.slot, msg.hp);
+        this.rig.set(msg.slot, msg.rig);
         this.emit();
         break;
       case 'revive':

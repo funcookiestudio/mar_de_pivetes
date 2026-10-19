@@ -205,6 +205,10 @@ export const GAME = {
   hp: 100,
   /** Integridade do velame (0..100): online a sala decide; sem ela, a propulsão cai (`rigFactor`). */
   rig: 100,
+  /** Online (ligado pelo `combatSystem`): casco e velame são da sala; encalhe e reparo vão para ela. */
+  online: false,
+  /** Maior velocidade de impacto (m/s) no fundo desde o último aviso à sala (0: nenhum). */
+  groundHit: 0,
   wood: 50,
   isRepairing: false
 };
