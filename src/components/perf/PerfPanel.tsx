@@ -42,27 +42,47 @@ import { subscribeHistory } from '../../debug/perfHistory';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 const fpsColor = (fps: number) => (fps >= 55 ? '#4ade80' : fps >= 35 ? '#facc15' : '#f87171');
 
-/** Chaves de isolamento de custo, na ordem do painel. */
-const TOGGLES: Array<[DebugToggle, string]> = [
-  ['ocean', 'Oceano'],
-  ['sky', 'Céu'],
-  ['nearTerrain', 'Terreno perto'],
-  ['farTerrain', 'Terreno longe'],
-  ['islands', 'Ilhas/construções'],
-  ['vegetation', 'Vegetação'],
-  ['fauna', 'Pessoas/animais'],
-  ['ship', 'Navio'],
-  ['remoteShips', 'Navios remotos'],
-  ['effects', 'Efeitos'],
-  ['shadows', 'Sombras'],
-  ['wetSand', 'Areia molhada'],
-  ['lights', 'Luzes'],
-  ['pbr', 'Luz PBR'],
-  ['lensFlare', 'Flare'],
-  ['fish', 'Peixes'],
-  ['weatherRipples', 'Clima'],
-  ['audio', 'Áudio'],
+/** Nome de cada chave de isolamento de custo. */
+const TOGGLE_LABELS: Record<DebugToggle, string> = {
+  ocean: 'Oceano',
+  sky: 'Céu',
+  nearTerrain: 'Terreno perto',
+  farTerrain: 'Terreno longe',
+  islands: 'Ilhas/construções',
+  vegetation: 'Vegetação',
+  seabed: 'Fundo do mar',
+  ship: 'Meu navio',
+  remoteShips: 'Navios remotos',
+  fauna: 'Pessoas/animais',
+  fish: 'Peixes',
+  effects: 'Efeitos',
+  weatherRipples: 'Clima',
+  shadows: 'Sombras',
+  wetSand: 'Areia molhada',
+  lights: 'Luzes',
+  pbr: 'Luz PBR',
+  lensFlare: 'Flare',
+  audio: 'Áudio',
+};
+
+/** As chaves agrupadas por assunto, na ordem do painel ("Nuvens" é o ajuste dos Gráficos e entra no grupo Mundo). */
+const TOGGLE_GROUPS: Array<[string, DebugToggle[]]> = [
+  ['Mundo', ['ocean', 'sky', 'nearTerrain', 'farTerrain', 'islands', 'vegetation', 'seabed']],
+  ['Navios e vida', ['ship', 'remoteShips', 'fauna', 'fish']],
+  ['Efeitos e luz', ['effects', 'weatherRipples', 'shadows', 'wetSand', 'lights', 'pbr', 'lensFlare']],
+  ['Sistema', ['audio']],
 ];
+
+type Tab = 'resumo' | 'isolar' | 'historico' | 'aparelho';
+const TABS: Array<[Tab, string]> = [
+  ['resumo', 'Resumo'],
+  ['isolar', 'Isolar'],
+  ['historico', 'Histórico'],
+  ['aparelho', 'Aparelho'],
+];
+
+/** Cores sólidas do painel (sem transparência, sem sombras). */
+const C = { bg: '#0b1220', card: '#111a2b', line: '#26344d', text: '#e6edf7', muted: '#8fa3bf', accent: '#38bdf8' };
 
 const CLOUD_SCALES = [0.25, 0.5, 1];
 
@@ -72,16 +92,26 @@ function formatNumber(num: number): string {
   return num.toString();
 }
 
-const btn = (active: boolean, tone: 'on' | 'blue' | 'amber' | 'red' = 'on'): React.CSSProperties => {
-  const c = { on: ['#15803d', '#22c55e'], blue: ['rgba(56,189,248,0.25)', 'rgba(56,189,248,0.6)'], amber: ['rgba(245,158,11,0.25)', 'rgba(245,158,11,0.6)'], red: ['rgba(239,68,68,0.3)', 'rgba(239,68,68,0.7)'] }[tone];
+type Tone = 'on' | 'blue' | 'amber' | 'red';
+const TONES: Record<Tone, [string, string]> = {
+  on: ['#166534', '#22c55e'],
+  blue: ['#0c4a6e', '#38bdf8'],
+  amber: ['#78350f', '#f59e0b'],
+  red: ['#7f1d1d', '#ef4444'],
+};
+
+/** Botão: `on` mostra ligado (verde) ou desligado (cinza); os outros tons são ações. */
+const btn = (active: boolean, tone: Tone = 'on'): React.CSSProperties => {
+  const [bg, line] = TONES[tone];
+  const lit = active || tone !== 'on';
   return {
     minHeight: 40,
-    padding: '6px 6px',
-    fontSize: 11,
+    padding: '6px 8px',
+    fontSize: 12,
     fontFamily: 'inherit',
-    backgroundColor: active || tone !== 'on' ? c[0] : '#334155',
-    color: '#fff',
-    border: '1px solid ' + (active || tone !== 'on' ? c[1] : '#64748b'),
+    backgroundColor: lit ? bg : '#1e293b',
+    color: C.text,
+    border: '1px solid ' + (lit ? line : '#475569'),
     borderRadius: 6,
     cursor: 'pointer',
     touchAction: 'manipulation',
@@ -98,35 +128,32 @@ const grid = (min: number): React.CSSProperties => ({
   gap: 6,
 });
 
-// Grade responsiva: uma coluna no retrato do celular, duas ou mais na paisagem e no PC; as chaves ocupam duas colunas
-// quando há duas. Media query não cabe em estilo inline, por isso o <style>.
+// Grade responsiva: uma coluna no retrato do celular, várias no PC. Media query não cabe em estilo inline, por isso o <style>.
 const PANEL_CSS = `
-.pp-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));align-items:start}
-@media (min-width:560px){.pp-wide{grid-column:span 2}}
+.pp-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:start}
 .pp-full{grid-column:1/-1}
 `;
 
-const Card: React.FC<{ title: string; children: React.ReactNode; wide?: boolean; full?: boolean }> = ({ title, children, wide, full }) => (
+const Card: React.FC<{ title: string; children: React.ReactNode; full?: boolean }> = ({ title, children, full }) => (
   <section
-    className={full ? 'pp-full' : wide ? 'pp-wide' : undefined}
-    style={{
-      backgroundColor: 'rgba(15, 23, 42, 0.86)',
-      border: '1px solid rgba(255,255,255,0.14)',
-      borderRadius: 8,
-      padding: '8px 10px',
-      minWidth: 0,
-    }}
+    className={full ? 'pp-full' : undefined}
+    style={{ backgroundColor: C.card, border: `1px solid ${C.line}`, borderRadius: 8, padding: '10px 12px', minWidth: 0 }}
   >
-    <div style={{ color: '#38bdf8', fontWeight: 700, marginBottom: 6, fontSize: 12 }}>{title}</div>
+    <div style={{ color: C.accent, fontWeight: 700, marginBottom: 8, fontSize: 12 }}>{title}</div>
     {children}
   </section>
 );
 
 const Row: React.FC<{ label: string; children: React.ReactNode; color?: string }> = ({ label, children, color }) => (
-  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-    <span style={{ color: '#cbd5e1', flexShrink: 0 }}>{label}</span>
+  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '1px 0' }}>
+    <span style={{ color: C.muted, flexShrink: 0 }}>{label}</span>
     <span style={{ color, textAlign: 'right', overflowWrap: 'anywhere' }}>{children}</span>
   </div>
+);
+
+/** Subtítulo dentro de um cartão. */
+const Sub: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div style={{ color: C.muted, fontWeight: 700, fontSize: 11, margin: '10px 0 6px', textTransform: 'uppercase' }}>{children}</div>
 );
 
 /** Texto que volta ao rótulo original depois de um instante. */
@@ -160,7 +187,7 @@ const FallbackModal: React.FC<{ text: string; onClose: () => void }> = ({ text, 
   return (
     <div
       id="perf-overlay-fallback-modal"
-      style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-top)', backgroundColor: 'rgba(0, 0, 0, 0.94)', display: 'flex', flexDirection: 'column', padding: 16, boxSizing: 'border-box' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-top)', backgroundColor: C.bg, display: 'flex', flexDirection: 'column', padding: 16, boxSizing: 'border-box' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <span style={{ color: '#38bdf8', fontFamily: 'monospace', fontWeight: 'bold', fontSize: 14 }}>Relatório de Performance</span>
@@ -238,10 +265,9 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const rerender = () => force((n) => n + 1);
   const [fallback, setFallback] = useState<string | null>(null);
   const [copyLabel, flashCopy] = useFlash('Copiar relatório');
-  const [csvLabel, flashCsv] = useFlash('Copiar CSV');
-  const [logLabel, flashLog] = useFlash('Copiar log 10 s');
-  const [markLabel, flashMark] = useFlash('Marcar');
-  const [clearLabel, flashClear] = useFlash('Zerar');
+  const [markLabel, flashMark] = useFlash('Marcar momento');
+  const [clearLabel, flashClear] = useFlash('Zerar medições');
+  const [tab, setTab] = useState<Tab>('resumo');
   const renderer = getPerfRenderer();
   const device: DeviceInfo | null = useMemo(() => (renderer ? readDeviceInfo(renderer.getContext()) : null), [renderer]);
   const gpuOk = useMemo(() => gpuTimer.available(), []);
@@ -333,6 +359,19 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   };
 
   const settings = settingsSummary();
+  const flagButton = (key: DebugToggle) => (
+    <button
+      key={key}
+      id={`perf-toggle-${key}`}
+      style={btn(DEBUG_FLAGS[key])}
+      onClick={() => {
+        setDebugFlag(key, !DEBUG_FLAGS[key]);
+        rerender();
+      }}
+    >
+      {TOGGLE_LABELS[key]}: {DEBUG_FLAGS[key] ? 'ON' : 'OFF'}
+    </button>
+  );
 
   return (
     <div
@@ -341,199 +380,201 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         position: 'fixed',
         inset: 0,
         zIndex: 'var(--z-perf)',
-        backgroundColor: 'rgba(2, 6, 23, 0.45)',
-        color: '#f1f5f9',
+        backgroundColor: C.bg,
+        color: C.text,
         fontFamily: MONO,
-        fontSize: 11,
-        lineHeight: 1.4,
-        overflowY: 'auto',
-        overflowX: 'hidden',
-        overscrollBehavior: 'contain',
-        touchAction: 'pan-y',
-        WebkitOverflowScrolling: 'touch',
+        fontSize: 12,
+        lineHeight: 1.45,
+        display: 'flex',
+        flexDirection: 'column',
         boxSizing: 'border-box',
         padding: 'max(8px, var(--sa-top)) max(8px, var(--sa-right)) max(8px, var(--sa-bottom)) max(8px, var(--sa-left))',
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <header
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          flexWrap: 'wrap',
-          backgroundColor: 'rgba(15, 23, 42, 0.94)',
-          border: '1px solid rgba(255,255,255,0.18)',
-          borderRadius: 8,
-          padding: '4px 8px',
-          marginBottom: 8,
-        }}
-      >
-        <span style={{ fontSize: 22, fontWeight: 700, color: fpsColor(snap.fps), minWidth: 44 }}>{snap.fps}</span>
-        <span style={{ color: '#94a3b8', flex: '1 1 0', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <header style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', backgroundColor: C.card, border: `1px solid ${C.line}`, borderRadius: 8, padding: '6px 10px' }}>
+        <span style={{ fontSize: 24, fontWeight: 700, color: fpsColor(snap.fps), minWidth: 48 }}>{snap.fps}</span>
+        <span style={{ color: C.muted, flex: '1 1 0', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           FPS · {snap.avgMs.toFixed(1)} ms · GPU {gpu ? `${gpu.total.toFixed(1)} ms` : '—'}
         </span>
         <button id="perf-overlay-copy-btn" style={btn(false, 'blue')} onClick={() => copyText(report(), () => flashCopy('✓ Copiado!'), setFallback)}>
-          {copyLabel === 'Copiar relatório' ? 'Copiar' : copyLabel}
+          {copyLabel}
         </button>
         <button id="perf-overlay-close-btn" aria-label="Fechar painel" style={{ ...btn(false, 'red'), minWidth: 44, fontSize: 16 }} onClick={onClose}>
           ✕
         </button>
       </header>
 
+      <nav role="tablist" style={{ display: 'flex', gap: 6, margin: '8px 0' }}>
+        {TABS.map(([k, label]) => (
+          <button
+            key={k}
+            id={`perf-tab-${k}`}
+            role="tab"
+            aria-selected={tab === k}
+            style={{ ...btn(tab === k, 'blue'), flex: '1 1 0', backgroundColor: tab === k ? '#0369a1' : '#1e293b', borderColor: tab === k ? C.accent : '#475569' }}
+            onClick={() => setTab(k)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       <style>{PANEL_CSS}</style>
-      <div className="pp-grid">
-        <Card title="Resumo">
-          <Row label="FPS" color={fpsColor(snap.fps)}>{snap.fps}</Row>
-          {dynResState.active && <Row label="Resolução dinâmica">{Math.round(dynResState.scale * 100)}% (pixelRatio {dynResState.ratio.toFixed(2)})</Row>}
-          <Row label="Quadro médio">{snap.avgMs.toFixed(1)} ms</Row>
-          <Row label="CPU upd / ren">{snap.avgUpdMs.toFixed(1)} / {snap.avgRenMs.toFixed(1)} ms</Row>
-          <Row label="GPU total" color="#93c5fd">{gpu ? `${gpu.total.toFixed(1)} ms` : gpuNote}</Row>
-          {gpu && <Row label="  nuvens / cena">{gpu.cloud.toFixed(1)} / {gpu.main.toFixed(1)} ms</Row>}
-          <Row label="Limitado por" color="#fbbf24">{verdict}</Row>
-          <Row label="Pior 15s / total" color={snap.worstIntervalMs > 33.3 ? '#f87171' : '#facc15'}>
-            {snap.worstIntervalMs.toFixed(0)} / {snap.worstTotalMs.toFixed(0)} ms
-          </Row>
-          <Row label="Hitches >33ms">{snap.hitches}</Row>
-          <Row label="Draw calls">{snap.drawCalls}</Row>
-          <Row label="Triângulos">{formatNumber(snap.triangles)}</Row>
-          <Row label="Geos / texs">{snap.geometries} (órfãs {snap.orphanGeometries}) / {snap.textures}</Row>
-          <Row label="Objetos cena">{snap.sceneObjects}</Row>
-          <Row label="Programas">{snap.programs}</Row>
-          <Row label="Compilações">
-            {perfStalls.compileFrames} quadros, +{perfStalls.newPrograms} ({perfStalls.compileMs.toFixed(0)} ms, pior {perfStalls.compileWorstMs.toFixed(0)})
-          </Row>
-          <Row label="Compilou no jogo" color={perfStalls.compiledSinceStart ? '#f87171' : undefined}>
-            {perfStalls.programsAtStart < 0 ? 'carregando' : `+${perfStalls.compiledSinceStart} (início ${perfStalls.programsAtStart})`}
-          </Row>
-          <Row label="Quadros >100ms" color={perfStalls.longFrames ? '#f87171' : undefined}>
-            {perfStalls.longFrames} ({perfStalls.longMs.toFixed(0)} ms)
-          </Row>
-          <Row label="CSV">{snap.csvLines}/{snap.csvMax}</Row>
-        </Card>
-
-        <Card title="Chaves (esconder para medir)" wide>
-          <div style={{ ...grid(150), marginBottom: 6 }}>
-            {TOGGLES.map(([key, label]) => (
-              <button
-                key={key}
-                id={`perf-toggle-${key}`}
-                style={btn(DEBUG_FLAGS[key])}
-                onClick={() => {
-                  setDebugFlag(key, !DEBUG_FLAGS[key]);
-                  rerender();
-                }}
-              >
-                {label}: {DEBUG_FLAGS[key] ? 'ON' : 'OFF'}
-              </button>
-            ))}
-            <CloudsButton />
-          </div>
-          <div style={grid(150)}>
-            <button id="perf-all-off" style={btn(false, 'red')} onClick={() => { setAllDebugFlags(false); rerender(); }}>
-              Desligar tudo
-            </button>
-            <button id="perf-all-on" style={btn(true)} onClick={() => { setAllDebugFlags(true); rerender(); }}>
-              Ligar tudo
-            </button>
-          </div>
-          <div style={{ color: '#94a3b8', marginTop: 4 }}>"Nuvens" é o ajuste salvo dos Gráficos: fica de fora do "Desligar tudo".</div>
-        </Card>
-
-        <Card title="Resolução (teste, não salva)">
-          <div style={{ ...grid(56), marginBottom: 6 }}>
-            {RES_CHOICES.map((c) => (
-              <button key={c} id={`perf-res-${c}`} style={btn(resOverride.choice === c)} onClick={() => setRes(c)}>
-                {c === 'nativa' ? 'Nativa' : `${c}%`}
-              </button>
-            ))}
-            <button id="perf-res-reset" style={btn(resOverride.choice === null)} onClick={() => setRes(null)}>
-              Ajustes
-            </button>
-          </div>
-          <Row label="PixelRatio">{snap.pixelRatio.toFixed(2)}{resOverride.choice ? ' (teste)' : dynResState.active ? ' (dinâmica)' : ' (Ajustes)'}</Row>
-          <Row label="Escala efetiva">{resOverride.choice ? 'teste manual (dinâmica pausada)' : dynResState.active ? `${Math.round(dynResState.scale * 100)}% dos Ajustes` : '100% (dinâmica desligada)'}</Row>
-          <Row label="Buffer de desenho" color="#93c5fd">{buffer[0]}×{buffer[1]} px</Row>
-          <Row label="Tela (CSS)">{css[0]}×{css[1]}</Row>
-          <Row label="Pixels/quadro">{formatNumber(buffer[0] * buffer[1])}</Row>
-          <div style={{ color: '#a8c0ff', fontWeight: 700, margin: '6px 0 4px' }}>Nuvens (fração da resolução)</div>
-          <div style={grid(56)}>
-            {CLOUD_SCALES.map((k) => (
-              <button
-                key={k}
-                id={`perf-cloud-${k * 100}`}
-                style={btn(cloudScale.value === k)}
-                onClick={() => {
-                  cloudScale.value = k;
-                  markPerf(`nuvens_escala=${k}`);
-                  debugProfiler.noteEvent(`nuvens_escala=${k}`);
-                  rerender();
-                }}
-              >
-                {k * 100}%
-              </button>
-            ))}
-          </div>
-        </Card>
-
-        <Card title="GPU / Dispositivo">
-          {device ? (
+      <main style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}>
+        <div className="pp-grid">
+          {tab === 'resumo' && (
             <>
-              <Row label="GPU" color="#93c5fd">{device.renderer}</Row>
-              <Row label="Fabricante">{device.vendor}{device.unmasked ? '' : ' (mascarado)'}</Row>
-              <Row label="WebGL">{device.webgl}</Row>
-              <Row label="Textura máx">{device.maxTexture}</Row>
-              <Row label="devicePixelRatio">{device.dpr}</Row>
+              <Card title="Desempenho">
+                <Row label="FPS" color={fpsColor(snap.fps)}>{snap.fps}</Row>
+                {dynResState.active && <Row label="Resolução dinâmica">{Math.round(dynResState.scale * 100)}% (pixelRatio {dynResState.ratio.toFixed(2)})</Row>}
+                <Row label="Quadro médio">{snap.avgMs.toFixed(1)} ms</Row>
+                <Row label="CPU upd / ren">{snap.avgUpdMs.toFixed(1)} / {snap.avgRenMs.toFixed(1)} ms</Row>
+                <Row label="GPU total" color="#93c5fd">{gpu ? `${gpu.total.toFixed(1)} ms` : gpuNote}</Row>
+                {gpu && <Row label="  nuvens / cena">{gpu.cloud.toFixed(1)} / {gpu.main.toFixed(1)} ms</Row>}
+                <Row label="Limitado por" color="#fbbf24">{verdict}</Row>
+                <Row label="Pior 15 s / total" color={snap.worstIntervalMs > 33.3 ? '#f87171' : '#facc15'}>
+                  {snap.worstIntervalMs.toFixed(0)} / {snap.worstTotalMs.toFixed(0)} ms
+                </Row>
+                <Row label="Hitches > 33 ms">{snap.hitches}</Row>
+                <Row label="Quadros > 100 ms" color={perfStalls.longFrames ? '#f87171' : undefined}>
+                  {perfStalls.longFrames} ({perfStalls.longMs.toFixed(0)} ms)
+                </Row>
+              </Card>
+
+              <Card title="Cena">
+                <Row label="Draw calls">{snap.drawCalls}</Row>
+                <Row label="Triângulos">{formatNumber(snap.triangles)}</Row>
+                <Row label="Geometrias / texturas">{snap.geometries} (órfãs {snap.orphanGeometries}) / {snap.textures}</Row>
+                <Row label="Objetos">{snap.sceneObjects}</Row>
+                <Row label="Programas">{snap.programs}</Row>
+                <Row label="Compilações">
+                  {perfStalls.compileFrames} quadros, +{perfStalls.newPrograms} ({perfStalls.compileMs.toFixed(0)} ms, pior {perfStalls.compileWorstMs.toFixed(0)})
+                </Row>
+                <Row label="Compilou no jogo" color={perfStalls.compiledSinceStart ? '#f87171' : undefined}>
+                  {perfStalls.programsAtStart < 0 ? 'carregando' : `+${perfStalls.compiledSinceStart} (início ${perfStalls.programsAtStart})`}
+                </Row>
+              </Card>
+
+              <Card title="Marcas do relatório">
+                <div style={grid(130)}>
+                  <button style={btn(false, 'amber')} onClick={() => { markPerf(); flashMark('✓ Marcado!'); }}>
+                    {markLabel}
+                  </button>
+                  <button style={btn(false, 'red')} onClick={() => { clearPerf(); flashClear('✓ Zerado!'); }}>
+                    {clearLabel}
+                  </button>
+                </div>
+                <div style={{ color: C.muted, marginTop: 8 }}>
+                  "Marcar momento" anota o instante no relatório; "Zerar medições" recomeça as contagens e a lista de eventos.
+                </div>
+              </Card>
             </>
-          ) : (
-            <div style={{ color: '#94a3b8' }}>Sem renderizador.</div>
           )}
-          <Row label="Timer de GPU">{gpuOk ? 'disponível' : 'indisponível neste navegador'}</Row>
-          <div style={{ color: '#a8c0ff', fontWeight: 700, margin: '6px 0 4px' }}>Ajustes de gráficos</div>
-          {Object.entries(settings).map(([k, v]) => (
-            <Row key={k} label={k}>{String(v)}</Row>
-          ))}
-          <Row label="Teto limitando?" color={capped ? '#f87171' : '#4ade80'}>{capped ? 'SIM' : 'não'}</Row>
-        </Card>
 
-        <Card title="Tempo por sistema">
-          {dbg ? <AdvancedStats s={dbg} /> : <div style={{ color: '#94a3b8' }}>Medindo... (1 s)</div>}
-        </Card>
+          {tab === 'isolar' && (
+            <>
+              <Card title="Esconder partes para medir" full>
+                <div style={{ ...grid(130), marginBottom: 6 }}>
+                  <button id="perf-all-off" style={btn(false, 'red')} onClick={() => { setAllDebugFlags(false); rerender(); }}>
+                    Desligar tudo
+                  </button>
+                  <button id="perf-all-on" style={btn(true)} onClick={() => { setAllDebugFlags(true); rerender(); }}>
+                    Ligar tudo
+                  </button>
+                </div>
+                {TOGGLE_GROUPS.map(([title, keys]) => (
+                  <div key={title}>
+                    <Sub>{title}</Sub>
+                    <div style={grid(150)}>
+                      {keys.map(flagButton)}
+                      {title === 'Mundo' && <CloudsButton />}
+                    </div>
+                  </div>
+                ))}
+                <div style={{ color: C.muted, marginTop: 8 }}>"Nuvens" é um ajuste salvo dos Gráficos: fica de fora do "Desligar tudo" (com o Céu desligado elas também não são desenhadas).</div>
+              </Card>
 
-        <Card title="Fora do loop (long tasks, LoAF, rede, React)" wide>
-          <OffLoopStats />
-        </Card>
+              <Card title="Resolução de teste (não salva)">
+                <div style={{ ...grid(64), marginBottom: 8 }}>
+                  {RES_CHOICES.map((c) => (
+                    <button key={c} id={`perf-res-${c}`} style={btn(resOverride.choice === c)} onClick={() => setRes(c)}>
+                      {c === 'nativa' ? 'Nativa' : `${c}%`}
+                    </button>
+                  ))}
+                  <button id="perf-res-reset" style={btn(resOverride.choice === null)} onClick={() => setRes(null)}>
+                    Ajustes
+                  </button>
+                </div>
+                <Row label="PixelRatio">{snap.pixelRatio.toFixed(2)}{resOverride.choice ? ' (teste)' : dynResState.active ? ' (dinâmica)' : ' (Ajustes)'}</Row>
+                <Row label="Escala efetiva">{resOverride.choice ? 'teste manual (dinâmica pausada)' : dynResState.active ? `${Math.round(dynResState.scale * 100)}% dos Ajustes` : '100% (dinâmica desligada)'}</Row>
+                <Row label="Buffer de desenho" color="#93c5fd">{buffer[0]}×{buffer[1]} px</Row>
+                <Row label="Tela (CSS)">{css[0]}×{css[1]}</Row>
+                <Row label="Pixels por quadro">{formatNumber(buffer[0] * buffer[1])}</Row>
+                <Sub>Nuvens (fração da resolução)</Sub>
+                <div style={grid(64)}>
+                  {CLOUD_SCALES.map((k) => (
+                    <button
+                      key={k}
+                      id={`perf-cloud-${k * 100}`}
+                      style={btn(cloudScale.value === k)}
+                      onClick={() => {
+                        cloudScale.value = k;
+                        markPerf(`nuvens_escala=${k}`);
+                        debugProfiler.noteEvent(`nuvens_escala=${k}`);
+                        rerender();
+                      }}
+                    >
+                      {k * 100}%
+                    </button>
+                  ))}
+                </div>
+              </Card>
+            </>
+          )}
 
-        <Card title="Histórico (10 s, mais nova em cima; Δ = última − primeira)" full>
-          <HistoryTable />
-        </Card>
+          {tab === 'historico' && (
+            <>
+              <Card title="Histórico (10 s, mais nova em cima; Δ = última − primeira)" full>
+                <HistoryTable />
+              </Card>
+              <Card title="Fora do loop (long tasks, LoAF, rede, React)" full>
+                <OffLoopStats />
+              </Card>
+            </>
+          )}
 
-        <Card title="Ações">
-          <div style={grid(120)}>
-            <button style={btn(false, 'blue')} onClick={() => copyText(report(), () => flashCopy('✓ Copiado!'), setFallback)}>
-              {copyLabel}
-            </button>
-            <button style={btn(false, 'blue')} onClick={() => copyText(getPerfReport(), () => flashCsv('✓ Copiado!'), setFallback)}>
-              {csvLabel}
-            </button>
-            <button style={btn(false, 'blue')} onClick={() => copyText(debugProfiler.getLog(), () => flashLog('✓ Copiado!'), setFallback)}>
-              {logLabel}
-            </button>
-            <button style={btn(false, 'amber')} onClick={() => { markPerf(); flashMark('✓ Marcado!'); }}>
-              {markLabel}
-            </button>
-            <button style={btn(false, 'red')} onClick={() => { clearPerf(); flashClear('✓ Zerado!'); }}>
-              {clearLabel}
-            </button>
-            <button style={btn(false, 'red')} onClick={onClose}>
-              Fechar
-            </button>
-          </div>
-        </Card>
-      </div>
+          {tab === 'aparelho' && (
+            <>
+              <Card title="GPU e dispositivo">
+                {device ? (
+                  <>
+                    <Row label="GPU" color="#93c5fd">{device.renderer}</Row>
+                    <Row label="Fabricante">{device.vendor}{device.unmasked ? '' : ' (mascarado)'}</Row>
+                    <Row label="WebGL">{device.webgl}</Row>
+                    <Row label="Textura máx">{device.maxTexture}</Row>
+                    <Row label="devicePixelRatio">{device.dpr}</Row>
+                  </>
+                ) : (
+                  <div style={{ color: C.muted }}>Sem renderizador.</div>
+                )}
+                <Row label="Timer de GPU">{gpuOk ? 'disponível' : 'indisponível neste navegador'}</Row>
+                <Row label="Teto de FPS limitando?" color={capped ? '#f87171' : '#4ade80'}>{capped ? 'SIM' : 'não'}</Row>
+              </Card>
+
+              <Card title="Ajustes de gráficos">
+                {Object.entries(settings).map(([k, v]) => (
+                  <Row key={k} label={k}>{String(v)}</Row>
+                ))}
+              </Card>
+
+              <Card title="Tempo por sistema e mundo">
+                {dbg ? <AdvancedStats s={dbg} /> : <div style={{ color: C.muted }}>Medindo... (1 s)</div>}
+              </Card>
+            </>
+          )}
+        </div>
+      </main>
 
       {fallback !== null && <FallbackModal text={fallback} onClose={() => setFallback(null)} />}
     </div>
