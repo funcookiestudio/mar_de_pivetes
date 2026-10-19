@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavTelemetry } from '../ocean/OceanScene';
-import { ISLAND_NAMES } from '../world/islands/compassMarks';
+import { fpvView } from '../core/state';
+import { ISLAND_NAMES, viewHeadingDeg } from '../world/islands/compassMarks';
 import { IslandGlyph, useIslandMarks } from './IslandMarks';
 import { VitalsRing } from './VitalsRing';
 
@@ -62,6 +63,25 @@ function useSmoothRotation(targetAngle: number): React.RefObject<HTMLDivElement 
 }
 
 
+/** Fora do navio o mostrador gira para o lado em que o jogador olha (o de cima é a frente); a bordo fica com o N fixo. */
+function useViewRotation(active: boolean): React.RefObject<HTMLDivElement | null> {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!active) {
+      if (ref.current) ref.current.style.transform = '';
+      return;
+    }
+    let frameId: number;
+    const animate = () => {
+      if (ref.current) ref.current.style.transform = `rotate(${viewHeadingDeg(fpvView.yaw).toFixed(1)}deg)`;
+      frameId = requestAnimationFrame(animate);
+    };
+    frameId = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frameId);
+  }, [active]);
+  return ref;
+}
+
 export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   navTelemetry,
   hullIntegrity,
@@ -78,7 +98,8 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   
   const smoothDir = useSmoothRotation(dirDeg);
   const smoothHeading = useSmoothRotation(360 - headingDeg);
-  const { marks, headingDeg: markHeading } = useIslandMarks();
+  const { marks, headingDeg: markHeading, offShip } = useIslandMarks();
+  const dialRef = useViewRotation(offShip);
 
   return (
     <div
@@ -105,6 +126,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
         {/* Anel de vida por fora do mostrador: jogador (esquerda) e casco (direita) */}
         <VitalsRing player={playerIntegrity} ship={hullIntegrity} />
 
+        <div ref={dialRef} className="absolute inset-0 pointer-events-none" data-testid="dial">
         {/* Anel Externo de Graduação Náutica */}
         <svg
           viewBox="0 0 100 100"
@@ -169,7 +191,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
             const x = 50 + 54 * Math.sin(a);
             const y = 50 - 54 * Math.cos(a);
             return (
-              <g key={m.id} data-island={m.id} data-discovered={m.discovered ? '1' : '0'} transform={`translate(${x - 6} ${y - 6})`} style={{ color: m.discovered ? '#ffd400' : '#9fb3c8' }}>
+              <g key={m.id} data-island={m.id} data-discovered={m.discovered ? '1' : '0'} transform={`translate(${x - 6} ${y - 6})`} style={{ color: m.id === 'ship' ? '#5ee1ff' : m.discovered ? '#ffd400' : '#9fb3c8' }}>
                 <circle cx="6" cy="6" r="6.5" fill="#0b121c" stroke="currentColor" strokeWidth="0.8" />
                 <svg x="1.5" y="1.5" width="9" height="9" viewBox="0 0 10 10"><IslandGlyph id={m.id} discovered={m.discovered} /></svg>
               </g>
@@ -177,8 +199,8 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
           })}
         </svg>
 
-        {/* Silhueta Central do Navio (Gira com a proa/heading do navio) */}
-        <div
+        {/* Silhueta Central do Navio (Gira com a proa/heading do navio); fora do navio some e a bússola segue o jogador */}
+        {!offShip && <div
           ref={smoothHeading}
           className="absolute inset-0 flex items-center justify-center pointer-events-none"
           title={`Proa do Navio: ${Math.round(headingDeg)}°`}
@@ -199,7 +221,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
             <line x1="16" y1="25" x2="24" y2="25" stroke="#231009" strokeWidth="1.2" />
             <circle cx="20" cy="18" r="1.5" fill="#231009" />
           </svg>
-        </div>
+        </div>}
 
         {/* Agulha / Vetor da Direção do Vento (Gira para onde o vento sopra) */}
         <div
@@ -239,6 +261,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
             {/* Ponto Central de Pivô */}
             <circle cx="50" cy="50" r="3" fill="#ffd400" stroke="#231009" strokeWidth="1" />
           </svg>
+        </div>
         </div>
 
         {/* Efeito Brilho de Vidro da Bússola */}
@@ -295,7 +318,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
           {marks.map((m) => (
             <div key={m.id} className="flex items-center gap-1 leading-none text-[10px] font-mono font-bold whitespace-nowrap" style={{ color: m.discovered ? '#ffd400' : '#9fb3c8' }}>
               <span className="inline-block w-[11px] h-[11px]"><IslandGlyph id={m.id} discovered={m.discovered} /></span>
-              <span>{m.discovered ? ISLAND_NAMES[m.id] : '???'}</span>
+              <span>{m.id === 'ship' ? 'Navio' : m.discovered ? ISLAND_NAMES[m.id] : '???'}</span>
               <span className="text-white/75 font-normal">{m.band}</span>
             </div>
           ))}

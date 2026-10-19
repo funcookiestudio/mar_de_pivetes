@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  DISCOVERED_KEY, discoverNear, distanceLabel, initialDiscovered, islandBearings, loadDiscovered, marksChanged, saveDiscovered,
+  DISCOVERED_KEY, SHOW_RADIUS, allBearings, viewHeadingDeg, discoverNear, shipMark, distanceLabel, initialDiscovered, islandBearings, loadDiscovered, marksChanged, saveDiscovered,
 } from '../src/world/islands/compassMarks';
 
 const none = new Set<string>();
-const get = (x: number, z: number, hd: number, d: Set<string> = none) => islandBearings(x, z, hd, d);
+const get = (x: number, z: number, hd: number, d: Set<string> = none) => allBearings(x, z, hd, d);
 const find = (m: ReturnType<typeof get>, id: string) => m.find((e) => e.id === id)!;
 
 describe('islandBearings', () => {
@@ -30,9 +30,9 @@ describe('islandBearings', () => {
     expect(v.distance).toBeCloseTo(1056, 6);
     expect(Math.abs(v.bearing)).toBeCloseTo(180, 6);
   });
-  it('no máximo 5 ilhas, da mais perto para a mais longe', () => {
+  it('todas as ilhas, da mais perto para a mais longe', () => {
     const m = get(100, 100, 0);
-    expect(m).toHaveLength(5);
+    expect(m).toHaveLength(6);
     for (let i = 1; i < m.length; i++) expect(m[i].distance).toBeGreaterThanOrEqual(m[i - 1].distance);
   });
   it('faixas: exata se descoberta, grossa se não', () => {
@@ -97,5 +97,35 @@ describe('marksChanged', () => {
     expect(marksChanged(get(0, -1000, 0, k), get(0, -1100, 0, k))).toBe(true);
     expect(marksChanged(a, get(0, -2100, 0))).toBe(true);
     expect(marksChanged(a, get(0, -1000, 0, new Set(['kraken'])))).toBe(true);
+  });
+});
+
+describe('só perto e o próprio navio', () => {
+  it('ilha só aparece a até 400 m', () => {
+    expect(SHOW_RADIUS).toBe(400);
+    expect(islandBearings(0, -399, 0, none).map((m) => m.id)).toEqual(['kraken']);
+    expect(islandBearings(0, -401, 0, none)).toEqual([]);
+    expect(islandBearings(3000, 3000, 0, none)).toEqual([]);
+  });
+  it('o navio aparece a qualquer distância, com rumo relativo à proa', () => {
+    const m = shipMark(0, 0, 0, 3000, 0);
+    expect(m.id).toBe('ship');
+    expect(m.distance).toBeCloseTo(3000, 6);
+    expect(m.bearing).toBeCloseTo(0, 6);
+    expect(shipMark(0, 0, 500, 0, 0).bearing).toBeCloseTo(90, 6);
+    expect(shipMark(0, 0, 500, 0, Math.PI / 2).bearing).toBeCloseTo(0, 6);
+  });
+  it('o navio atravessa a emenda pelo caminho mais curto', () => {
+    const m = shipMark(4000, 0, -4000, 0, 0);
+    expect(m.distance).toBeCloseTo(192, 6);
+    expect(m.bearing).toBeCloseTo(90, 6);
+  });
+});
+
+describe('mostrador pelo olhar', () => {
+  it('a guinada da câmera vira rumo: guinada 0 olha para −Z (180°) e guinada π para +Z (0°/360°)', () => {
+    expect(viewHeadingDeg(0)).toBeCloseTo(180, 6);
+    expect(viewHeadingDeg(Math.PI) % 360).toBeCloseTo(0, 6);
+    expect(viewHeadingDeg(Math.PI / 2)).toBeCloseTo(270, 6);
   });
 });
