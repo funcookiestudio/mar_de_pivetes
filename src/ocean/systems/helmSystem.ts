@@ -1,5 +1,6 @@
 import { cameraState, keys, joy, helmState } from '../../core/state';
 import { adjustAim, isAimActive } from '../../combat/cannon/cannonAim';
+import { crewCtl } from '../../net/crew';
 import type { SceneSystem } from './types';
 
 /** Leme e mira: converte teclado/analógico em comando de leme ou ajuste de mira. */
@@ -7,6 +8,14 @@ export const helmSystem: SceneSystem = {
   name: 'helm',
   update(_rt, frame) {
     const { dt } = frame;
+    // Leme preso por ordem de tripulante: segue até o dono mexer no leme (teclado ou analógico em 3ª pessoa)
+    if (crewCtl.hold) {
+      if (!cameraState.fpv && (keys.KeyD || keys.ArrowRight || keys.KeyA || keys.ArrowLeft || Math.abs(joy.dx) > 0.03)) crewCtl.hold = false;
+      else {
+        helmState.t = crewCtl.helm;
+        return;
+      }
+    }
     // Controle direto de navegação arcade em 3ª pessoa
     if (!cameraState.fpv && isAimActive()) {
       const az = Math.max(-1, Math.min(1, (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.dx));

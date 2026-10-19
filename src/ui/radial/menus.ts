@@ -7,7 +7,7 @@ import { bestiaryStore } from '../bestiaryStore';
 import { playerEquipment } from '../../ship/playerEquipment';
 import { Audio } from '../../core/audio';
 import { radial } from './state';
-import { showOrderToast } from './actions';
+import { commandedAnchor, orderAnchor, orderHelm, showOrderToast } from './actions';
 import { closeRadialMenu, renderRadialMenu } from './menuView';
 import { LANTERN_SUB_TABS, getFishingRodSubTabs, getToolsSubTabs } from './subTabs';
 import { icon } from './svg';
@@ -36,10 +36,10 @@ export const MENUS: Record<string, any> = {
         icon: 'anchor',
         desc: 'Baixar ou içar a âncora do galeão',
         action: () => {
-          anchorState.t = anchorState.t > 0.5 ? 0 : 1;
-          if (anchorState.t > 0.5) Audio.play('anchor_drop');
-          else Audio.play('anchor_raise');
-          showOrderToast('Capitão ordenou: ' + (anchorState.t > 0.5 ? 'Baixar Âncora!' : 'Subir Âncora!'));
+          const down = commandedAnchor() > 0.5 ? 0 : 1;
+          orderAnchor(down);
+          Audio.play(down ? 'anchor_drop' : 'anchor_raise');
+          showOrderToast('Capitão ordenou: ' + (down ? 'Baixar Âncora!' : 'Subir Âncora!'));
           closeRadialMenu();
         }
       },
@@ -148,6 +148,7 @@ export const MENUS: Record<string, any> = {
     title: 'CATEGORIAS DE ORDENS',
     items: [
       { id: 'anc_menu', label: 'Âncora', icon: 'anchor', desc: 'Opções de âncora', target: 'anchor' },
+      { id: 'helm_menu', label: 'Leme', icon: 'center', desc: 'Prende o leme a bombordo, boreste ou ao centro', target: 'helm' },
       { id: 'lad_menu', label: 'Escada', icon: 'ancd', desc: 'Opções da escada', target: 'ladder' },
       { id: 'sail_menu', label: 'Velas', icon: 'sail', desc: 'Abertura das velas', target: 'sails' },
       { id: 'rig_menu', label: 'Vergas', icon: 'center', desc: 'Rotação das vergas', target: 'rigs' },
@@ -164,7 +165,7 @@ export const MENUS: Record<string, any> = {
         icon: 'ancd',
         desc: 'Solta a âncora até o fundo do oceano',
         action: () => {
-          anchorState.t = 1;
+          orderAnchor(1);
           Audio.play('anchor_drop');
           showOrderToast('Capitão ordenou: Baixar Âncora!');
           closeRadialMenu();
@@ -176,9 +177,48 @@ export const MENUS: Record<string, any> = {
         icon: 'ancu',
         desc: 'Recolhe a âncora para navegar',
         action: () => {
-          anchorState.t = 0;
+          orderAnchor(0);
           Audio.play('anchor_raise');
           showOrderToast('Capitão ordenou: Subir Âncora!');
+          closeRadialMenu();
+        }
+      }
+    ]
+  },
+  helm: {
+    parent: 'submenus',
+    title: 'ORDENS: LEME',
+    items: [
+      {
+        id: 'helm_port',
+        label: 'Leme a Bombordo',
+        icon: 'ancu',
+        desc: 'Prende o leme a bombordo (esquerda); A/D ou o analógico soltam',
+        action: () => {
+          orderHelm(-0.6);
+          showOrderToast('Capitão ordenou: Leme a Bombordo!');
+          closeRadialMenu();
+        }
+      },
+      {
+        id: 'helm_center',
+        label: 'Centrar Leme',
+        icon: 'center',
+        desc: 'Leme ao centro, navegação em linha reta',
+        action: () => {
+          orderHelm(0);
+          showOrderToast('Capitão ordenou: Leme ao Centro!');
+          closeRadialMenu();
+        }
+      },
+      {
+        id: 'helm_starboard',
+        label: 'Leme a Boreste',
+        icon: 'ancd',
+        desc: 'Prende o leme a boreste (direita); A/D ou o analógico soltam',
+        action: () => {
+          orderHelm(0.6);
+          showOrderToast('Capitão ordenou: Leme a Boreste!');
           closeRadialMenu();
         }
       }

@@ -4,8 +4,11 @@ import { netClient } from '../../net/net';
 import type { NetClient } from '../../net/client';
 import { HULL_HP, RIG_MAX, SINK_MS, type Shot } from '../../net/protocol';
 import { showOrderToast } from '../../ui/radialOrders';
-import { crewState, leaveCrew } from '../../net/crew';
-import { GAME, shipState } from '../../core/state';
+import { crewCtl, crewOrders, crewState, leaveCrew } from '../../net/crew';
+import { applyRigRotation, applySailHoist } from '../../ui/radial/actions';
+import { fireCannonLocal } from '../../ui/cannonInput';
+import type { CrewCmd } from '../../net/protocol';
+import { GAME, anchorState, shipState } from '../../core/state';
 import { shipModel } from '../../ship/ship';
 import { CannonRig, type ShotCallback } from '../../combat/cannon/rig';
 import { createGameBallisticsEnv } from '../../combat/cannonEnv';
@@ -70,8 +73,23 @@ function ensureRig(rt: SceneRuntime): CannonRig {
   return remoteRig;
 }
 
+/** Ordem de um tripulante a bordo: vale no próprio navio (sem afundar, e só se há controle). */
+function applyCrewCmd(cmd: CrewCmd): void {
+  if (sinkT !== null) return;
+  if (cmd.k === 'helm') {
+    crewCtl.helm = cmd.v;
+    crewCtl.hold = cmd.v !== 0;
+  } else if (cmd.k === 'hoist') applySailHoist(cmd.g, cmd.v);
+  else if (cmd.k === 'rig') applyRigRotation(cmd.g, cmd.d);
+  else if (cmd.k === 'anchor') anchorState.t = cmd.v;
+  else fireCannonLocal(cmd.side);
+}
+
 function bind(c: NetClient, rt: SceneRuntime): void {
   bound = c;
+  crewOrders.send = (cmd) => void c.sendCrewCmd(cmd);
+  crewOrders.hostAnchor = () => c.remotePlayers().find((p) => p.slot === crewState.slot)?.s?.anchor ?? 0;
+  c.onCrewCmd = (_from, cmd) => applyCrewCmd(cmd);
   shotHook = (r) => {
     const b = r.balls[r.balls.length - 1];
     if (b) c.sendShot(b.p.x, b.p.y, b.p.z, b.v.x, b.v.y, b.v.z, b.am, r.env.wind.x, r.env.wind.z);
@@ -123,7 +141,9 @@ function bind(c: NetClient, rt: SceneRuntime): void {
 }
 
 function unbind(): void {
-  if (bound) bound.onShot = bound.onHit = bound.onRevive = bound.onPersonHit = bound.onPersonRevive = null;
+  if (bound) bound.onShot = bound.onHit = bound.onRevive = bound.onPersonHit = bound.onPersonRevive = bound.onCrewCmd = null;
+  crewOrders.send = crewOrders.hostAnchor = null;
+  crewCtl.hold = false;
   bound = null;
   shotHook = null;
   sinkT = null;

@@ -63,6 +63,43 @@ export const BODY_DAMAGE = [50, 15, 35] as const;
 export const BODY_DEAD_MS = 3_000;
 /** Sem levar bala por tanto tempo (ms), a vida do corpo volta ao máximo. */
 export const BODY_HEAL_MS = 10_000;
+/**
+ * Comandos de tripulante: quem está a bordo do navio de outro manda ordens ao dono do navio (leme, velas, vergas,
+ * âncora e canhões). A sala confere que o remetente está a bordo daquele navio e repassa só ao dono, que as aplica.
+ */
+export const CREW_GROUPS = ['all', 'front', 'grande', 'gavea', 'joanete', 'rear', 'main'] as const;
+export type CrewCmd =
+  /** Leme preso em v (−1..1); 0 solta. */
+  | { k: 'helm'; v: number }
+  /** Abertura (0..1) das velas do grupo. */
+  | { k: 'hoist'; g: (typeof CREW_GROUPS)[number]; v: number }
+  | { k: 'rig'; g: (typeof CREW_GROUPS)[number]; d: 'port' | 'starboard' | 'center' }
+  | { k: 'anchor'; v: 0 | 1 }
+  /** Dispara um bordo: 1 bombordo, −1 boreste. */
+  | { k: 'fire'; side: 1 | -1 };
+
+/** Confere um comando vindo da rede; devolve só os campos conhecidos (ou null). */
+export function parseCrewCmd(m: unknown): CrewCmd | null {
+  if (!m || typeof m !== 'object') return null;
+  const o = m as Record<string, unknown>;
+  const num = (v: unknown, a: number, b: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
+  const grp = (g: unknown): g is (typeof CREW_GROUPS)[number] => (CREW_GROUPS as readonly unknown[]).includes(g);
+  switch (o.k) {
+    case 'helm':
+      return num(o.v, -1, 1) ? { k: 'helm', v: o.v } : null;
+    case 'hoist':
+      return grp(o.g) && num(o.v, 0, 1) ? { k: 'hoist', g: o.g, v: o.v } : null;
+    case 'rig':
+      return grp(o.g) && (o.d === 'port' || o.d === 'starboard' || o.d === 'center') ? { k: 'rig', g: o.g, d: o.d } : null;
+    case 'anchor':
+      return o.v === 0 || o.v === 1 ? { k: 'anchor', v: o.v } : null;
+    case 'fire':
+      return o.side === 1 || o.side === -1 ? { k: 'fire', side: o.side } : null;
+    default:
+      return null;
+  }
+}
+
 /** Placar: pontos por navio afundado e por abate (jogador fora de navio morto) de lado contrário. */
 export const SCORE_POINTS = { sink: 3, kill: 1 };
 export const scorePoints = (sinks: number, kills: number): number => sinks * SCORE_POINTS.sink + kills * SCORE_POINTS.kill;
@@ -170,6 +207,8 @@ export type ClientMsg =
   | ({ t: 'shot' } & Shot)
   /** Um passo de reparo do próprio navio (a sala confere âncora e velocidade). */
   | { t: 'repair' }
+  /** Ordem de tripulante ao dono do navio em que está a bordo (ver `CrewCmd`). */
+  | ({ t: 'crewcmd' } & CrewCmd)
   /** O próprio navio bateu no fundo com esta velocidade de impacto (m/s); a sala confere se há fundo raso e calcula o dano. */
   | { t: 'ground'; impact: number };
 
@@ -198,6 +237,8 @@ export type ServerMsg =
   | ({ t: 'shot'; from: number } & Shot)
   /** O navio `slot` levou uma bala de `by` e ficou com `hp` no casco (0: afundando) e `rig` no velame. */
   | { t: 'hit'; slot: number; by: number; hp: number; rig: number; x: number; y: number; z: number }
+  /** Ordem do tripulante `from` ao dono deste navio (só ele recebe). */
+  | ({ t: 'crewcmd'; from: number } & CrewCmd)
   /** Placar da sala: por jogador (da sessão atual) e totais de cada lado (guardados com o mundo). */
   | { t: 'score'; rows: ScoreRow[]; f: Record<Faction, SideScore> }
   /** Quem está fora de navio (`slot`) levou uma bala de `by` e ficou com `hp` (0: morto, renasce em `BODY_DEAD_MS`). */

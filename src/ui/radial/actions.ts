@@ -1,8 +1,12 @@
 import { shipModel } from '../../ship/ship';
+import { anchorState, helmState } from '../../core/state';
+import { crewOrders, routeCrewCmd } from '../../net/crew';
+import type { CrewCmd } from '../../net/protocol';
 
 export { showOrderToast } from './orderToast';
 
-export function setSailHoist(group: string, hoistVal: number) {
+/** Abre as velas do grupo no próprio navio (ordem aplicada; `setSailHoist` decide se vai ao dono do navio). */
+export function applySailHoist(group: string, hoistVal: number) {
   if (!shipModel || !shipModel.sails) return;
   shipModel.sails.forEach(so => {
     if (group === 'all') {
@@ -23,7 +27,8 @@ export function setSailHoist(group: string, hoistVal: number) {
   });
 }
 
-export function setRigRotation(group: string, dir: string) {
+/** Gira as vergas do grupo no próprio navio. */
+export function applyRigRotation(group: string, dir: string) {
   if (!shipModel || !shipModel.rigs) return;
   shipModel.rigs.forEach(g => {
     let targetAngle = 0;
@@ -41,4 +46,32 @@ export function setRigRotation(group: string, dir: string) {
       g.t = targetAngle;
     }
   });
+}
+
+/** Ordem de velas: de tripulante a bordo do navio de outro, vai ao dono; senão vale no próprio navio. */
+export function setSailHoist(group: string, hoistVal: number) {
+  if (routeCrewCmd({ k: 'hoist', g: group as Extract<CrewCmd, { k: 'hoist' }>['g'], v: hoistVal })) return;
+  applySailHoist(group, hoistVal);
+}
+
+export function setRigRotation(group: string, dir: string) {
+  if (routeCrewCmd({ k: 'rig', g: group as Extract<CrewCmd, { k: 'rig' }>['g'], d: dir as 'port' | 'starboard' | 'center' })) return;
+  applyRigRotation(group, dir);
+}
+
+/** Âncora: 1 lançar, 0 içar; de tripulante vai ao dono. Devolve o estado pedido (para o aviso). */
+export function orderAnchor(v: 0 | 1): void {
+  if (routeCrewCmd({ k: 'anchor', v })) return;
+  anchorState.t = v;
+}
+
+/** Âncora lançada agora (0..1) no navio que as ordens comandam: o próprio, ou o do dono a bordo. */
+export function commandedAnchor(): number {
+  return crewOrders.hostAnchor?.() ?? anchorState.t;
+}
+
+/** Leme preso: −1 bombordo .. 1 boreste, 0 centra; de tripulante vai ao dono. */
+export function orderHelm(v: number): void {
+  if (routeCrewCmd({ k: 'helm', v })) return;
+  helmState.t = v;
 }
