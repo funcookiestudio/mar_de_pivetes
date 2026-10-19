@@ -61,7 +61,7 @@ export const remoteShipsSystem: SceneSystem = {
     }
     ships ??= new RemoteShips(rt.scene);
     const players = c.remotePlayers();
-    ships.update(players, cameraXZ(rt.camera), frame.dt, GRAPHICS.renderDistance);
+    ships.update(players, cameraXZ(rt.camera), frame.dt, GRAPHICS.renderDistance, (slot) => ({ hp: c.hpOf(slot), rig: c.rigOf(slot) }));
 
     // Cada jogador nasce na própria vaga do píer do lado dele, de pé no dedo ao lado do navio
     if (!spawned) {

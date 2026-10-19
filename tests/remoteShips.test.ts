@@ -228,3 +228,19 @@ describe('ship/shipContact', () => {
     ships.dispose();
   });
 });
+
+import { rigSailScale, hullBarColor } from '../src/ship/remote/remoteShips';
+
+describe('dano visual dos navios remotos', () => {
+  it('o pano encolhe com o velame e some em zero', () => {
+    expect(rigSailScale(100)).toBe(1);
+    expect(rigSailScale(50)).toBeCloseTo(0.675, 3);
+    expect(rigSailScale(1)).toBeGreaterThan(0.35);
+    expect(rigSailScale(0)).toBe(0);
+  });
+  it('a cor da barra vai de verde a vermelho', () => {
+    expect(hullBarColor(1)).toBe(0x4cd964);
+    expect(hullBarColor(0.5)).toBe(0xf5c542);
+    expect(hullBarColor(0.1)).toBe(0xe5484d);
+  });
+});
