@@ -194,3 +194,103 @@ export function buildDayReport(r: BenchReportInput): string {
   ];
   return L.filter((l) => l !== '').join('\n');
 }
+
+
+/* ---------- Matriz de custo por recurso ---------- */
+
+/** Plano da matriz: cada passo espera `settleS` (shaders recompilam ao trocar sombras, luz...) e mede `measureS`. */
+export const MATRIX_PLAN = { settleS: 4, measureS: 12, hour: 17.8 } as const;
+
+/** Um passo: `key` é a chave do painel de FPS que fica DESLIGADA (todas as outras ligadas); 'base' = nada desligado; 'all' = tudo desligado. */
+export interface MatrixStep {
+  key: string;
+  label: string;
+}
+
+/** Os passos, na ordem em que rodam (as chaves que recompilam shaders ficam por último). */
+export const MATRIX_STEPS: readonly MatrixStep[] = [
+  { key: 'base', label: 'Tudo ligado (referência)' },
+  { key: 'ocean', label: 'Oceano' },
+  { key: 'waves', label: 'Ondas' },
+  { key: 'sky', label: 'Céu' },
+  { key: 'farTerrain', label: 'Terreno longe' },
+  { key: 'nearTerrain', label: 'Terreno perto' },
+  { key: 'islands', label: 'Ilhas/construções' },
+  { key: 'vegetation', label: 'Vegetação' },
+  { key: 'seabed', label: 'Fundo do mar' },
+  { key: 'fish', label: 'Peixes' },
+  { key: 'windFx', label: 'Vento (riscos)' },
+  { key: 'weatherRipples', label: 'Respingos/ondulações' },
+  { key: 'terrainFx', label: 'Partículas da areia' },
+  { key: 'shipFx', label: 'Partículas do barco' },
+  { key: 'lensFlare', label: 'Flare' },
+  { key: 'ship', label: 'Meu navio' },
+  { key: 'shadows', label: 'Sombras' },
+  { key: 'lights', label: 'Luzes' },
+  { key: 'pbr', label: 'Luz PBR' },
+  { key: 'all', label: 'Tudo desligado (o que sobra)' },
+];
+
+/** Segundos totais da matriz. */
+export const matrixSeconds = (): number => MATRIX_STEPS.length * (MATRIX_PLAN.settleS + MATRIX_PLAN.measureS);
+
+export interface StepResult {
+  key: string;
+  label: string;
+  stats: Stats;
+  /** Tempo médio de GPU por quadro (ms) no passo, se o aparelho mede. */
+  gpuMs: number | null;
+}
+
+export interface CostRow {
+  key: string;
+  label: string;
+  /** Milissegundos por quadro que o recurso gasta (referência − passo sem ele). Pode ser ~0 ou negativo (ruído). */
+  savedMs: number;
+  /** O mesmo em % do quadro de referência. */
+  pct: number;
+  /** Economia de GPU (ms), se medida. */
+  savedGpuMs: number | null;
+  /** Abaixo do ruído da medição: tratar como "sem custo mensurável". */
+  noise: boolean;
+}
+
+/** Diferença abaixo disto (ms) é ruído da medição. */
+export const NOISE_MS = 0.4;
+
+/** Custo de cada recurso: tempo médio de quadro da referência menos o do passo sem ele, do que mais pesa ao que menos pesa. */
+export function costRows(steps: readonly StepResult[]): { base: StepResult | null; floor: StepResult | null; rows: CostRow[] } {
+  const base = steps.find((s) => s.key === 'base') ?? null;
+  const floor = steps.find((s) => s.key === 'all') ?? null;
+  if (!base || !base.stats.n) return { base, floor, rows: [] };
+  const rows = steps
+    .filter((s) => s.key !== 'base' && s.key !== 'all' && s.stats.n)
+    .map((s): CostRow => {
+      const savedMs = base.stats.avgMs - s.stats.avgMs;
+      return {
+        key: s.key,
+        label: s.label,
+        savedMs,
+        pct: base.stats.avgMs > 0 ? (savedMs / base.stats.avgMs) * 100 : 0,
+        savedGpuMs: base.gpuMs !== null && s.gpuMs !== null ? base.gpuMs - s.gpuMs : null,
+        noise: Math.abs(savedMs) < NOISE_MS,
+      };
+    })
+    .sort((a, b) => b.savedMs - a.savedMs);
+  return { base, floor, rows };
+}
+
+/** Texto da matriz de custo para o relatório. */
+export function buildMatrixReport(steps: readonly StepResult[]): string {
+  const { base, floor, rows } = costRows(steps);
+  if (!base || !base.stats.n) return '--- Custo por recurso ---\n(sem medida)';
+  const vs = vsyncBound(base.stats);
+  const L = [
+    `--- Custo por recurso (hora fixa ${MATRIX_PLAN.hour} h, sol de frente; cada recurso desligado sozinho) ---`,
+    `Referência: quadro ${f1(base.stats.avgMs)} ms (${f1(base.stats.fps)} FPS)${base.gpuMs !== null ? `, GPU ${f1(base.gpuMs)} ms` : ''}`,
+    vs ? 'Aviso: a referência está presa a ~60 FPS (vsync): o custo em ms de quadro some; use a coluna de GPU quando houver.' : '',
+    ...rows.map((r) => `${r.noise ? '  ≈' : r.savedMs > 0 ? '  −' : '  +'} ${r.label}: ${r.savedMs >= 0 ? '' : '+'}${f1(Math.abs(r.savedMs))} ms (${f1(Math.abs(r.pct))}%)${r.savedGpuMs !== null ? ` | GPU ${f1(r.savedGpuMs)} ms` : ''}${r.noise ? ' (dentro do ruído)' : ''}`),
+    floor && floor.stats.n ? `Sobra com tudo desligado: ${f1(floor.stats.avgMs)} ms por quadro (${f1(floor.stats.fps)} FPS): o que não é cena 3D (jogo, interface, navegador).` : '',
+  ];
+  return L.filter((l) => l !== '').join('\n');
+}

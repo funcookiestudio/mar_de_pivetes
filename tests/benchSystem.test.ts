@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { benchState, startBench, stopBench } from '../src/bench/benchState';
-import { BENCH_PLAN, BENCH_WEATHER } from '../src/bench/benchCore';
+import { BENCH_PLAN, BENCH_WEATHER, MATRIX_PLAN, MATRIX_STEPS } from '../src/bench/benchCore';
 import { benchRunSystem as benchSystem } from '../src/bench/benchRun';
 import { benchSystem as entrada } from '../src/ocean/systems/debug/benchSystem';
 import { DEBUG_FLAGS } from '../src/core/debugProfiler';
@@ -19,7 +19,7 @@ const makeRt = () => {
   const dn = { hour: 14, dayDurationSec: 120, isPlaying: true, setTime(h: number) { this.hour = h; } };
   const cc = { azimuth: 1.95, elevation: 0.5, radius: 90, autoRotate: true };
   return {
-    rt: { dayNightCycle: dn, cameraController: cc, cameraWorldPos: {}, renderer: { getContext: () => ({}), info: { programs: [1, 2, 3] }, getPixelRatio: () => 1.25 } } as unknown as SceneRuntime,
+    rt: { dayNightCycle: dn, cameraController: cc, cameraWorldPos: {}, uniforms: { uSunD: { value: { x: 0.3, y: 0.2, z: -0.9 } } }, renderer: { getContext: () => ({}), info: { programs: [1, 2, 3] }, getPixelRatio: () => 1.25 } } as unknown as SceneRuntime,
     dn, cc,
   };
 };
@@ -56,7 +56,7 @@ describe('benchSystem: a rodada', () => {
     DEBUG_FLAGS.ocean = false;
     gpuTimer.enabled = false;
 
-    startBench();
+    startBench('day');
     tick(rt);
     expect(benchState.phase).toBe('warmup');
     // durante a rodada
@@ -81,7 +81,7 @@ describe('benchSystem: a rodada', () => {
     expect(benchState.phase).toBe('done');
     expect(benchState.result?.report).toContain('NOTA');
     expect(benchState.result?.report).toContain('GPU de teste');
-    expect(benchState.result?.day.overall.n).toBeGreaterThan(15000);
+    expect(benchState.result?.day?.overall.n).toBeGreaterThan(15000);
     // devolvido
     expect(dn.hour).toBe(14);
     expect(dn.dayDurationSec).toBe(120);
@@ -100,6 +100,31 @@ describe('benchSystem: a rodada', () => {
     GRAPHICS.dynamicResolution = false;
     Object.assign(WIND_CFG, { speed: 8, gustiness: 0.5, auto: false });
     setUserSea({ amp: 1, chop: 0.85 });
+  });
+
+  it('modo custo por recurso: desliga uma chave por passo, fixa a hora e devolve tudo', () => {
+    const { rt, dn } = makeRt();
+    DEBUG_FLAGS.ocean = true;
+    DEBUG_FLAGS.sky = true;
+    startBench('matrix');
+    tick(rt);
+    runFor(rt, BENCH_PLAN.warmupS + 1);
+    expect(benchState.phase).toBe('matrix');
+    expect(dn.hour).toBeCloseTo(MATRIX_PLAN.hour, 3);
+    const seen = new Set<string>();
+    for (let i = 0; i < 4000 && benchState.phase === 'matrix'; i++) {
+      tick(rt, 100);
+      if (benchState.step === 'Oceano') { seen.add('ocean'); expect(DEBUG_FLAGS.ocean).toBe(false); expect(DEBUG_FLAGS.sky).toBe(true); }
+      if (benchState.step === 'Céu') { seen.add('sky'); expect(DEBUG_FLAGS.sky).toBe(false); expect(DEBUG_FLAGS.ocean).toBe(true); }
+    }
+    expect(seen.size).toBe(2);
+    expect(benchState.phase).toBe('done');
+    expect(benchState.result?.day).toBeNull();
+    expect(benchState.result?.matrix?.length).toBe(MATRIX_STEPS.length);
+    expect(benchState.result?.report).toContain('Custo por recurso');
+    expect(dn.hour).toBe(14);
+    expect(DEBUG_FLAGS.ocean).toBe(true);
+    expect(DEBUG_FLAGS.sky).toBe(true);
   });
 
   it('cancelar devolve tudo e não gera relatório', () => {

@@ -9,7 +9,8 @@ export const BenchHud: React.FC = () => {
   useSyncExternalStore(subscribeBench, benchVersion, benchVersion);
   if (!benchRunning()) return null;
   const pct = Math.round(benchState.progress * 100);
-  const label = `${benchState.phase === 'warmup' ? 'Aquecimento' : 'Dia'} ${mmss(benchState.t)} / ${mmss(benchState.total)}`;
+  const name = benchState.phase === 'warmup' ? 'Aquecimento' : benchState.phase === 'matrix' ? `Custo: ${benchState.step || '…'}` : 'Dia';
+  const label = `${name} ${mmss(benchState.t)} / ${mmss(benchState.total)}`;
   return (
     <div
       id="bench-hud"
