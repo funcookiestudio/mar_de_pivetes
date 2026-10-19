@@ -15,6 +15,7 @@ import {
   type WorldData,
   type CrewCmd,
   type SideScore,
+  type Weather,
 } from './protocol';
 import { nearestImage, WORLD_SIZE, wrap } from '../core/torus';
 import { countFactions, type Faction, type FactionCounts } from './faction';
@@ -124,6 +125,8 @@ export class NetClient {
   onTerrain: ((coarse: TerrainCell[], fine: TerrainCell[], from: number) => void) | null = null;
   /** Vida do casco de cada vaga (a sala decide; sem entrada, cheia). */
   readonly hp = new Map<number, number>();
+  /** Clima que a sala decidiu (null antes de entrar): vento e mar de todos. */
+  weather: Weather | null = null;
   /** Placar: por vaga [navios, abates, mortes] e totais de cada lado (a sala manda). */
   readonly scoreRows = new Map<number, [number, number, number]>();
   scoreSides: Record<Faction, SideScore> = { pirata: [0, 0, 0], marinha: [0, 0, 0] };
@@ -409,6 +412,7 @@ export class NetClient {
         this.players = [...msg.players.map(({ slot, name, faction, berth }) => ({ slot, name, faction, berth })), { ...msg.me, slot: msg.slot }].sort(
           (a, b) => a.slot - b.slot
        );
+        this.weather = msg.weather ?? null;
         this.hp.clear();
         this.rig.clear();
         for (const p of msg.players) {
@@ -463,6 +467,12 @@ export class NetClient {
         this.onHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z), msg.rig);
         this.emit();
         break;
+      case 'weather': {
+        const { t: _t, ...w } = msg;
+        this.weather = w;
+        this.emit();
+        break;
+      }
       case 'score':
         this.scoreRows.clear();
         for (const [slot, a, b, d] of msg.rows) this.scoreRows.set(slot, [a, b, d]);

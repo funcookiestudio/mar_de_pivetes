@@ -358,3 +358,7 @@ A sala conta por jogador (navios afundados, abates e mortes, só na sessão) e p
 ### Passageiro nos controles
 
 Quem está a bordo do navio de outro (tripulante) pode mandar ordens ao dono: leme, velas, vergas, âncora e canhões. As ordens saem dos mesmos menus do jogo (Ordens do Capitão, **Q**; o menu novo **Leme** prende o leme a bombordo, boreste ou ao centro) e do disparo dos canhões: se o jogador é tripulante, a ordem vai como `crewcmd` (`CrewCmd`) e **não** muda o próprio navio. A sala confere que o remetente está a bordo de um navio vivo que não é o dele (no máximo 10 por segundo) e repassa a ordem só ao dono, que a aplica (`applyCrewCmd`). O leme preso por tripulante solta quando o dono mexe no leme em 3ª pessoa. Um comando malformado conta como erro do remetente.
+
+### Clima pelo servidor
+
+A sala decide o vento e o mar de todos: a cada `WEATHER_MS` (6 min) troca o tempo, escolhido por `weatherFor(índice, semente)` entre Calmaria, Brisa leve, Vento ideal, Vento forte e Tempestade (pesos 1, 2, 3, 2, 1; nunca o mesmo duas vezes seguidas; direção em passos de 15°). A semente é o início do relógio da sala, então reiniciar a sala não embaralha o clima. `welcome` leva o clima de agora (`weather`) e `weather` vai a todos na virada. O jogo (online) aplica a velocidade, a direção e as rajadas do vento, a altura das ondas e a agitação, aproximando-se do novo tempo em ~25 s e avisando "O tempo mudou". Os ajustes locais de vento e mar não existem online.

@@ -64,6 +64,58 @@ export const BODY_DEAD_MS = 3_000;
 /** Sem levar bala por tanto tempo (ms), a vida do corpo volta ao máximo. */
 export const BODY_HEAL_MS = 10_000;
 /**
+ * Clima da sala: a sala decide o vento e o mar de todos e troca de tempo a cada `WEATHER_MS`. O clima de cada período sai
+ * de `weatherFor(índice, semente)` (a semente é o início do relógio da sala), então reiniciar a sala não o embaralha.
+ * `dir` é a direção do vento em graus (de onde vai, como no resto do jogo), `wave` a altura das ondas (m), `chop` a agitação.
+ */
+export const WEATHER_MS = 6 * 60_000;
+export interface Weather {
+  i: number;
+  name: string;
+  speed: number;
+  dir: number;
+  gust: number;
+  wave: number;
+  chop: number;
+}
+const WEATHER_KINDS = [
+  { name: 'Calmaria', speed: 2, gust: 0.15, wave: 0.5, chop: 0.3 },
+  { name: 'Brisa leve', speed: 5, gust: 0.35, wave: 0.8, chop: 0.5 },
+  { name: 'Vento ideal', speed: 8, gust: 0.5, wave: 1.1, chop: 0.7 },
+  { name: 'Vento forte', speed: 14, gust: 0.7, wave: 1.7, chop: 0.9 },
+  { name: 'Tempestade', speed: 20, gust: 0.9, wave: 2.3, chop: 1.1 },
+] as const;
+/** Pesos do sorteio dos tempos (vento ideal é o mais comum; calmaria e tempestade, os mais raros). */
+const WEATHER_BAG = [0, 1, 1, 2, 2, 2, 3, 3, 4] as const;
+const mix32 = (a: number, b: number): number => {
+  let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+  return (h ^ (h >>> 15)) >>> 0;
+};
+/** Tempos já sorteados por semente (a cadeia nunca repete o anterior, então cada um depende do anterior; guarda para não refazer). */
+const kindChains = new Map<number, number[]>();
+const kindAt = (i: number, seed: number): number => {
+  let chain = kindChains.get(seed);
+  if (!chain) kindChains.set(seed, (chain = []));
+  for (let j = chain.length; j <= i; j++) {
+    let k = WEATHER_BAG[mix32(j, seed) % WEATHER_BAG.length];
+    // Nunca repete o mesmo tempo duas vezes seguidas
+    if (j > 0 && k === chain[j - 1]) k = (k + 1 + (mix32(j, seed + 7) % 2)) % WEATHER_KINDS.length;
+    chain.push(k);
+  }
+  return chain[i];
+};
+export function weatherFor(i: number, seed: number): Weather {
+  const w = WEATHER_KINDS[kindAt(i, seed)];
+  // Direção em passos de 15°
+  const dir = (mix32(i, seed + 13) % 24) * 15;
+  return { i, ...w, dir };
+}
+/** Período do clima em `ms` desde o início do relógio da sala. */
+export const weatherIndex = (ms: number): number => Math.max(0, Math.floor(ms / WEATHER_MS));
+
+/**
  * Comandos de tripulante: quem está a bordo do navio de outro manda ordens ao dono do navio (leme, velas, vergas,
  * âncora e canhões). A sala confere que o remetente está a bordo daquele navio e repassa só ao dono, que as aplica.
  */
@@ -227,6 +279,8 @@ export type ServerMsg =
       epoch: number;
       players: PlayerInfo[];
       world: WorldData;
+      /** Clima de agora (a sala decide; ver `Weather`). */
+      weather?: Weather;
     }
   | { t: 'join'; p: PlayerInfo }
   | { t: 'leave'; slot: number }
@@ -237,6 +291,8 @@ export type ServerMsg =
   | ({ t: 'shot'; from: number } & Shot)
   /** O navio `slot` levou uma bala de `by` e ficou com `hp` no casco (0: afundando) e `rig` no velame. */
   | { t: 'hit'; slot: number; by: number; hp: number; rig: number; x: number; y: number; z: number }
+  /** O tempo mudou (a cada `WEATHER_MS`); o jogo vai para o novo vento e mar aos poucos. */
+  | ({ t: 'weather' } & Weather)
   /** Ordem do tripulante `from` ao dono deste navio (só ele recebe). */
   | ({ t: 'crewcmd'; from: number } & CrewCmd)
   /** Placar da sala: por jogador (da sessão atual) e totais de cada lado (guardados com o mundo). */
