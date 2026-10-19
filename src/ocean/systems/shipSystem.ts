@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shipModel } from '../../ship/ship';
+import { shipLocalMatrix } from '../shipLocal';
 import { updShipPhysics } from '../../ship/updShipPhysics';
 import { shipState } from '../../core/state';
 import { onShipGrounding } from '../../world/terrain/tools/shipImpact';
@@ -39,9 +40,7 @@ export const shipSystem: SceneSystem = {
 
     // Atualiza uniforms do navio no shader do oceano
     rt.uniforms.uShipPos.value.set(shipState.px, shipState.y, shipState.pz);
-    rt.uniforms.uShipHeading.value = shipState.hd;
-    rt.uniforms.uShipPitch.value = shipState.pt;
-    rt.uniforms.uShipRoll.value = -targetRoll;
+    shipLocalMatrix(rt.uniforms.uShipInv.value, shipState.hd, shipState.pt, -targetRoll);
     rt.uniforms.uShipSpeed.value = Math.max(0, shipState.v);
   },
 };

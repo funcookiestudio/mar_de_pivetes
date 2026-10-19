@@ -37,9 +37,8 @@ export interface OceanUniforms {
   /** Período do mundo em células da malha (W / uCellS), inteiro: o jitter e os sorteios por triângulo repetem a cada W. */
   uPer: { value: number };
   uShipPos: { value: THREE.Vector3 };
-  uShipHeading: { value: number };
-  uShipPitch: { value: number };
-  uShipRoll: { value: number };
+  /** Inverso das rotações do navio (heading, pitch, roll), composto na CPU a cada quadro (ver `shipLocal.ts`). */
+  uShipInv: { value: THREE.Matrix3 };
   uShipSpeed: { value: number };
   uPlayerPos: { value: THREE.Vector3 };
   uPlayerSpeed: { value: number };

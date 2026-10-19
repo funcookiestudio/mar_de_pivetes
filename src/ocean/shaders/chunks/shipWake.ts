@@ -8,9 +8,8 @@ const glslArray = (a: number[]) => `float[${a.length}](${a.map((v) => v.toFixed(
 
 export const SHIP_WAKE_GLSL = /* glsl */ `
 uniform vec3 uShipPos;
-uniform float uShipHeading;
-uniform float uShipPitch;
-uniform float uShipRoll;
+// Inverso das rotações do navio (heading, pitch, roll) já composto na CPU (shipLocalMatrix): 1 mat3 por fragmento em vez de 6 sin/cos
+uniform mat3 uShipInv;
 uniform float uShipSpeed;
 
 uniform vec3 uPlayerPos;
@@ -54,19 +53,7 @@ float getHullHalfWidthAt(float z, float y, out float keelB, out float sheerS) {
 }
 
 vec3 toShipLocal(vec3 p) {
-  vec3 rel = p - uShipPos;
-
-  // 1. Inverso da rotação Y (Heading)
-  float ch = cos(uShipHeading), sh = sin(uShipHeading);
-  vec3 rY = vec3(rel.x * ch - rel.z * sh, rel.y, rel.x * sh + rel.z * ch);
-
-  // 2. Inverso da rotação X (Pitch)
-  float cp = cos(uShipPitch), sp = sin(uShipPitch);
-  vec3 rX = vec3(rY.x, rY.y * cp + rY.z * sp, -rY.y * sp + rY.z * cp);
-
-  // 3. Inverso da rotação Z (Roll)
-  float cr = cos(uShipRoll), sr = sin(uShipRoll);
-  return vec3(rX.x * cr + rX.y * sr, -rX.x * sr + rX.y * cr, rX.z);
+  return uShipInv * (p - uShipPos);
 }
 
 // Medidas reais do casco (as mesmas de ship/build/hull.ts), para descartar a água em todo o volume interno: o perfil
