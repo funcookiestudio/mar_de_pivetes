@@ -151,3 +151,44 @@ describe('sala: identidade e nomes', () => {
     expect(again.peerInfo('z')).toBeNull();
   });
 });
+
+describe('sala: pontos por jogador guardados', () => {
+  type Hack = { peers: Map<string, unknown>; score(by: unknown, victim: unknown, kind: 'sink' | 'kill'): void; career: Record<string, unknown> };
+  it('quem tem identidade volta com os próprios pontos, mesmo com a sala reiniciada', async () => {
+    const r = setup('segredo');
+    await r.room.load();
+    r.hello('a', 'Barba');
+    r.hello('b', 'Ana', undefined, 'marinha');
+    const ta = r.tokenOf('a')!;
+    const h = r.room as unknown as Hack;
+    h.score(h.peers.get('a'), h.peers.get('b'), 'sink');
+    h.score(h.peers.get('a'), h.peers.get('b'), 'kill');
+    h.score(h.peers.get('b'), h.peers.get('a'), 'kill'); // a morre uma vez
+    expect(r.room.careerOf('x')).toBeNull();
+    await r.room.save();
+    r.room.closed('a');
+    r.hello('a2', 'Barba', ta);
+    const w = r.json('a2').filter((m) => m.t === 'score').at(-1)!;
+    expect(w).toMatchObject({ rows: expect.arrayContaining([expect.arrayContaining([1, 1, 1])]) });
+
+    // sala nova com o mesmo armazenamento: os pontos vêm do disco
+    const again = new Room(
+      { send() {}, close() {}, now: () => 1 } as never,
+      r.st,
+      'segredo',
+    );
+    await again.load();
+    expect(Object.values((again as unknown as Hack).career)).toContainEqual([1, 1, 1]);
+  });
+
+  it('sem identidade nada é guardado', async () => {
+    const r = setup(null);
+    await r.room.load();
+    r.hello('a', 'Barba');
+    r.hello('b', 'Ana', undefined, 'marinha');
+    const h = r.room as unknown as Hack;
+    h.score(h.peers.get('a'), h.peers.get('b'), 'sink');
+    await r.room.save();
+    expect(r.data.get('career')).toBeUndefined();
+  });
+});
