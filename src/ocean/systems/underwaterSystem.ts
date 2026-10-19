@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { onRebase } from '../../core/rebaseCore';
 import { cameraState, playerState } from '../../core/state';
 import { DEBUG_FLAGS } from '../../core/debugProfiler';
+import { blendWaterFog } from '../fogControl';
 import { archipelagoTerrain } from '../../world/archipelago';
 import { SeabedLife } from '../../world/sea/seabedLife';
 import { waveHeightAt } from '../../world/ocean';
@@ -183,12 +184,9 @@ function setUnder(rt: SceneRuntime, f: Fx, on: boolean): void {
  * `wetMix`. A superfície vista de baixo (`uUnder`) continua ligada só com os olhos embaixo, sem mexer no Snell window.
  */
 function applyFog(rt: SceneRuntime, f: Fx): void {
-  const fog = rt.scene.fog as THREE.FogExp2;
-  fog.color.lerp(_col, wetMix);
-  fog.density += (wetDensity - fog.density) * wetMix;
-  rt.uniforms.uFogDensity.value = fog.density * fog.density;
-  toDisplay(fog.color, rt.renderer.toneMappingExposure, rt.uniforms.uUnderC.value);
-  (f.backdrop.material as THREE.MeshBasicMaterial).color.copy(fog.color);
+  const fogColor = blendWaterFog(rt.scene.fog as THREE.FogExp2, rt.uniforms, _col, wetDensity, wetMix);
+  toDisplay(fogColor, rt.renderer.toneMappingExposure, rt.uniforms.uUnderC.value);
+  (f.backdrop.material as THREE.MeshBasicMaterial).color.copy(fogColor);
 }
 
 /**
