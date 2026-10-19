@@ -20,6 +20,7 @@ import {
   RIG_MAX,
   RIG_MIN_FACTOR,
   rigFactor,
+  scorePoints,
   SHOT_DAMAGE,
   SINK_MS,
   type NetState,
@@ -120,7 +121,7 @@ function setup() {
       room.tick();
     }
   };
-  return { room, json, join, shot, advance, sent, now: () => t };
+  return { room, json, join, shot, advance, sent, data, now: () => t };
 }
 
 describe('sala: combate', () => {
@@ -301,6 +302,71 @@ describe('sala: nadadores', () => {
     const r = traceShot({ x: 2, y: 1.5, z: 0 }, { x: 26, y: 5, z: 0 }, 1, { x: 0, z: 0 }, [], 0, 15, undefined, [{ id: 3, x: 30, y: 0.6, z: 0 }]);
     expect(r.body).toBe(3);
     expect(r.id).toBe(-1);
+  });
+});
+
+describe('sala: placar', () => {
+  const sunk = async (aFaction?: string) => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: OX + 30, aboard: 1 }));
+    return r;
+  };
+
+  it('afundar o navio do outro lado dá 3 pontos ao autor e 1 morte à vítima; o placar chega a todos', async () => {
+    const r = await sunk();
+    for (let i = 0; i < 4; i++) {
+      r.room.message('a', r.shot());
+      r.advance(1500);
+    }
+    expect(r.room.hpOf(1)).toBe(0);
+    expect(r.room.sideScore('pirata')).toEqual([1, 0, 0]);
+    expect(r.room.sideScore('marinha')).toEqual([0, 0, 1]);
+    r.advance(1100);
+    const last = r.json('b').filter((m) => m.t === 'score').at(-1)!;
+    expect(last).toMatchObject({ t: 'score', rows: expect.arrayContaining([[0, 1, 0, 0], [1, 0, 0, 1]]) });
+    expect(scorePoints(1, 0)).toBe(3);
+  });
+
+  it('matar quem anda fora de navio dá um abate; fogo amigo e encalhe não dão crédito', async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: OX + 200, aboard: NOT_ABOARD, mode: MODE.swim, px: OX + 30, py: SY, pz: OZ }));
+    r.room.message('a', r.shot());
+    r.advance(1500);
+    r.advance(1000);
+    r.room.message('a', r.shot());
+    r.advance(1500);
+    expect(r.room.sideScore('pirata')).toEqual([0, 1, 0]);
+    expect(r.room.sideScore('marinha')).toEqual([0, 0, 1]);
+    // Fogo amigo: dois do mesmo lado
+    const f = setup();
+    await f.room.load();
+    f.room.open('x');
+    f.room.message('x', JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: 'x', faction: 'pirata' }));
+    f.room.message('x', encodeState(state({ aboard: 0 })));
+    f.room.open('y');
+    f.room.message('y', JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: 'y', faction: 'pirata' }));
+    f.room.message('y', encodeState(state({ sx: OX + 30, aboard: 1 })));
+    for (let i = 0; i < 4; i++) {
+      f.room.message('x', f.shot());
+      f.advance(1500);
+    }
+    expect(f.room.hpOf(1)).toBe(0);
+    expect(f.room.sideScore('pirata')).toEqual([0, 0, 1]);
+  });
+
+  it('o total dos lados é guardado com o mundo e volta depois de reiniciar a sala', async () => {
+    const r = await sunk();
+    for (let i = 0; i < 4; i++) {
+      r.room.message('a', r.shot());
+      r.advance(1500);
+    }
+    r.advance(6000);
+    await r.room.save();
+    expect(r.data.get('score')).toEqual({ pirata: [1, 0, 0], marinha: [0, 0, 1] });
   });
 });
 

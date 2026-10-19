@@ -63,6 +63,12 @@ export const BODY_DAMAGE = [50, 15, 35] as const;
 export const BODY_DEAD_MS = 3_000;
 /** Sem levar bala por tanto tempo (ms), a vida do corpo volta ao máximo. */
 export const BODY_HEAL_MS = 10_000;
+/** Placar: pontos por navio afundado e por abate (jogador fora de navio morto) de lado contrário. */
+export const SCORE_POINTS = { sink: 3, kill: 1 };
+export const scorePoints = (sinks: number, kills: number): number => sinks * SCORE_POINTS.sink + kills * SCORE_POINTS.kill;
+/** Linha do placar de um jogador: [vaga, navios afundados, abates, mortes]; totais de um lado: [navios, abates, mortes]. */
+export type ScoreRow = [slot: number, sinks: number, kills: number, deaths: number];
+export type SideScore = [sinks: number, kills: number, deaths: number];
 /** Reparo: cada pedido válido (no máximo `RATE.repair` por segundo, ancorado e parado) devolve isto ao casco; com o casco cheio, ao velame. */
 export const REPAIR_HULL = 1;
 export const REPAIR_RIG = 2;
@@ -192,6 +198,8 @@ export type ServerMsg =
   | ({ t: 'shot'; from: number } & Shot)
   /** O navio `slot` levou uma bala de `by` e ficou com `hp` no casco (0: afundando) e `rig` no velame. */
   | { t: 'hit'; slot: number; by: number; hp: number; rig: number; x: number; y: number; z: number }
+  /** Placar da sala: por jogador (da sessão atual) e totais de cada lado (guardados com o mundo). */
+  | { t: 'score'; rows: ScoreRow[]; f: Record<Faction, SideScore> }
   /** Quem está fora de navio (`slot`) levou uma bala de `by` e ficou com `hp` (0: morto, renasce em `BODY_DEAD_MS`). */
   | { t: 'phit'; slot: number; by: number; hp: number; x: number; y: number; z: number }
   /** Quem morreu (`slot`) renasceu. */

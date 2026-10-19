@@ -350,3 +350,7 @@ Cada navio tem duas integridades que a sala decide: o **casco** (`hp`, 0..100, a
 ### Nadadores e quem anda fora de navio
 
 Quem está fora de navio (nadando ou em terra, `aboard = NOT_ABOARD`) tem **vida do corpo** (`BODY_HP` 100) e leva bala: a balística da sala testa o corpo (cilindro de raio 0,7 m, de 0,6 m abaixo a 1,3 m acima do `py`) junto com os cascos, o primeiro que a bala atravessa vale. Dano por munição: maciça 50, corrente 15, metralha 35 (`BODY_DAMAGE`). `phit` (`slot`, `by`, `hp`, ponto do acerto) vai a todos; com 0 o jogador cai e `previve` chega `BODY_DEAD_MS` (3 s) depois: o jogo o devolve ao convés do próprio navio. Sem levar bala por 10 s a vida do corpo volta ao máximo. Quem está a bordo de um navio é protegido pelo casco.
+
+### Placar por facção
+
+A sala conta por jogador (navios afundados, abates e mortes, só na sessão) e por lado (totais guardados com o mundo, chave `score`). Afundar um navio de outro lado vale 3 pontos e matar quem está fora de navio, 1 (`SCORE_POINTS`); fogo amigo e encalhe não dão crédito, mas contam a morte da vítima. `score` (`rows` e totais `f`) vai a todos no máximo uma vez por segundo, quando muda, e a quem entra. No jogo, **Tab** (ou o botão 🏆 no canto) abre o placar com os dois lados.
