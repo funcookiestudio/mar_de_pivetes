@@ -10,6 +10,7 @@ import {
   SHADOW_DISTANCE_MIN,
   SHADOW_DISTANCE_MAX
 } from '../../core/graphicsSettings';
+import { mobilePresetVisible } from '../../core/deviceClass';
 import { DYN_MIN_SCALE_MAX, DYN_MIN_SCALE_MIN, DYN_TARGET_FPS_OPTIONS } from '../../core/dynamicResolution';
 
 export interface GraphicsTabProps {
@@ -37,8 +38,8 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
             <p className="text-[10px] text-white/60">Aplica instantaneamente o perfil gráfico ideal</p>
           </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {(['mobile', 'low', 'medium', 'high', 'ultra'] as const).map((p) => (
+        <div className={`grid grid-cols-2 gap-2 ${mobilePresetVisible(DETECTED.cls, graphics.preset) ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
+          {(['mobile', 'low', 'medium', 'high', 'ultra'] as const).filter((p) => p !== 'mobile' || mobilePresetVisible(DETECTED.cls, graphics.preset)).map((p) => (
             <button
               key={p}
               onClick={() => applyPreset(p)}

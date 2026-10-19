@@ -232,6 +232,8 @@ function loadStoredGraphicsSettings(): GraphicsSettings {
     DETECTED.cls = classifyDevice(hints);
     return { ...defaultsForDevice(DETECTED.cls, dpr()) };
   }
+  // Já havia configuração salva: classifica sem ler a GPU (user agent, toque e tela bastam para esconder o preset Celular)
+  DETECTED.cls = classifyDevice(readDeviceHints(false));
   return resolveInitialSettings(raw, DEFAULT_GRAPHICS_SETTINGS);
 }
 
