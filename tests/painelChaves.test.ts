@@ -64,3 +64,12 @@ describe('painel de FPS: ondas, vento e partículas', () => {
     expect(uniforms.uH.value).toBeGreaterThan(0.2);
   });
 });
+
+import { oceanVertexShader } from '../src/ocean/shaders/oceanShader';
+
+describe('mar: sombra de nuvem só com as nuvens ligadas', () => {
+  it('o vértice só calcula a sombra falsa quando uClouds > 0,5 (sem nuvens, vCl = 0)', () => {
+    expect(oceanVertexShader).toContain('uniform float uClouds;');
+    expect(oceanVertexShader).toMatch(/vCl = 0\.0;\s*if \(uClouds > 0\.5\) \{/);
+  });
+});
