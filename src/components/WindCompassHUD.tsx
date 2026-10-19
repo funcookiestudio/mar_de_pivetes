@@ -78,7 +78,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   
   const smoothDir = useSmoothRotation(dirDeg);
   const smoothHeading = useSmoothRotation(360 - headingDeg);
-  const { marks, headingDeg: markHeading } = useIslandMarks();
+  const { marks, headingDeg: markHeading, offShip } = useIslandMarks();
 
   return (
     <div
@@ -177,8 +177,8 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
           })}
         </svg>
 
-        {/* Silhueta Central do Navio (Gira com a proa/heading do navio) */}
-        <div
+        {/* Silhueta Central do Navio (Gira com a proa/heading do navio); fora do navio some e a bússola segue o jogador */}
+        {!offShip && <div
           ref={smoothHeading}
           className="absolute inset-0 flex items-center justify-center pointer-events-none"
           title={`Proa do Navio: ${Math.round(headingDeg)}°`}
@@ -199,7 +199,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
             <line x1="16" y1="25" x2="24" y2="25" stroke="#231009" strokeWidth="1.2" />
             <circle cx="20" cy="18" r="1.5" fill="#231009" />
           </svg>
-        </div>
+        </div>}
 
         {/* Agulha / Vetor da Direção do Vento (Gira para onde o vento sopra) */}
         <div

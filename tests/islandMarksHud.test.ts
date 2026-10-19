@@ -56,10 +56,12 @@ describe('WindCompassHUD com ilhas', () => {
     let m = await mount();
     expect(m.el.querySelectorAll('[data-island="ship"]')).toHaveLength(1);
     expect(m.el.textContent).toContain('Navio');
+    expect(m.el.querySelector('[title^="Proa do Navio"]')).toBeNull();
     await act(async () => { m.root.unmount(); });
     playerState.m = 'ship';
     m = await mount();
     expect(m.el.querySelectorAll('[data-island="ship"]')).toHaveLength(0);
+    expect(m.el.querySelector('[title^="Proa do Navio"]')).not.toBeNull();
     await act(async () => { m.root.unmount(); });
   });
 });
