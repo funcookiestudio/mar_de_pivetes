@@ -38,7 +38,7 @@ describe('scripts/checkBundleSize', () => {
   });
 
   it('falha quando o código do jogo passa do teto', () => {
-    const r = run({ ...ok, 'index-AAAA.js': 536 });
+    const r = run({ ...ok, 'index-AAAA.js': 540 });
     expect(r.status).toBe(1);
     expect(r.stdout).toContain('ESTOUROU');
     expect(r.stdout).toContain('código do jogo');

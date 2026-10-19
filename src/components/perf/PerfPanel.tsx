@@ -37,6 +37,7 @@ import {
   type ResChoice,
 } from '../../debug/perfDiag';
 import { AdvancedStats, SYSTEMS } from './AdvancedPerf';
+import { BenchTab } from './BenchTab';
 import { collectHistoryReport, HistoryTable, OffLoopStats } from './HistoryPanel';
 import { subscribeHistory } from '../../debug/perfHistory';
 
@@ -79,12 +80,13 @@ const TOGGLE_GROUPS: Array<[string, DebugToggle[]]> = [
   ['Sistema', ['audio']],
 ];
 
-type Tab = 'resumo' | 'isolar' | 'historico' | 'aparelho';
+type Tab = 'resumo' | 'isolar' | 'historico' | 'aparelho' | 'bench';
 const TABS: Array<[Tab, string]> = [
   ['resumo', 'Resumo'],
   ['isolar', 'Isolar'],
   ['historico', 'Histórico'],
   ['aparelho', 'Aparelho'],
+  ['bench', 'Benchmark'],
 ];
 
 /** Cores sólidas do painel (sem transparência, sem sombras). */
@@ -264,7 +266,7 @@ const size = new THREE.Vector2();
  * resolução de teste, aparelho/GPU, tempo por sistema e o relatório. O jogo continua desenhando atrás (fundo
  * translúcido), para a mudança de FPS de cada chave aparecer na hora.
  */
-const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+const PerfPanel: React.FC<{ onClose: () => void; initialTab?: Tab }> = ({ onClose, initialTab }) => {
   const snap = useSyncExternalStore(subscribePerf, getPerfSnapshot, getPerfSnapshot) as PerfSnapshot | null;
   const dbg = useSyncExternalStore(subscribeDebug, getDebugSnapshot, getDebugSnapshot);
   const [, force] = useState(0);
@@ -273,7 +275,7 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [copyLabel, flashCopy] = useFlash('Copiar relatório');
   const [markLabel, flashMark] = useFlash('Marcar momento');
   const [clearLabel, flashClear] = useFlash('Zerar medições');
-  const [tab, setTab] = useState<Tab>('resumo');
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'resumo');
   const renderer = getPerfRenderer();
   const device: DeviceInfo | null = useMemo(() => (renderer ? readDeviceInfo(renderer.getContext()) : null), [renderer]);
   const gpuOk = useMemo(() => gpuTimer.available(), []);
@@ -550,6 +552,8 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             </>
           )}
 
+          {tab === 'bench' && <BenchTab onStart={onClose} copy={(t) => copyText(t, () => undefined, setFallback)} />}
+
           {tab === 'aparelho' && (
             <>
               <Card title="GPU e dispositivo">
@@ -587,4 +591,5 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
+export type { Tab as PerfTab };
 export default PerfPanel;

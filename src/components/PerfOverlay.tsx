@@ -1,4 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { BenchHud } from './BenchHud';
+import { benchState, subscribeBench } from '../bench/benchState';
 import { getPerfSnapshot, refreshPerfSceneCount, subscribePerf } from '../debug/perfMetrics';
 
 // O painel de diagnóstico (tela cheia) só é baixado ao abrir: fechado, custa só o botão de FPS
@@ -35,11 +37,16 @@ function placeButton(btn: HTMLElement): void {
 export const PerfOverlay: React.FC = () => {
   const snap = useSyncExternalStore(subscribePerf, getPerfSnapshot, getPerfSnapshot);
   const [open, setOpen] = useState(false);
+  // Ao fim da rodada do benchmark o painel reabre na aba dele, com o relatório
+  const [startTab, setStartTab] = useState<'bench' | undefined>(undefined);
   const btnRef = useRef<HTMLButtonElement>(null);
   const ready = snap !== null;
 
   const toggle = useCallback(() => setOpen((v) => !v), []);
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => {
+    setOpen(false);
+    setStartTab(undefined);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -51,6 +58,17 @@ export const PerfOverlay: React.FC = () => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [toggle]);
+
+  useEffect(
+    () =>
+      subscribeBench(() => {
+        if (benchState.phase === 'done' || benchState.phase === 'aborted' || benchState.phase === 'refused') {
+          setStartTab('bench');
+          setOpen(true);
+        }
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (open) refreshPerfSceneCount();
@@ -107,9 +125,11 @@ export const PerfOverlay: React.FC = () => {
         {snap.fps}
       </button>
 
+      <BenchHud />
+
       {open && (
         <Suspense fallback={null}>
-          <PerfPanel onClose={close} />
+          <PerfPanel onClose={close} initialTab={startTab} />
         </Suspense>
       )}
     </>

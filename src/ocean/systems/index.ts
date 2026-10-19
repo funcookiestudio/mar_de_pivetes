@@ -1,3 +1,4 @@
+import { benchSystem } from './debug/benchSystem';
 import { seaClockSystem } from './sea/seaClockSystem';
 import { windSystem } from './wind/windSystem';
 import { helmSystem } from './ship/helmSystem';
@@ -23,6 +24,8 @@ export type { FrameState, SceneRuntime, SceneSystem } from './types';
 
 /** Sistemas na ordem exata de execução de cada quadro. */
 export const SCENE_SYSTEMS = [
+  // Benchmark primeiro: durante a rodada ele toma a hora, a câmera e o clima antes dos demais (fora dela não faz nada)
+  benchSystem,
   seaClockSystem,
   windSystem,
   helmSystem,
