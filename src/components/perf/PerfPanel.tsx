@@ -403,7 +403,7 @@ const PerfPanel: React.FC<{ onClose: () => void; initialTab?: Tab }> = ({ onClos
       <header style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', backgroundColor: C.card, border: `1px solid ${C.line}`, borderRadius: 8, padding: '6px 10px' }}>
         <span style={{ fontSize: 24, fontWeight: 700, color: fpsColor(snap.fps), minWidth: 48 }}>{snap.fps}</span>
         <span style={{ color: C.muted, flex: '1 1 0', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          FPS · {snap.avgMs.toFixed(1)} ms · GPU {gpu ? `${gpu.total.toFixed(1)} ms` : '—'}
+          FPS · {snap.avgMs.toFixed(1)} ms · GPU {gpu ? `${gpu.total.toFixed(1)} ms` : '—'} · {buffer[0]}×{buffer[1]}
         </span>
         <button id="perf-overlay-copy-btn" style={btn(false, 'blue')} onClick={() => copyText(report(), () => flashCopy('✓ Copiado!'), setFallback)}>
           {copyLabel}
