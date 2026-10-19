@@ -44,6 +44,7 @@ describe('painel de FPS: chaves que de fato desligam', () => {
 
 import { seaClockSystem } from '../src/ocean/systems/seaClockSystem';
 import { SEAS } from '../src/core/state';
+import { setUserSea } from '../src/ocean/seaControl';
 
 describe('painel de FPS: ondas, vento e partículas', () => {
   it('as chaves novas existem e começam ligadas', () => {
@@ -53,7 +54,7 @@ describe('painel de FPS: ondas, vento e partículas', () => {
   it('"Ondas" desligada: a altura do mar vai a zero na GPU e na física; religada, volta', () => {
     const uniforms = { uT: { value: 0 }, uH: { value: 1 }, uC: { value: 0.5 } };
     const rt = { uniforms } as unknown as SceneRuntime;
-    SEAS.userAmp = 0.6;
+    setUserSea({ amp: 0.6, chop: 0.5 });
     DEBUG_FLAGS.waves = false;
     seaClockSystem.update(rt, { dt: 0.016 } as never);
     expect(uniforms.uH.value).toBe(0);

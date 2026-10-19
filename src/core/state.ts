@@ -6,8 +6,7 @@ import { loadDiscoveredSpecies } from './discoveredSpecies';
  */
 export const SEAS = {
   wt: 0,       // Tempo acumulado das ondas (sincronizado com uT)
-  amp: 1.0,    // Amplitude efetiva das ondas (uH = userAmp x fator do vento)
-  userAmp: 1.0, // Altura de onda escolhida pelo jogador nas configurações
+  amp: 1.0,    // Amplitude efetiva das ondas (uH = base do jogador/sala x fator do vento; ver `ocean/seaControl.ts`)
   swellDir: 0, // Rotação (rad) da direção das ondas, seguindo o vento com inércia
   chop: 0.85   // Choppiness (uC)
 };
