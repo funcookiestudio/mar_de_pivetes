@@ -880,6 +880,11 @@ export class ArchipelagoTerrainManager {
     this.effects.emitDirt(x, y, z, count, speed, baseH(x, z));
   }
 
+  /** Mostra ou esconde as partículas de terra, lascas e a onda de choque (chave "Partículas da areia" do painel de FPS). */
+  public setEffectsVisible(v: boolean): void {
+    this.effects.group.visible = v;
+  }
+
   public getParticleCount(): number {
     return this.effects.particleCount;
   }

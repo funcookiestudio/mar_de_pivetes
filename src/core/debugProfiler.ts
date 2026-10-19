@@ -48,8 +48,16 @@ export const DEBUG_FLAGS = {
   fauna: true,
   /** Navios dos outros jogadores (a chave `ship` fica só com o navio do jogador). */
   remoteShips: true,
-  /** Efeitos: fogueira, fumaça e faíscas dos canhões, respingos, ondulações e riscos de vento. */
+  /** Fogueiras das ilhas (a fumaça e as faíscas dos canhões, os respingos e o vento têm chaves próprias). */
   effects: true,
+  /** Altura das ondas: desligada o mar fica liso (GPU e física, o mesmo que o vento fazer a onda ir a zero). */
+  waves: true,
+  /** Riscos de vento que correm pelo ar e as ondulações escuras das rajadas. */
+  windFx: true,
+  /** Partículas da areia: terra, lascas e onda de choque ao cavar, explodir ou construir. */
+  terrainFx: true,
+  /** Partículas do barco: fumaça, faíscas, lascas e respingos dos canhões e dos acertos. */
+  shipFx: true,
 };
 
 export type DebugToggle = keyof typeof DEBUG_FLAGS;

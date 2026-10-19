@@ -7,6 +7,8 @@ import { fishManager } from '../src/world/fish';
 import { entitiesSystem } from '../src/ocean/systems/entitiesSystem';
 import type { SceneRuntime } from '../src/ocean/systems';
 
+vi.mock('../src/ocean/OceanMesh', () => ({ syncWaveUniforms: () => {} }));
+
 afterEach(() => {
   setAllDebugFlags(true);
   vi.unstubAllGlobals();
@@ -37,5 +39,27 @@ describe('painel de FPS: chaves que de fato desligam', () => {
     DEBUG_FLAGS.fish = true;
     entitiesSystem.update(rt, frame);
     expect(fishManager.container.visible).toBe(true);
+  });
+});
+
+import { seaClockSystem } from '../src/ocean/systems/seaClockSystem';
+import { SEAS } from '../src/core/state';
+
+describe('painel de FPS: ondas, vento e partículas', () => {
+  it('as chaves novas existem e começam ligadas', () => {
+    for (const k of ['waves', 'windFx', 'terrainFx', 'shipFx'] as const) expect(DEBUG_FLAGS[k]).toBe(true);
+  });
+
+  it('"Ondas" desligada: a altura do mar vai a zero na GPU e na física; religada, volta', () => {
+    const uniforms = { uT: { value: 0 }, uH: { value: 1 }, uC: { value: 0.5 } };
+    const rt = { uniforms } as unknown as SceneRuntime;
+    SEAS.userAmp = 0.6;
+    DEBUG_FLAGS.waves = false;
+    seaClockSystem.update(rt, { dt: 0.016 } as never);
+    expect(uniforms.uH.value).toBe(0);
+    expect(SEAS.amp).toBe(0);
+    DEBUG_FLAGS.waves = true;
+    seaClockSystem.update(rt, { dt: 0.016 } as never);
+    expect(uniforms.uH.value).toBeGreaterThan(0.2);
   });
 });

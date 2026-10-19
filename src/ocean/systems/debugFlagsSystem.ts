@@ -59,7 +59,6 @@ function hide(o: THREE.Object3D, off: boolean): void {
 
 /** Assinatura das chaves das ilhas no quadro anterior: com tudo ligado e nada mudado, o sistema não percorre nada. */
 let lastIslandKey = '';
-let lastEffects = true;
 
 /**
  * Ilhas: `islandProps.update` (antes deste sistema) já decide a visibilidade da vegetação pela distância a cada
@@ -82,14 +81,16 @@ function applyIslands(rt: SceneRuntime): void {
   }
 }
 
-/** Efeitos soltos na cena: respingos/ondulações, riscos de vento e a fumaça/faíscas dos canhões (que nascem a todo quadro). */
+/** Efeitos soltos na cena, cada um na sua chave: respingos e ondulações, riscos de vento, partículas da areia e dos canhões. */
+let lastFx = '';
 function applyEffects(rt: SceneRuntime): void {
-  const on = DEBUG_FLAGS.effects;
-  if (on && lastEffects) return;
-  lastEffects = on;
-  setWeatherFxVisible(on);
-  setWindFxVisible(on);
-  for (const r of rt.shipCannons?.rigs ?? []) r.setFxVisible(on);
+  const key = `${DEBUG_FLAGS.weatherRipples}${DEBUG_FLAGS.windFx}${DEBUG_FLAGS.terrainFx}${DEBUG_FLAGS.shipFx}${rt.shipCannons?.rigs.length ?? 0}`;
+  if (key === lastFx) return;
+  lastFx = key;
+  setWeatherFxVisible(DEBUG_FLAGS.weatherRipples);
+  setWindFxVisible(DEBUG_FLAGS.windFx);
+  archipelagoTerrain.setEffectsVisible(DEBUG_FLAGS.terrainFx);
+  for (const r of rt.shipCannons?.rigs ?? []) r.setFxVisible(DEBUG_FLAGS.shipFx);
 }
 
 /**

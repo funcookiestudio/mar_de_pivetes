@@ -63,8 +63,6 @@ describe('buildDiagReport', () => {
     calls: 171,
     triangles: 205000,
     programs: 40,
-    textures: 30,
-    geometries: 200,
     device: { vendor: 'ARM', renderer: 'Mali-G76', unmasked: true, webgl: 'WebGL 2 (x)', maxTexture: 8192, dpr: 3.5, userAgent: 'UA' },
     canvasCss: [800, 380],
     buffer: [1200, 570],
@@ -78,11 +76,10 @@ describe('buildDiagReport', () => {
     gpuNote: '',
     stalls: new StallTracker(),
     systems: [['Render', 3.21, 9.5]],
-    csv: 't,fps\n1,36',
-    log: '',
+    events: ['# marca em t=12 s ocean=OFF', '# marca em t=30 s travada: 2 quadros >100 ms (pior 180 ms)'],
   });
 
-  it('junta aparelho, ajustes, chaves, GPU, travadas, sistemas e o CSV num bloco só', () => {
+  it('junta aparelho, ajustes, chaves, GPU, travadas, sistemas e eventos num bloco só, sem CSV nem log', () => {
     const r = buildDiagReport(base());
     expect(r).toContain('FPS 36');
     expect(r).toContain('GPU: Mali-G76 | fabricante: ARM');
@@ -94,8 +91,11 @@ describe('buildDiagReport', () => {
     expect(r).toContain('GPU total 26.5 ms | nuvens 8.0 ms | cena 18.5 ms');
     expect(r).toContain('Quadros > 100 ms: 0');
     expect(r).toContain('Render 3.21/9.50');
-    expect(r.endsWith('t,fps\n1,36')).toBe(true);
+    expect(r).toContain('--- Eventos (marcas e travadas) ---');
+    expect(r).toContain('# marca em t=12 s ocean=OFF');
+    expect(r).not.toContain('CSV');
     expect(r).not.toContain('Log (10 s)');
+    expect(r).not.toContain('texturas');
   });
 
   it('sem timer de GPU diz o motivo; teto encostado e resolução de teste aparecem', () => {

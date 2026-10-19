@@ -11,6 +11,8 @@ export const SYSTEMS: Array<[SystemName, string]> = [
   ['render', 'Render'],
 ];
 
+const SEAM_BTN: React.CSSProperties = { minHeight: 36, padding: '4px 8px', fontFamily: 'inherit', fontSize: 11, color: '#e6edf7', backgroundColor: '#1e293b', border: '1px solid #475569', borderRadius: 6, cursor: 'pointer' };
+
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div style={{ marginBottom: 6 }}>
     <div style={{ color: '#a8c0ff', fontWeight: 700 }}>{title}</div>
@@ -42,11 +44,11 @@ export const AdvancedStats: React.FC<{ s: DebugSnapshot }> = ({ s }) => (
       <div>
         · Local: <b>{shipState.px.toFixed(0)}, {shipState.pz.toFixed(0)}</b> | Canônica: <b>{canonicalPos(shipState.px, shipState.pz).map((v) => v.toFixed(0)).join(', ')}</b> | Rebases: <b>{rebaseState.count}</b>
       </div>
-      <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
-        <button type="button" onClick={() => (window as unknown as { __torus?: { goToSeam(): void } }).__torus?.goToSeam()}>
+      <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+        <button type="button" style={SEAM_BTN} onClick={() => (window as unknown as { __torus?: { goToSeam(): void } }).__torus?.goToSeam()}>
           Ir à emenda (F9)
         </button>
-        <button type="button" onClick={() => (window as unknown as { __torus?: { goHome(): void } }).__torus?.goHome()}>
+        <button type="button" style={SEAM_BTN} onClick={() => (window as unknown as { __torus?: { goHome(): void } }).__torus?.goHome()}>
           Voltar ao píer
         </button>
       </div>
