@@ -56,8 +56,12 @@ const TOGGLE_LABELS: Record<DebugToggle, string> = {
   remoteShips: 'Navios remotos',
   fauna: 'Pessoas/animais',
   fish: 'Peixes',
-  effects: 'Efeitos',
-  weatherRipples: 'Clima',
+  effects: 'Fogueiras',
+  waves: 'Ondas',
+  windFx: 'Vento (riscos)',
+  weatherRipples: 'Respingos/ondulações',
+  terrainFx: 'Partículas da areia',
+  shipFx: 'Partículas do barco',
   shadows: 'Sombras',
   wetSand: 'Areia molhada',
   lights: 'Luzes',
@@ -68,9 +72,10 @@ const TOGGLE_LABELS: Record<DebugToggle, string> = {
 
 /** As chaves agrupadas por assunto, na ordem do painel ("Nuvens" é o ajuste dos Gráficos e entra no grupo Mundo). */
 const TOGGLE_GROUPS: Array<[string, DebugToggle[]]> = [
-  ['Mundo', ['ocean', 'sky', 'nearTerrain', 'farTerrain', 'islands', 'vegetation', 'seabed']],
+  ['Mundo', ['ocean', 'waves', 'sky', 'nearTerrain', 'farTerrain', 'islands', 'vegetation', 'seabed']],
   ['Navios e vida', ['ship', 'remoteShips', 'fauna', 'fish']],
-  ['Efeitos e luz', ['effects', 'weatherRipples', 'shadows', 'wetSand', 'lights', 'pbr', 'lensFlare']],
+  ['Partículas e efeitos', ['windFx', 'weatherRipples', 'terrainFx', 'shipFx', 'effects']],
+  ['Luz', ['shadows', 'wetSand', 'lights', 'pbr', 'lensFlare']],
   ['Sistema', ['audio']],
 ];
 
@@ -117,9 +122,9 @@ const btn = (active: boolean, tone: Tone = 'on'): React.CSSProperties => {
     cursor: 'pointer',
     touchAction: 'manipulation',
     minWidth: 0,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
+    lineHeight: 1.2,
+    whiteSpace: 'normal',
+    overflowWrap: 'anywhere',
   };
 };
 
@@ -333,8 +338,6 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       calls: snap.drawCalls,
       triangles: snap.triangles,
       programs: snap.programs,
-      textures: snap.textures,
-      geometries: snap.geometries,
       device,
       canvasCss: css,
       buffer,
@@ -349,8 +352,7 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       gpuNote,
       stalls: perfStalls,
       systems: dbg ? SYSTEMS.map(([k, label]) => [label, dbg.times[k].current, dbg.times[k].max]) : [],
-      csv: getPerfReport(),
-      log: debugProfiler.getLog(),
+      events: getPerfReport().split('\n').filter((l) => l.startsWith('# ')).slice(-25),
       history: collectHistoryReport(),
     });
 
@@ -382,7 +384,8 @@ const PerfPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 'var(--z-perf)',
+        // Tela cheia por cima de tudo (botões de ação, selo da build, Ajustes): nada vaza por trás
+        zIndex: 'var(--z-loading)',
         backgroundColor: C.bg,
         color: C.text,
         fontFamily: MONO,

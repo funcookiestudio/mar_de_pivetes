@@ -1,3 +1,4 @@
+import { DEBUG_FLAGS } from '../../core/debugProfiler';
 import { archipelagoTerrain } from '../../world/archipelago';
 import { shipState, cameraState, playerState } from '../../core/state';
 import { debugProfiler } from '../../core/debugProfiler';
@@ -20,7 +21,7 @@ export const terrainSystem: SceneSystem = {
     rt.farTerrain.update(focusX, focusZ);
     rt.terrainHeightmap.update(focusX, focusZ);
     rt.islandProps.update(rt.cameraWorldPos.x, rt.cameraWorldPos.z, performance.now() / 1000, rt.uniforms.uNight.value);
-    archipelagoTerrain.updateEffects(dt);
+    if (DEBUG_FLAGS.terrainFx) archipelagoTerrain.updateEffects(dt);
     debugProfiler.recordTime('terrain', performance.now() - t0Terrain);
     playerEquipment.update(dt, rt.scene);
   },

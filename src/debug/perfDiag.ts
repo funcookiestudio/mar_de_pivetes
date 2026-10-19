@@ -128,8 +128,6 @@ export interface DiagReportInput {
   calls: number;
   triangles: number;
   programs: number;
-  textures: number;
-  geometries: number;
   device: DeviceInfo | null;
   canvasCss: [number, number];
   buffer: [number, number];
@@ -145,22 +143,22 @@ export interface DiagReportInput {
   gpuNote: string;
   stalls: StallTracker;
   systems: Array<[string, number, number]>;
-  csv: string;
-  log: string;
+  /** Marcas e travadas anotadas durante a sessão (as mais novas), uma por linha. */
+  events: string[];
   /** Histórico de 10 s e tempo fora do loop (`historyReport.ts`), já em texto. */
   history?: string;
 }
 
 const f1 = (n: number) => n.toFixed(1);
 
-/** Relatório num bloco só, para colar numa conversa: resumo, aparelho, ajustes, chaves, GPU, travadas, sistemas e CSV. */
+/** Relatório num bloco só, para colar numa conversa: resumo, aparelho, ajustes, chaves, GPU, travadas, sistemas, eventos e histórico. */
 export function buildDiagReport(r: DiagReportInput): string {
   const d = r.device;
   const off = Object.entries(r.flags).filter(([, v]) => !v).map(([k]) => k);
   const L: string[] = [
     `=== Diagnóstico de desempenho (${r.when}) ===`,
     `FPS ${r.fps} | quadro ${f1(r.avgMs)} ms | CPU upd ${f1(r.updMs)} ms / ren ${f1(r.renMs)} ms`,
-    `Draw calls ${r.calls} | triângulos ${r.triangles} | programas ${r.programs} | texturas ${r.textures} | geometrias ${r.geometries}`,
+    `Draw calls ${r.calls} | triângulos ${r.triangles} | programas ${r.programs}`,
     '--- Aparelho ---',
     d ? `GPU: ${d.renderer} | fabricante: ${d.vendor}${d.unmasked ? '' : ' (nome mascarado)'}` : 'GPU: ?',
     d ? `${d.webgl} | textura máx ${d.maxTexture} | devicePixelRatio ${d.dpr}` : '',
@@ -185,8 +183,7 @@ export function buildDiagReport(r: DiagReportInput): string {
     L.push('--- Tempo por sistema (ms, atual / máx) ---');
     L.push(r.systems.map(([n, c, m]) => `${n} ${c.toFixed(2)}/${m.toFixed(2)}`).join(' | '));
   }
+  if (r.events.length) L.push('--- Eventos (marcas e travadas) ---', ...r.events);
   if (r.history) L.push(r.history);
-  L.push('--- CSV (15 s) ---', r.csv);
-  if (r.log) L.push('--- Log (10 s) ---', r.log);
   return L.filter((l) => l !== '').join('\n');
 }

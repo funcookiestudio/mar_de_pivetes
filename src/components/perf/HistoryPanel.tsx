@@ -45,7 +45,7 @@ export function collectHistoryReport(): string {
   return buildHistoryReport(getHistory(), lastWindow, offLoopTotals());
 }
 
-const th: React.CSSProperties = { position: 'sticky', top: 0, background: '#0f172a', color: '#93c5fd', padding: '2px 4px', textAlign: 'right', fontWeight: 600 };
+const th: React.CSSProperties = { position: 'sticky', top: 0, background: '#111a2b', color: '#93c5fd', padding: '2px 4px', textAlign: 'right', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '1px 4px', textAlign: 'right', whiteSpace: 'nowrap' };
 
 /** Tabela do histórico (mais nova em cima) com a linha de crescimento (1ª → última); o que subiu ≥20% fica vermelho. */
@@ -65,7 +65,7 @@ export const HistoryTable: React.FC = () => {
           </tr>
         </thead>
         <tbody>
-          <tr style={{ background: 'rgba(56,189,248,0.12)' }}>
+          <tr style={{ background: '#0c2a40' }}>
             {HISTORY_COLUMNS.map(([k, , dec]) => {
               const g = growth.get(k);
               if (k === 't') return <td key={k} style={{ ...td, color: '#38bdf8' }}>Δ</td>;
@@ -78,7 +78,7 @@ export const HistoryTable: React.FC = () => {
             })}
           </tr>
           {rows.map((s) => (
-            <tr key={s.t} style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+            <tr key={s.t} style={{ borderTop: '1px solid #1e293b' }}>
               {HISTORY_COLUMNS.map(([k, , dec]) => (
                 <td key={k} style={td}>{formatCell(s, k, dec)}</td>
               ))}

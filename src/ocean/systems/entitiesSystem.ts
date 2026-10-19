@@ -23,10 +23,10 @@ export const entitiesSystem: SceneSystem = {
     }
 
     // Clima e ondulações
-    if (DEBUG_FLAGS.weatherRipples) {
+    if (DEBUG_FLAGS.weatherRipples || DEBUG_FLAGS.windFx) {
       const t0Weather = performance.now();
-      updateWeatherFx(dt);
-      updWindFx(dt, rt.cameraWorldPos.x, rt.cameraWorldPos.z);
+      if (DEBUG_FLAGS.weatherRipples) updateWeatherFx(dt);
+      if (DEBUG_FLAGS.windFx) updWindFx(dt, rt.cameraWorldPos.x, rt.cameraWorldPos.z);
       debugProfiler.recordTime('weather', performance.now() - t0Weather);
     }
 

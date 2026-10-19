@@ -87,7 +87,6 @@ export const PerfOverlay: React.FC = () => {
           position: 'fixed',
           width: BTN,
           height: BTN,
-          opacity: 0.8,
           zIndex: 'var(--z-perf)',
           pointerEvents: 'auto',
           display: 'flex',
@@ -96,15 +95,13 @@ export const PerfOverlay: React.FC = () => {
           fontSize: 15,
           fontWeight: 'bold',
           fontFamily: MONO,
-          backgroundColor: 'rgba(15, 23, 42, 0.85)',
+          backgroundColor: '#0f172a',
           color: fpsColor(snap.fps),
-          border: '1px solid rgba(255, 255, 255, 0.25)',
+          border: '1px solid #475569',
           borderRadius: 8,
-          boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
           cursor: 'pointer',
           userSelect: 'none',
           touchAction: 'manipulation',
-          transition: 'opacity 0.2s ease, transform 0.1s ease',
         }}
       >
         {snap.fps}

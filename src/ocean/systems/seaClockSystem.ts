@@ -1,4 +1,5 @@
 import { SEAS } from '../../core/state';
+import { DEBUG_FLAGS } from '../../core/debugProfiler';
 import { followWaveHeading } from '../../world/ocean';
 import { stepSwellHeading, windSeaFactor } from '../../world/wind';
 import { sharedSeaTime, waveTime } from '../../net/seaClock';
@@ -17,7 +18,8 @@ export const seaClockSystem: SceneSystem = {
     SEAS.wt = rt.uniforms.uT.value;
 
     // Altura: o controle do jogador é a base; o vento (com inércia) aumenta ou reduz
-    rt.uniforms.uH.value = SEAS.userAmp * windSeaFactor();
+    // Chave "Ondas" do painel de FPS desligada: mar liso (a altura e a física seguem a mesma amplitude)
+    rt.uniforms.uH.value = DEBUG_FLAGS.waves ? SEAS.userAmp * windSeaFactor() : 0;
     SEAS.amp = rt.uniforms.uH.value;
     SEAS.chop = rt.uniforms.uC.value;
 

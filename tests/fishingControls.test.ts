@@ -100,9 +100,10 @@ describe('ocean/systems/entitiesSystem', () => {
     const { entitiesSystem } = await import('../src/ocean/systems/entitiesSystem');
     const { fishingSystem } = await import('../src/world/fishing');
     const { DEBUG_FLAGS } = await import('../src/core/debugProfiler');
-    const flags = { fish: DEBUG_FLAGS.fish, weatherRipples: DEBUG_FLAGS.weatherRipples };
+    const flags = { fish: DEBUG_FLAGS.fish, weatherRipples: DEBUG_FLAGS.weatherRipples, windFx: DEBUG_FLAGS.windFx };
     DEBUG_FLAGS.fish = false;
     DEBUG_FLAGS.weatherRipples = false;
+    DEBUG_FLAGS.windFx = false;
     vi.spyOn(performance, 'now').mockReturnValue(12_345);
     const upd = vi.spyOn(fishingSystem, 'update').mockImplementation(() => {});
     entitiesSystem.update({} as never, { dt: 1 / 60 } as never);

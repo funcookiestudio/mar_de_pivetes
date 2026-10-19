@@ -163,6 +163,9 @@ const fmtRenders = (r: Record<string, number>) => {
   return e.length ? e.map(([k, n]) => `${k} ${n}`).join(' | ') : '(nenhum)';
 };
 
+/** Quantas amostras do histórico (10 s cada) vão na tabela do relatório. */
+const REPORT_ROWS = 18;
+
 /** Seções "Histórico" e "Fora do loop" do relatório. */
 export function buildHistoryReport(samples: readonly HistorySample[], last: OffLoopLast | null, tot: OffLoopTotals): string {
   const L: string[] = [];
@@ -172,7 +175,9 @@ export function buildHistoryReport(samples: readonly HistorySample[], last: OffL
     const sus = growth.filter((g) => isSuspiciousGrowth(g));
     L.push(`Crescimento (1ª → última): ${growth.length ? growth.map(formatGrowth).join(' | ') : 'precisa de 2 amostras'}`);
     if (sus.length) L.push(`SUBIU (≥20%): ${sus.map((g) => g.key).join(', ')}`);
-    L.push(historyCsv(samples));
+    // Só as amostras mais novas (3 min): o crescimento acima já resume o resto
+    if (samples.length > REPORT_ROWS) L.push(`(tabela: últimas ${REPORT_ROWS} de ${samples.length} amostras)`);
+    L.push(historyCsv(samples.slice(-REPORT_ROWS)));
   } else {
     L.push('(ainda sem amostra: a primeira sai 10 s depois do início do jogo)');
   }
