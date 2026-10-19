@@ -142,6 +142,9 @@ interface PendingHit {
   z: number;
 }
 
+/** Máximo de jogadores com pontos guardados (os mais antigos saem primeiro). */
+const CAREER_MAX = 2000;
+
 export class Room {
   private readonly peers = new Map<ConnId, Peer>();
   private readonly coarse = new Map<number, TerrainCell>();
@@ -153,6 +156,9 @@ export class Room {
   private pending: PendingHit[] = [];
   /** Totais de cada lado (guardados com o mundo) e se mudaram desde o último envio. */
   private fscore: Record<Faction, SideScore> = { pirata: [0, 0, 0], marinha: [0, 0, 0] };
+  /** Pontos de cada jogador com identidade (id → afundados, abates, mortes), guardados entre sessões. */
+  private career: Record<string, SideScore> = {};
+  private careerDirty = false;
   private scoreDirty = false;
   private scoreSentAt = 0;
   private weatherI = -1;
@@ -193,6 +199,7 @@ export class Room {
     const fscore = await this.storage.get<Record<Faction, SideScore>>('score');
     if (fscore?.pirata && fscore.marinha) this.fscore = { pirata: [...fscore.pirata], marinha: [...fscore.marinha] } as Record<Faction, SideScore>;
     this.names = (await this.storage.get<Record<string, string>>('names')) ?? {};
+    this.career = (await this.storage.get<Record<string, SideScore>>('career')) ?? {};
     const epoch = await this.storage.get<number>('epoch');
     if (typeof epoch === 'number') this.epoch = epoch;
     else {
@@ -347,6 +354,10 @@ export class Room {
     this.savedAt = this.host.now();
     await this.storage.put('world', this.world());
     await this.storage.put('score', this.fscore);
+    if (this.careerDirty) {
+      this.careerDirty = false;
+      await this.storage.put('career', this.career);
+    }
   }
 
   private onHello(p: Peer, msg: Extract<ClientMsg, { t: 'hello' }>): void {
@@ -393,6 +404,9 @@ export class Room {
     let berth = 0;
     while (berths.has(berth)) berth++;
     p.info = { slot, name: cleanName(msg.name, faction), faction, berth };
+    // Quem tem identidade volta com os próprios pontos
+    const saved = uid ? this.career[uid] : undefined;
+    if (saved) [p.sinks, p.kills, p.deaths] = saved;
     if (uid && reserve && this.names[reserve] !== uid) {
       // Um id guarda um nome só: o novo substitui o anterior
       for (const k of Object.keys(this.names)) if (this.names[k] === uid) delete this.names[k];
@@ -663,14 +677,30 @@ export class Room {
       else by.kills++;
       this.fscore[by.info.faction][kind === 'sink' ? 0 : 1]++;
     }
+    for (const q of [victim, by]) this.keepCareer(q);
     this.scoreDirty = true;
     this.dirty = true;
+  }
+
+  /** Guarda os pontos de quem tem identidade; passado `CAREER_MAX` jogadores, esquece os mais antigos. */
+  private keepCareer(q: Peer | undefined): void {
+    if (!q?.uid) return;
+    delete this.career[q.uid];
+    this.career[q.uid] = [q.sinks, q.kills, q.deaths];
+    const keys = Object.keys(this.career);
+    for (let i = 0; i < keys.length - CAREER_MAX; i++) delete this.career[keys[i]];
+    this.careerDirty = true;
   }
 
   private scoreMsg(): ServerMsg {
     const rows: ScoreRow[] = [];
     for (const q of this.peers.values()) if (q.info) rows.push([q.info.slot, q.sinks, q.kills, q.deaths]);
     return { t: 'score', rows, f: this.fscore };
+  }
+
+  /** Pontos guardados de um id (testes e quem hospeda). */
+  careerOf(uid: string): SideScore | null {
+    return this.career[uid] ? ([...this.career[uid]] as SideScore) : null;
   }
 
   /** Placar dos lados (testes e quem hospeda). */

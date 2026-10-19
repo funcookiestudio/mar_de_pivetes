@@ -366,3 +366,7 @@ A sala decide o vento e o mar de todos: a cada `WEATHER_MS` (6 min) troca o temp
 ### Identidade assinada
 
 Com a variável **`IDENTITY_KEY`** definida no servidor (na Railway: Variables; no Cloudflare: segredo do Worker; um texto longo e aleatório que só o dono conhece), a sala emite a cada jogador um token `<id>.<assinatura>` (HMAC-SHA256 do id com essa chave, em `server/core/hmac.ts`, sem dependências). O jogo o guarda no aparelho (`mar-de-pivetes:token`) e o apresenta no `hello`; a sala confere a assinatura, então ninguém forja o id de outro. O id estável faz duas coisas: **reserva o nome** (um id guarda um nome por vez; outro id pedindo o mesmo nome, sem diferenciar maiúsculas, recebe `name_taken`; os nomes genéricos "Pirata" e "Marinheiro" não se reservam; ficam guardados com a sala) e **derruba a sessão antiga** quando o mesmo id reconecta. Sem a variável a identidade fica desligada e nada muda. Trocar a chave invalida todos os tokens (cada jogador ganha um id novo; os nomes reservados ficam com ids que ninguém mais tem, então convém limpar a chave `names` do armazenamento da sala ao trocar). O servidor nunca imprime a chave.
+
+### Pontos por jogador entre sessões
+
+Com `IDENTITY_KEY` ligada, a sala guarda (chave `career` do armazenamento, junto com o mundo) os afundados, abates e mortes de cada id de jogador, até 2000 ids (os mais antigos saem primeiro). Ao entrar com o token, o jogador volta com os próprios pontos no placar (Tab). Sem chave não há id e nada é guardado. Os totais dos lados continuam valendo só para a sala atual do volume.
