@@ -25,6 +25,8 @@ export const SEABED_KINDS: SeabedKind[] = ['branch', 'brain', 'fan', 'sponge', '
 export const LIFE_CELL = 16;
 export const LIFE_RING = 3;
 export const LIFE_TRIES = 26;
+/** Células novas sorteadas por quadro ao andar (a primeira vez, todas de uma vez): o recife chega em 3-4 quadros, sem travar. */
+export const LIFE_CELLS_PER_FRAME = 2;
 /** Células em volta do mundo (W / 16 = 512). */
 const LIFE_CELLS_AROUND = 8192 / LIFE_CELL;
 /** Mais raso que isto (m de água) não há vida de fundo: é praia. */
@@ -383,6 +385,15 @@ export class SeabedLife {
   private meshes = new Map<SeabedKind, THREE.InstancedMesh>();
   private time = { value: 0 };
   private cellKey = '';
+  /** O que nasce em cada célula (o sorteio de uma célula não muda): andando, só as células que entram no raio são sorteadas. */
+  private cache = new Map<string, SeabedItem[]>();
+  /** Células do raio atual ainda sem sorteio (as mais perto da câmera primeiro) e se as instâncias precisam ser refeitas. */
+  private missing: [number, number][] = [];
+  private ci = 0;
+  private cj = 0;
+  private dirty = false;
+  /** Quantas células já foram sorteadas (para testes e o painel). */
+  computed = 0;
   private schools: School[] = [];
   private renders: InstancedSchool[] = [];
   private fishPos: Float32Array;
@@ -418,13 +429,46 @@ export class SeabedLife {
     this.group.visible = false;
   }
 
-  /** Refaz as instâncias quando a câmera muda de célula. */
-  private refill(ci: number, cj: number): void {
+  /** A câmera mudou de célula: lista as células do raio que ainda não foram sorteadas e marca as instâncias para refazer. */
+  private retarget(ci: number, cj: number): void {
+    this.ci = ci;
+    this.cj = cj;
+    this.missing = [];
+    for (let dj = -LIFE_RING; dj <= LIFE_RING; dj++) {
+      for (let di = -LIFE_RING; di <= LIFE_RING; di++) {
+        if (!this.cache.has(`${ci + di},${cj + dj}`)) this.missing.push([ci + di, cj + dj]);
+      }
+    }
+    this.missing.sort((a, b) => Math.hypot(b[0] - ci, b[1] - cj) - Math.hypot(a[0] - ci, a[1] - cj));
+    this.dirty = true;
+  }
+
+  /** Um quadro de trabalho do recife: sorteia algumas células e, com todas prontas, refaz as instâncias de uma vez. */
+  private work(): void {
+    if (!this.dirty) return;
+    const budget = this.cache.size === 0 ? Infinity : LIFE_CELLS_PER_FRAME;
+    for (let n = 0; n < budget && this.missing.length; n++) {
+      const [i, j] = this.missing.pop()!;
+      this.cache.set(`${i},${j}`, cellLife(i, j, this.heightAt));
+      this.computed++;
+    }
+    if (this.missing.length) return;
+    this.dirty = false;
+    this.refill();
+    // Esquece o que ficou longe (uma célula além do raio é guardada: ir e voltar não sorteia de novo)
+    for (const key of this.cache.keys()) {
+      const [i, j] = key.split(',').map(Number);
+      if (Math.abs(i - this.ci) > LIFE_RING + 1 || Math.abs(j - this.cj) > LIFE_RING + 1) this.cache.delete(key);
+    }
+  }
+
+  /** Refaz as instâncias a partir das células sorteadas do raio atual. */
+  private refill(): void {
     const counts = new Map<SeabedKind, number>();
     for (const kind of SEABED_KINDS) counts.set(kind, 0);
     for (let dj = -LIFE_RING; dj <= LIFE_RING; dj++) {
       for (let di = -LIFE_RING; di <= LIFE_RING; di++) {
-        for (const it of cellLife(ci + di, cj + dj, this.heightAt)) {
+        for (const it of this.cache.get(`${this.ci + di},${this.cj + dj}`) ?? []) {
           const im = this.meshes.get(it.kind)!;
           const n = counts.get(it.kind)!;
           if (n >= im.instanceMatrix.count) continue;
@@ -448,6 +492,7 @@ export class SeabedLife {
   /** Rebase do quadro local: as instâncias são refeitas na posição nova (o sorteio é periódico, o recife é o mesmo). */
   rebase(dx: number, dz: number): void {
     this.cellKey = '';
+    this.cache.clear();
     for (const s of this.schools) {
       s.cx -= dx; s.tx -= dx; s.cz -= dz; s.tz -= dz;
     }
@@ -469,8 +514,9 @@ export class SeabedLife {
     const key = ci + ',' + cj;
     if (key !== this.cellKey) {
       this.cellKey = key;
-      this.refill(ci, cj);
+      this.retarget(ci, cj);
     }
+    this.work();
     this.updateFish(x, y, z, dt);
   }
 
