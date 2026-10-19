@@ -112,13 +112,13 @@ const PRESETS = {
     dynamicResolutionMin: DYN_MIN_SCALE_DEFAULT,
     dynamicResolutionTarget: DYN_TARGET_FPS_DEFAULT
   },
-  /** Celular / GPU fraca (Mali, Adreno...): sombra 1024 curta, sem MSAA, resolução 1x, sem lens flare. */
+  /** Celular / GPU fraca (Mali, Adreno...): sombra 1024 curta, MSAA ligado (barato em GPU de tiles), resolução 1x, sem lens flare. */
   mobile: {
     preset: 'mobile',
     renderDistance: DEFAULT_RENDER_DISTANCE,
     pixelRatio: 1.0,
     waveQuality: 2,
-    antialias: false,
+    antialias: true,
     cloudsAndSky: false,
     lensFlare: false,
     shadowQuality: 'medium',

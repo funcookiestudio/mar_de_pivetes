@@ -46,7 +46,7 @@ describe('padrões da primeira abertura', () => {
     const g = defaultsForDevice('mobile', 1.75);
     expect(g).toMatchObject({
       preset: 'auto-mobile', shadowQuality: 'medium', shadowDistance: 60, pixelRatio: 1, waveQuality: 2,
-      antialias: false, renderDistance: 650, lensFlare: false, cloudsAndSky: false, islandDetail: 'medium',
+      antialias: true, renderDistance: 650, lensFlare: false, cloudsAndSky: false, islandDetail: 'medium',
       reflection: 'sky', maxFps: 60, dynamicResolution: false
     });
   });
@@ -81,7 +81,7 @@ describe('padrões da primeira abertura', () => {
     applyPreset('mobile');
     expect(GRAPHICS.preset).toBe('mobile');
     expect(GRAPHICS.shadowQuality).toBe('medium');
-    expect(GRAPHICS.antialias).toBe(false);
+    expect(GRAPHICS.antialias).toBe(true);
     expect(GRAPHICS.dynamicResolution).toBe(true);
     expect(GRAPHICS.dynamicResolutionMin).toBe(0.7);
   });

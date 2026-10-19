@@ -273,13 +273,17 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
               <input
                 type="checkbox"
                 checked={graphics.dynamicResolution}
-                onChange={(e) => updateGraphicsSetting('dynamicResolution', e.target.checked)}
+                onChange={(e) => {
+                  updateGraphicsSetting('dynamicResolution', e.target.checked);
+                  // Com a resolução variando, o serrilhado aparece mais: liga o antialiasing junto (dá para desligar depois)
+                  if (e.target.checked && !graphics.antialias) updateGraphicsSetting('antialias', true);
+                }}
                 className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
                 aria-label="Resolução dinâmica"
               />
           </div>
           <p className="text-[10px] text-white/60 -mt-1">
-            Baixa a resolução sozinha quando o FPS cai da meta e sobe de volta quando sobra folga. Desligada por padrão.
+            Baixa a resolução sozinha quando o FPS cai da meta e sobe de volta quando sobra folga. Desligada por padrão; ao ligar, o antialiasing liga junto.
           </p>
           {graphics.dynamicResolution && (
             <>
