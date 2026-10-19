@@ -1,11 +1,11 @@
-import { shipState } from '../../core/state';
-import { updGlow } from '../../player/playerController';
-import { fishManager } from '../../world/fish';
-import { updateWeatherFx } from '../../world/weather';
-import { debugProfiler, DEBUG_FLAGS } from '../../core/debugProfiler';
-import { fishingSystem } from '../../world/fishing';
-import { updWindFx } from '../../world/windFx';
-import type { SceneSystem } from './types';
+import { shipState } from '../../../core/state';
+import { updGlow } from '../../../player/playerController';
+import { fishManager } from '../../../world/fish';
+import { updateWeatherFx } from '../../../world/weather';
+import { debugProfiler, DEBUG_FLAGS } from '../../../core/debugProfiler';
+import { fishingSystem } from '../../../world/fishing';
+import { updWindFx } from '../../../world/windFx';
+import type { SceneSystem } from '../types';
 
 /** Entidades vivas: brilho de interação, peixes, clima e vara de pesca. */
 export const entitiesSystem: SceneSystem = {

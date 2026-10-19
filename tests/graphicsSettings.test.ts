@@ -16,7 +16,7 @@ import { applySunShadow } from '../src/ocean/sunShadow';
 import { applyOceanGraphics, createOceanMesh } from '../src/ocean/OceanMesh';
 import { oceanFragmentShader } from '../src/ocean/shaders/oceanShader';
 import { DayNightCycle } from '../src/ocean/DayNightCycle';
-import { lensFlareSystem } from '../src/ocean/systems/lensFlareSystem';
+import { lensFlareSystem } from '../src/ocean/systems/light/lensFlareSystem';
 import type { OceanUniforms } from '../src/ocean/types';
 import type { SceneRuntime } from '../src/ocean/systems/types';
 import { PIRATE_OUTPOST } from '../src/world/islands/landmarks';

@@ -44,7 +44,7 @@ import { setupPerfMetrics, setPerfRenderer, perfFrame, perfBeginFrame, perfBefor
 import { resOverride } from '../debug/perfDiag';
 import { gpuTimer } from '../debug/gpuTimer';
 import { perfStalls } from '../debug/perfMetrics';
-import { ensureLightSlots } from './systems/lightBudgetSystem';
+import { ensureLightSlots } from './systems/light/lightBudgetSystem';
 import { compileFor, warmupShaders, withTimeout } from './shaderWarmup';
 import { loadingState, type LoadingState } from './warmupProgress';
 import { RemoteShip } from '../ship/remote/remoteShips';

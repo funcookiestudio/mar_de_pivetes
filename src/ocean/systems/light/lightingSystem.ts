@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { indoorAmount } from './exposureSystem';
-import { sharedHour, sharedMoonPhase, sharedSeaTime } from '../../net/seaClock';
-import { commitFog } from '../fogControl';
-import type { SceneSystem } from './types';
+import { sharedHour, sharedMoonPhase, sharedSeaTime } from '../../../net/seaClock';
+import { commitFog } from '../../fogControl';
+import type { SceneSystem } from '../types';
 
 /** Iluminação: ciclo dia/noite e neblina do shader do oceano. */
 export const lightingSystem: SceneSystem = {

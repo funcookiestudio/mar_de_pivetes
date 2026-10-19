@@ -1,6 +1,6 @@
-import { rebaseState } from '../../core/rebaseCore';
-import { TUNING } from '../../core/tuning';
-import type { SceneSystem } from './types';
+import { rebaseState } from '../../../core/rebaseCore';
+import { TUNING } from '../../../core/tuning';
+import type { SceneSystem } from '../types';
 
 /** Céu e mar infinito: acompanha a câmera e orienta os halos do céu. */
 export const skySystem: SceneSystem = {

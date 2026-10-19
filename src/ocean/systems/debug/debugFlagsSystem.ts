@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { DEBUG_FLAGS } from '../../core/debugProfiler';
-import { GRAPHICS } from '../../core/graphicsSettings';
-import { archipelagoTerrain } from '../../world/archipelago';
-import { shipModel } from '../../ship/ship';
-import { WET_SAND_ENABLED } from '../../world/terrain/wetSand';
-import { setWeatherFxVisible } from '../../world/weather';
-import { setWindFxVisible } from '../../world/windFx';
-import { Audio } from '../../core/audio';
-import { remoteShips } from './remoteShipsSystem';
-import type { SceneRuntime, SceneSystem } from './types';
+import { DEBUG_FLAGS } from '../../../core/debugProfiler';
+import { GRAPHICS } from '../../../core/graphicsSettings';
+import { archipelagoTerrain } from '../../../world/archipelago';
+import { shipModel } from '../../../ship/ship';
+import { WET_SAND_ENABLED } from '../../../world/terrain/wetSand';
+import { setWeatherFxVisible } from '../../../world/weather';
+import { setWindFxVisible } from '../../../world/windFx';
+import { Audio } from '../../../core/audio';
+import { remoteShips } from '../ship/remoteShipsSystem';
+import type { SceneRuntime, SceneSystem } from '../types';
 
 let lastShadows: boolean | null = null;
 let lastAudio = true;

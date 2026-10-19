@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { shipModel } from '../../ship/ship';
-import { shipLocalMatrix } from '../shipLocal';
-import { updShipPhysics } from '../../ship/updShipPhysics';
-import { shipState } from '../../core/state';
-import { onShipGrounding } from '../../world/terrain/tools/shipImpact';
-import { CANNON_CTRL } from '../../combat/cannon/cannonState';
-import type { SceneSystem } from './types';
+import { shipModel } from '../../../ship/ship';
+import { shipLocalMatrix } from '../../shipLocal';
+import { updShipPhysics } from '../../../ship/updShipPhysics';
+import { shipState } from '../../../core/state';
+import { onShipGrounding } from '../../../world/terrain/tools/shipImpact';
+import { CANNON_CTRL } from '../../../combat/cannon/cannonState';
+import type { SceneSystem } from '../types';
 
 /** Navio: física, orientação do casco, canhões e uniforms do shader do oceano. */
 export const shipSystem: SceneSystem = {

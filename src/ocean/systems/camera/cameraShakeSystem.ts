@@ -1,6 +1,6 @@
-import { archipelagoTerrain } from '../../world/archipelago';
-import { combatShake } from './combatSystem';
-import type { SceneSystem } from './types';
+import { archipelagoTerrain } from '../../../world/archipelago';
+import { combatShake } from '../ship/combatSystem';
+import type { SceneSystem } from '../types';
 
 /** Tremor de câmera causado por explosões. */
 export const cameraShakeSystem: SceneSystem = {

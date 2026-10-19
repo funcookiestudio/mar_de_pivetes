@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseAmp, baseChop, seaControl, setRoomSea, setUserSea } from '../src/ocean/seaControl';
-import { seaClockSystem } from '../src/ocean/systems/seaClockSystem';
+import { seaClockSystem } from '../src/ocean/systems/sea/seaClockSystem';
 import { SEAS } from '../src/core/state';
 import { DEBUG_FLAGS } from '../src/core/debugProfiler';
 import type { SceneRuntime } from '../src/ocean/systems';

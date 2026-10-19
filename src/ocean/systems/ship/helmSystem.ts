@@ -1,7 +1,7 @@
-import { cameraState, keys, joy, helmState } from '../../core/state';
-import { adjustAim, isAimActive } from '../../combat/cannon/cannonAim';
-import { crewCtl } from '../../net/crew';
-import type { SceneSystem } from './types';
+import { cameraState, keys, joy, helmState } from '../../../core/state';
+import { adjustAim, isAimActive } from '../../../combat/cannon/cannonAim';
+import { crewCtl } from '../../../net/crew';
+import type { SceneSystem } from '../types';
 
 /** Leme e mira: converte teclado/analógico em comando de leme ou ajuste de mira. */
 export const helmSystem: SceneSystem = {

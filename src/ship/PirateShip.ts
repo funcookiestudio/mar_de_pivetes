@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { shipModel } from '../ship/ship';
+import { shipModel } from './ship';
 import { shipState } from '../core/state';
 import { CannonRig } from '../combat/cannon/rig';
 import { createGameBallisticsEnv } from '../combat/cannonEnv';
-import { CANNON_SCALE } from '../ship/model/cannons';
+import { CANNON_SCALE } from './model/cannons';
 
 export enum PirateShipState {
   ROAMING,

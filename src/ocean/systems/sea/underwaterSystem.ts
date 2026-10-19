@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { onRebase } from '../../core/rebaseCore';
-import { cameraState, playerState } from '../../core/state';
-import { DEBUG_FLAGS } from '../../core/debugProfiler';
-import { blendWaterFog } from '../fogControl';
-import { archipelagoTerrain } from '../../world/archipelago';
-import { SeabedLife } from '../../world/sea/seabedLife';
-import { waveHeightAt } from '../../world/ocean';
-import { approach, VIEW_BLEND } from '../../player/viewBlend';
-import type { SceneRuntime, SceneSystem } from './types';
+import { onRebase } from '../../../core/rebaseCore';
+import { cameraState, playerState } from '../../../core/state';
+import { DEBUG_FLAGS } from '../../../core/debugProfiler';
+import { blendWaterFog } from '../../fogControl';
+import { archipelagoTerrain } from '../../../world/archipelago';
+import { SeabedLife } from '../../../world/sea/seabedLife';
+import { waveHeightAt } from '../../../world/ocean';
+import { approach, VIEW_BLEND } from '../../../player/viewBlend';
+import type { SceneRuntime, SceneSystem } from '../types';
 
 /** Cor da água rasa e funda (linear), de dia; à noite escurece com `uLit`. */
 const SHALLOW = new THREE.Color('#2fb4bf');

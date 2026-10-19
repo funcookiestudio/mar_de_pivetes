@@ -1,10 +1,10 @@
-import { netClient } from '../../net/net';
-import type { NetClient } from '../../net/client';
-import { cellIndex, type FxKind } from '../../net/protocol';
-import { TerrainOutbox } from '../../net/terrainSync';
-import { playerState, shipState } from '../../core/state';
-import { archipelagoTerrain, type ArchipelagoTerrainManager } from '../../world/archipelago';
-import type { SceneSystem } from './types';
+import { netClient } from '../../../net/net';
+import type { NetClient } from '../../../net/client';
+import { cellIndex, type FxKind } from '../../../net/protocol';
+import { TerrainOutbox } from '../../../net/terrainSync';
+import { playerState, shipState } from '../../../core/state';
+import { archipelagoTerrain, type ArchipelagoTerrainManager } from '../../../world/archipelago';
+import type { SceneSystem } from '../types';
 
 /** Até onde (m) os efeitos das ferramentas dos outros aparecem e até onde se ouvem. */
 export const REMOTE_FX = { visible: 200, audible: 70 };

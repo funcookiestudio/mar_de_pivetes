@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { DEBUG_FLAGS } from '../../core/debugProfiler';
-import { LIGHT_SLOTS, pickLights, type LightCandidate } from '../../core/lightBudget';
-import type { SceneSystem } from './types';
+import { DEBUG_FLAGS } from '../../../core/debugProfiler';
+import { LIGHT_SLOTS, pickLights, type LightCandidate } from '../../../core/lightBudget';
+import type { SceneSystem } from '../types';
 
 const slots: THREE.PointLight[] = [];
 const found: THREE.PointLight[] = [];

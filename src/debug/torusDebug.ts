@@ -3,7 +3,7 @@ import { anchorState, playerState, shipState } from '../core/state';
 import { canonicalPos, rebaseIfNeeded, rebaseState, rebaseWorld } from '../core/rebase';
 import { WORLD_SIZE } from '../core/torus';
 import { SPAWN } from '../world/islands/landmarks';
-import { placeShip, remoteShips } from '../ocean/systems/remoteShipsSystem';
+import { placeShip, remoteShips } from '../ocean/systems/ship/remoteShipsSystem';
 import { netClient } from '../net/net';
 import { fireCannon } from '../ui/cannonInput';
 import { resetPlayer } from '../player/playerController';

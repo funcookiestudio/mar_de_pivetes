@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { netClient } from '../../net/net';
-import { crewOrders, crewState, crewWheel, leaveCrew, nearWheel, wheelStep } from '../../net/crew';
-import { CREW_BOUNDS } from '../../net/protocol';
-import { cameraState, fpvView, interactionState, joy, keys, playerState } from '../../core/state';
-import { shipModel } from '../../ship/ship';
-import { hudMode } from '../../player/playerController';
-import { TUNING } from '../../core/tuning';
+import { netClient } from '../../../net/net';
+import { crewOrders, crewState, crewWheel, leaveCrew, nearWheel, wheelStep } from '../../../net/crew';
+import { CREW_BOUNDS } from '../../../net/protocol';
+import { cameraState, fpvView, interactionState, joy, keys, playerState } from '../../../core/state';
+import { shipModel } from '../../../ship/ship';
+import { hudMode } from '../../../player/playerController';
+import { TUNING } from '../../../core/tuning';
 import { remoteShips } from './remoteShipsSystem';
-import type { RemoteShip } from '../../ship/remote/remoteShips';
-import type { SceneSystem } from './types';
+import type { RemoteShip } from '../../../ship/remote/remoteShips';
+import type { SceneSystem } from '../types';
 
 /** Distância (m) além do costado do navio de outro em que dá para subir a bordo. */
 export const BOARD_REACH = 1.4;

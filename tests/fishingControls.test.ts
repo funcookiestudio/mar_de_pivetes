@@ -97,7 +97,7 @@ describe('world/fishing: som do lançamento', () => {
 
 describe('ocean/systems/entitiesSystem', () => {
   it('passa o relógio da pesca em segundos (antes milissegundos: assobio a cada quadro, boia tremendo na mordida)', async () => {
-    const { entitiesSystem } = await import('../src/ocean/systems/entitiesSystem');
+    const { entitiesSystem } = await import('../src/ocean/systems/world/entitiesSystem');
     const { fishingSystem } = await import('../src/world/fishing');
     const { DEBUG_FLAGS } = await import('../src/core/debugProfiler');
     const flags = { fish: DEBUG_FLAGS.fish, weatherRipples: DEBUG_FLAGS.weatherRipples, windFx: DEBUG_FLAGS.windFx };
