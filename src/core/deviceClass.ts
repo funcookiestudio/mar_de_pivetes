@@ -71,5 +71,5 @@ export function readDeviceHints(withGpu = true): DeviceHints {
 
 /** O botão do preset Celular só aparece em aparelho mobile (ou se o preset já está em uso, para não esconder o ativo). */
 export function mobilePresetVisible(cls: DeviceClass, currentPreset: string): boolean {
-  return cls === 'mobile' || currentPreset === 'mobile' || currentPreset === 'auto-mobile';
+  return cls === 'mobile' || currentPreset.endsWith('mobile');
 }
