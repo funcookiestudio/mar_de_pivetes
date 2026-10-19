@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { cellLife, LIFE_CELL, LIFE_TRIES, SeabedLife } from '../src/world/sea/seabedLife';
+import { cellLife, LIFE_CELL, LIFE_CELLS_PER_FRAME, LIFE_RING, LIFE_TRIES, SeabedLife } from '../src/world/sea/seabedLife';
 
 describe('world/sea/seabedLife: espalhamento', () => {
   it('a mesma célula dá sempre o mesmo recife', () => {
@@ -79,6 +79,45 @@ describe('world/sea/seabedLife: instâncias e cardumes', () => {
       expect(y).toBeGreaterThan(-6.4);
       expect(y).toBeLessThan(0);
     }
+    life.dispose();
+  });
+});
+
+describe('world/sea/seabedLife: recife incremental', () => {
+  const ring = (2 * LIFE_RING + 1) ** 2;
+  const side = 2 * LIFE_RING + 1;
+  it('a primeira vez sorteia o raio inteiro de uma vez; andar sorteia só as células que entram', () => {
+    const life = new SeabedLife(() => -8, () => 0);
+    life.update(true, 8, -3, 8, 0.016);
+    expect(life.computed).toBe(ring);
+    // uma célula adiante em x: entra uma coluna do raio
+    for (let k = 0; k < 8; k++) life.update(true, 8 + LIFE_CELL, -3, 8, 0.016);
+    expect(life.computed).toBe(ring + side);
+    life.dispose();
+  });
+  it('o trabalho é espalhado: no máximo LIFE_CELLS_PER_FRAME células por quadro andando, e as instâncias só mudam no fim', () => {
+    const life = new SeabedLife(() => -8, () => 0);
+    life.update(true, 8, -3, 8, 0.016);
+    const before = life.counts();
+    const c0 = life.computed;
+    life.update(true, 8 + LIFE_CELL, -3, 8, 0.016);
+    expect(life.computed - c0).toBe(LIFE_CELLS_PER_FRAME);
+    expect(life.counts()).toEqual(before); // ainda não refez
+    for (let k = 0; k < 6; k++) life.update(true, 8 + LIFE_CELL, -3, 8, 0.016);
+    expect(life.computed - c0).toBe(side);
+    expect(Object.values(life.counts()).reduce((a, b) => a + b, 0)).toBeGreaterThan(500);
+    life.dispose();
+  });
+  it('voltar à célula anterior não sorteia de novo e o rebase limpa o que guardou', () => {
+    const life = new SeabedLife(() => -8, () => 0);
+    life.update(true, 8, -3, 8, 0.016);
+    for (let k = 0; k < 8; k++) life.update(true, 8 + LIFE_CELL, -3, 8, 0.016);
+    const c = life.computed;
+    for (let k = 0; k < 8; k++) life.update(true, 8, -3, 8, 0.016); // de volta: a coluna que saiu ainda está guardada
+    expect(life.computed).toBe(c);
+    life.rebase(0, 0);
+    life.update(true, 8, -3, 8, 0.016);
+    expect(life.computed).toBe(c + ring);
     life.dispose();
   });
 });
