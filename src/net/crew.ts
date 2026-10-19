@@ -34,6 +34,29 @@ export function routeCrewCmd(cmd: CrewCmd): boolean {
   return true;
 }
 
+
+/** O timão do navio (as mesmas coordenadas do convés) e o alcance para assumi-lo. */
+export const WHEEL = { x: 0, y: 3.4, z: -4.12, reach: 1.3 };
+
+/** O tripulante em (x, y, z) do convés está ao alcance do timão? */
+export function nearWheel(x: number, y: number, z: number): boolean {
+  return Math.hypot(x - WHEEL.x, z - WHEEL.z) <= WHEEL.reach && Math.abs(y - WHEEL.y) < 1.5;
+}
+
+/** Leme do tripulante no timão: segue a direção pedida (−1..1) a 2,8/s e volta devagar ao centro sem comando. */
+export function wheelStep(v: number, steer: number, dt: number): number {
+  const n = steer !== 0 ? v + steer * dt * 2.8 : v - Math.sign(v) * Math.min(Math.abs(v), dt * 1.2);
+  return Math.max(-1, Math.min(1, n));
+}
+
+/** Timão assumido pelo tripulante (e o último valor mandado ao dono). */
+export const crewWheel = { on: false, v: 0, sent: 0, sentAt: 0 };
+
 export function leaveCrew(): void {
   crewState.slot = -1;
+  if (crewWheel.on) {
+    crewOrders.send?.({ k: 'helm', v: 0 });
+    crewWheel.on = false;
+    crewWheel.v = crewWheel.sent = 0;
+  }
 }

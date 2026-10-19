@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { netClient } from '../../net/net';
-import { crewState, leaveCrew } from '../../net/crew';
+import { crewOrders, crewState, crewWheel, leaveCrew, nearWheel, wheelStep } from '../../net/crew';
 import { CREW_BOUNDS } from '../../net/protocol';
 import { cameraState, fpvView, interactionState, joy, keys, playerState } from '../../core/state';
 import { shipModel } from '../../ship/ship';
@@ -72,6 +72,28 @@ export const crewSystem: SceneSystem = {
     const W = shipModel.walk;
     crewState.yaw = fpvView.yaw - host.hd;
 
+    // No timão: A/D guiam o navio do dono (ordem de leme), E solta; parado, sem andar
+    const wheel = nearWheel(crewState.x, crewState.y, crewState.z);
+    if (crewWheel.on && !wheel) crewWheel.on = false;
+    if (!crewWheel.on && wheel && press) {
+      crewWheel.on = true;
+      crewWheel.v = 0;
+    } else if (crewWheel.on && press) {
+      crewWheel.on = false;
+      crewOrders.send?.({ k: 'helm', v: 0 });
+      crewWheel.v = crewWheel.sent = 0;
+    }
+    if (crewWheel.on) {
+      const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.dx;
+      crewWheel.v = wheelStep(crewWheel.v, Math.max(-1, Math.min(1, steer)), frame.dt);
+      crewWheel.sentAt += frame.dt;
+      if (crewWheel.sentAt >= 0.12 && Math.abs(crewWheel.v - crewWheel.sent) >= 0.04) {
+        crewOrders.send?.({ k: 'helm', v: Math.round(crewWheel.v * 100) / 100 });
+        crewWheel.sent = crewWheel.v;
+        crewWheel.sentAt = 0;
+      }
+    }
+
     // Andar no convés do outro: a mesma regra do convés do próprio navio
     let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.dy;
     let r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.dx;
@@ -81,6 +103,7 @@ export const crewSystem: SceneSystem = {
       r /= l;
     }
     const sn = Math.sin(crewState.yaw), cs = Math.cos(crewState.yaw), sp = TUNING.shipWalkSpeed, dt = frame.dt;
+    if (crewWheel.on) f = r = 0;
     const nx = crewState.x + (-sn * f + cs * r) * sp * dt;
     const nz = crewState.z + (-cs * f - sn * r) * sp * dt;
     const b = CREW_BOUNDS;
@@ -111,7 +134,14 @@ export const crewSystem: SceneSystem = {
       playerState.onLand = false;
       return;
     }
-    hudMode(`A bordo de ${host.name} · Pular para sair`, null);
+    hudMode(
+      crewWheel.on
+        ? `No timão de ${host.name} · A/D guiam · [E] soltar`
+        : wheel
+          ? 'Assumir o timão [E]'
+          : `A bordo de ${host.name} · Pular para sair`,
+      null,
+    );
     document.getElementById('gj')?.classList.add('on');
   },
 };

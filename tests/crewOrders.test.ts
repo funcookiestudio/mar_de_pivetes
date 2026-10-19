@@ -49,3 +49,30 @@ describe('ordens do tripulante', () => {
     expect(anchorState.t).toBe(1);
   });
 });
+
+describe('timão do tripulante', () => {
+  it('só ao alcance do timão', async () => {
+    const { nearWheel, WHEEL } = await import('../src/net/crew');
+    expect(nearWheel(WHEEL.x, WHEEL.y, WHEEL.z)).toBe(true);
+    expect(nearWheel(WHEEL.x + 0.8, WHEEL.y, WHEEL.z + 0.5)).toBe(true);
+    expect(nearWheel(WHEEL.x + 2, WHEEL.y, WHEEL.z)).toBe(false);
+    expect(nearWheel(WHEEL.x, WHEEL.y - 2, WHEEL.z)).toBe(false);
+  });
+  it('o leme segue A/D, trava em ±1 e volta ao centro solto', async () => {
+    const { wheelStep } = await import('../src/net/crew');
+    expect(wheelStep(0, 1, 0.1)).toBeCloseTo(0.28);
+    expect(wheelStep(0.95, 1, 0.5)).toBe(1);
+    expect(wheelStep(-0.5, 0, 0.1)).toBeCloseTo(-0.38);
+    expect(wheelStep(0.05, 0, 1)).toBe(0);
+  });
+  it('sair do navio solta o leme do dono', async () => {
+    const { crewWheel, crewOrders, leaveCrew } = await import('../src/net/crew');
+    const sent: unknown[] = [];
+    crewOrders.send = (c) => sent.push(c);
+    crewWheel.on = true;
+    leaveCrew();
+    expect(sent).toEqual([{ k: 'helm', v: 0 }]);
+    expect(crewWheel.on).toBe(false);
+    crewOrders.send = null;
+  });
+});
