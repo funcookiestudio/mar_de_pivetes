@@ -12,6 +12,9 @@ interface FlareElement {
  * Sistema de Lens Flare procedural estilizado e leve
  * com oclusão via Raycast (detecta quando navio ou ilhas bloqueiam o sol).
  */
+/** Intervalo (s) entre os testes de oclusão do sol. */
+export const OCCLUSION_EVERY = 0.1;
+
 export class ProceduralLensFlare {
   public group: THREE.Group;
   private elements: FlareElement[] = [];
@@ -144,6 +147,10 @@ export class ProceduralLensFlare {
   /**
    * Atualiza posição e oclusão do Lens Flare a cada frame
    */
+  /** Último resultado do teste de oclusão e há quanto tempo (s) foi feito. */
+  private occluded = false;
+  private occlusionAge = Infinity;
+
   public update(
     camera: THREE.PerspectiveCamera,
     sunDir: THREE.Vector3,
@@ -193,16 +200,17 @@ export class ProceduralLensFlare {
       }
     }
 
-    // 1. Teste de Oclusão (Raycast da câmera na direção do sol a partir das coordenadas mundiais)
-    let isOccluded = false;
-    if (occluders.length > 0) {
+    // 1. Teste de Oclusão (Raycast da câmera na direção do sol a partir das coordenadas mundiais). O raio atravessa o
+    // navio inteiro e os pedaços de terreno (centenas de malhas), então roda a 10 Hz e guarda o resultado: a visibilidade
+    // já suaviza a troca (lerp abaixo), e o sol não muda de lugar em 100 ms.
+    this.occlusionAge += dt;
+    if (this.occlusionAge >= OCCLUSION_EVERY && occluders.length > 0) {
+      this.occlusionAge = 0;
       this.raycaster.set(camWorld, sunDir);
       this.raycaster.far = 450;
-      const hits = this.raycaster.intersectObjects(occluders, true);
-      if (hits.length > 0) {
-        isOccluded = true;
-      }
-    }
+      this.occluded = this.raycaster.intersectObjects(occluders, true).length > 0;
+    } else if (!occluders.length) this.occluded = false;
+    const isOccluded = this.occluded;
 
     const targetVis = isOccluded ? 0.0 : 1.0;
     this.visibility = THREE.MathUtils.lerp(this.visibility, targetVis, Math.min(1.0, dt * 7.0));
