@@ -4,6 +4,7 @@ import { addLoaf, emptyLoafTotals, longTaskKey, loafScriptKey, RingBuffer, short
 import {
   buildHistoryReport,
   computeGrowth,
+  shortKey,
   formatGrowth,
   historyCsv,
   HISTORY_COLUMNS,
@@ -231,5 +232,22 @@ describe('perfHistory: amostra a cada 10 s', () => {
     expect(s.kbIn).toBeCloseTo(0.1, 2);
     expect(s.gpuMs).toBeNull();
     expect(h.lastWindow?.kinds.states.n).toBe(1);
+  });
+});
+
+describe('relatório: crescimento sem ruído', () => {
+  it('com bastante histórico ignora as 2 primeiras amostras (carregamento) como base', () => {
+    const rows = [sample({ heapMB: 300 }), sample({ heapMB: 250 }), sample({ heapMB: 100 }), sample({ heapMB: 100 }), sample({ heapMB: 100 }), sample({ heapMB: 105 })];
+    const heap = computeGrowth(rows).find((g) => g.key === 'heapMB')!;
+    expect(heap.first).toBe(100);
+    expect(heap.delta).toBe(5);
+  });
+  it('de zero a uma peça não é crescimento suspeito; de zero a muitas é', () => {
+    expect(isSuspiciousGrowth({ key: 'ripples', first: 0, last: 1, delta: 1, pct: null })).toBe(false);
+    expect(isSuspiciousGrowth({ key: 'ripples', first: 0, last: 9, delta: 9, pct: null })).toBe(true);
+  });
+  it('o endereço da página some dos nomes de script', () => {
+    expect(shortKey('FrameRequestCallback @https://x.claudeusercontent.com/_f/1/ e')).toBe('FrameRequestCallback @ e');
+    expect(shortKey('self')).toBe('self');
   });
 });

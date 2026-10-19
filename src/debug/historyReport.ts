@@ -64,9 +64,12 @@ export interface Growth {
 }
 
 /** Diferença entre a primeira e a última amostra (de cada chave com valor nas duas). */
+/** Amostras iniciais (10 s cada) que o crescimento ignora quando há bastante histórico: o carregamento e a compilação de shaders não são crescimento. */
+export const GROWTH_WARMUP = 2;
+
 export function computeGrowth(samples: readonly HistorySample[], keys: readonly (keyof HistorySample)[] = GROWTH_KEYS): Growth[] {
   if (samples.length < 2) return [];
-  const a = samples[0];
+  const a = samples.length >= GROWTH_WARMUP + 4 ? samples[GROWTH_WARMUP] : samples[0];
   const b = samples[samples.length - 1];
   const out: Growth[] = [];
   for (const key of keys) {
@@ -82,7 +85,8 @@ export function computeGrowth(samples: readonly HistorySample[], keys: readonly 
 /** Crescimento "suspeito": subiu pelo menos `minPct` % e `minAbs` em valor absoluto. */
 export function isSuspiciousGrowth(g: Growth, minPct = 20, minAbs = 1): boolean {
   if (g.delta < minAbs) return false;
-  return g.pct === null ? g.delta >= minAbs : g.pct >= minPct;
+  // De zero a uma peça não é crescimento: sem base, só conta a partir de 5
+  return g.pct === null ? g.delta >= Math.max(minAbs, 5) : g.pct >= minPct;
 }
 
 const fmt = (v: number | null, dec: number) => (v === null || !Number.isFinite(v) ? '-' : dec ? v.toFixed(dec) : String(Math.round(v)));
@@ -103,8 +107,11 @@ export function formatCell(s: HistorySample, key: keyof HistorySample, dec: numb
   return fmt(s[key] as number | null, dec);
 }
 
+/** Tira o endereço da página dos nomes de script (só atrapalha a leitura): "e @https://host/_f/1/ e" vira "e @ e". */
+export const shortKey = (key: string): string => key.replace(/https?:\/\/\S*\//g, '');
+
 export function formatTop(rows: ReturnType<TopTable['top']>): string {
-  return rows.length ? rows.map((r) => `${r.key} ${r.ms.toFixed(0)} ms/${r.n}x (máx ${r.max.toFixed(0)})`).join(' | ') : '(nada)';
+  return rows.length ? rows.map((r) => `${shortKey(r.key)} ${r.ms.toFixed(0)} ms/${r.n}x (máx ${r.max.toFixed(0)})`).join(' | ') : '(nada)';
 }
 
 export function formatLoafTotals(t: LoafTotals): string {
@@ -173,7 +180,10 @@ export function buildHistoryReport(samples: readonly HistorySample[], last: OffL
   if (samples.length) {
     const growth = computeGrowth(samples);
     const sus = growth.filter((g) => isSuspiciousGrowth(g));
-    L.push(`Crescimento (1ª → última): ${growth.length ? growth.map(formatGrowth).join(' | ') : 'precisa de 2 amostras'}`);
+    // Só o que mudou de verdade (≥10% ou, sem base, qualquer valor): o resto é ruído na linha
+    const moved = growth.filter((g) => (g.pct === null ? g.delta !== 0 : Math.abs(g.pct) >= 10));
+    const from = samples.length >= GROWTH_WARMUP + 4 ? `a partir da ${GROWTH_WARMUP + 1}ª amostra` : '1ª → última';
+    L.push(`Crescimento (${from}): ${growth.length ? (moved.length ? moved.map(formatGrowth).join(' | ') : 'estável') : 'precisa de 2 amostras'}`);
     if (sus.length) L.push(`SUBIU (≥20%): ${sus.map((g) => g.key).join(', ')}`);
     // Só as amostras mais novas (3 min): o crescimento acima já resume o resto
     if (samples.length > REPORT_ROWS) L.push(`(tabela: últimas ${REPORT_ROWS} de ${samples.length} amostras)`);
