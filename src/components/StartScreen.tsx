@@ -12,7 +12,6 @@ export interface StartScreenProps {
   error?: string | null;
   connecting: boolean;
   /** Conectando há tempo demais: oferece jogar sem conexão. */
-  slow: boolean;
   onSail: (name: string, faction: Faction) => void;
   onOffline: () => void;
 }
@@ -128,11 +127,9 @@ export function StartScreen(p: StartScreenProps) {
           <button type="submit" className="ss-sail" disabled={blocked}>
             {p.connecting ? 'Conectando…' : 'Zarpar'}
           </button>
-          {p.slow && (
-            <button type="button" className="ss-offline" onClick={p.onOffline}>
-              Jogar sozinho
-            </button>
-          )}
+          <button type="button" className="ss-offline" onClick={p.onOffline}>
+            Jogar sozinho
+          </button>
         </div>
       </form>
     </div>
