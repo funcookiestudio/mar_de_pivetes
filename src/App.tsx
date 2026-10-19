@@ -15,7 +15,7 @@ import { initForceFullscreenOnTouch } from './core/fullscreen';
 import { RotateNotice } from './components/RotateNotice';
 import { START } from './core/startConditions';
 import { LoadingScreen } from './components/LoadingScreen';
-import { netServerUrl } from './net/net';
+import { netClient, netServerUrl } from './net/net';
 import { navChanged, nextHour, terrainStatsChanged } from './ocean/telemetryDiff';
 import { loadingState, type LoadingState } from './ocean/warmupProgress';
 
@@ -62,14 +62,16 @@ export default function App() {
         if (anchorState.t <= 0.5) {
           GAME.isRepairing = false;
           showOrderToast('Reparos interrompidos: O navio começou a se mover!');
-        } else if (GAME.hp >= 100) {
+        } else if (GAME.hp >= 100 && GAME.rig >= 100) {
           GAME.isRepairing = false;
           showOrderToast('Capitão: Reparos concluídos!');
         } else if (GAME.wood < 0.5) {
           GAME.isRepairing = false;
           showOrderToast('Reparos interrompidos: Acabou a madeira!');
         } else {
-          GAME.hp = Math.min(100, GAME.hp + 1);
+          // Online a sala repara (casco, depois velame) e devolve o estado; sozinho o casco sobe aqui
+          if (GAME.online) netClient()?.sendRepair();
+          else GAME.hp = Math.min(100, GAME.hp + 1);
           GAME.wood -= 0.5;
           setHullIntegrity(GAME.hp);
           setWood(GAME.wood);

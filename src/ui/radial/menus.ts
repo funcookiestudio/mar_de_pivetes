@@ -122,7 +122,7 @@ export const MENUS: Record<string, any> = {
         id: 'repair_hull',
         label: 'Reparar Casco',
         icon: 'gear',
-        desc: 'Repara 10% do casco (custa 5 de madeira, requer âncora)',
+        desc: 'Repara o casco e, depois, o velame (custa madeira, requer âncora)',
         action: () => {
           if (anchorState.t <= 0.5) {
             showOrderToast('Capitão: Preciso fundear para reparar!');
@@ -132,7 +132,7 @@ export const MENUS: Record<string, any> = {
             showOrderToast('Capitão: Precisamos de mais madeira!');
             return;
           }
-          if (GAME.hp >= 100) {
+          if (GAME.hp >= 100 && GAME.rig >= 100) {
             showOrderToast('Capitão: O casco já está perfeito!');
             return;
           }

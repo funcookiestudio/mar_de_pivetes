@@ -340,3 +340,9 @@ Cada navio tem duas integridades que a sala decide: o **casco** (`hp`, 0..100, a
 | Metralha | 12 | 18 |
 
 `hit` e `revive` levam `rig`; `welcome` leva o velame de cada jogador. O jogo mostra o aviso "Velame avariado" no próprio navio e reduz a propulsão de acordo.
+
+### Reparo e encalhe (servidor decide)
+
+- `repair` (cliente → sala, no máximo 2 por segundo): com a âncora lançada (extensão ≥ 0,9) e o navio quase parado (< 0,6 m/s), devolve 1 de casco por pedido; com o casco cheio, 2 de velame. A resposta é `cond` (`slot`, `hp`, `rig`) para todos. Online o jogo gasta a madeira e manda um `repair` por segundo; sozinho o casco sobe localmente.
+- `ground` (cliente → sala, até 3 por segundo): o jogo avisa a velocidade de impacto no fundo. A sala só aceita com fundo raso sob o navio (relevo > −4 m) e impacto até a velocidade do navio + 2 m/s, calcula o dano com a mesma conta (`groundDamage`: 10 por m/s acima de 2, máximo 20 por aviso) e responde `cond`; se o casco zera, o navio afunda (`hit` com `by` = o próprio).
+- Online o jogo não aplica dano nem reparo local: a vida do casco vem sempre da sala.

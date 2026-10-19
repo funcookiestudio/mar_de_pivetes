@@ -203,6 +203,22 @@ describe('NetClient', () => {
     expect(got).toEqual([['pick', 1, 2, 3, 0]]);
   });
 
+  it('reparo e encalhe: manda os pedidos e guarda o estado do casco e do velame que a sala devolve', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    expect(c.sendRepair()).toBe(false);
+    c.start();
+    f.sockets[0].open();
+    f.sockets[0].recv(welcome());
+    expect(c.sendRepair()).toBe(true);
+    expect(f.sockets[0].json().at(-1)).toEqual({ t: 'repair' });
+    expect(c.sendGround(4.567)).toBe(true);
+    expect(f.sockets[0].json().at(-1)).toEqual({ t: 'ground', impact: 4.57 });
+    f.sockets[0].recv({ t: 'cond', slot: 1, hp: 77, rig: 60 });
+    expect(c.hpOf()).toBe(77);
+    expect(c.rigOf()).toBe(60);
+  });
+
   it('combate: manda a bala com a hora do servidor, guarda a vida de cada um e avisa acertos e renascer', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');
