@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  DISCOVERED_KEY, SHOW_RADIUS, allBearings, discoverNear, shipMark, distanceLabel, initialDiscovered, islandBearings, loadDiscovered, marksChanged, saveDiscovered,
+  DISCOVERED_KEY, SHOW_RADIUS, allBearings, viewHeadingDeg, discoverNear, shipMark, distanceLabel, initialDiscovered, islandBearings, loadDiscovered, marksChanged, saveDiscovered,
 } from '../src/world/islands/compassMarks';
 
 const none = new Set<string>();
@@ -119,5 +119,13 @@ describe('só perto e o próprio navio', () => {
     const m = shipMark(4000, 0, -4000, 0, 0);
     expect(m.distance).toBeCloseTo(192, 6);
     expect(m.bearing).toBeCloseTo(90, 6);
+  });
+});
+
+describe('mostrador pelo olhar', () => {
+  it('a guinada da câmera vira rumo: guinada 0 olha para −Z (180°) e guinada π para +Z (0°/360°)', () => {
+    expect(viewHeadingDeg(0)).toBeCloseTo(180, 6);
+    expect(viewHeadingDeg(Math.PI) % 360).toBeCloseTo(0, 6);
+    expect(viewHeadingDeg(Math.PI / 2)).toBeCloseTo(270, 6);
   });
 });

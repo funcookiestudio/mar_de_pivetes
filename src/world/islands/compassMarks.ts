@@ -109,3 +109,8 @@ export function marksChanged(prev: readonly IslandMark[] | undefined, next: read
   }
   return false;
 }
+
+/** Rumo (graus, como a proa do navio) de quem olha com a guinada `yaw` da câmera em 1ª pessoa: ela olha para −Z com guinada 0. */
+export function viewHeadingDeg(yaw: number): number {
+  return ((yaw + Math.PI) * 180) / Math.PI;
+}

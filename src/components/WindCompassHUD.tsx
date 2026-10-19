@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavTelemetry } from '../ocean/OceanScene';
-import { ISLAND_NAMES } from '../world/islands/compassMarks';
+import { fpvView } from '../core/state';
+import { ISLAND_NAMES, viewHeadingDeg } from '../world/islands/compassMarks';
 import { IslandGlyph, useIslandMarks } from './IslandMarks';
 import { VitalsRing } from './VitalsRing';
 
@@ -62,6 +63,25 @@ function useSmoothRotation(targetAngle: number): React.RefObject<HTMLDivElement 
 }
 
 
+/** Fora do navio o mostrador gira para o lado em que o jogador olha (o de cima é a frente); a bordo fica com o N fixo. */
+function useViewRotation(active: boolean): React.RefObject<HTMLDivElement | null> {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!active) {
+      if (ref.current) ref.current.style.transform = '';
+      return;
+    }
+    let frameId: number;
+    const animate = () => {
+      if (ref.current) ref.current.style.transform = `rotate(${viewHeadingDeg(fpvView.yaw).toFixed(1)}deg)`;
+      frameId = requestAnimationFrame(animate);
+    };
+    frameId = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frameId);
+  }, [active]);
+  return ref;
+}
+
 export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   navTelemetry,
   hullIntegrity,
@@ -79,6 +99,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   const smoothDir = useSmoothRotation(dirDeg);
   const smoothHeading = useSmoothRotation(360 - headingDeg);
   const { marks, headingDeg: markHeading, offShip } = useIslandMarks();
+  const dialRef = useViewRotation(offShip);
 
   return (
     <div
@@ -105,6 +126,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
         {/* Anel de vida por fora do mostrador: jogador (esquerda) e casco (direita) */}
         <VitalsRing player={playerIntegrity} ship={hullIntegrity} />
 
+        <div ref={dialRef} className="absolute inset-0 pointer-events-none" data-testid="dial">
         {/* Anel Externo de Graduação Náutica */}
         <svg
           viewBox="0 0 100 100"
@@ -239,6 +261,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
             {/* Ponto Central de Pivô */}
             <circle cx="50" cy="50" r="3" fill="#ffd400" stroke="#231009" strokeWidth="1" />
           </svg>
+        </div>
         </div>
 
         {/* Efeito Brilho de Vidro da Bússola */}
