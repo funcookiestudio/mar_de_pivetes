@@ -2,6 +2,8 @@ import {
   BIN,
   decodeStates,
   encodeState,
+  BODY_HEAL_MS,
+  BODY_HP,
   HULL_HP,
   RIG_MAX,
   NOT_ABOARD,
@@ -127,6 +129,14 @@ export class NetClient {
   onTerrain: ((coarse: TerrainCell[], fine: TerrainCell[], from: number) => void) | null = null;
   /** Vida do casco de cada vaga (a sala decide; sem entrada, cheia). */
   readonly hp = new Map<number, number>();
+  /** Vida do corpo do próprio jogador (a sala decide; volta a 100 sem levar bala por `BODY_HEAL_MS`). */
+  private bodyHp = BODY_HP;
+  private bodyHitAt = 0;
+  /** Vida do corpo do próprio jogador agora (0..100). */
+  bodyOf(): number {
+    if (this.bodyHp > 0 && this.bodyHp < BODY_HP && this.deps.now() - this.bodyHitAt >= BODY_HEAL_MS) this.bodyHp = BODY_HP;
+    return this.bodyHp;
+  }
   /** Clima que a sala decidiu (null antes de entrar): vento e mar de todos. */
   weather: Weather | null = null;
   /** Placar: por vaga [navios, abates, mortes] e totais de cada lado (a sala manda). */
@@ -415,6 +425,7 @@ export class NetClient {
           (a, b) => a.slot - b.slot
        );
         this.weather = msg.weather ?? null;
+        this.bodyHp = BODY_HP;
         if (msg.token) this.deps.token?.set(msg.token);
         this.hp.clear();
         this.rig.clear();
@@ -488,9 +499,14 @@ export class NetClient {
         break;
       }
       case 'phit':
+        if (msg.slot === this.slot) {
+          this.bodyHp = msg.hp;
+          this.bodyHitAt = this.deps.now();
+        }
         this.onPersonHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z));
         break;
       case 'previve':
+        if (msg.slot === this.slot) this.bodyHp = BODY_HP;
         this.onPersonRevive?.(msg.slot);
         break;
       case 'cond':

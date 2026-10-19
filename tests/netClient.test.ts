@@ -279,6 +279,26 @@ describe('NetClient', () => {
     expect(got).toEqual([[0, { k: 'helm', v: -0.6 }]]);
   });
 
+  it('vida do próprio corpo: cai com o acerto, volta com o tempo e ao renascer', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    f.sockets[0].open();
+    f.sockets[0].recv(welcome());
+    expect(c.bodyOf()).toBe(100);
+    f.sockets[0].recv({ t: 'phit', slot: 0, by: 1, hp: 40, x: 0, y: 0, z: 0 }); // de outro
+    expect(c.bodyOf()).toBe(100);
+    f.sockets[0].recv({ t: 'phit', slot: 1, by: 0, hp: 40, x: 0, y: 0, z: 0 }); // o próprio (vaga 1)
+    expect(c.bodyOf()).toBe(40);
+    f.run(10_100);
+    expect(c.bodyOf()).toBe(100);
+    f.sockets[0].recv({ t: 'phit', slot: 1, by: 0, hp: 0, x: 0, y: 0, z: 0 });
+    f.run(20_000);
+    expect(c.bodyOf()).toBe(0); // morto não cura sozinho
+    f.sockets[0].recv({ t: 'previve', slot: 1 });
+    expect(c.bodyOf()).toBe(100);
+  });
+
   it('placar: guarda as linhas de cada vaga e os totais dos lados que a sala manda', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');

@@ -41,6 +41,7 @@ export default function App() {
   const [isFpv, setIsFpv] = useState<boolean>(false);
   const [navTelemetry, setNavTelemetry] = useState<NavTelemetry | undefined>(undefined);
   const [hullIntegrity, setHullIntegrity] = useState<number>(100);
+  const [bodyIntegrity, setBodyIntegrity] = useState<number>(100);
   const [wood, setWood] = useState<number>(GAME.wood);
   /** Tela de carregamento (progresso medido da pré-compilação dos shaders); null quando o jogo começou. */
   const [startVisible, setStartVisible] = useState(() => !!netServerUrl());
@@ -54,6 +55,7 @@ export default function App() {
   useEffect(() => {
     const interval = setInterval(() => {
       setHullIntegrity((prev) => (prev !== GAME.hp ? GAME.hp : prev));
+      setBodyIntegrity((prev) => (prev !== GAME.body ? GAME.body : prev));
       setWood((prev) => (prev !== GAME.wood ? GAME.wood : prev));
     }, 100);
 
@@ -271,6 +273,7 @@ export default function App() {
         isFpv={isFpv}
         navTelemetry={navTelemetry}
         hullIntegrity={hullIntegrity}
+        playerIntegrity={bodyIntegrity}
         wood={wood}
         terrainTool={terrainTool}
         terrainRadius={terrainRadius}
