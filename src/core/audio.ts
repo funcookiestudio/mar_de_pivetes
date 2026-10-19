@@ -1,4 +1,4 @@
-import { trackAudioVoiceStart, trackAudioVoiceEnd } from './debugProfiler';
+import { DEBUG_FLAGS, trackAudioVoiceStart, trackAudioVoiceEnd } from './debugProfiler';
 import { playFootstep, type StepOptions, type StepSurface } from './footsteps';
 
 /**
@@ -36,8 +36,14 @@ class AudioManager {
 
   public setAmbientVolume(vol: number): void {
     this.ambientVolume = Math.max(0, Math.min(1, vol));
-    if (this.windGain) this.windGain.gain.setTargetAtTime(this.ambientVolume * 0.1, this.ctx?.currentTime || 0, 0.1);
-    if (this.oceanGain) this.oceanGain.gain.setTargetAtTime(this.ambientVolume * 0.15, this.ctx?.currentTime || 0, 0.1);
+    this.applyAmbientGain();
+  }
+
+  /** Vento e mar de fundo no volume escolhido, ou mudos com a chave "Áudio" do painel de FPS desligada. */
+  public applyAmbientGain(): void {
+    const k = DEBUG_FLAGS.audio ? this.ambientVolume : 0;
+    if (this.windGain) this.windGain.gain.setTargetAtTime(k * 0.1, this.ctx?.currentTime || 0, 0.1);
+    if (this.oceanGain) this.oceanGain.gain.setTargetAtTime(k * 0.15, this.ctx?.currentTime || 0, 0.1);
   }
 
   public toggleAmbient(enabled: boolean): void {
@@ -59,7 +65,7 @@ class AudioManager {
     this.windFilter = ctx.createBiquadFilter();
     this.windFilter.type = 'bandpass';
     this.windGain = ctx.createGain();
-    this.windGain.gain.setValueAtTime(this.ambientVolume * 0.1, ctx.currentTime);
+    this.windGain.gain.setValueAtTime((DEBUG_FLAGS.audio ? this.ambientVolume : 0) * 0.1, ctx.currentTime);
     
     this.windOsc.connect(this.windFilter);
     this.windFilter.connect(this.windGain);
@@ -74,7 +80,7 @@ class AudioManager {
     this.oceanFilter = ctx.createBiquadFilter();
     this.oceanFilter.type = 'lowpass';
     this.oceanGain = ctx.createGain();
-    this.oceanGain.gain.setValueAtTime(this.ambientVolume * 0.15, ctx.currentTime);
+    this.oceanGain.gain.setValueAtTime((DEBUG_FLAGS.audio ? this.ambientVolume : 0) * 0.15, ctx.currentTime);
     
     this.oceanNoise.connect(this.oceanFilter);
     this.oceanFilter.connect(this.oceanGain);
@@ -124,6 +130,7 @@ class AudioManager {
   }
 
   public play(name: string, params: Record<string, any> = {}): void {
+    if (!DEBUG_FLAGS.audio) return;
     const ctx = this.initCtx();
     if (!ctx) return;
 
@@ -448,11 +455,13 @@ class AudioManager {
 
   /** Passo (ou aterrissagem) numa superfície: areia, grama, terra, pedra, água ou madeira. */
   public footstep(surface: StepSurface, opts: StepOptions = {}): void {
+    if (!DEBUG_FLAGS.audio) return;
     const ctx = this.initCtx();
     if (ctx) playFootstep(ctx, surface, opts);
   }
 
   public reelStart(initialCps = 30): void {
+    if (!DEBUG_FLAGS.audio) return;
     const ctx = this.initCtx();
     if (!ctx) return;
     if (this.isReeling) return;

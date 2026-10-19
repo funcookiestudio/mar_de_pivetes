@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { onRebase } from '../../core/rebaseCore';
 import { cameraState, playerState } from '../../core/state';
+import { DEBUG_FLAGS } from '../../core/debugProfiler';
 import { archipelagoTerrain } from '../../world/archipelago';
 import { SeabedLife } from '../../world/sea/seabedLife';
 import { waveHeightAt } from '../../world/ocean';
@@ -207,7 +208,7 @@ export const underwaterSystem: SceneSystem = {
     }
     if (on !== under) setUnder(rt, fx, on);
     // A vida do fundo aparece mergulhando e também de fora, pela água transparente (em primeira pessoa, perto do mar)
-    fx.sea.update(cameraState.fpv && cam.y < hw + 12, cam.x, cam.y, cam.z, frame.dt);
+    fx.sea.update(DEBUG_FLAGS.seabed && cameraState.fpv && cam.y < hw + 12, cam.x, cam.y, cam.z, frame.dt);
     wetMix = approach(wetMix, on ? 1 : 0, frame.dt, VIEW_BLEND.MIX_TAU);
     if (!on) {
       // Acabou de sair: a água escorre da vista em vez de sumir de uma vez
