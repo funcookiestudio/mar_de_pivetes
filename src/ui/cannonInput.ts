@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CANNON_CTRL } from '../combat/cannon/cannonState';
 import { GAME, cameraState, interactionState } from '../core/state';
+import { routeCrewCmd } from '../net/crew';
 
 export interface ShipCannonsController {
   fireSide(side: 1 | -1, shipVel: THREE.Vector3): boolean;
@@ -15,10 +16,16 @@ export function getShipCannons(): ShipCannonsController | undefined {
   return getCannonsRef?.();
 }
 
-/** Dispara um bordo (1 = bombordo, -1 = boreste); sem controle do jogador, não faz nada. */
-export function fireCannon(side: 1 | -1): void {
+/** Dispara um bordo do próprio navio (1 = bombordo, -1 = boreste); sem controle do jogador, não faz nada. */
+export function fireCannonLocal(side: 1 | -1): void {
   if (!GAME.canControl) return;
   getCannonsRef?.()?.fireSide(side, getShipVelRef ? getShipVelRef() : new THREE.Vector3());
+}
+
+/** Dispara um bordo; de tripulante a bordo do navio de outro, pede ao dono que dispare. */
+export function fireCannon(side: 1 | -1): void {
+  if (GAME.canControl && routeCrewCmd({ k: 'fire', side })) return;
+  fireCannonLocal(side);
 }
 
 export function toggleCannonAim(): void {

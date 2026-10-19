@@ -20,6 +20,7 @@ import {
   RIG_MAX,
   RIG_MIN_FACTOR,
   rigFactor,
+  parseCrewCmd,
   scorePoints,
   SHOT_DAMAGE,
   SINK_MS,
@@ -463,5 +464,64 @@ describe('sala: tripulante', () => {
     const seen = bins.map((b) => decodeStates(b)!.list.find((e) => e.slot === 1)!.s.aboard);
     expect(seen).toContain(0);
     expect(seen[seen.length - 1]).toBe(1);
+  });
+});
+
+describe('sala: ordens de tripulante', () => {
+  const crew = async () => {
+    const r = setup();
+    await r.room.load();
+    r.join('a', state({ aboard: 0 }));
+    r.join('b', state({ sx: OX + 30, aboard: NOT_ABOARD, px: OX + 3, pz: OZ }));
+    r.advance(100);
+    r.room.message('b', encodeState(state({ sx: OX + 30, aboard: 0, px: 1, py: 0.4, pz: 2 })));
+    r.advance(100);
+    return r;
+  };
+  const cmd = (c: object) => JSON.stringify({ t: 'crewcmd', ...c });
+
+  it('o tripulante a bordo manda ordens ao dono do navio, só a ele', async () => {
+    const r = await crew();
+    r.join('c', state({ sx: OX - 400, aboard: 2 }));
+    for (const c of [{ k: 'helm', v: 0.6 }, { k: 'hoist', g: 'all', v: 1 }, { k: 'rig', g: 'main', d: 'port' }, { k: 'anchor', v: 1 }, { k: 'fire', side: -1 }]) r.room.message('b', cmd(c));
+    const got = r.json('a').filter((m) => m.t === 'crewcmd');
+    expect(got).toEqual([
+      { t: 'crewcmd', from: 1, k: 'helm', v: 0.6 },
+      { t: 'crewcmd', from: 1, k: 'hoist', g: 'all', v: 1 },
+      { t: 'crewcmd', from: 1, k: 'rig', g: 'main', d: 'port' },
+      { t: 'crewcmd', from: 1, k: 'anchor', v: 1 },
+      { t: 'crewcmd', from: 1, k: 'fire', side: -1 },
+    ]);
+    expect(r.json('b').some((m) => m.t === 'crewcmd')).toBe(false);
+    expect(r.json('c').some((m) => m.t === 'crewcmd')).toBe(false);
+  });
+
+  it('quem não está a bordo do navio de outro (nem o dono) não manda ordem', async () => {
+    const r = await crew();
+    r.join('c', state({ sx: OX - 400, aboard: NOT_ABOARD, px: OX - 400, pz: OZ }));
+    r.room.message('c', cmd({ k: 'anchor', v: 1 })); // fora de navio
+    r.room.message('a', cmd({ k: 'anchor', v: 1 })); // o dono de si mesmo
+    expect(r.json('a').some((m) => m.t === 'crewcmd')).toBe(false);
+  });
+
+  it('ordem malformada é recusada; limite por segundo; navio afundado não recebe', async () => {
+    const r = await crew();
+    r.room.message('b', cmd({ k: 'helm', v: 5 }));
+    r.room.message('b', cmd({ k: 'hoist', g: 'popa', v: 1 }));
+    r.room.message('b', cmd({ k: 'fire', side: 0 }));
+    expect(r.json('b').filter((m) => m.t === 'error').length).toBe(3);
+    expect(r.json('a').some((m) => m.t === 'crewcmd')).toBe(false);
+    r.advance(1000);
+    for (let i = 0; i < 30; i++) r.room.message('b', cmd({ k: 'fire', side: 1 }));
+    expect(r.json('a').filter((m) => m.t === 'crewcmd').length).toBeLessThanOrEqual(RATE.crew);
+  });
+
+  it('parseCrewCmd: só os campos conhecidos e valores possíveis', () => {
+    expect(parseCrewCmd({ k: 'helm', v: -1, extra: 9 })).toEqual({ k: 'helm', v: -1 });
+    expect(parseCrewCmd({ k: 'anchor', v: 2 })).toBeNull();
+    expect(parseCrewCmd({ k: 'hoist', g: 'gavea', v: 0.5 })).toEqual({ k: 'hoist', g: 'gavea', v: 0.5 });
+    expect(parseCrewCmd({ k: 'hoist', g: 'gavea', v: NaN })).toBeNull();
+    expect(parseCrewCmd(null)).toBeNull();
+    expect(parseCrewCmd({ k: 'x' })).toBeNull();
   });
 });

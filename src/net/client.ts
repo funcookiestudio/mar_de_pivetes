@@ -13,6 +13,7 @@ import {
   type ServerMsg,
   type TerrainCell,
   type WorldData,
+  type CrewCmd,
   type SideScore,
 } from './protocol';
 import { nearestImage, WORLD_SIZE, wrap } from '../core/torus';
@@ -132,6 +133,8 @@ export class NetClient {
   onShot: ((s: Shot, from: number) => void) | null = null;
   /** Um navio (inclusive o próprio) levou uma bala; `hp` 0 é afundando; `rig` é o velame que sobrou. */
   onHit: ((slot: number, hp: number, by: number, x: number, y: number, z: number, rig: number) => void) | null = null;
+  /** Ordem de um tripulante a bordo do próprio navio. */
+  onCrewCmd: ((from: number, cmd: CrewCmd) => void) | null = null;
   /** Alguém fora de navio (nadando ou em terra) levou uma bala; `hp` 0 é morto. */
   onPersonHit: ((slot: number, hp: number, by: number, x: number, y: number, z: number) => void) | null = null;
   /** Quem morreu fora de navio renasceu. */
@@ -250,6 +253,13 @@ export class NetClient {
   sendGround(impact: number): boolean {
     if (!this.ws || this.status !== 'online') return false;
     send(this.ws, JSON.stringify({ t: 'ground', impact: Math.round(impact * 100) / 100 }));
+    return true;
+  }
+
+  /** Manda uma ordem de tripulante ao dono do navio em que está a bordo; false sem conexão. */
+  sendCrewCmd(cmd: CrewCmd): boolean {
+    if (!this.ws || this.status !== 'online') return false;
+    send(this.ws, JSON.stringify({ t: 'crewcmd', ...cmd }));
     return true;
   }
 
@@ -459,6 +469,11 @@ export class NetClient {
         this.scoreSides = msg.f;
         this.emit();
         break;
+      case 'crewcmd': {
+        const { t: _t, from, ...cmd } = msg;
+        this.onCrewCmd?.(from, cmd as CrewCmd);
+        break;
+      }
       case 'phit':
         this.onPersonHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z));
         break;

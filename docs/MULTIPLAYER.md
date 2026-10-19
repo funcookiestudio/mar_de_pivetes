@@ -354,3 +354,7 @@ Quem está fora de navio (nadando ou em terra, `aboard = NOT_ABOARD`) tem **vida
 ### Placar por facção
 
 A sala conta por jogador (navios afundados, abates e mortes, só na sessão) e por lado (totais guardados com o mundo, chave `score`). Afundar um navio de outro lado vale 3 pontos e matar quem está fora de navio, 1 (`SCORE_POINTS`); fogo amigo e encalhe não dão crédito, mas contam a morte da vítima. `score` (`rows` e totais `f`) vai a todos no máximo uma vez por segundo, quando muda, e a quem entra. No jogo, **Tab** (ou o botão 🏆 no canto) abre o placar com os dois lados.
+
+### Passageiro nos controles
+
+Quem está a bordo do navio de outro (tripulante) pode mandar ordens ao dono: leme, velas, vergas, âncora e canhões. As ordens saem dos mesmos menus do jogo (Ordens do Capitão, **Q**; o menu novo **Leme** prende o leme a bombordo, boreste ou ao centro) e do disparo dos canhões: se o jogador é tripulante, a ordem vai como `crewcmd` (`CrewCmd`) e **não** muda o próprio navio. A sala confere que o remetente está a bordo de um navio vivo que não é o dele (no máximo 10 por segundo) e repassa a ordem só ao dono, que a aplica (`applyCrewCmd`). O leme preso por tripulante solta quando o dono mexe no leme em 3ª pessoa. Um comando malformado conta como erro do remetente.

@@ -44,6 +44,7 @@ import {
   TERRAIN_MAX_CELLS,
   TERRAIN_REACH,
   type ClientMsg,
+  parseCrewCmd,
   type NetState,
   type PlayerInfo,
   type ServerMsg,
@@ -86,7 +87,7 @@ export const SAVE_EVERY = 5_000;
 /** Renascer libera um salto de posição no máximo a cada tanto tempo (ms). */
 export const RESPAWN_EVERY = 5_000;
 /** Limites de mensagens por segundo (estado, terreno e efeitos) e quantas mensagens erradas derrubam a conexão. */
-export const RATE = { state: 30, terrain: 8, fx: 8, shot: 4, peek: 2, repair: 2, ground: 3 };
+export const RATE = { state: 30, terrain: 8, fx: 8, shot: 4, peek: 2, repair: 2, ground: 3, crew: 10 };
 /** Atraso da rede (ms) descontado do voo de uma bala, no máximo. */
 export const SHOT_LAG_MAX = 500;
 export const MAX_STRIKES = 5;
@@ -104,7 +105,7 @@ interface Peer {
   stateAt: number;
   respawnAt: number;
   /** Mensagens no segundo atual, por tipo. */
-  bucket: { t: number; state: number; terrain: number; fx: number; shot: number; peek: number; repair: number; ground: number };
+  bucket: { t: number; state: number; terrain: number; fx: number; shot: number; peek: number; repair: number; ground: number; crew: number };
   strikes: number;
   /** Vida do casco; afundando desde `sunkAt` (null: navegando). */
   hp: number;
@@ -204,7 +205,7 @@ export class Room {
       state: null,
       stateAt: 0,
       respawnAt: -Infinity,
-      bucket: { t: 0, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0, repair: 0, ground: 0 },
+      bucket: { t: 0, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0, repair: 0, ground: 0, crew: 0 },
       strikes: 0,
       hp: HULL_HP,
       rig: RIG_MAX,
@@ -273,6 +274,7 @@ export class Room {
     if (msg.t === 'fx') return this.onFx(p, msg);
     if (msg.t === 'shot') return this.onShot(p, msg as unknown as Record<string, unknown>);
     if (msg.t === 'repair') return this.onRepair(p);
+    if (msg.t === 'crewcmd') return this.onCrewCmd(p, msg);
     if (msg.t === 'ground') return this.onGround(p, msg.impact);
     this.strike(p, 'tipo desconhecido');
   }
@@ -487,6 +489,18 @@ export class Room {
     this.pending.push({ due: now - lag + r.t * 1000, target: ids[r.id], by: p.info!.slot, am: shot.am, x: wrap(r.x), y: r.y, z: wrap(r.z) });
   }
 
+  /** Ordem de tripulante: só vale a bordo do navio de outro (vivo); vai só ao dono, que a aplica no próprio navio. */
+  private onCrewCmd(p: Peer, msg: unknown): void {
+    if (!this.allow(p, 'crew')) return;
+    const s = p.state;
+    if (!s || p.sunkAt !== null || s.aboard === NOT_ABOARD || s.aboard === p.info!.slot) return;
+    const host = this.bySlot(s.aboard);
+    if (!host?.state || host.sunkAt !== null) return;
+    const cmd = parseCrewCmd(msg);
+    if (!cmd) return this.strike(p, 'ordem inválida');
+    this.send(host.conn, { t: 'crewcmd', from: p.info!.slot, ...cmd });
+  }
+
   /** Reparo do próprio navio: âncora lançada, quase parado e algo a consertar (casco primeiro, depois o velame). */
   private onRepair(p: Peer): void {
     if (!this.allow(p, 'repair')) return;
@@ -624,9 +638,9 @@ export class Room {
   }
 
   /** Limite de mensagens por segundo; o que passa é descartado em silêncio. */
-  private allow(p: Peer, kind: 'state' | 'terrain' | 'fx' | 'shot' | 'peek' | 'repair' | 'ground'): boolean {
+  private allow(p: Peer, kind: 'state' | 'terrain' | 'fx' | 'shot' | 'peek' | 'repair' | 'ground' | 'crew'): boolean {
     const sec = Math.floor(this.host.now() / 1000);
-    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0, repair: 0, ground: 0 };
+    if (p.bucket.t !== sec) p.bucket = { t: sec, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0, repair: 0, ground: 0, crew: 0 };
     return ++p.bucket[kind] <= RATE[kind];
   }
 

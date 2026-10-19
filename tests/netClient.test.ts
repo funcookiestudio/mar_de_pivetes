@@ -233,6 +233,21 @@ describe('NetClient', () => {
     expect(ev).toEqual([['phit', 1, 50, 0], ['previve', 1]]);
   });
 
+  it('tripulante: manda a ordem e entrega a que chega do tripulante', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    const got: unknown[] = [];
+    c.onCrewCmd = (from, cmd) => got.push([from, cmd]);
+    expect(c.sendCrewCmd({ k: 'anchor', v: 1 })).toBe(false);
+    c.start();
+    f.sockets[0].open();
+    f.sockets[0].recv(welcome());
+    expect(c.sendCrewCmd({ k: 'fire', side: 1 })).toBe(true);
+    expect(f.sockets[0].json().at(-1)).toEqual({ t: 'crewcmd', k: 'fire', side: 1 });
+    f.sockets[0].recv({ t: 'crewcmd', from: 0, k: 'helm', v: -0.6 });
+    expect(got).toEqual([[0, { k: 'helm', v: -0.6 }]]);
+  });
+
   it('placar: guarda as linhas de cada vaga e os totais dos lados que a sala manda', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');
