@@ -18,6 +18,7 @@ varying vec3 vW;
 varying float vF, vN, vR, vCl;
 varying vec3 vNrm;
 uniform float uF, uT;
+uniform float uClouds;
 uniform vec2 uMeshOffset;
 uniform vec2 uMeshCell;
 uniform float uCellS;
@@ -53,10 +54,14 @@ void main() {
   vec3 p = vec3(worldPos.x + d.x, d.y, worldPos.y + d.z);
 
   vW = p;
-  vec2 cloudCoord = p.xz + vec2(uT * 5.2, uT * 2.8);
-  float cN1 = sin(cloudCoord.x * ${snapGlsl(0.0032 * 2.2)} + sin(cloudCoord.y * ${snapGlsl(0.0032 * 1.8)}));
-  float cN2 = cos(cloudCoord.y * ${snapGlsl(0.0032 * 2.4)} + cos(cloudCoord.x * ${snapGlsl(0.0032 * 1.5)}));
-  vCl = smoothstep(0.20, 0.80, cN1 * cN2 * 0.5 + 0.5);
+  // Sombra de nuvem falsa no mar: só com as nuvens ligadas (sem elas o mar não pode ter sombra de nuvem)
+  vCl = 0.0;
+  if (uClouds > 0.5) {
+    vec2 cloudCoord = p.xz + vec2(uT * 5.2, uT * 2.8);
+    float cN1 = sin(cloudCoord.x * ${snapGlsl(0.0032 * 2.2)} + sin(cloudCoord.y * ${snapGlsl(0.0032 * 1.8)}));
+    float cN2 = cos(cloudCoord.y * ${snapGlsl(0.0032 * 2.4)} + cos(cloudCoord.x * ${snapGlsl(0.0032 * 1.5)}));
+    vCl = smoothstep(0.20, 0.80, cN1 * cN2 * 0.5 + 0.5);
+  }
   // espaçamento aproximado da malha no vértice: a grade do centro e o quanto ela abre com a distância
   float gridStep = uCellS + 0.035 * distance(cameraPosition.xz, worldPos);
   vec3 wn = waveNormal(worldPos, uT, gridStep);
