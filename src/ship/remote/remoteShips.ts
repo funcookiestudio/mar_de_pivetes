@@ -3,7 +3,7 @@ import { HULL_HP, NOT_ABOARD, RIG_MAX, type NetState } from '../../net/protocol'
 import { INTERP_DELAY, type RemotePlayer } from '../../net/client';
 import { waveHeightAt } from '../../world/ocean';
 import { SEAS } from '../../core/state';
-import { remoteShipTemplate, SAIL_VERTS, writeSails } from './template';
+import { MAST_BREAK, remoteShipTemplate, SAIL_VERTS, writeSails } from './template';
 import { makeLabel, relabel } from './label';
 import { CHARACTER_LOD, RemoteCharacter } from './remoteCharacter';
 import { sinkPose } from '../../combat/sinking';
@@ -43,12 +43,18 @@ export function hullBarColor(frac: number): number {
   return frac > 0.6 ? 0x4cd964 : frac > 0.3 ? 0xf5c542 : 0xe5484d;
 }
 
-/** Com o velame zerado a verga alta do mastro grande aparece partida: um tronco quebrado pendendo de lado. */
+/** Com o velame zerado o topo do mastro grande se parte na emenda e tomba sobre a amurada, preso pelo cordame. */
 export const mastBroken = (rig: number): boolean => rig <= 0;
 
-const brokenGeo = new THREE.CylinderGeometry(0.2, 0.26, 4.6, 6);
-brokenGeo.translate(0, -2.3, 0);
-const brokenMat = new THREE.MeshLambertMaterial({ color: 0x4a3320 });
+/** Pose do topo do mastro: inteiro (identidade) ou tombado de lado em torno da emenda. */
+const _qa = new THREE.Quaternion(), _m = new THREE.Matrix4();
+export function mastTopMatrix(broken: boolean, out = new THREE.Matrix4()): THREE.Matrix4 {
+  if (!broken) return out.identity();
+  const pivot = new THREE.Vector3(0, MAST_BREAK.y, MAST_BREAK.z);
+  _qa.setFromEuler(new THREE.Euler(0.12, 0.35, -1.25));
+  out.makeTranslation(pivot.x, pivot.y, pivot.z).multiply(_m.makeRotationFromQuaternion(_qa)).multiply(_m.makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+  return out;
+}
 
 const barBgMat = new THREE.SpriteMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false, fog: false });
 
@@ -62,8 +68,8 @@ export class RemoteShip {
   readonly far: THREE.Mesh;
   readonly sails: THREE.Mesh;
   readonly cable: THREE.Mesh;
-  /** Pedaço quebrado do mastro, visível só sem velame. */
-  readonly broken: THREE.Mesh;
+  /** Topo do mastro grande: inteiro no lugar, ou tombado quando o velame zera. */
+  private readonly mastTop: THREE.Mesh;
   readonly label: THREE.Sprite;
   /** Barra de casco sobre o nome: só aparece com o navio avariado. */
   readonly bar = new THREE.Group();
@@ -84,6 +90,7 @@ export class RemoteShip {
   /** Afundando há tanto tempo (s), ou null navegando. */
   sinkT: number | null = null;
   private sailK = -1;
+  private mastDown = false;
   private roll = 0;
   private started = false;
 
@@ -105,10 +112,9 @@ export class RemoteShip {
     this.sails = new THREE.Mesh(g, t.sailMaterial);
     this.cable = new THREE.Mesh(cableGeo, cableMat);
     this.cable.visible = false;
-    this.broken = new THREE.Mesh(brokenGeo, brokenMat);
-    this.broken.position.set(0.2, 7.2, 0.2);
-    this.broken.rotation.set(1.15, 0.5, 0);
-    this.broken.visible = false;
+    this.mastTop = new THREE.Mesh(t.mastTop, t.parts[t.hullPart].material);
+    this.mastTop.matrixAutoUpdate = false;
+    this.detail.add(this.mastTop);
     this.label = makeLabel(name, FACTION_STYLE[faction].label);
     this.character = new RemoteCharacter(name, faction);
     const bg = new THREE.Sprite(barBgMat);
@@ -121,7 +127,7 @@ export class RemoteShip {
     this.bar.visible = false;
     this.setFaction(faction);
     this.group.rotation.order = 'YXZ';
-    this.group.add(this.detail, this.far, this.sails, this.cable, this.broken);
+    this.group.add(this.detail, this.far, this.sails, this.cable);
     this.group.visible = false;
     this.label.visible = false;
   }
@@ -204,7 +210,11 @@ export class RemoteShip {
 
     const k = Math.round(s.sail * rigSailScale(this.rig) * 50) / 50;
     this.sails.visible = this.rig > 0;
-    this.broken.visible = this.lod === 'detail' && mastBroken(this.rig);
+    const broken = mastBroken(this.rig);
+    if (broken !== this.mastDown) {
+      this.mastDown = broken;
+      mastTopMatrix(broken, this.mastTop.matrix);
+    }
     if (k !== this.sailK) {
       this.sailK = k;
       const pos = this.sails.geometry.attributes.position as THREE.BufferAttribute;

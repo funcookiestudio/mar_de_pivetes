@@ -29,6 +29,8 @@ export interface RemoteShipTemplate {
   hullByFaction: Record<Faction, THREE.BufferGeometry>;
   far: { geometry: THREE.BufferGeometry; material: THREE.Material };
   sailMaterial: THREE.Material;
+  /** Topo do mastro grande (a parte que cai quando o velame é destruído): triângulos separados do resto do molde. */
+  mastTop: THREE.BufferGeometry;
   /** Geometrias criadas aqui (as demais são do navio local). */
   owned: THREE.BufferGeometry[];
   ownedMats: THREE.Material[];
@@ -51,6 +53,35 @@ function collectObjects(root: unknown, out: Set<THREE.Object3D>) {
   }
 }
 
+/** Onde o mastro grande parte: a emenda (calcês) entre os dois segmentos, e a faixa em Z que o topo ocupa. */
+export const MAST_BREAK = { y: 6.5, z: 0.2, reach: 1.2 };
+
+/** Separa de `g` (sem índice) os triângulos do topo do mastro grande (centro acima de `MAST_BREAK.y` e perto do eixo dele). */
+export function splitMastTop(g: THREE.BufferGeometry): { rest: THREE.BufferGeometry; top: THREE.BufferGeometry | null } {
+  const pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color;
+  const keep: number[] = [], take: number[] = [];
+  for (let t = 0; t < pos.count; t += 3) {
+    const cy = (pos.getY(t) + pos.getY(t + 1) + pos.getY(t + 2)) / 3;
+    const cz = (pos.getZ(t) + pos.getZ(t + 1) + pos.getZ(t + 2)) / 3;
+    (cy > MAST_BREAK.y && Math.abs(cz - MAST_BREAK.z) < MAST_BREAK.reach ? take : keep).push(t);
+  }
+  if (!take.length) return { rest: g, top: null };
+  const pick = (starts: number[]) => {
+    const out = new THREE.BufferGeometry();
+    for (const [name, a, size] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3]] as const) {
+      if (!a) continue;
+      const arr = new Float32Array(starts.length * 3 * size);
+      let o = 0;
+      for (const t of starts) for (let v = 0; v < 3; v++) for (let c = 0; c < size; c++) arr[o++] = a.getComponent(t + v, c);
+      out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+    }
+    return out;
+  };
+  const rest = pick(keep), top = pick(take);
+  g.dispose();
+  return { rest, top };
+}
+
 function buildTemplate(model: typeof shipModel): RemoteShipTemplate {
   const root = model.ship;
   root.updateMatrixWorld(true);
@@ -68,6 +99,7 @@ function buildTemplate(model: typeof shipModel): RemoteShipTemplate {
   const ownedMats: THREE.Material[] = [base, metal];
   const glows = new Map<string, THREE.MeshStandardMaterial>();
   const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const tops: THREE.BufferGeometry[] = [];
   const m4 = new THREE.Matrix4();
   const col = new THREE.Color();
 
@@ -108,9 +140,12 @@ function buildTemplate(model: typeof shipModel): RemoteShipTemplate {
       c.set([col.r * k[0], col.g * k[1], col.b * k[2]], i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    // O topo do mastro grande vai à parte (cai quando o velame é destruído), sempre no material da madeira
+    const { rest, top } = splitMastTop(g);
+    if (top) tops.push(top);
     let list = buckets.get(target);
     if (!list) buckets.set(target, (list = []));
-    list.push(g);
+    if (rest.attributes.position.count) list.push(rest);
   });
 
   const parts: TemplatePart[] = [];
@@ -134,13 +169,18 @@ function buildTemplate(model: typeof shipModel): RemoteShipTemplate {
   };
   const hullByFaction = { pirata: variant('pirata'), marinha: variant('marinha') };
 
+  const mastTop = tops.length > 1 ? mergeGeometries(tops, false)! : (tops[0] ?? new THREE.BufferGeometry());
+  if (tops.length > 1) tops.forEach((g) => g.dispose());
+  mastTop.computeBoundingSphere();
+  owned.push(mastTop);
+
   const far = buildFar();
   owned.push(far.geometry);
   ownedMats.push(far.material);
   // Velas e bandeira com cor por vértice (a cor de cada lado vai nos vértices de cada navio)
   const sailMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   ownedMats.push(sailMaterial);
-  return { parts, hullPart, hullByFaction, far, sailMaterial, owned, ownedMats, source: model };
+  return { parts, hullPart, hullByFaction, far, sailMaterial, mastTop, owned, ownedMats, source: model };
 }
 
 /** Casco (proa em ponta), mastros e vergas numa geometria com cor por vértice. */

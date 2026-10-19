@@ -93,7 +93,7 @@ describe('ship/remoteShips', () => {
     // Nada é copiado do navio local por navio: as peças são as do molde, feitas uma vez
     const t = remoteShipTemplate();
     const parts = new Set([...t.parts.map((p) => p.geometry), t.hullByFaction.pirata, t.hullByFaction.marinha]);
-    for (const g of ga) if (g !== a.sails.geometry) expect(parts.has(g) || g === remoteShipTemplate().far.geometry || g === a.cable.geometry || g === a.broken.geometry).toBe(true);
+    for (const g of ga) if (g !== a.sails.geometry) expect(parts.has(g) || g === remoteShipTemplate().far.geometry || g === a.cable.geometry || g === t.mastTop).toBe(true);
     const local = new Set<THREE.BufferGeometry>();
     shipModel.ship.traverse((o) => (o as THREE.Mesh).isMesh && local.add((o as THREE.Mesh).geometry));
     for (const g of ga) expect(local.has(g)).toBe(false);
@@ -229,7 +229,8 @@ describe('ship/shipContact', () => {
   });
 });
 
-import { rigSailScale, hullBarColor, mastBroken } from '../src/ship/remote/remoteShips';
+import { MAST_BREAK } from '../src/ship/remote/template';
+import { rigSailScale, hullBarColor, mastBroken, mastTopMatrix } from '../src/ship/remote/remoteShips';
 
 describe('dano visual dos navios remotos', () => {
   it('o pano encolhe com o velame e some em zero', () => {
@@ -246,5 +247,37 @@ describe('dano visual dos navios remotos', () => {
     expect(hullBarColor(1)).toBe(0x4cd964);
     expect(hullBarColor(0.5)).toBe(0xf5c542);
     expect(hullBarColor(0.1)).toBe(0xe5484d);
+  });
+});
+
+describe('mastro que parte de verdade', () => {
+  it('o topo do mastro grande sai do molde: só triângulos acima da emenda e perto do eixo', () => {
+    const t = remoteShipTemplate();
+    const pos = t.mastTop.attributes.position;
+    expect(pos.count).toBeGreaterThan(30);
+    expect(pos.count % 3).toBe(0);
+    t.mastTop.computeBoundingBox();
+    const b = t.mastTop.boundingBox!;
+    expect(b.min.y).toBeGreaterThan(MAST_BREAK.y - 0.5);
+    expect(b.max.y).toBeGreaterThan(9.5);
+    expect(b.min.z).toBeGreaterThan(MAST_BREAK.z - MAST_BREAK.reach - 1);
+    expect(b.max.z).toBeLessThan(MAST_BREAK.z + MAST_BREAK.reach + 1);
+    // o resto do molde não tem mais nada lá em cima junto ao mastro
+    for (const part of t.parts) {
+      const p = part.geometry.attributes.position;
+      for (let i = 0; i < p.count; i += 3) {
+        const cy = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+        expect(cy > MAST_BREAK.y && Math.abs(cz - MAST_BREAK.z) < MAST_BREAK.reach).toBe(false);
+      }
+    }
+  });
+  it('quebrado, o topo gira em torno da emenda (a emenda não sai do lugar) e cai de lado', () => {
+    const m = mastTopMatrix(true);
+    const seam = new THREE.Vector3(0, MAST_BREAK.y, MAST_BREAK.z).applyMatrix4(m);
+    expect(seam.distanceTo(new THREE.Vector3(0, MAST_BREAK.y, MAST_BREAK.z))).toBeLessThan(1e-6);
+    const tip = new THREE.Vector3(0, 10.4, MAST_BREAK.z).applyMatrix4(m);
+    expect(tip.y).toBeLessThan(MAST_BREAK.y + 2);
+    expect(Math.abs(tip.x)).toBeGreaterThan(3);
+    expect(mastTopMatrix(false).equals(new THREE.Matrix4())).toBe(true);
   });
 });
