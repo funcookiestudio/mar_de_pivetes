@@ -1,5 +1,6 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { BANDS, BAND_LABEL, BENCH_PLAN, costRows, matrixSeconds, scoreOf } from '../../bench/benchCore';
+import { clearRuns, loadRuns } from '../../bench/benchHistory';
 import { benchRunning, benchState, benchVersion, startBench, stopBench, subscribeBench } from '../../bench/benchState';
 
 const C = { card: '#111a2b', line: '#26344d', text: '#e6edf7', muted: '#8fa3bf', accent: '#38bdf8' };
@@ -24,11 +25,13 @@ const actionBtn = (tone: 'blue' | 'red'): React.CSSProperties => ({
 export const BenchTab: React.FC<{ onStart: () => void; copy: (text: string) => void }> = ({ onStart, copy }) => {
   useSyncExternalStore(subscribeBench, benchVersion, benchVersion);
   const [copied, setCopied] = useState(false);
+  const [cleared, setCleared] = useState(0);
   const r = benchState.result;
   const dayTotal = BENCH_PLAN.warmupS + BENCH_PLAN.daySeconds;
   const mx = matrixSeconds();
   const day = r?.day ?? null;
   const cost = r?.matrix ? costRows(r.matrix) : null;
+  const runs = cleared >= 0 ? loadRuns() : [];
   const go = (mode: 'full' | 'day' | 'matrix') => () => { startBench(mode); onStart(); };
   return (
     <>
@@ -106,6 +109,20 @@ export const BenchTab: React.FC<{ onStart: () => void; copy: (text: string) => v
             <pre style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: C.text, fontSize: 11 }}>{r.report}</pre>
           </section>
         </>
+      )}
+      {runs.length > 0 && (
+        <section style={{ gridColumn: '1 / -1', backgroundColor: C.card, border: `1px solid ${C.line}`, borderRadius: 8, padding: '10px 12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span style={{ color: C.accent, fontWeight: 700, fontSize: 12 }}>Rodadas anteriores (neste aparelho)</span>
+            <button id="bench-clear" style={actionBtn('red')} disabled={benchRunning()} onClick={() => { clearRuns(); setCleared((n) => n + 1); }}>Limpar</button>
+          </div>
+          {runs.map((x) => (
+            <div key={x.when} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '1px 0' }}>
+              <span style={{ color: C.muted }}>{x.when.slice(5, 16).replace('T', ' ')} · {x.preset}</span>
+              <span style={{ color: x.fps !== null ? fpsColor(x.fps) : C.muted }}>{x.score !== null ? `nota ${x.score} · ${x.fps?.toFixed(1)} FPS · p99 ${x.p99?.toFixed(1)} ms` : 'só custo por recurso'}</span>
+            </div>
+          ))}
+        </section>
       )}
     </>
   );
