@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { initHudEventListeners } from '../player/playerController';
 import { NavTelemetry } from '../ocean/OceanScene';
 import { fishingSystem } from '../world/fishing';
+import { isOnline, netServerUrl } from '../net/net';
 import { toggleRadialMenu } from '../ui/radialOrders';
 import { setupCannonMenu } from '../ui/radial/cannonMenu';
 import { BestiaryModal } from './BestiaryModal';
@@ -18,6 +19,7 @@ import { ToolHud } from './ToolHud';
 // navegador baixa em segundo plano quando está ocioso, sem atrasar o início do jogo.
 const loadSettingsModal = () => import('./SettingsModal').then((m) => ({ default: m.SettingsModal }));
 const SettingsModal = lazy(loadSettingsModal);
+const Scoreboard = lazy(() => import('./Scoreboard').then((m) => ({ default: m.Scoreboard })));
 import { WindCompassHUD } from './WindCompassHUD';
 import { keys, interactionState, GAME } from '../core/state';
 import { countRender } from '../debug/offLoop';
@@ -112,6 +114,7 @@ export const OceanUI: React.FC<OceanUIProps> = ({
   // O modal é montado assim que termina de baixar em segundo plano (ou na primeira abertura, o que vier antes) e continua montado.
   const [settingsMounted, setSettingsMounted] = useState(false);
   if (showSettingsModal && !settingsMounted) setSettingsMounted(true);
+  const [showScore, setShowScore] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<'controls' | 'wind' | 'environment' | 'terrain'>('controls');
 
 
@@ -147,6 +150,11 @@ export const OceanUI: React.FC<OceanUIProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F2' || e.code === 'Backquote') {
         setShowSettingsModal((prev) => !prev);
+      }
+      // Placar online (só com conexão): Tab abre e fecha
+      if (e.key === 'Tab' && isOnline()) {
+        e.preventDefault();
+        setShowScore((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -185,6 +193,17 @@ export const OceanUI: React.FC<OceanUIProps> = ({
           <span className="text-xl leading-none select-none">⚙️</span>
           <kbd>F2</kbd>
         </button>
+        {netServerUrl() && (
+          <button
+            id="btn-open-score"
+            onClick={() => setShowScore((prev) => !prev)}
+            className="pn ab flex flex-col items-center justify-center"
+            title="Placar (Tab)"
+          >
+            <span className="text-xl leading-none select-none">🏆</span>
+            <kbd>Tab</kbd>
+          </button>
+        )}
         <button
           id="btn-radial-orders"
           style={{ display: radialButtonsDisplay }}
@@ -333,6 +352,13 @@ export const OceanUI: React.FC<OceanUIProps> = ({
         <button id="gb" className="pn">Pegar</button>
         <button id="gj" className="pn">Pular</button>
       </div>
+
+      {/* Placar online (Tab) */}
+      {showScore && (
+        <Suspense fallback={null}>
+          <Scoreboard onClose={() => setShowScore(false)} />
+        </Suspense>
+      )}
 
       {/* Painel Completo de Ajustes & Controles (Mobile-Friendly com Abas) */}
       {settingsMounted && (

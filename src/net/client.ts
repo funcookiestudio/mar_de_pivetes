@@ -13,6 +13,7 @@ import {
   type ServerMsg,
   type TerrainCell,
   type WorldData,
+  type SideScore,
 } from './protocol';
 import { nearestImage, WORLD_SIZE, wrap } from '../core/torus';
 import { countFactions, type Faction, type FactionCounts } from './faction';
@@ -122,6 +123,9 @@ export class NetClient {
   onTerrain: ((coarse: TerrainCell[], fine: TerrainCell[], from: number) => void) | null = null;
   /** Vida do casco de cada vaga (a sala decide; sem entrada, cheia). */
   readonly hp = new Map<number, number>();
+  /** Placar: por vaga [navios, abates, mortes] e totais de cada lado (a sala manda). */
+  readonly scoreRows = new Map<number, [number, number, number]>();
+  scoreSides: Record<Faction, SideScore> = { pirata: [0, 0, 0], marinha: [0, 0, 0] };
   /** Integridade do velame de cada vaga (idem). */
   readonly rig = new Map<number, number>();
   /** Bala de outro jogador (só para mostrar). */
@@ -447,6 +451,12 @@ export class NetClient {
         this.hp.set(msg.slot, msg.hp);
         this.rig.set(msg.slot, msg.rig);
         this.onHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z), msg.rig);
+        this.emit();
+        break;
+      case 'score':
+        this.scoreRows.clear();
+        for (const [slot, a, b, d] of msg.rows) this.scoreRows.set(slot, [a, b, d]);
+        this.scoreSides = msg.f;
         this.emit();
         break;
       case 'phit':

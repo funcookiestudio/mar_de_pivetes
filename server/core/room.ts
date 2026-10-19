@@ -38,6 +38,8 @@ import {
   REPAIR_RIG,
   REPAIR_SPEED_MAX,
   RESPAWN_BIT,
+  type ScoreRow,
+  type SideScore,
   TERRAIN_LIMITS,
   TERRAIN_MAX_CELLS,
   TERRAIN_REACH,
@@ -88,6 +90,8 @@ export const RATE = { state: 30, terrain: 8, fx: 8, shot: 4, peek: 2, repair: 2,
 /** Atraso da rede (ms) descontado do voo de uma bala, no máximo. */
 export const SHOT_LAG_MAX = 500;
 export const MAX_STRIKES = 5;
+/** O placar muda no máximo a cada tanto tempo (ms) para os jogadores. */
+export const SCORE_EVERY = 1_000;
 
 /** Códigos de fechamento (faixa livre do WebSocket). */
 export const CLOSE = { full: 4001, version: 4002, bad: 4003, timeout: 4004, factionFull: 4005, world: 4006 };
@@ -111,6 +115,10 @@ interface Peer {
   body: number;
   bodyHitAt: number;
   bodyDeadAt: number | null;
+  /** Placar da sessão: navios afundados, abates e mortes. */
+  sinks: number;
+  kills: number;
+  deaths: number;
 }
 
 /** Bala que vai acertar um navio quando chegar a hora (`due`). */
@@ -136,6 +144,10 @@ export class Room {
   private savedAt = 0;
   private loaded = false;
   private pending: PendingHit[] = [];
+  /** Totais de cada lado (guardados com o mundo) e se mudaram desde o último envio. */
+  private fscore: Record<Faction, SideScore> = { pirata: [0, 0, 0], marinha: [0, 0, 0] };
+  private scoreDirty = false;
+  private scoreSentAt = 0;
 
   constructor(
     private readonly host: RoomHost,
@@ -161,6 +173,8 @@ export class Room {
       for (const c of world.edits ?? []) this.coarse.set(rekey(c[0], COARSE_CELLS), [rekey(c[0], COARSE_CELLS), c[1], c[2], c[3]]);
       for (const c of world.fine ?? []) this.fine.set(rekey(c[0], FINE_CELLS), [rekey(c[0], FINE_CELLS), c[1], c[2], c[3]]);
     }
+    const fscore = await this.storage.get<Record<Faction, SideScore>>('score');
+    if (fscore?.pirata && fscore.marinha) this.fscore = { pirata: [...fscore.pirata], marinha: [...fscore.marinha] } as Record<Faction, SideScore>;
     const epoch = await this.storage.get<number>('epoch');
     if (typeof epoch === 'number') this.epoch = epoch;
     else {
@@ -198,6 +212,9 @@ export class Room {
       body: BODY_HP,
       bodyHitAt: 0,
       bodyDeadAt: null,
+      sinks: 0,
+      kills: 0,
+      deaths: 0,
     });
   }
 
@@ -285,6 +302,11 @@ export class Room {
       }
       if (list.length) this.host.send(to.conn, encodeStates(now, list));
     }
+    if (this.scoreDirty && now - this.scoreSentAt >= SCORE_EVERY) {
+      this.scoreDirty = false;
+      this.scoreSentAt = now;
+      this.broadcast(this.scoreMsg());
+    }
     if (this.dirty && now - this.savedAt >= SAVE_EVERY) void this.save();
   }
 
@@ -294,6 +316,7 @@ export class Room {
     this.dirty = false;
     this.savedAt = this.host.now();
     await this.storage.put('world', this.world());
+    await this.storage.put('score', this.fscore);
   }
 
   private onHello(p: Peer, msg: Extract<ClientMsg, { t: 'hello' }>): void {
@@ -324,6 +347,7 @@ export class Room {
       players: [...this.peers.values()].filter((q) => q.info && q !== p).map((q) => ({ ...q.info!, hp: q.hp, rig: q.rig })),
       world: this.world(),
     });
+    this.send(p.conn, this.scoreMsg());
     this.broadcast({ t: 'join', p: p.info }, p.conn);
   }
 
@@ -491,6 +515,7 @@ export class Room {
     const slot = p.info!.slot;
     if (p.hp === 0) {
       p.sunkAt = now;
+      this.score(undefined, p, 'sink');
       this.broadcast({ t: 'hit', slot, by: slot, hp: 0, rig: p.rig, x: Math.round(s.sx * 100) / 100, y: s.sy, z: Math.round(s.sz * 100) / 100 });
     } else this.broadcast({ t: 'cond', slot, hp: p.hp, rig: p.rig });
   }
@@ -506,7 +531,10 @@ export class Room {
           if (!q?.info || q.bodyDeadAt !== null || q.state?.aboard !== NOT_ABOARD) continue;
           q.body = Math.max(0, q.body - BODY_DAMAGE[h.am]);
           q.bodyHitAt = now;
-          if (q.body === 0) q.bodyDeadAt = now;
+          if (q.body === 0) {
+            q.bodyDeadAt = now;
+            this.score(this.bySlot(h.by), q, 'kill');
+          }
           const rr = (v: number) => Math.round(v * 100) / 100;
           this.broadcast({ t: 'phit', slot: q.info.slot, by: h.by, hp: q.body, x: rr(h.x), y: rr(h.y), z: rr(h.z) });
           continue;
@@ -514,7 +542,10 @@ export class Room {
         if (!q?.info || q.sunkAt !== null) continue;
         q.hp = Math.max(0, q.hp - AMMO_HULL_DAMAGE[h.am]);
         q.rig = Math.max(0, q.rig - AMMO_RIG_DAMAGE[h.am]);
-        if (q.hp === 0) q.sunkAt = now;
+        if (q.hp === 0) {
+          q.sunkAt = now;
+          this.score(this.bySlot(h.by), q, 'sink');
+        }
         const r = (v: number) => Math.round(v * 100) / 100;
         this.broadcast({ t: 'hit', slot: q.info.slot, by: h.by, hp: q.hp, rig: q.rig, x: r(h.x), y: r(h.y), z: r(h.z) });
       }
@@ -544,6 +575,30 @@ export class Room {
   /** Vida do casco de quem está na vaga (para testes e quem hospeda). */
   hpOf(slot: number): number | null {
     return this.bySlot(slot)?.hp ?? null;
+  }
+
+  /** Quem fez e quem sofreu: o autor ganha o crédito só se o lado for outro; a vítima sempre conta a morte. */
+  private score(by: Peer | undefined, victim: Peer, kind: 'sink' | 'kill'): void {
+    victim.deaths++;
+    this.fscore[victim.info!.faction][2]++;
+    if (by?.info && by !== victim && by.info.faction !== victim.info!.faction) {
+      if (kind === 'sink') by.sinks++;
+      else by.kills++;
+      this.fscore[by.info.faction][kind === 'sink' ? 0 : 1]++;
+    }
+    this.scoreDirty = true;
+    this.dirty = true;
+  }
+
+  private scoreMsg(): ServerMsg {
+    const rows: ScoreRow[] = [];
+    for (const q of this.peers.values()) if (q.info) rows.push([q.info.slot, q.sinks, q.kills, q.deaths]);
+    return { t: 'score', rows, f: this.fscore };
+  }
+
+  /** Placar dos lados (testes e quem hospeda). */
+  sideScore(faction: Faction): SideScore {
+    return [...this.fscore[faction]] as SideScore;
   }
 
   /** Vida do corpo (fora de navio) de quem está na vaga. */

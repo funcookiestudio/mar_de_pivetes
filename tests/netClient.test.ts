@@ -233,6 +233,20 @@ describe('NetClient', () => {
     expect(ev).toEqual([['phit', 1, 50, 0], ['previve', 1]]);
   });
 
+  it('placar: guarda as linhas de cada vaga e os totais dos lados que a sala manda', () => {
+    const f = fakeDeps();
+    const c = new NetClient('ws://x/ws', f.deps, 'Zé');
+    c.start();
+    f.sockets[0].open();
+    f.sockets[0].recv(welcome());
+    f.sockets[0].recv({ t: 'score', rows: [[0, 2, 1, 0], [1, 0, 0, 3]], f: { pirata: [2, 1, 0], marinha: [0, 0, 3] } });
+    expect(c.scoreRows.get(0)).toEqual([2, 1, 0]);
+    expect(c.scoreRows.get(1)).toEqual([0, 0, 3]);
+    expect(c.scoreSides.pirata).toEqual([2, 1, 0]);
+    f.sockets[0].recv({ t: 'score', rows: [[1, 0, 0, 3]], f: { pirata: [2, 1, 0], marinha: [0, 0, 3] } });
+    expect(c.scoreRows.has(0)).toBe(false);
+  });
+
   it('combate: manda a bala com a hora do servidor, guarda a vida de cada um e avisa acertos e renascer', () => {
     const f = fakeDeps();
     const c = new NetClient('ws://x/ws', f.deps, 'Zé');
