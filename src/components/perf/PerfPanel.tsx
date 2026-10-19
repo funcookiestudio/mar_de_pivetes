@@ -50,6 +50,7 @@ const TOGGLES: Array<[DebugToggle, string]> = [
   ['farTerrain', 'Terreno longe'],
   ['islands', 'Ilhas/construções'],
   ['vegetation', 'Vegetação'],
+  ['seabed', 'Fundo do mar'],
   ['fauna', 'Pessoas/animais'],
   ['ship', 'Navio'],
   ['remoteShips', 'Navios remotos'],

@@ -1,4 +1,4 @@
-import { trackAudioVoiceStart, trackAudioVoiceEnd } from '../../core/debugProfiler';
+import { DEBUG_FLAGS, trackAudioVoiceStart, trackAudioVoiceEnd } from '../../core/debugProfiler';
 
 /**
  * sfx.ts — Efeitos sonoros sintéticos procedurais com Web Audio API.
@@ -48,7 +48,7 @@ function getCachedNoiseBuffer(ac: AudioContext, kind: string, dur: number, decay
 }
 
 export function playCannonSound(kind: CannonSoundKind, level = 0): void {
-  if (isMuted) return;
+  if (isMuted || !DEBUG_FLAGS.audio) return;
 
   try {
     const ac = getAudioContext();

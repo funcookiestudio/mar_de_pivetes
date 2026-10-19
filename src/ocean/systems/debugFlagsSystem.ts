@@ -6,10 +6,12 @@ import { shipModel } from '../../ship/ship';
 import { WET_SAND_ENABLED } from '../../world/terrain/wetSand';
 import { setWeatherFxVisible } from '../../world/weather';
 import { setWindFxVisible } from '../../world/windFx';
+import { Audio } from '../../core/audio';
 import { remoteShips } from './remoteShipsSystem';
 import type { SceneRuntime, SceneSystem } from './types';
 
 let lastShadows: boolean | null = null;
+let lastAudio = true;
 let lastPbr = true;
 /** Material simples (Lambert) de cada material PBR, criado na primeira troca e reaproveitado. */
 const simple = new WeakMap<THREE.Material, THREE.Material>();
@@ -111,6 +113,10 @@ export const debugFlagsSystem: SceneSystem = {
     }
     applyIslands(rt);
     applyEffects(rt);
+    if (DEBUG_FLAGS.audio !== lastAudio) {
+      lastAudio = DEBUG_FLAGS.audio;
+      Audio.applyAmbientGain();
+    }
     WET_SAND_ENABLED.value = DEBUG_FLAGS.wetSand ? 1 : 0;
     if (DEBUG_FLAGS.pbr !== lastPbr) {
       lastPbr = DEBUG_FLAGS.pbr;
