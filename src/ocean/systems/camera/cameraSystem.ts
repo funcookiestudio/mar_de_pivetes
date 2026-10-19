@@ -1,9 +1,9 @@
-import { ILHAS } from '../../world/archipelago';
-import { shipState, cameraState, fpvView, camJoy, interactionState, playerState } from '../../core/state';
-import { CONTROLS } from '../../core/controlSettings';
-import { applyTeleport, updFPV } from '../../player/playerController';
-import { updDiveHud } from '../../player/diveController';
-import type { SceneSystem } from './types';
+import { ILHAS } from '../../../world/archipelago';
+import { shipState, cameraState, fpvView, camJoy, interactionState, playerState } from '../../../core/state';
+import { CONTROLS } from '../../../core/controlSettings';
+import { applyTeleport, updFPV } from '../../../player/playerController';
+import { updDiveHud } from '../../../player/diveController';
+import type { SceneSystem } from '../types';
 
 /** Câmera e jogador: órbita ou FPV, uniforms do nadador e posição mundial da câmera. */
 export const cameraSystem: SceneSystem = {

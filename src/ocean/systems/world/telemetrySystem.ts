@@ -1,7 +1,7 @@
-import { shipModel } from '../../ship/ship';
-import { shipState, windState, cameraState, anchorState, playerState } from '../../core/state';
-import { WIND, pointOfSail } from '../../world/wind';
-import type { SceneSystem } from './types';
+import { shipModel } from '../../../ship/ship';
+import { shipState, windState, cameraState, anchorState, playerState } from '../../../core/state';
+import { WIND, pointOfSail } from '../../../world/wind';
+import type { SceneSystem } from '../types';
 
 /** Telemetria: relógio e navegação para a interface, a ~10 Hz. */
 export const telemetrySystem: SceneSystem = {

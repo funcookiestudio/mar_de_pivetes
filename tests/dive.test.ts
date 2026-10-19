@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { DIVE, hullHalfWidth, keelAt, pushOutOfHull, stepBreath, swimDirection } from '../src/player/dive';
 import { HULL_B, HULL_W } from '../src/ship/build/hull';
 import { boxCollider, ColliderSet, cylCollider } from '../src/world/islands/colliders';
-import { toDisplay, underwaterFogDensity, waterColor } from '../src/ocean/systems/underwaterSystem';
+import { toDisplay, underwaterFogDensity, waterColor } from '../src/ocean/systems/sea/underwaterSystem';
 
 describe('player/dive: fôlego', () => {
   it('fôlego cheio dura BREATH s nadando normal e menos acelerando', () => {

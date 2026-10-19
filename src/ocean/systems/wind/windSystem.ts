@@ -1,12 +1,12 @@
-import { shipState, windState, SEAS } from '../../core/state';
-import { updWind, WIND, WIND_CFG } from '../../world/wind';
-import { sharedSeaTime } from '../../net/seaClock';
-import { netClient } from '../../net/net';
-import { approachWeather, driftWeather, type WeatherState } from '../../net/weather';
-import type { NetClient } from '../../net/client';
-import { setRoomSea } from '../seaControl';
-import { showOrderToast } from '../../ui/radialOrders';
-import type { SceneSystem } from './types';
+import { shipState, windState, SEAS } from '../../../core/state';
+import { updWind, WIND, WIND_CFG } from '../../../world/wind';
+import { sharedSeaTime } from '../../../net/seaClock';
+import { netClient } from '../../../net/net';
+import { approachWeather, driftWeather, type WeatherState } from '../../../net/weather';
+import type { NetClient } from '../../../net/client';
+import { setRoomSea } from '../../seaControl';
+import { showOrderToast } from '../../../ui/radialOrders';
+import type { SceneSystem } from '../types';
 
 /** Clima aplicado (online): parte do que o jogo tem agora e se aproxima do que a sala decidiu. */
 const applied: WeatherState = { speed: 8, dir: 0, gust: 0.5, wave: 1, chop: 0.7 };

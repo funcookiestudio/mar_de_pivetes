@@ -1,9 +1,9 @@
-import { DEBUG_FLAGS } from '../../core/debugProfiler';
-import { archipelagoTerrain } from '../../world/archipelago';
-import { shipState, cameraState, playerState } from '../../core/state';
-import { debugProfiler } from '../../core/debugProfiler';
-import { playerEquipment } from '../../ship/playerEquipment';
-import type { SceneSystem } from './types';
+import { DEBUG_FLAGS } from '../../../core/debugProfiler';
+import { archipelagoTerrain } from '../../../world/archipelago';
+import { shipState, cameraState, playerState } from '../../../core/state';
+import { debugProfiler } from '../../../core/debugProfiler';
+import { playerEquipment } from '../../../ship/playerEquipment';
+import type { SceneSystem } from '../types';
 
 /** Terreno: streaming de chunks, efeitos e equipamento do jogador. */
 export const terrainSystem: SceneSystem = {

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { cameraState, fpvView, playerState } from '../src/core/state';
-import { indoorAmount } from '../src/ocean/systems/exposureSystem';
+import { indoorAmount } from '../src/ocean/systems/light/exposureSystem';
 import { CABIN } from '../src/ship/build/cabin';
 import { HOLD } from '../src/ship/build/hold';
 import { LANTERN, setLantern } from '../src/ship/lantern';

@@ -4,7 +4,7 @@ import { DEBUG_FLAGS, setAllDebugFlags } from '../src/core/debugProfiler';
 import { Audio } from '../src/core/audio';
 import { playCannonSound } from '../src/combat/cannon/sfx';
 import { fishManager } from '../src/world/fish';
-import { entitiesSystem } from '../src/ocean/systems/entitiesSystem';
+import { entitiesSystem } from '../src/ocean/systems/world/entitiesSystem';
 import type { SceneRuntime } from '../src/ocean/systems';
 
 vi.mock('../src/ocean/OceanMesh', () => ({ syncWaveUniforms: () => {} }));
@@ -42,7 +42,7 @@ describe('painel de FPS: chaves que de fato desligam', () => {
   });
 });
 
-import { seaClockSystem } from '../src/ocean/systems/seaClockSystem';
+import { seaClockSystem } from '../src/ocean/systems/sea/seaClockSystem';
 import { SEAS } from '../src/core/state';
 import { setUserSea } from '../src/ocean/seaControl';
 

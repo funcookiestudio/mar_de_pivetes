@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { cameraState, fpvView, playerState } from '../../core/state';
-import { CABIN } from '../../ship/build/cabin';
-import { HOLD } from '../../ship/build/hold';
-import { WORLD_INTERIORS } from '../../world/islands/colliders';
-import type { SceneSystem } from './types';
+import { cameraState, fpvView, playerState } from '../../../core/state';
+import { CABIN } from '../../../ship/build/cabin';
+import { HOLD } from '../../../ship/build/hold';
+import { WORLD_INTERIORS } from '../../../world/islands/colliders';
+import type { SceneSystem } from '../types';
 
 /**
  * Exposição dentro de interiores: os olhos se adaptam ao escuro (de dia a diferença para o lado de fora é maior; à

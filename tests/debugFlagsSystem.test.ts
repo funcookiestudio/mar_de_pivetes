@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DEBUG_FLAGS } from '../src/core/debugProfiler';
-import { debugFlagsSystem } from '../src/ocean/systems/debugFlagsSystem';
+import { debugFlagsSystem } from '../src/ocean/systems/debug/debugFlagsSystem';
 import { archipelagoTerrain } from '../src/world/archipelago';
 import { shipModel } from '../src/ship/ship';
 import { WET_SAND_ENABLED } from '../src/world/terrain/wetSand';

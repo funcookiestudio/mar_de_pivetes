@@ -50,7 +50,7 @@ O projeto já compilava com `strict`; agora ele está ligado no `tsconfig.json`.
 
 ## Loop em sistemas (fase 4A)
 
-`OceanScene` não contém mais o corpo do quadro. Cada etapa é um `SceneSystem` em `src/ocean/systems/`, executado na ordem
+`OceanScene` não contém mais o corpo do quadro. Cada etapa é um `SceneSystem` em `src/ocean/systems/<assunto>/` (ver `docs/AMBIENTE.md`), executado na ordem
 de `SCENE_SYSTEMS`: `seaClock → wind → helm → ship → camera → lighting → telemetry → entities → sky → lensFlare →
 exposure → terrain → cameraShake`. Um sistema recebe `SceneRuntime` (a própria cena) e `FrameState` (`dt` e o vento do
 quadro). A ordem importa: `wind` publica `vwx/vwz/wang` que `ship` consome; `lighting` roda antes de `telemetry`.

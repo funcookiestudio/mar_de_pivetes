@@ -1,6 +1,6 @@
-import { debugProfiler, DEBUG_FLAGS } from '../../core/debugProfiler';
-import { GRAPHICS } from '../../core/graphicsSettings';
-import type { SceneSystem } from './types';
+import { debugProfiler, DEBUG_FLAGS } from '../../../core/debugProfiler';
+import { GRAPHICS } from '../../../core/graphicsSettings';
+import type { SceneSystem } from '../types';
 
 /** Lens flare procedural com teste de oclusão. */
 export const lensFlareSystem: SceneSystem = {
