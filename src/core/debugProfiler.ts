@@ -20,8 +20,10 @@ export function isAdvancedDebug(): boolean {
 // Flags de ativação rápida (chaves liga/desliga)
 export const DEBUG_FLAGS = {
   lensFlare: true,
+  /** Peixes do mar (os que nadam na superfície): desligado, somem da cena e param de nadar. */
   fish: true,
   weatherRipples: true,
+  /** Sons: efeitos, passos, canhões e o vento e mar de fundo. */
   audio: true,
   // Isolamento de custo de desenho (botões "Avançado" do painel de FPS): desligam uma parte da cena para ver quanto o FPS muda.
   ocean: true,
@@ -40,6 +42,8 @@ export const DEBUG_FLAGS = {
   islands: true,
   /** Vegetação e enfeites de perto das ilhas (árvores, arbustos, capim, conchas...). */
   vegetation: true,
+  /** Corais, algas, pedras e cardumes do fundo do mar (só aparecem em 1ª pessoa perto da água). */
+  seabed: true,
   /** Pessoas e animais das ilhas (soldados da Marinha, urubus da Caveira). */
   fauna: true,
   /** Navios dos outros jogadores (a chave `ship` fica só com o navio do jogador). */

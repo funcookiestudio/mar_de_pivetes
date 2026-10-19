@@ -14,7 +14,8 @@ export const entitiesSystem: SceneSystem = {
     const { dt } = frame;
     updGlow(dt, performance.now());
 
-    // Atualiza cardumes e física de natação dos peixes
+    // Atualiza cardumes e física de natação dos peixes (chave desligada: somem da cena em vez de ficarem parados)
+    fishManager.container.visible = DEBUG_FLAGS.fish;
     if (DEBUG_FLAGS.fish) {
       const t0Fish = performance.now();
       fishManager.update(dt, performance.now(), shipState.px, shipState.pz);
