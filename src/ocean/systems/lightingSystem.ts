@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { indoorAmount } from './exposureSystem';
 import { sharedHour, sharedMoonPhase, sharedSeaTime } from '../../net/seaClock';
+import { commitFog } from '../fogControl';
 import type { SceneSystem } from './types';
 
 /** Iluminação: ciclo dia/noite e neblina do shader do oceano. */
@@ -18,8 +19,7 @@ export const lightingSystem: SceneSystem = {
       dn.setMoonPhase(sharedMoonPhase(shared));
       dn.setTime(sharedHour(shared), rt.cameraWorldPos);
     } else dn.update(dt, rt.cameraWorldPos);
-    // Neblina do shader do oceano acompanha o FogExp2 da cena (densidade ao quadrado)
-    const fogD = (rt.scene.fog as THREE.FogExp2).density;
-    rt.uniforms.uFogDensity.value = fogD * fogD;
+    // Neblina do shader do oceano acompanha o FogExp2 da cena (ver `fogControl.ts`)
+    commitFog(rt.scene.fog as THREE.FogExp2, rt.uniforms);
   },
 };
