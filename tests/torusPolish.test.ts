@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ArchipelagoTerrainManager, archipelagoTerrain, CELL, CW, EK, ILHAS, MIN_HEIGHT, VR } from '../src/world/archipelago';
 import { FarTerrain } from '../src/world/terrain/farTerrain';
-import { TerrainHeightmap } from '../src/ocean/TerrainHeightmap';
+import { TerrainHeightmap } from '../src/ocean/sea/TerrainHeightmap';
 import { shoalFactor } from '../src/world/sea/shoaling';
 import { waveHeightAt } from '../src/world/ocean';
 import { WORLD_SIZE, nearestImage, wrap, wrapDelta } from '../src/core/torus';

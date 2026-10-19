@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { TerrainHeightmap } from '../src/ocean/TerrainHeightmap';
+import { TerrainHeightmap } from '../src/ocean/sea/TerrainHeightmap';
 import { archipelagoTerrain, CELL } from '../src/world/archipelago';
 import { setTerrainSeedOffset } from '../src/world/terrain/heightField';
 

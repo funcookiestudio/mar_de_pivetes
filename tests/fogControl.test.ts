@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { blendWaterFog, commitFog } from '../src/ocean/fogControl';
+import { blendWaterFog, commitFog } from '../src/ocean/sky/fogControl';
 
 const uni = () => ({ uFogDensity: { value: 0 } });
 

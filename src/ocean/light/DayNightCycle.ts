@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OceanUniforms } from './types';
+import { OceanUniforms } from '../types';
 
 const ELEVATIONS = [-0.25, -0.06, 0.02, 0.15, 0.45, 1.0];
 const makeColorList = (hexList: string[]) => hexList.map((h) => new THREE.Color(h));

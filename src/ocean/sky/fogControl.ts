@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { OceanUniforms } from './types';
+import type { OceanUniforms } from '../types';
 
 /**
  * Neblina e horizonte, em três passos que sempre rodam na mesma ordem a cada quadro (antes cada sistema mexia na neblina

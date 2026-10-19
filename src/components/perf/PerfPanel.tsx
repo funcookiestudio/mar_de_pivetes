@@ -24,7 +24,7 @@ import {
 } from '../../core/debugProfiler';
 import { GRAPHICS, SHADOW_MAP_SIZE, saveGraphicsSettings, subscribeGraphicsSettings } from '../../core/graphicsSettings';
 import { dynResState } from '../../core/dynamicResolution';
-import { cloudScale, CLOUD_SCALE } from '../../ocean/CloudPass';
+import { cloudScale, CLOUD_SCALE } from '../../ocean/sky/CloudPass';
 import { gpuTimer } from '../../debug/gpuTimer';
 import {
   buildDiagReport,

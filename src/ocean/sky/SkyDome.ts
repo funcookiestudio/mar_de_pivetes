@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { skyVertexShader, skyFragmentShader } from './shaders/skyShader';
-import { OceanUniforms } from './types';
+import { skyVertexShader, skyFragmentShader } from '../shaders/skyShader';
+import { OceanUniforms } from '../types';
 
 /**
  * Cria a cúpula celeste esférica com materiais de sombreamento de atmosfera,

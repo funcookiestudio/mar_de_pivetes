@@ -1,10 +1,10 @@
 import { SEAS } from '../../../core/state';
 import { DEBUG_FLAGS } from '../../../core/debugProfiler';
-import { baseAmp, baseChop } from '../../seaControl';
+import { baseAmp, baseChop } from '../../sea/seaControl';
 import { followWaveHeading } from '../../../world/ocean';
 import { stepSwellHeading, windSeaFactor } from '../../../world/wind';
 import { sharedSeaTime, waveTime } from '../../../net/seaClock';
-import { syncWaveUniforms } from '../../OceanMesh';
+import { syncWaveUniforms } from '../../sea/OceanMesh';
 import type { SceneSystem } from '../types';
 
 /** Relógio do mar: avança o tempo das ondas e deixa altura e direção do mar seguirem o vento. */

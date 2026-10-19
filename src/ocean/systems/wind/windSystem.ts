@@ -4,7 +4,7 @@ import { sharedSeaTime } from '../../../net/seaClock';
 import { netClient } from '../../../net/net';
 import { approachWeather, driftWeather, type WeatherState } from '../../../net/weather';
 import type { NetClient } from '../../../net/client';
-import { setRoomSea } from '../../seaControl';
+import { setRoomSea } from '../../sea/seaControl';
 import { showOrderToast } from '../../../ui/radialOrders';
 import type { SceneSystem } from '../types';
 

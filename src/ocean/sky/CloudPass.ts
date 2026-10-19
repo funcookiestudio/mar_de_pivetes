@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { cloudPassFragmentShader, cloudPassVertexShader } from './shaders/skyShader';
-import type { OceanUniforms } from './types';
+import { cloudPassFragmentShader, cloudPassVertexShader } from '../shaders/skyShader';
+import type { OceanUniforms } from '../types';
 
 /** Fração da resolução da tela (em cada eixo) em que as nuvens são calculadas: 0,5 = um quarto dos pixels. */
 export const CLOUD_SCALE = 0.5;

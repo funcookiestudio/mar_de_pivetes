@@ -30,6 +30,8 @@ const presetsFor = (g: GraphicsSettings) =>
 
 export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphicsSetting, showToast }: GraphicsTabProps) => (
     <div className="space-y-4">
+
+      <div className="text-[11px] font-black text-white/50 uppercase tracking-widest pt-1">Desempenho</div>
       {/* Presets */}
       <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
         <div className="flex items-center gap-2 border-b border-white/10 pb-2">
@@ -68,6 +70,123 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
         )}
       </div>
 
+      {/* Pixel Ratio */}
+      <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+          <span className="text-lg">📐</span>
+          <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+            Resolução Interna (Pixel Ratio)
+          </h4>
+        </div>
+        <div className="grid grid-cols-5 gap-1.5">
+          {[0.75, 1.0, 1.25, 1.5, 2.0].map((ratio) => (
+            <button
+              key={ratio}
+              onClick={() => updateGraphicsSetting('pixelRatio', ratio)}
+              className={`py-2 px-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                graphics.pixelRatio === ratio
+                  ? 'bg-[#ffc247] text-[#231009] shadow-md font-black'
+                  : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
+              }`}
+            >
+              {ratio}x
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Resolução Dinâmica</h4>
+              <input
+                type="checkbox"
+                checked={graphics.dynamicResolution}
+                onChange={(e) => {
+                  updateGraphicsSetting('dynamicResolution', e.target.checked);
+                  // Com a resolução variando, o serrilhado aparece mais: liga o antialiasing junto (dá para desligar depois)
+                  if (e.target.checked && !graphics.antialias) updateGraphicsSetting('antialias', true);
+                }}
+                className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+                aria-label="Resolução dinâmica"
+              />
+          </div>
+          <p className="text-[10px] text-white/60 -mt-1">
+            Baixa a resolução sozinha quando o FPS cai da meta e sobe de volta quando sobra folga. Desligada por padrão; ao ligar, o antialiasing liga junto.
+          </p>
+          {graphics.dynamicResolution && (
+            <>
+              <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-white/90">Escala mínima</span>
+                  <span className="font-mono text-sm font-bold text-[#ffd400]">{Math.round(graphics.dynamicResolutionMin * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={DYN_MIN_SCALE_MIN}
+                max={DYN_MIN_SCALE_MAX}
+                step="0.05"
+                value={graphics.dynamicResolutionMin}
+                onChange={(e) => updateGraphicsSetting('dynamicResolutionMin', parseFloat(e.target.value))}
+                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
+              />
+              <span className="text-xs font-medium text-white/90">FPS alvo</span>
+              <div className="grid grid-cols-3 gap-2">
+                  {DYN_TARGET_FPS_OPTIONS.map((v) => (
+                      <button key={v} onClick={() => updateGraphicsSetting('dynamicResolutionTarget', v)} className={btn(graphics.dynamicResolutionTarget === v)}>
+                          {v}
+                      </button>
+                  ))}
+              </div>
+            </>
+          )}
+      </div>
+
+      <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">FPS Máximo</h4>
+          </div>
+          <p className="text-[10px] text-white/60 -mt-1">30 e 45 economizam bateria e esquentam menos o celular.</p>
+          <div className="grid grid-cols-4 gap-2">
+              {([[30, '30'], [45, '45'], [60, '60'], [0, 'Sem limite']] as const).map(([v, label]) => (
+                  <button key={v} onClick={() => updateGraphicsSetting('maxFps', v)} className={btn(graphics.maxFps === v)}>
+                      {label}
+                  </button>
+              ))}
+          </div>
+      </div>
+
+      {/* Visual Effects Toggles */}
+      <div className="p-4 rounded-2xl bg-black/40 border border-white/10 flex flex-col gap-3 shadow-md">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+          <span className="text-lg">✨</span>
+          <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
+            Efeitos Visuais & Monitor
+          </h4>
+        </div>
+        <div className="space-y-3">
+          <label className="flex items-center justify-between text-xs cursor-pointer">
+            <span className="font-medium text-white/90">
+              Antialiasing (MSAA)
+            </span>
+            <input
+              type="checkbox"
+              checked={graphics.antialias}
+              onChange={(e) => updateGraphicsSetting('antialias', e.target.checked)}
+              className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+            />
+          </label>
+          <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
+            <span className="font-medium text-white/90">Mostrar FPS</span>
+            <input
+              type="checkbox"
+              checked={graphics.showFps}
+              onChange={(e) => updateGraphicsSetting('showFps', e.target.checked)}
+              className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+            />
+          </label>
+        </div>
+      </div>
+
+      <div className="text-[11px] font-black text-white/50 uppercase tracking-widest pt-1">Mundo</div>
       {/* Render Distance */}
       <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-md">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
@@ -101,103 +220,26 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
         </div>
       </div>
 
-      {/* Pixel Ratio */}
       <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
-        <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-          <span className="text-lg">📐</span>
-          <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
-            Resolução Interna (Pixel Ratio)
-          </h4>
-        </div>
-        <div className="grid grid-cols-5 gap-1.5">
-          {[0.75, 1.0, 1.25, 1.5, 2.0].map((ratio) => (
-            <button
-              key={ratio}
-              onClick={() => updateGraphicsSetting('pixelRatio', ratio)}
-              className={`py-2 px-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                graphics.pixelRatio === ratio
-                  ? 'bg-[#ffc247] text-[#231009] shadow-md font-black'
-                  : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
-              }`}
-            >
-              {ratio}x
-            </button>
-          ))}
-        </div>
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Detalhe das Ilhas</h4>
+              <span className="text-[10px] text-white/70">{ISLAND_DETAIL_LABEL[graphics.islandDetail ?? 'high']}</span>
+          </div>
+          <p className="text-[10px] text-white/60 -mt-1">Vegetação, capim, conchas e enfeites das ilhas. Baixe se o FPS cair perto delas.</p>
+          <div className="grid grid-cols-3 gap-2">
+              {(['low', 'medium', 'high'] as const).map(q => (
+                  <button
+                      key={q}
+                      onClick={() => updateGraphicsSetting('islandDetail', q)}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-bold ${(graphics.islandDetail ?? 'high') === q ? 'bg-[#ffc247] text-black' : 'bg-white/10'}`}
+                  >
+                      {ISLAND_DETAIL_LABEL[q]}
+                  </button>
+              ))}
+          </div>
       </div>
 
-      {/* Wave Quality */}
-      <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-md">
-        <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-          <span className="text-lg">🌊</span>
-          <h4 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
-            Qualidade das Ondas
-          </h4>
-        </div>
-        <p className="text-[10px] text-white/60 -mt-1">Densidade da malha do mar: mais alta, ondas mais lisas e mais custo.</p>
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { val: 1, label: 'Baixa', desc: 'Malha leve' },
-            { val: 2, label: 'Média', desc: 'Padrão' },
-            { val: 3, label: 'Alta', desc: 'Malha densa' }
-          ].map((w) => (
-            <button
-              key={w.val}
-              onClick={() => updateGraphicsSetting('waveQuality', w.val)}
-              className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-0.5 cursor-pointer ${
-                graphics.waveQuality === w.val
-                  ? 'bg-[#7fe3f0] text-[#092226] shadow-md scale-105 font-black'
-                  : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
-              }`}
-            >
-              <span>{w.label}</span>
-              <span className="text-[9px] opacity-75 font-normal">{w.desc}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Visual Effects Toggles */}
-      <div className="p-4 rounded-2xl bg-black/40 border border-white/10 flex flex-col gap-3 shadow-md">
-        <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-          <span className="text-lg">✨</span>
-          <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">
-            Efeitos Visuais & Monitor
-          </h4>
-        </div>
-        <div className="space-y-3">
-          <label className="flex items-center justify-between text-xs cursor-pointer">
-            <span className="font-medium text-white/90">
-              Antialiasing (MSAA)
-            </span>
-            <input
-              type="checkbox"
-              checked={graphics.antialias}
-              onChange={(e) => updateGraphicsSetting('antialias', e.target.checked)}
-              className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
-            />
-          </label>
-          <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
-            <span className="font-medium text-white/90">Lens Flare (Brilho Solar)</span>
-            <input
-              type="checkbox"
-              checked={graphics.lensFlare}
-              onChange={(e) => updateGraphicsSetting('lensFlare', e.target.checked)}
-              className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
-            />
-          </label>
-          <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-white/10">
-            <span className="font-medium text-white/90">Mostrar FPS</span>
-            <input
-              type="checkbox"
-              checked={graphics.showFps}
-              onChange={(e) => updateGraphicsSetting('showFps', e.target.checked)}
-              className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
-            />
-          </label>
-        </div>
-      </div>
-
+      <div className="text-[11px] font-black text-white/50 uppercase tracking-widest pt-1">Luz, reflexo e água</div>
       <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
               <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Qualidade das Sombras</h4>
@@ -257,82 +299,51 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
           </div>
       </div>
 
-      <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">FPS Máximo</h4>
-          </div>
-          <p className="text-[10px] text-white/60 -mt-1">30 e 45 economizam bateria e esquentam menos o celular.</p>
-          <div className="grid grid-cols-4 gap-2">
-              {([[30, '30'], [45, '45'], [60, '60'], [0, 'Sem limite']] as const).map(([v, label]) => (
-                  <button key={v} onClick={() => updateGraphicsSetting('maxFps', v)} className={btn(graphics.maxFps === v)}>
-                      {label}
-                  </button>
-              ))}
-          </div>
+      <div className="p-4 rounded-2xl bg-black/40 border border-white/10 flex flex-col gap-3 shadow-md">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+          <span className="text-lg">☀️</span>
+          <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Brilho Solar</h4>
+        </div>
+          <label className="flex items-center justify-between text-xs cursor-pointer">
+            <span className="font-medium text-white/90">Lens Flare (Brilho Solar)</span>
+            <input
+              type="checkbox"
+              checked={graphics.lensFlare}
+              onChange={(e) => updateGraphicsSetting('lensFlare', e.target.checked)}
+              className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
+            />
+          </label>
       </div>
 
-      <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Resolução Dinâmica</h4>
-              <input
-                type="checkbox"
-                checked={graphics.dynamicResolution}
-                onChange={(e) => {
-                  updateGraphicsSetting('dynamicResolution', e.target.checked);
-                  // Com a resolução variando, o serrilhado aparece mais: liga o antialiasing junto (dá para desligar depois)
-                  if (e.target.checked && !graphics.antialias) updateGraphicsSetting('antialias', true);
-                }}
-                className="w-4 h-4 rounded accent-[#ffc247] cursor-pointer"
-                aria-label="Resolução dinâmica"
-              />
-          </div>
-          <p className="text-[10px] text-white/60 -mt-1">
-            Baixa a resolução sozinha quando o FPS cai da meta e sobe de volta quando sobra folga. Desligada por padrão; ao ligar, o antialiasing liga junto.
-          </p>
-          {graphics.dynamicResolution && (
-            <>
-              <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-white/90">Escala mínima</span>
-                  <span className="font-mono text-sm font-bold text-[#ffd400]">{Math.round(graphics.dynamicResolutionMin * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min={DYN_MIN_SCALE_MIN}
-                max={DYN_MIN_SCALE_MAX}
-                step="0.05"
-                value={graphics.dynamicResolutionMin}
-                onChange={(e) => updateGraphicsSetting('dynamicResolutionMin', parseFloat(e.target.value))}
-                className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#ffc247]"
-              />
-              <span className="text-xs font-medium text-white/90">FPS alvo</span>
-              <div className="grid grid-cols-3 gap-2">
-                  {DYN_TARGET_FPS_OPTIONS.map((v) => (
-                      <button key={v} onClick={() => updateGraphicsSetting('dynamicResolutionTarget', v)} className={btn(graphics.dynamicResolutionTarget === v)}>
-                          {v}
-                      </button>
-                  ))}
-              </div>
-            </>
-          )}
-      </div>
-
-      <div className="p-4 rounded-2xl bg-black/40 border border-[#ffc247]/25 flex flex-col gap-3 shadow-md">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <h4 className="text-xs font-black text-[#ffd400] uppercase tracking-wide">Detalhe das Ilhas</h4>
-              <span className="text-[10px] text-white/70">{ISLAND_DETAIL_LABEL[graphics.islandDetail ?? 'high']}</span>
-          </div>
-          <p className="text-[10px] text-white/60 -mt-1">Vegetação, capim, conchas e enfeites das ilhas. Baixe se o FPS cair perto delas.</p>
-          <div className="grid grid-cols-3 gap-2">
-              {(['low', 'medium', 'high'] as const).map(q => (
-                  <button
-                      key={q}
-                      onClick={() => updateGraphicsSetting('islandDetail', q)}
-                      className={`py-1.5 px-2 rounded-xl text-[10px] font-bold ${(graphics.islandDetail ?? 'high') === q ? 'bg-[#ffc247] text-black' : 'bg-white/10'}`}
-                  >
-                      {ISLAND_DETAIL_LABEL[q]}
-                  </button>
-              ))}
-          </div>
+      {/* Wave Quality */}
+      <div className="p-4 rounded-2xl bg-black/40 border border-[#7fe3f0]/25 flex flex-col gap-3 shadow-md">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+          <span className="text-lg">🌊</span>
+          <h4 className="text-xs font-black text-[#7fe3f0] uppercase tracking-wide">
+            Qualidade das Ondas
+          </h4>
+        </div>
+        <p className="text-[10px] text-white/60 -mt-1">Densidade da malha do mar: mais alta, ondas mais lisas e mais custo.</p>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { val: 1, label: 'Baixa', desc: 'Malha leve' },
+            { val: 2, label: 'Média', desc: 'Padrão' },
+            { val: 3, label: 'Alta', desc: 'Malha densa' }
+          ].map((w) => (
+            <button
+              key={w.val}
+              onClick={() => updateGraphicsSetting('waveQuality', w.val)}
+              className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-0.5 cursor-pointer ${
+                graphics.waveQuality === w.val
+                  ? 'bg-[#7fe3f0] text-[#092226] shadow-md scale-105 font-black'
+                  : 'bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
+              }`}
+            >
+              <span>{w.label}</span>
+              <span className="text-[9px] opacity-75 font-normal">{w.desc}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-2 pt-1">
