@@ -3,6 +3,7 @@ import {
   decodeStates,
   encodeState,
   HULL_HP,
+  RIG_MAX,
   NOT_ABOARD,
   PROTOCOL_VERSION,
   type Shot,
@@ -121,10 +122,12 @@ export class NetClient {
   onTerrain: ((coarse: TerrainCell[], fine: TerrainCell[], from: number) => void) | null = null;
   /** Vida do casco de cada vaga (a sala decide; sem entrada, cheia). */
   readonly hp = new Map<number, number>();
+  /** Integridade do velame de cada vaga (idem). */
+  readonly rig = new Map<number, number>();
   /** Bala de outro jogador (só para mostrar). */
   onShot: ((s: Shot, from: number) => void) | null = null;
-  /** Um navio (inclusive o próprio) levou uma bala; `hp` 0 é afundando. */
-  onHit: ((slot: number, hp: number, by: number, x: number, y: number, z: number) => void) | null = null;
+  /** Um navio (inclusive o próprio) levou uma bala; `hp` 0 é afundando; `rig` é o velame que sobrou. */
+  onHit: ((slot: number, hp: number, by: number, x: number, y: number, z: number, rig: number) => void) | null = null;
   /** Um navio afundado renasceu com a vida cheia. */
   onRevive: ((slot: number) => void) | null = null;
   /** Efeito de ferramenta de outro jogador (estouro, pá, picareta). */
@@ -211,6 +214,11 @@ export class NetClient {
   /** Vida do casco da vaga (a própria, sem argumento). */
   hpOf(slot = this.slot): number {
     return this.hp.get(slot) ?? HULL_HP;
+  }
+
+  /** Integridade do velame da vaga (a própria, sem argumento). */
+  rigOf(slot = this.slot): number {
+    return this.rig.get(slot) ?? RIG_MAX;
   }
 
   /** Manda uma bala disparada pelo próprio navio (boca do canhão, velocidade, munição e vento); false sem conexão. */
@@ -370,7 +378,11 @@ export class NetClient {
           (a, b) => a.slot - b.slot
        );
         this.hp.clear();
-        for (const p of msg.players) if (typeof p.hp === 'number') this.hp.set(p.slot, p.hp);
+        this.rig.clear();
+        for (const p of msg.players) {
+          if (typeof p.hp === 'number') this.hp.set(p.slot, p.hp);
+          if (typeof p.rig === 'number') this.rig.set(p.slot, p.rig);
+        }
         // Primeira estimativa do relógio (sem contar a ida); os pings refinam
         this.offset = msg.now - this.deps.now();
         this.retries = 0;
@@ -386,12 +398,14 @@ export class NetClient {
       case 'join':
         this.players = [...this.players.filter((p) => p.slot !== msg.p.slot), msg.p].sort((a, b) => a.slot - b.slot);
         this.hp.delete(msg.p.slot);
+        this.rig.delete(msg.p.slot);
         this.emit();
         break;
       case 'leave':
         this.players = this.players.filter((p) => p.slot !== msg.slot);
         this.buffers.delete(msg.slot);
         this.hp.delete(msg.slot);
+        this.rig.delete(msg.slot);
         this.emit();
         break;
       case 'pong':
@@ -413,11 +427,13 @@ export class NetClient {
       }
       case 'hit':
         this.hp.set(msg.slot, msg.hp);
-        this.onHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z));
+        this.rig.set(msg.slot, msg.rig);
+        this.onHit?.(msg.slot, msg.hp, msg.by, this.localX(msg.x), msg.y, this.localZ(msg.z), msg.rig);
         this.emit();
         break;
       case 'revive':
         this.hp.set(msg.slot, msg.hp);
+        this.rig.set(msg.slot, msg.rig);
         this.onRevive?.(msg.slot);
         this.emit();
         break;

@@ -166,7 +166,7 @@ describe('ecossistema e protocolo no novo layout', () => {
     vi.restoreAllMocks();
   });
 
-  it('protocolo 6: cliente 5 não conversa mais com a sala', () => {
-    expect(PROTOCOL_VERSION).toBe(6);
+  it('protocolo 7: cliente 5 não conversa mais com a sala', () => {
+    expect(PROTOCOL_VERSION).toBe(7);
   });
 });

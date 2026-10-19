@@ -16,8 +16,11 @@ import { PLAYER_NAME_MAX, type Faction, type FactionCounts } from './faction';
  * a sala 5 as leria como teleporte, então a versão sobe.
  * 6 (novo layout das ilhas, `LAYOUT_VERSION` 2): as 6 ilhas mudaram de lugar; vagas, nascimento e edições de terreno
  * só fazem sentido com o mesmo layout, então cliente 5 e sala 6 (ou o contrário) não conversam (erro `version`).
+ * 7 (combate de verdade no servidor): o dano de cada bala depende da munição (casco e velame, `AMMO_*_DAMAGE`), `hit` e
+ * `revive` levam o velame (`rig`) e `welcome` leva o velame de cada um; reparo, encalhe, nadadores, placar, comandos
+ * de tripulante, clima e identidade entram nas mensagens novas desta versão.
  */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 /** Folga (m) além de ±W/2 aceita numa coordenada recebida (float32 arredonda 4095,9999 para 4096); a sala embrulha. */
 export const CANON_SLACK = 1;
 /** Jogadores por sala ("mar"). */
@@ -45,6 +48,18 @@ export const FX_REACH = 45;
 /** Combate (fase 7): vida do casco, dano por bala, tempo afundando antes de renascer (ms). */
 export const HULL_HP = 100;
 export const SHOT_DAMAGE = 25;
+/** Velame (vela e mastro): integridade cheia. Sem velame o navio perde propulsão (`rigFactor`). */
+export const RIG_MAX = 100;
+/**
+ * Dano de uma bala por munição (0 maciça, 1 corrente, 2 metralha), derivado da tabela do jogo (`AMMO.k`):
+ * casco = 25 · k.hull (metralha ×3,5: meia carga dos 7 estilhaços acerta); velame = 10 · k.sail (idem). Maciça quebra
+ * o casco; corrente destroça o velame; metralha varre o pano e arranha o casco.
+ */
+export const AMMO_HULL_DAMAGE = [25, 6, 12] as const;
+export const AMMO_RIG_DAMAGE = [4, 30, 18] as const;
+/** Fração da propulsão que sobra com o velame no pior estado (0 de integridade). */
+export const RIG_MIN_FACTOR = 0.3;
+export const rigFactor = (rig: number): number => RIG_MIN_FACTOR + (1 - RIG_MIN_FACTOR) * Math.max(0, Math.min(1, rig / RIG_MAX));
 export const SINK_MS = 7_000;
 /** Distância máxima (m) entre a boca do canhão e o próprio navio, e velocidade máxima (m/s) de uma bala. */
 export const SHOT_REACH = 10;
@@ -116,6 +131,8 @@ export interface PlayerInfo {
   berth: number;
   /** Vida do casco (só em `welcome`; sem o campo, cheia). */
   hp?: number;
+  /** Integridade do velame (só em `welcome`; sem o campo, cheia). */
+  rig?: number;
 }
 
 // ---- JSON: jogo → servidor ----
@@ -151,10 +168,10 @@ export type ServerMsg =
   | { t: 'fx'; from: number; k: FxKind; x: number; y: number; z: number }
   /** Bala de outro jogador, para mostrar (o acerto é a sala que decide). */
   | ({ t: 'shot'; from: number } & Shot)
-  /** O navio `slot` levou uma bala de `by` e ficou com `hp` (0: afundando). */
-  | { t: 'hit'; slot: number; by: number; hp: number; x: number; y: number; z: number }
-  /** O navio `slot` acabou de afundar e renasce com a vida cheia. */
-  | { t: 'revive'; slot: number; hp: number }
+  /** O navio `slot` levou uma bala de `by` e ficou com `hp` no casco (0: afundando) e `rig` no velame. */
+  | { t: 'hit'; slot: number; by: number; hp: number; rig: number; x: number; y: number; z: number }
+  /** O navio `slot` acabou de afundar e renasce com a vida e o velame cheios. */
+  | { t: 'revive'; slot: number; hp: number; rig: number }
   /** Resposta ao `peek`. */
   | { t: 'counts'; counts: FactionCounts; max: number }
   /** `faction_full`: o lado escolhido tem 2 ou mais a mais que o outro (vem com as contagens). */

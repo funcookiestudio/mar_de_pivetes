@@ -1,5 +1,6 @@
 import { clamp, wrapA } from '../core/math';
-import { SEAS, shipState, windState, helmState, anchorState, ladderState } from '../core/state';
+import { SEAS, GAME, shipState, windState, helmState, anchorState, ladderState } from '../core/state';
+import { rigFactor } from '../net/protocol';
 import { ANCHOR } from './build/walkway';
 
 /** Última ordem dada à âncora (para as escadas acompanharem cada nova ordem). */
@@ -328,7 +329,8 @@ export function updShipPhysics(
   const baseArcadeThrust = avgHoist > 0.05 ? 0.05 * avgHoist : 0;
   // Zona morta: contra o vento as velas não impulsionam (antes o navio andava mais rápido de proa que de popa)
   const sailPower = sailPowerFactor(pointOfSail(shipState.hd, wang).twa);
-  const forwardThrust = (AT > 0.1 ? (kF * Fz * eff * sailPower) / AT : 0) + baseArcadeThrust * sailPower;
+  // Velame avariado (balas de corrente e metralha, online) rende menos
+  const forwardThrust = ((AT > 0.1 ? (kF * Fz * eff * sailPower) / AT : 0) + baseArcadeThrust * sailPower) * rigFactor(GAME.rig);
   const acc = forwardThrust - hullDrag - Fk * Math.sin(al) * Math.sign(shipState.v) - waveResist + shipState.surge * 0.50;
 
   let newV = shipState.v + (acc + shipState.sw * shipState.r) * dt;

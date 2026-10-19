@@ -6,8 +6,10 @@ import {
   cellIndex,
   cellKey,
   CREW_BOUNDS,
+  AMMO_HULL_DAMAGE,
+  AMMO_RIG_DAMAGE,
   HULL_HP,
-  SHOT_DAMAGE,
+  RIG_MAX,
   SHOT_REACH,
   SHOT_SPEED_MAX,
   SHOT_WIND_MAX,
@@ -91,6 +93,8 @@ interface Peer {
   strikes: number;
   /** Vida do casco; afundando desde `sunkAt` (null: navegando). */
   hp: number;
+  /** Integridade do velame (0..RIG_MAX): cai com as balas, volta no reparo. */
+  rig: number;
   sunkAt: number | null;
 }
 
@@ -99,6 +103,8 @@ interface PendingHit {
   due: number;
   target: ConnId;
   by: number;
+  /** Munição da bala (decide o dano no casco e no velame). */
+  am: number;
   x: number;
   y: number;
   z: number;
@@ -170,6 +176,7 @@ export class Room {
       bucket: { t: 0, state: 0, terrain: 0, fx: 0, shot: 0, peek: 0 },
       strikes: 0,
       hp: HULL_HP,
+      rig: RIG_MAX,
       sunkAt: null,
     });
   }
@@ -292,7 +299,7 @@ export class Room {
       me: p.info,
       now: this.host.now(),
       epoch: this.epoch,
-      players: [...this.peers.values()].filter((q) => q.info && q !== p).map((q) => ({ ...q.info!, hp: q.hp })),
+      players: [...this.peers.values()].filter((q) => q.info && q !== p).map((q) => ({ ...q.info!, hp: q.hp, rig: q.rig })),
       world: this.world(),
     });
     this.broadcast({ t: 'join', p: p.info }, p.conn);
@@ -418,7 +425,7 @@ export class Room {
       (gx, gz, ft, gy) => groundHeightPure(gx, gz, waveTime((now - lag - this.epoch) / 1000 + ft), gy)
     );
     if (r.id < 0) return;
-    this.pending.push({ due: now - lag + r.t * 1000, target: ids[r.id], by: p.info!.slot, x: wrap(r.x), y: r.y, z: wrap(r.z) });
+    this.pending.push({ due: now - lag + r.t * 1000, target: ids[r.id], by: p.info!.slot, am: shot.am, x: wrap(r.x), y: r.y, z: wrap(r.z) });
   }
 
   /** Acertos que chegaram (dano e afundamento) e navios afundados que renascem. */
@@ -429,19 +436,21 @@ export class Room {
       for (const h of due) {
         const q = this.peers.get(h.target);
         if (!q?.info || q.sunkAt !== null) continue;
-        q.hp = Math.max(0, q.hp - SHOT_DAMAGE);
+        q.hp = Math.max(0, q.hp - AMMO_HULL_DAMAGE[h.am]);
+        q.rig = Math.max(0, q.rig - AMMO_RIG_DAMAGE[h.am]);
         if (q.hp === 0) q.sunkAt = now;
         const r = (v: number) => Math.round(v * 100) / 100;
-        this.broadcast({ t: 'hit', slot: q.info.slot, by: h.by, hp: q.hp, x: r(h.x), y: r(h.y), z: r(h.z) });
+        this.broadcast({ t: 'hit', slot: q.info.slot, by: h.by, hp: q.hp, rig: q.rig, x: r(h.x), y: r(h.y), z: r(h.z) });
       }
     }
     for (const q of this.peers.values()) {
       if (q.info && q.sunkAt !== null && now - q.sunkAt >= SINK_MS) {
         q.sunkAt = null;
         q.hp = HULL_HP;
+        q.rig = RIG_MAX;
         // O navio renasce noutro lugar: o próximo salto é aceito
         q.respawnAt = -Infinity;
-        this.broadcast({ t: 'revive', slot: q.info.slot, hp: q.hp });
+        this.broadcast({ t: 'revive', slot: q.info.slot, hp: q.hp, rig: q.rig });
       }
     }
   }
@@ -449,6 +458,11 @@ export class Room {
   /** Vida do casco de quem está na vaga (para testes e quem hospeda). */
   hpOf(slot: number): number | null {
     return this.bySlot(slot)?.hp ?? null;
+  }
+
+  /** Integridade do velame de quem está na vaga. */
+  rigOf(slot: number): number | null {
+    return this.bySlot(slot)?.rig ?? null;
   }
 
   private bySlot(slot: number): Peer | undefined {
