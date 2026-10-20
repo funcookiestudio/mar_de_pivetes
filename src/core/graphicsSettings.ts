@@ -18,6 +18,7 @@ export interface GraphicsSettings {
   renderDistance: number;    // Até onde (m) aparecem as construções das ilhas; a vegetação e a neblina seguem junto
   pixelRatio: number;        // Escala de resolução do renderizador (ex: 0.75, 1.0, 1.25, 1.5, 2.0)
   waveQuality: number;       // Densidade da malha do mar (1 = Baixa, 2 = Média, 3 = Alta)
+  oceanSegments: number;     // Segmentos da malha do mar escolhidos à mão (0 = automático pela qualidade das ondas)
   antialias: boolean;        // Suavização de serrilhado (recria o renderizador na hora)
   /** Nuvens volumétricas (ray march no céu): desligadas sempre ao abrir o jogo; só o painel de FPS liga, para testes. */
   cloudsAndSky: boolean;
@@ -48,7 +49,24 @@ export const SHADOW_MAP_SIZE: Record<ShadowQuality, number> = { low: 0, medium: 
 /** Segmentos da grade do mar por qualidade das ondas (160 era o fixo de antes). */
 export const OCEAN_SEGMENTS: Record<number, number> = { 1: 112, 2: 160, 3: 208 };
 
-export const oceanSegmentsFor = (q: number): number => OCEAN_SEGMENTS[q] ?? OCEAN_SEGMENTS[2];
+/** Faixa da malha escolhida à mão (passo de 8): ~4,6 mil a ~205 mil triângulos. */
+export const OCEAN_SEGMENTS_MIN = 48;
+export const OCEAN_SEGMENTS_MAX = 320;
+export const OCEAN_SEGMENTS_STEP = 8;
+
+/** Segmentos da grade: o valor à mão (`custom` > 0) ou o da qualidade das ondas. */
+export const oceanSegmentsFor = (q: number, custom = 0): number => (custom > 0 ? custom : OCEAN_SEGMENTS[q] ?? OCEAN_SEGMENTS[2]);
+
+/** Triângulos da malha do mar (duas por célula da grade). */
+export const oceanTriangles = (segments: number): number => 2 * segments * segments;
+
+/** 0 (automático) ou um valor na faixa, no passo de 8. */
+export function sanitizeOceanSegments(v: unknown): number {
+  const n = typeof v === 'number' && Number.isFinite(v) ? v : 0;
+  if (n <= 0) return 0;
+  const r = Math.round(n / OCEAN_SEGMENTS_STEP) * OCEAN_SEGMENTS_STEP;
+  return Math.min(OCEAN_SEGMENTS_MAX, Math.max(OCEAN_SEGMENTS_MIN, r));
+}
 /** Raio do PCF (em texels) para a suavidade 0..1. */
 export const shadowRadiusFor = (softness: number): number => 1 + 4 * Math.max(0, Math.min(1, softness));
 /** Fator da neblina: 1 na distância padrão; mais longe, neblina mais rala (e vice-versa). */
@@ -60,6 +78,7 @@ const PRESETS = {
     renderDistance: 400,
     pixelRatio: 0.75,
     waveQuality: 1,
+    oceanSegments: 0,
     antialias: false,
     cloudsAndSky: false,
     lensFlare: false,
@@ -79,6 +98,7 @@ const PRESETS = {
     renderDistance: 550,
     pixelRatio: 1.0,
     waveQuality: 2,
+    oceanSegments: 0,
     antialias: false,
     cloudsAndSky: false,
     lensFlare: false,
@@ -98,6 +118,7 @@ const PRESETS = {
     renderDistance: DEFAULT_RENDER_DISTANCE,
     pixelRatio: 1.5,
     waveQuality: 2,
+    oceanSegments: 0,
     antialias: true,
     cloudsAndSky: false,
     lensFlare: true,
@@ -118,6 +139,7 @@ const PRESETS = {
     renderDistance: DEFAULT_RENDER_DISTANCE,
     pixelRatio: 1.0,
     waveQuality: 2,
+    oceanSegments: 0,
     antialias: true,
     cloudsAndSky: false,
     lensFlare: false,
@@ -137,6 +159,7 @@ const PRESETS = {
     renderDistance: RENDER_DISTANCE_MAX,
     pixelRatio: 2,
     waveQuality: 3,
+    oceanSegments: 0,
     antialias: true,
     cloudsAndSky: false,
     lensFlare: true,
@@ -188,6 +211,7 @@ export function sanitizeGraphicsSettings(raw: Partial<Record<keyof GraphicsSetti
     renderDistance: clamp(raw.renderDistance, RENDER_DISTANCE_MIN, RENDER_DISTANCE_MAX, d.renderDistance),
     pixelRatio: clamp(raw.pixelRatio, 0.5, 3, d.pixelRatio),
     waveQuality: oneOf(raw.waveQuality, [1, 2, 3], d.waveQuality),
+    oceanSegments: sanitizeOceanSegments(raw.oceanSegments),
     antialias: typeof raw.antialias === 'boolean' ? raw.antialias : d.antialias,
     cloudsAndSky: typeof raw.cloudsAndSky === 'boolean' ? raw.cloudsAndSky : d.cloudsAndSky,
     lensFlare: typeof raw.lensFlare === 'boolean' ? raw.lensFlare : d.lensFlare,

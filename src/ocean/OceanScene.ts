@@ -297,7 +297,7 @@ export class OceanScene implements SceneRuntime {
     this.scene.add(this.skyMesh);
     this.cloudPass = new CloudPass(this.uniforms, this.skyMesh.material as THREE.ShaderMaterial);
 
-    this.oceanMesh = createOceanMesh(this.uniforms, GRAPHICS.waveQuality);
+    this.oceanMesh = createOceanMesh(this.uniforms, GRAPHICS.waveQuality, GRAPHICS.oceanSegments);
     this.scene.add(this.oceanMesh);
 
     // Inicializa o terreno procedural infinito com deformação
