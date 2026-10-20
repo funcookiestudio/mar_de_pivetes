@@ -6,6 +6,7 @@ import { SHORELINE_GLSL } from './chunks/shoreline';
 import { SHIP_WAKE_GLSL } from './chunks/shipWake';
 import { TERRAIN_SAMPLE_GLSL } from './chunks/terrainSample';
 import { SHOALING_GLSL } from './chunks/shoaling';
+import { OCEAN_FX_GLSL } from './oceanFx';
 
 export const oceanVertexShader = /* glsl */ `
 ${WAVES_GLSL}
@@ -86,6 +87,9 @@ void main() {
 
 export const oceanFragmentShader = /* glsl */ `
 uniform float uFlat;
+uniform int uOff;
+${OCEAN_FX_GLSL}
+bool fxOn(int bit) { return (uOff & bit) == 0; }
 ${SKY_GLSL}
 ${SHIP_WAKE_GLSL}
 ${SHORELINE_GLSL}
@@ -183,28 +187,29 @@ void main() {
   vec3 body = mix(uDeep, uShal, smoothstep(0.15, 0.95, vN));
 
   // Modulação de cor em águas rasas costeiras via heightmap (turquesa de recife e esmeralda)
-  float terrainH = sampleTerrainHeight(vW.xz);
+  bool shallowOn = fxOn(FX_SHALLOW);
+  float terrainH = shallowOn ? sampleTerrainHeight(vW.xz) : -1000.0;
   float waterDepth = max(vW.y - terrainH, 0.0);
-  body = applyShallowWaterColor(body, waterDepth, uLit, su);
+  if (shallowOn) body = applyShallowWaterColor(body, waterDepth, uLit, su);
 
   body = body * ((0.45 + 0.7 * ndl) * uLit + 0.05) + uMoonC * ndm * 0.22;
 
   // Subsurface scattering sutil
-  float sss = cube(max(dot(normalize(L + N * 0.35), -V), 0.0)) * smoothstep(0.45, 1.0, vN) * su;
+  float sss = !fxOn(FX_SSS) ? 0.0 : cube(max(dot(normalize(L + N * 0.35), -V), 0.0)) * smoothstep(0.45, 1.0, vN) * su;
   body += vec3(0.05, 0.55, 0.45) * sss * 0.7 * uLit;
 
-  float cloudDensity = vCl;
+  float cloudDensity = fxOn(FX_CLOUD) ? vCl : 0.0;
   float cloudShadow = mix(1.0, 0.68, cloudDensity * uLit * su);
   body *= cloudShadow;
 
   // Reflexo do céu (desligado nos Ajustes: nem calcula o céu)
   vec3 c = body;
-  if (uRefl > 0.5) c = mix(body, skyRefl(R), fr);
+  if (uRefl > 0.5 && fxOn(FX_REFL)) c = mix(body, skyRefl(R), fr);
 
   // Brilho especular do Sol e da Lua (com atenuação sutil sob sombra de nuvem)
   float specOcclusion = mix(1.0, 0.45, cloudDensity * su);
   // O brilho do Sol só de dia e o da Lua só de noite (su e mu vêm de uniformes: o desvio vale para a tela toda)
-  if (su > 0.0 || mu > 0.0) {
+  if ((su > 0.0 || mu > 0.0) && fxOn(FX_SPEC)) {
     float nh = max(dot(N, normalize(L + V)), 0.0);
     float nm = max(dot(N, normalize(Lm + V)), 0.0);
     // O brilho fica mais largo onde a normal varia rápido na tela (longe, cristas): evita o pisca-pisca do especular fino
@@ -228,19 +233,19 @@ void main() {
   // 1. Espuma de contato do casco na linha d'água (navio parado e navegando)
   // 2. Rastro de esteira contínuo e unificado da proa à popa (apenas em movimento)
   float contactFoam = 0.0, wakeFoam = 0.0;
-  if (nearShip) {
+  if (nearShip && fxOn(FX_WAKE)) {
     contactFoam = computeHullContactFoam(loc, hw, keelB, sheerS, uT) * (1.0 - 0.5 * clamp(uShipSpeed / 6.0, 0.0, 1.0));
     wakeFoam = computeShipWakeFoam(loc, hw, uShipSpeed, uT);
   }
 
   // 3. Espuma sutil e minimalista do jogador na água (parado e nadando)
-  float playerFoam = computePlayerWaterFoam(vW, uT);
+  float playerFoam = fxOn(FX_SWIMFOAM) ? computePlayerWaterFoam(vW, uT) : 0.0;
 
   // 4. Espuma de praia e arrebentação costeira em águas rasas
-  float shorelineFoam = computeShorelineFoam(vW, uT, terrainH);
+  float shorelineFoam = fxOn(FX_SHORE) && shallowOn ? computeShorelineFoam(vW, uT, terrainH) : 0.0;
 
   // Espuma total unificada (ondas naturais + contato de casco + esteira + nadador + arrebentação)
-  float totalFoam = vF + contactFoam + wakeFoam + playerFoam + shorelineFoam;
+  float totalFoam = (fxOn(FX_FOAM) ? vF : 0.0) + contactFoam + wakeFoam + playerFoam + shorelineFoam;
 
   // Aplicação da coloração e iluminação do chunk unificado de espuma
   c = applyUnifiedFoam(c, totalFoam, N, L, Lm, uSunC, uMoonC, uLit, su, mu, ndl, ndm);

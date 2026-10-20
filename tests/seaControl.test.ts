@@ -7,7 +7,7 @@ import type { SceneRuntime } from '../src/ocean/systems';
 
 vi.mock('../src/ocean/sea/OceanMesh', () => ({ syncWaveUniforms: () => {} }));
 
-const rtOf = () => ({ uniforms: { uT: { value: 0 }, uH: { value: 9 }, uC: { value: 9 } } }) as unknown as SceneRuntime;
+const rtOf = () => ({ uniforms: { uT: { value: 0 }, uH: { value: 9 }, uC: { value: 9 }, uOff: { value: 0 } } }) as unknown as SceneRuntime;
 const tick = (rt: SceneRuntime) => seaClockSystem.update(rt, { dt: 0.016 } as never);
 
 afterEach(() => {

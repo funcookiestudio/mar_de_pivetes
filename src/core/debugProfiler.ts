@@ -58,6 +58,25 @@ export const DEBUG_FLAGS = {
   terrainFx: true,
   /** Partículas do barco: fumaça, faíscas, lascas e respingos dos canhões e dos acertos. */
   shipFx: true,
+  // Partes do shader do mar (ver ocean/shaders/oceanFx.ts): cada uma desligada pula só o trecho dela
+  /** Espuma das cristas das ondas e a composição de espuma (cor, brilho). */
+  oceanFoam: true,
+  /** Casco na água: espuma de contato e esteira do navio. */
+  oceanWake: true,
+  /** Praia e arrebentação em águas rasas. */
+  oceanShore: true,
+  /** Espuma do jogador nadando. */
+  oceanSwimFoam: true,
+  /** Cor do raso (turquesa) e a leitura do mapa de altura do terreno. */
+  oceanShallow: true,
+  /** Brilho de luz dentro da onda (subsurface). */
+  oceanSss: true,
+  /** Sombra falsa das nuvens sobre o mar. */
+  oceanCloud: true,
+  /** Reflexo do céu na água. */
+  oceanRefl: true,
+  /** Brilho especular do Sol e da Lua. */
+  oceanSpec: true,
 };
 
 export type DebugToggle = keyof typeof DEBUG_FLAGS;

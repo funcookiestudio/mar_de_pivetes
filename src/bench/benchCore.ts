@@ -234,6 +234,15 @@ export const MATRIX_STEPS: readonly MatrixStep[] = [
   { key: 'shadows', label: 'Sombras' },
   { key: 'lights', label: 'Luzes' },
   { key: 'pbr', label: 'Luz PBR' },
+  { key: 'oceanFoam', label: 'Mar: espuma das ondas' },
+  { key: 'oceanWake', label: 'Mar: casco e esteira' },
+  { key: 'oceanShore', label: 'Mar: praia/arrebentação' },
+  { key: 'oceanSwimFoam', label: 'Mar: espuma do nadador' },
+  { key: 'oceanShallow', label: 'Mar: cor do raso' },
+  { key: 'oceanSss', label: 'Mar: luz na onda' },
+  { key: 'oceanCloud', label: 'Mar: sombra de nuvem' },
+  { key: 'oceanRefl', label: 'Mar: reflexo do céu' },
+  { key: 'oceanSpec', label: 'Mar: brilho Sol/Lua' },
   { key: 'all', label: 'Tudo desligado (o que sobra)' },
 ];
 
