@@ -1,7 +1,7 @@
 import React from 'react';
 import { NavTelemetry } from '../ocean/OceanScene';
 import { fpvView } from '../core/state';
-import { ISLAND_NAMES, viewHeadingDeg } from '../world/islands/compassMarks';
+import { viewHeadingDeg } from '../world/islands/compassMarks';
 import { IslandGlyph, useIslandMarks } from './IslandMarks';
 import { VitalsRing } from './VitalsRing';
 
@@ -25,16 +25,6 @@ function getCardinalAbbr(deg: number): string {
   if (norm >= 202.5 && norm < 247.5) return 'SO';
   if (norm >= 247.5 && norm < 292.5) return 'O';
   return 'NO';
-}
-
-function getPointOfSailBadge(name?: string): { label: string; color: string } {
-  if (!name) return { label: 'POPA', color: '#38ef7d' };
-  if (name.includes('Zona morta')) return { label: 'Z.MORTA', color: '#ff4d4d' };
-  if (name.includes('Bolina')) return { label: 'BOLINA', color: '#f59e0b' };
-  if (name.includes('Través')) return { label: 'TRAVÉS', color: '#38ef7d' };
-  if (name.includes('Largo')) return { label: 'LARGO', color: '#38ef7d' };
-  if (name.includes('Popa')) return { label: 'POPA', color: '#38ef7d' };
-  return { label: name.slice(0, 7).toUpperCase(), color: '#7fe3f0' };
 }
 
 function useSmoothRotation(targetAngle: number): React.RefObject<HTMLDivElement | null> {
@@ -63,7 +53,7 @@ function useSmoothRotation(targetAngle: number): React.RefObject<HTMLDivElement 
 }
 
 
-/** Fora do navio o mostrador gira para o lado em que o jogador olha (o de cima é a frente); a bordo fica com o N fixo. */
+/** O mostrador gira para o lado em que o jogador olha (o de cima é a frente), a bordo ou fora do navio. */
 function useViewRotation(active: boolean): React.RefObject<HTMLDivElement | null> {
   const ref = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -93,13 +83,12 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   const speed = navTelemetry ? navTelemetry.windSpeed : windSpeed;
   const dirDeg = navTelemetry ? navTelemetry.windDirDeg : windDirDeg;
   const headingDeg = navTelemetry ? navTelemetry.headingDeg : 0;
-  const sailBadge = getPointOfSailBadge(navTelemetry?.pointOfSail);
   const cardinal = getCardinalAbbr(dirDeg);
   
   const smoothDir = useSmoothRotation(dirDeg);
   const smoothHeading = useSmoothRotation(360 - headingDeg);
   const { marks, headingDeg: markHeading, offShip } = useIslandMarks();
-  const dialRef = useViewRotation(offShip);
+  const dialRef = useViewRotation(true);
 
   return (
     <div
@@ -115,8 +104,8 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
       <div
         className="relative rounded-full shadow-2xl flex items-center justify-center"
         style={{
-          width: 'clamp(87px, 21vmin, 114px)',
-          height: 'clamp(87px, 21vmin, 114px)',
+          width: 'clamp(109px, 26vmin, 142px)',
+          height: 'clamp(109px, 26vmin, 142px)',
           background: 'radial-gradient(circle at 40% 35%, #2a3a52 0%, #121c2b 60%, #080d15 100%)',
           border: '3px solid #ffc247',
           margin: '10px', // espaço para o anel de vida, que fica por fora do mostrador
@@ -273,56 +262,11 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
         />
       </div>
 
-      {/* Plaqueta de telemetria: força do vento, ponto de vela e abertura das velas. A direção já está na agulha, e o
-          casco no anel; a madeira só aparece quando há o que reparar. */}
-      <div
-        className="mt-1 px-2 py-1 rounded-md flex flex-col items-center justify-center gap-0.5 shadow-lg"
-        style={{
-          background: 'linear-gradient(180deg, #26160c 0%, #150b06 100%)',
-          border: '1.5px solid #ffc247',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.8)'
-        }}
-      >
-        <div className="flex items-center gap-1.5 leading-none">
-          <span className="text-[12px] font-black font-mono text-[#ffd400]">
-            {speed.toFixed(1)}<span className="text-[9px] text-white/70 font-normal"> m/s</span>
-          </span>
-          <span
-            className="text-[10px] font-black uppercase tracking-wider px-1 rounded"
-            style={{ backgroundColor: `${sailBadge.color}22`, color: sailBadge.color }}
-          >
-            {sailBadge.label}
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5 leading-none">
-          {navTelemetry?.sailsPercent !== undefined && (
-            <span
-              className="text-[10px] font-mono font-bold"
-              style={{ color: navTelemetry.sailsPercent > 0 ? '#ffd400' : 'rgba(255,255,255,0.45)' }}
-              title={`Abertura das velas: ${navTelemetry.sailsPercent}%`}
-            >
-              ⛵{navTelemetry.sailsPercent}%
-            </span>
-          )}
-          {hullIntegrity < 100 && (
-            <span className="text-[10px] font-mono font-bold text-white/80" title="Madeira para reparos">
-              🪵{Math.floor(wood)}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Lista das ilhas mais próximas: nome (só das descobertas) e distância */}
-      {marks.length > 0 && (
-        <div className="mt-1 px-1.5 py-0.5 rounded-md flex flex-col gap-px shadow-lg" style={{ background: 'rgba(21,11,6,0.82)', border: '1px solid rgba(255,194,71,0.6)' }} data-testid="island-list">
-          {marks.map((m) => (
-            <div key={m.id} className="flex items-center gap-1 leading-none text-[10px] font-mono font-bold whitespace-nowrap" style={{ color: m.discovered ? '#ffd400' : '#9fb3c8' }}>
-              <span className="inline-block w-[11px] h-[11px]"><IslandGlyph id={m.id} discovered={m.discovered} /></span>
-              <span>{m.id === 'ship' ? 'Navio' : m.discovered ? ISLAND_NAMES[m.id] : '???'}</span>
-              <span className="text-white/75 font-normal">{m.band}</span>
-            </div>
-          ))}
-        </div>
+      {/* Madeira para reparos: só aparece quando o casco está danificado */}
+      {hullIntegrity < 100 && (
+        <span className="mt-1 text-[11px] font-mono font-bold text-white/80" title="Madeira para reparos">
+          🪵{Math.floor(wood)}
+        </span>
       )}
     </div>
   );
