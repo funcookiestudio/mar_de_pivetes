@@ -77,6 +77,8 @@ export const DEBUG_FLAGS = {
   oceanRefl: true,
   /** Brilho especular do Sol e da Lua. */
   oceanSpec: true,
+  /** Tom da água por altura da onda (azul mais escuro nos vales e mais claro nas cristas, as manchas largas do mar). */
+  oceanTint: true,
 };
 
 export type DebugToggle = keyof typeof DEBUG_FLAGS;

@@ -184,7 +184,7 @@ void main() {
   R.y = abs(R.y);
 
   // Cor base da água (profunda vs crista de onda)
-  vec3 body = mix(uDeep, uShal, smoothstep(0.15, 0.95, vN));
+  vec3 body = mix(uDeep, uShal, smoothstep(0.15, 0.95, fxOn(FX_TINT) ? vN : 0.5));
 
   // Modulação de cor em águas rasas costeiras via heightmap (turquesa de recife e esmeralda)
   bool shallowOn = fxOn(FX_SHALLOW);
