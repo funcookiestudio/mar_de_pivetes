@@ -8,6 +8,7 @@ import { GRAPHICS } from '../src/core/graphicsSettings';
 import { cameraState, playerState } from '../src/core/state';
 import { WIND_CFG } from '../src/world/wind';
 import { seaControl, setUserSea } from '../src/ocean/sea/seaControl';
+import { resOverride } from '../src/debug/perfDiag';
 import { gpuTimer } from '../src/debug/gpuTimer';
 import type { SceneRuntime } from '../src/ocean/systems';
 
@@ -123,6 +124,7 @@ describe('benchSystem: a rodada', () => {
     expect(benchState.result?.matrix?.length).toBe(MATRIX_STEPS.length);
     expect(benchState.result?.report).toContain('Custo por recurso');
     expect(dn.hour).toBe(14);
+    expect(resOverride.ratio).toBeNull(); // resolução devolvida
     expect(DEBUG_FLAGS.ocean).toBe(true);
     expect(DEBUG_FLAGS.sky).toBe(true);
   });
