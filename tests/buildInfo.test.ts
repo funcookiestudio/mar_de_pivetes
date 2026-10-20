@@ -70,6 +70,20 @@ describe('buildInfo.config: hospedagem sem .git (Railway)', () => {
     expect(commitCountFromGitHub(env, () => { throw new Error('sem rede'); })).toBeNull();
     expect(commitCountFromGitHub({}, () => 'HTTP/2 200\r\n')).toBeNull();
   });
+
+  it('diz o motivo quando não consegue contar (o log da build explica o selo B.hash)', () => {
+    const why: string[] = [];
+    commitCountFromGitHub({}, () => '', (w) => why.push(w));
+    commitCountFromGitHub(env, () => 'HTTP/2 404\r\n', (w) => why.push(w));
+    commitCountFromGitHub({ ...env, GITHUB_TOKEN: 'x' }, () => 'HTTP/2 401\r\n', (w) => why.push(w));
+    commitCountFromGitHub(env, () => { throw new Error('sem rede'); }, (w) => why.push(w));
+    expect(why[0]).toContain('RAILWAY_GIT_REPO_OWNER');
+    expect(why[1]).toContain('HTTP 404');
+    expect(why[1]).toContain('GITHUB_TOKEN');
+    expect(why[2]).toContain('HTTP 401');
+    expect(why[2]).toContain('confira');
+    expect(why[3]).toContain('sem rede');
+  });
 });
 
 describe('components/BuildBadge', () => {
