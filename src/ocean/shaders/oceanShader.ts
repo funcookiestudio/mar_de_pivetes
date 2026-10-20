@@ -175,7 +175,7 @@ void main() {
 
   float su = smoothstep(-0.03, 0.05, L.y);
   float mu = smoothstep(-0.03, 0.05, Lm.y);
-  float ndl = max(dot(N, L), 0.0) * su;
+  float ndl = (fxOn(FX_DIFFUSE) ? max(dot(N, L), 0.0) : 0.5) * su;
   float ndm = max(dot(N, Lm), 0.0) * mu;
 
   // Fresnel para reflexão do céu

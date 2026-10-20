@@ -15,6 +15,7 @@ export const OCEAN_FX = {
   oceanRefl: 128,
   oceanSpec: 256,
   oceanTint: 512,
+  oceanDiffuse: 1024,
 } as const satisfies Partial<Record<DebugToggle, number>>;
 
 export type OceanFxKey = keyof typeof OCEAN_FX;

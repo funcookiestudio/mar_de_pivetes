@@ -79,6 +79,8 @@ export const DEBUG_FLAGS = {
   oceanSpec: true,
   /** Tom da água por altura da onda (azul mais escuro nos vales e mais claro nas cristas, as manchas largas do mar). */
   oceanTint: true,
+  /** Luz do Sol na inclinação da onda (clareia a face voltada ao Sol e escurece a oposta: as faixas largas do mar). */
+  oceanDiffuse: true,
 };
 
 export type DebugToggle = keyof typeof DEBUG_FLAGS;
