@@ -192,6 +192,12 @@ void main() {
   float waterDepth = max(vW.y - terrainH, 0.0);
   if (shallowOn) body = applyShallowWaterColor(body, waterDepth, uLit, su);
 
+  // Espalhamento: a luz que entra na crista volta verde-azulada e translúcida, mais forte olhando contra o Sol
+  // (só ALU: a mistura entra antes da iluminação, então some junto com o dia)
+  float backlit = pow(max(dot(-V, L), 0.0), 2.0);
+  float scatter = !fxOn(FX_SCATTER) ? 0.0 : smoothstep(0.4, 1.0, vN) * (0.3 + 0.7 * backlit) * su;
+  body = mix(body, uShal * vec3(0.7, 1.35, 1.2), scatter * 0.55);
+
   body = body * ((0.45 + 0.7 * ndl) * uLit + 0.05) + uMoonC * ndm * 0.22;
 
   // Subsurface scattering sutil
@@ -252,7 +258,10 @@ void main() {
 
   // Neblina de distância em direção ao horizonte (controlada por uFogActive e uFogDensity)
   float d = distance(cameraPosition, vW);
-  c = mix(c, uHor, 1.0 - exp(-d * d * uFogDensity * uFogActive));
+  // Névoa mais clara na direção do Sol: o mesmo halo do céu (skyShader), para a água fechar no horizonte sem degrau
+  vec3 fogC = uHor;
+  if (fxOn(FX_SUNFOG)) fogC += uSunC * pow(max(dot(-V, L), 0.0), 6.0) * 0.28 * su;
+  c = mix(c, fogC, 1.0 - exp(-d * d * uFogDensity * uFogActive));
 
   // Água transparente no raso: vê-se o fundo, a vida e os peixes através dela. Fecha com a profundidade (some a
   // ~9 m, onde o relevo mais fundo nem é desenhado), com o reflexo de lado (Fresnel), a espuma e a distância.
