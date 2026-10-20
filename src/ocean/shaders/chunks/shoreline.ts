@@ -12,9 +12,11 @@ ${TERRAIN_SAMPLE_GLSL}
  * Modula a cor da água com tonalidades tropicais turquesa/esmeralda em regiões costeiras rasas.
  */
 vec3 applyShallowWaterColor(vec3 baseColor, float waterDepth, float lit, float su) {
-  // Faixas das praias tropicais: cristalina na beira, turquesa viva de 1 a 5 m, azul-celeste até ~12 m e então o
-  // azul do mar aberto (baseColor)
-  float w = 1.0 - smoothstep(8.0, 13.0, waterDepth);
+  // Três camadas suaves por profundidade, sem degrau até o mar aberto (baseColor, ~24 m = fim do mapa de altura):
+  // 1. clara: cristalina na beira e turquesa viva até ~3 m
+  // 2. média: azul-celeste de ~3 a ~6 m, escurecendo aos poucos
+  // 3. escura: de ~10 a ~24 m a cor vai se fundindo ao azul do mar aberto
+  float w = 1.0 - smoothstep(10.0, 24.0, waterDepth);
   if (w <= 0.001) {
     return baseColor;
   }
@@ -22,7 +24,8 @@ vec3 applyShallowWaterColor(vec3 baseColor, float waterDepth, float lit, float s
   vec3 turquoise = vec3(0.10, 0.84, 0.82);
   vec3 azure = vec3(0.07, 0.58, 0.86);
   vec3 tint = mix(clearAqua, turquoise, smoothstep(0.3, 2.5, waterDepth));
-  tint = mix(tint, azure, smoothstep(3.5, 8.0, waterDepth));
+  tint = mix(tint, azure, smoothstep(3.0, 6.0, waterDepth));
+  tint *= mix(1.0, 0.6, smoothstep(5.0, 14.0, waterDepth));
   tint *= 0.55 + 0.5 * lit * su;
   return mix(baseColor, tint, w * 0.9);
 }
