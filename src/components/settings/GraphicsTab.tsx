@@ -8,7 +8,12 @@ import {
   RENDER_DISTANCE_MAX,
   DEFAULT_RENDER_DISTANCE,
   SHADOW_DISTANCE_MIN,
-  SHADOW_DISTANCE_MAX
+  SHADOW_DISTANCE_MAX,
+  OCEAN_SEGMENTS_MIN,
+  OCEAN_SEGMENTS_MAX,
+  OCEAN_SEGMENTS_STEP,
+  oceanSegmentsFor,
+  oceanTriangles
 } from '../../core/graphicsSettings';
 import { mobilePresetVisible } from '../../core/deviceClass';
 import { DYN_MIN_SCALE_MAX, DYN_MIN_SCALE_MIN, DYN_TARGET_FPS_OPTIONS } from '../../core/dynamicResolution';
@@ -343,6 +348,30 @@ export const GraphicsTab: React.FC<GraphicsTabProps> = ({ graphics, updateGraphi
               <span className="text-[9px] opacity-75 font-normal">{w.desc}</span>
             </button>
           ))}
+        </div>
+        <div className="flex items-center justify-between pt-1">
+          <span className="text-xs font-medium text-white/90">Triângulos do mar</span>
+          <span id="ocean-tris" className="font-mono text-sm font-bold text-[#ffd400]">
+            ~{Math.round(oceanTriangles(oceanSegmentsFor(graphics.waveQuality, graphics.oceanSegments)) / 1000)} mil{graphics.oceanSegments > 0 ? '' : ' (auto)'}
+          </span>
+        </div>
+        <input
+          id="ocean-segments"
+          type="range"
+          min={OCEAN_SEGMENTS_MIN}
+          max={OCEAN_SEGMENTS_MAX}
+          step={OCEAN_SEGMENTS_STEP}
+          value={oceanSegmentsFor(graphics.waveQuality, graphics.oceanSegments)}
+          onChange={(e) => updateGraphicsSetting('oceanSegments', parseInt(e.target.value, 10))}
+          className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7fe3f0]"
+        />
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] text-white/60">Mais triângulos: ondas mais lisas e mais custo. Recria a malha ao mudar.</span>
+          {graphics.oceanSegments > 0 && (
+            <button id="ocean-segments-auto" onClick={() => updateGraphicsSetting('oceanSegments', 0)} className="text-[10px] font-bold text-[#7fe3f0] underline cursor-pointer">
+              Automático
+            </button>
+          )}
         </div>
       </div>
 

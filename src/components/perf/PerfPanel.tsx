@@ -260,6 +260,7 @@ function settingsSummary(): Record<string, string | number | boolean> {
     pixelRatio: g.pixelRatio,
     sombras: `${g.shadowQuality} (${SHADOW_MAP_SIZE[g.shadowQuality] || 'sem'} px, ${g.shadowDistance} m)`,
     ondas: g.waveQuality,
+    trianguloMar: g.oceanSegments > 0 ? `${g.oceanSegments} segmentos (à mão)` : 'automático',
     antialias: g.antialias,
     nuvens: g.cloudsAndSky,
     reflexo: g.reflection,

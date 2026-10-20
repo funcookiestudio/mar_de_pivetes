@@ -116,10 +116,10 @@ export function createOceanGeometry(gridSegments: number = 160, extent: number =
   return geometry;
 }
 
-export function createOceanMesh(uniforms: OceanUniforms, waveQuality = 2): THREE.Mesh {
+export function createOceanMesh(uniforms: OceanUniforms, waveQuality = 2, custom = 0): THREE.Mesh {
   initWaveUniforms(uniforms);
-  const geometry = createOceanGeometry(oceanSegmentsFor(waveQuality));
-  geometry.userData.segments = oceanSegmentsFor(waveQuality);
+  const geometry = createOceanGeometry(oceanSegmentsFor(waveQuality, custom));
+  geometry.userData.segments = oceanSegmentsFor(waveQuality, custom);
   setCell(uniforms, geometry.userData.cell);
 
   const material = new THREE.ShaderMaterial({
@@ -143,9 +143,9 @@ export function createOceanMesh(uniforms: OceanUniforms, waveQuality = 2): THREE
 export function applyOceanGraphics(
   mesh: THREE.Mesh,
   uniforms: OceanUniforms,
-  g: Pick<GraphicsSettings, 'waveQuality' | 'reflection'>
+  g: Pick<GraphicsSettings, 'waveQuality' | 'oceanSegments' | 'reflection'>
 ): void {
-  const seg = oceanSegmentsFor(g.waveQuality);
+  const seg = oceanSegmentsFor(g.waveQuality, g.oceanSegments);
   if (mesh.geometry.userData.segments !== seg) {
     mesh.geometry.dispose();
     mesh.geometry = createOceanGeometry(seg);

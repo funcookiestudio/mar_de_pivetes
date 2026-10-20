@@ -137,14 +137,14 @@ describe('ajustes de gráficos mudam a cena', () => {
     const mesh = createOceanMesh(u, 2);
     const mid = mesh.geometry.attributes.position.count;
     const old = mesh.geometry;
-    applyOceanGraphics(mesh, u, { waveQuality: 1, reflection: 'sky' });
+    applyOceanGraphics(mesh, u, { waveQuality: 1, oceanSegments: 0, reflection: 'sky' });
     expect(mesh.geometry).not.toBe(old);
     expect(mesh.geometry.attributes.position.count).toBeLessThan(mid);
-    applyOceanGraphics(mesh, u, { waveQuality: 3, reflection: 'off' });
+    applyOceanGraphics(mesh, u, { waveQuality: 3, oceanSegments: 0, reflection: 'off' });
     expect(mesh.geometry.attributes.position.count).toBeGreaterThan(mid);
     expect(u.uRefl.value).toBe(0);
     const same = mesh.geometry;
-    applyOceanGraphics(mesh, u, { waveQuality: 3, reflection: 'sky' });
+    applyOceanGraphics(mesh, u, { waveQuality: 3, oceanSegments: 0, reflection: 'sky' });
     expect(mesh.geometry).toBe(same);
     expect(u.uRefl.value).toBe(1);
     expect(oceanFragmentShader).toContain('uniform float uRefl');
@@ -165,5 +165,30 @@ describe('ajustes de gráficos mudam a cena', () => {
     let n = 0;
     for (let i = 0; i < 60; i++) if (lim.shouldRender(i * 16.667 + (i % 2 ? 0.8 : -0.8))) n++;
     expect(n).toBe(60);
+  });
+});
+
+describe('triângulos do mar à mão', () => {
+  it('0 = automático pela qualidade; valor à mão manda, no passo de 8 e dentro da faixa', async () => {
+    const m = await import('../src/core/graphicsSettings');
+    expect(m.oceanSegmentsFor(2, 0)).toBe(160);
+    expect(m.oceanSegmentsFor(2, 96)).toBe(96);
+    expect(m.sanitizeOceanSegments(0)).toBe(0);
+    expect(m.sanitizeOceanSegments(-5)).toBe(0);
+    expect(m.sanitizeOceanSegments('x')).toBe(0);
+    expect(m.sanitizeOceanSegments(10)).toBe(m.OCEAN_SEGMENTS_MIN);
+    expect(m.sanitizeOceanSegments(999)).toBe(m.OCEAN_SEGMENTS_MAX);
+    expect(m.sanitizeOceanSegments(101)).toBe(104);
+    expect(m.oceanTriangles(160)).toBe(51200);
+  });
+  it('mudar o valor recria a malha com outra contagem de vértices e "automático" volta ao da qualidade', async () => {
+    const { createOceanMesh, applyOceanGraphics } = await import('../src/ocean/sea/OceanMesh');
+    const u = { uWa: { value: [] }, uWb: { value: [] }, uWn: { value: 6 }, uRefl: { value: 1 }, uCellS: { value: 1 }, uPer: { value: 1 } } as never;
+    const mesh = createOceanMesh(u, 2);
+    const base = mesh.geometry.attributes.position.count;
+    applyOceanGraphics(mesh, u, { waveQuality: 2, oceanSegments: 64, reflection: 'sky' });
+    expect(mesh.geometry.attributes.position.count).toBeLessThan(base);
+    applyOceanGraphics(mesh, u, { waveQuality: 2, oceanSegments: 0, reflection: 'sky' });
+    expect(mesh.geometry.attributes.position.count).toBe(base);
   });
 });
