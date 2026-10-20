@@ -10,6 +10,7 @@ import { cameraState, playerState } from '../core/state';
 import { isOnline } from '../net/net';
 import { WIND_CFG } from '../world/wind';
 import { gpuTimer } from '../debug/gpuTimer';
+import { resOverride } from '../debug/perfDiag';
 import { readDeviceInfo } from '../debug/perfDiag';
 import { seaControl, setUserSea } from '../ocean/sea/seaControl';
 import type { SceneRuntime, SceneSystem } from '../ocean/systems/types';
@@ -79,6 +80,7 @@ function takeOver(rt: SceneRuntime): () => void {
     wind: { speed: WIND_CFG.speed, gust: WIND_CFG.gustiness, auto: WIND_CFG.auto, dir: WIND_CFG.dir },
     flags: { ...DEBUG_FLAGS },
     gpu: gpuTimer.enabled,
+    res: { ratio: resOverride.ratio, choice: resOverride.choice },
   };
   if (!observing()) {
     dn.isPlaying = false;
@@ -109,6 +111,9 @@ function takeOver(rt: SceneRuntime): () => void {
       Object.assign(WIND_CFG, { speed: saved.wind.speed, gustiness: saved.wind.gust, auto: saved.wind.auto, dir: saved.wind.dir });
     }
     Object.assign(DEBUG_FLAGS, saved.flags);
+    resOverride.ratio = saved.res.ratio;
+    resOverride.choice = saved.res.choice;
+    resOverride.dirty = true;
     gpuTimer.enabled = saved.gpu;
     if (!saved.gpu) gpuTimer.result = null;
   };
@@ -177,6 +182,10 @@ function enterMatrix(rt: SceneRuntime): void {
   run.elapsed += benchState.mode === 'matrix' || observing() ? 0 : BENCH_PLAN.daySeconds;
   benchState.phase = 'matrix';
   benchState.total = observing() ? observeSeconds() : matrixSeconds();
+  if (!observing()) {
+    resOverride.ratio = MATRIX_PLAN.loadRatio; // carga extra só na matriz (o dia usa a resolução do jogador)
+    resOverride.dirty = true;
+  }
   startMatrixStep(rt, 0);
   notifyBench();
 }

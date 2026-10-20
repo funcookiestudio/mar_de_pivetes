@@ -199,7 +199,13 @@ export function buildDayReport(r: BenchReportInput): string {
 /* ---------- Matriz de custo por recurso ---------- */
 
 /** Plano da matriz: cada passo espera `settleS` (shaders recompilam ao trocar sombras, luz...) e mede `measureS`. */
-export const MATRIX_PLAN = { settleS: 4, measureS: 12, hour: 17.8 } as const;
+export const MATRIX_PLAN = {
+  settleS: 4,
+  measureS: 12,
+  hour: 17.8,
+  /** PixelRatio forçado na matriz: sob carga o aparelho sai do teto de 60 FPS e o custo de cada recurso aparece. */
+  loadRatio: 2,
+} as const;
 
 /** Um passo: `key` é a chave do painel de FPS que fica DESLIGADA (todas as outras ligadas); 'base' = nada desligado; 'all' = tudo desligado. */
 export interface MatrixStep {
@@ -298,12 +304,12 @@ export function costRows(steps: readonly StepResult[]): { base: StepResult | nul
 }
 
 /** Texto da matriz de custo para o relatório. */
-export function buildMatrixReport(steps: readonly StepResult[], title = ''): string {
+export function buildMatrixReport(steps: readonly StepResult[], title = '', loadRatio: number = MATRIX_PLAN.loadRatio): string {
   const { base, floor, rows } = costRows(steps);
   if (!base || !base.stats.n) return '--- Custo por recurso ---\n(sem medida)';
   const vs = vsyncBound(base.stats);
   const L = [
-    title || `--- Custo por recurso (hora fixa ${MATRIX_PLAN.hour} h, sol de frente; cada recurso desligado sozinho) ---`,
+    title || `--- Custo por recurso (hora fixa ${MATRIX_PLAN.hour} h, sol de frente, pixelRatio ${loadRatio} para sair do teto de 60 FPS; cada recurso desligado sozinho) ---`,
     `Referência: quadro ${f1(base.stats.avgMs)} ms (${f1(base.stats.fps)} FPS)${base.gpuMs !== null ? `, GPU ${f1(base.gpuMs)} ms` : ''}`,
     vs ? 'Aviso: a referência está presa a ~60 FPS (vsync): o custo em ms de quadro some; use a coluna de GPU quando houver.' : '',
     ...rows.map((r) => `${r.noise ? '  ≈' : r.savedMs > 0 ? '  −' : '  +'} ${r.label}: ${r.savedMs >= 0 ? '' : '+'}${f1(Math.abs(r.savedMs))} ms (${f1(Math.abs(r.pct))}%)${r.savedGpuMs !== null ? ` | GPU ${f1(r.savedGpuMs)} ms` : ''}${r.noise ? ' (dentro do ruído)' : ''}`),
