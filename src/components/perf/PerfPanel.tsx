@@ -80,6 +80,8 @@ const TOGGLE_LABELS: Record<DebugToggle, string> = {
   oceanSpec: 'Brilho Sol/Lua',
   oceanTint: 'Tom por altura',
   oceanDiffuse: 'Luz na inclinação',
+  oceanScatter: 'Cor por espalhamento',
+  oceanSunFog: 'Névoa quente do Sol',
 };
 
 /** As chaves agrupadas por assunto, na ordem do painel ("Nuvens" é o ajuste dos Gráficos e entra no grupo Mundo). */
@@ -88,7 +90,7 @@ const TOGGLE_GROUPS: Array<[string, DebugToggle[]]> = [
   ['Navios e vida', ['ship', 'remoteShips', 'fauna', 'fish']],
   ['Partículas e efeitos', ['windFx', 'weatherRipples', 'terrainFx', 'shipFx', 'effects']],
   ['Luz', ['shadows', 'wetSand', 'lights', 'pbr', 'lensFlare']],
-  ['Shader do mar', ['oceanFoam', 'oceanWake', 'oceanShore', 'oceanSwimFoam', 'oceanShallow', 'oceanSss', 'oceanCloud', 'oceanRefl', 'oceanSpec', 'oceanTint', 'oceanDiffuse']],
+  ['Shader do mar', ['oceanFoam', 'oceanWake', 'oceanShore', 'oceanSwimFoam', 'oceanShallow', 'oceanSss', 'oceanCloud', 'oceanRefl', 'oceanSpec', 'oceanTint', 'oceanDiffuse', 'oceanScatter', 'oceanSunFog']],
   ['Sistema', ['audio']],
 ];
 
