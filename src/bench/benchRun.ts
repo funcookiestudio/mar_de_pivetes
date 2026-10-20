@@ -7,6 +7,7 @@ import {
 import { DEBUG_FLAGS, type DebugToggle } from '../core/debugProfiler';
 import { GRAPHICS } from '../core/graphicsSettings';
 import { cameraState, playerState } from '../core/state';
+import { setFpv } from '../player/playerController';
 import { isOnline } from '../net/net';
 import { WIND_CFG } from '../world/wind';
 import { gpuTimer } from '../debug/gpuTimer';
@@ -86,7 +87,8 @@ function takeOver(rt: SceneRuntime): () => void {
     dn.isPlaying = false;
     dn.dayDurationSec = BENCH_PLAN.daySeconds;
     dn.setTime(BENCH_PLAN.dayStartHour, rt.cameraWorldPos);
-    cameraState.fpv = false;
+    // Sai da 1ª pessoa de verdade (tira a câmera do navio, volta fov/near): só trocar a chave deixava a câmera presa ao navio, balançando com ele
+    if (cameraState.fpv) setFpv(false, rt.camera);
     cc.autoRotate = false;
     cc.elevation = 0.2;
     cc.radius = 58;
@@ -104,7 +106,7 @@ function takeOver(rt: SceneRuntime): () => void {
       dn.dayDurationSec = saved.duration;
       dn.setTime(saved.hour, rt.cameraWorldPos);
       dn.isPlaying = saved.playing;
-      cameraState.fpv = saved.fpv;
+      if (saved.fpv) setFpv(true, rt.camera, undefined, false);
       cc.azimuth = saved.cam.az; cc.elevation = saved.cam.el; cc.radius = saved.cam.r; cc.autoRotate = saved.cam.auto;
       GRAPHICS.dynamicResolution = saved.dyn;
       setUserSea({ amp: saved.amp, chop: saved.chop });
