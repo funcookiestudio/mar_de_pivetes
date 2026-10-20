@@ -53,7 +53,7 @@ function useSmoothRotation(targetAngle: number): React.RefObject<HTMLDivElement 
 }
 
 
-/** Fora do navio o mostrador gira para o lado em que o jogador olha (o de cima é a frente); a bordo fica com o N fixo. */
+/** O mostrador gira para o lado em que o jogador olha (o de cima é a frente), a bordo ou fora do navio. */
 function useViewRotation(active: boolean): React.RefObject<HTMLDivElement | null> {
   const ref = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -88,7 +88,7 @@ export const WindCompassHUD: React.FC<WindCompassHUDProps> = ({
   const smoothDir = useSmoothRotation(dirDeg);
   const smoothHeading = useSmoothRotation(360 - headingDeg);
   const { marks, headingDeg: markHeading, offShip } = useIslandMarks();
-  const dialRef = useViewRotation(offShip);
+  const dialRef = useViewRotation(true);
 
   return (
     <div
