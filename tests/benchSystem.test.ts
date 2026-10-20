@@ -12,6 +12,14 @@ import { resOverride } from '../src/debug/perfDiag';
 import { gpuTimer } from '../src/debug/gpuTimer';
 import type { SceneRuntime } from '../src/ocean/systems';
 
+const fpvCalls: boolean[] = [];
+vi.mock('../src/player/playerController', () => ({
+  setFpv: (on: boolean) => {
+    fpvCalls.push(on);
+    cameraState.fpv = on;
+  },
+}));
+
 let online = false;
 vi.mock('../src/net/net', () => ({ isOnline: () => online }));
 vi.mock('../src/debug/perfDiag', async (orig) => ({ ...(await orig<typeof import('../src/debug/perfDiag')>()), readDeviceInfo: () => ({ renderer: 'GPU de teste' }) }));
@@ -36,6 +44,7 @@ const runFor = (rt: SceneRuntime, seconds: number, ms = 16.7) => {
 
 beforeEach(() => {
   now = 1000;
+  fpvCalls.length = 0;
   online = false;
   playerState.m = 'ship';
   vi.spyOn(performance, 'now').mockImplementation(() => now);
@@ -64,6 +73,7 @@ describe('benchSystem: a rodada', () => {
     expect(dn.isPlaying).toBe(false);
     expect(dn.dayDurationSec).toBe(BENCH_PLAN.daySeconds);
     expect(cameraState.fpv).toBe(false);
+    expect(fpvCalls).toEqual([false]); // saiu da 1ª pessoa pelo caminho completo (desprende a câmera do navio)
     expect(cc.autoRotate).toBe(false);
     expect(GRAPHICS.dynamicResolution).toBe(false);
     expect(seaControl.userAmp).toBe(BENCH_WEATHER.waveHeight);
@@ -88,6 +98,7 @@ describe('benchSystem: a rodada', () => {
     expect(dn.dayDurationSec).toBe(120);
     expect(dn.isPlaying).toBe(true);
     expect(cameraState.fpv).toBe(true);
+    expect(fpvCalls).toEqual([false, true]); // e voltou do mesmo jeito
     expect(cc.azimuth).toBe(1.95);
     expect(cc.autoRotate).toBe(true);
     expect(GRAPHICS.dynamicResolution).toBe(true);
