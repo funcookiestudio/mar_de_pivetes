@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { benchState, startBench, stopBench } from '../src/bench/benchState';
-import { BENCH_PLAN, BENCH_WEATHER, MATRIX_PLAN, MATRIX_STEPS } from '../src/bench/benchCore';
+import { BENCH_PLAN, BENCH_WEATHER, MATRIX_PLAN, MATRIX_STEPS, OBSERVE_PLAN, OBSERVE_STEPS } from '../src/bench/benchCore';
 import { benchRunSystem as benchSystem } from '../src/bench/benchRun';
 import { benchSystem as entrada } from '../src/ocean/systems/debug/benchSystem';
 import { DEBUG_FLAGS } from '../src/core/debugProfiler';
@@ -127,6 +127,33 @@ describe('benchSystem: a rodada', () => {
     expect(resOverride.ratio).toBeNull(); // resolução devolvida
     expect(DEBUG_FLAGS.ocean).toBe(true);
     expect(DEBUG_FLAGS.sky).toBe(true);
+  });
+
+  it('modo observar: roda online e fora do navio, sem mexer em hora, câmera nem clima', () => {
+    const { rt, dn, cc } = makeRt();
+    online = true;
+    playerState.m = 'swim';
+    DEBUG_FLAGS.remoteShips = true;
+    startBench('observe');
+    tick(rt);
+    expect(benchState.phase).toBe('warmup');
+    runFor(rt, OBSERVE_PLAN.warmupS + 1);
+    expect(benchState.phase).toBe('matrix');
+    expect(dn.hour).toBe(14);
+    expect(dn.isPlaying).toBe(true);
+    expect(cc.azimuth).toBe(1.95);
+    let sawOff = false;
+    for (let i = 0; i < 4000 && benchState.phase === 'matrix'; i++) {
+      tick(rt, 100);
+      if (benchState.step === 'Navios dos outros jogadores') { sawOff = true; expect(DEBUG_FLAGS.remoteShips).toBe(false); }
+    }
+    expect(sawOff).toBe(true);
+    expect(benchState.phase).toBe('done');
+    expect(benchState.result?.matrix?.length).toBe(OBSERVE_STEPS.length);
+    expect(benchState.result?.report).toContain('Observação (online');
+    expect(DEBUG_FLAGS.remoteShips).toBe(true);
+    expect(dn.hour).toBe(14);
+    playerState.m = 'ship';
   });
 
   it('cancelar devolve tudo e não gera relatório', () => {

@@ -7,7 +7,7 @@ import type { DayStats, StepResult } from './benchCore';
 export type BenchPhase = 'idle' | 'warmup' | 'day' | 'matrix' | 'done' | 'aborted' | 'refused';
 
 /** O que a rodada faz depois do aquecimento: o dia completo, a matriz de custo por recurso, ou os dois. */
-export type BenchMode = 'full' | 'day' | 'matrix';
+export type BenchMode = 'full' | 'day' | 'matrix' | 'observe';
 
 export interface BenchResult {
   report: string;

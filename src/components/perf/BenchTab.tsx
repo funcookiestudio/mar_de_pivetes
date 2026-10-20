@@ -1,5 +1,5 @@
 import React, { useState, useSyncExternalStore } from 'react';
-import { BANDS, BAND_LABEL, BENCH_PLAN, costRows, matrixSeconds, scoreOf } from '../../bench/benchCore';
+import { BANDS, BAND_LABEL, BENCH_PLAN, costRows, matrixSeconds, observeSeconds, OBSERVE_PLAN, scoreOf } from '../../bench/benchCore';
 import { clearRuns, loadRuns } from '../../bench/benchHistory';
 import { benchRunning, benchState, benchVersion, startBench, stopBench, subscribeBench } from '../../bench/benchState';
 
@@ -32,14 +32,14 @@ export const BenchTab: React.FC<{ onStart: () => void; copy: (text: string) => v
   const day = r?.day ?? null;
   const cost = r?.matrix ? costRows(r.matrix) : null;
   const runs = cleared >= 0 ? loadRuns() : [];
-  const go = (mode: 'full' | 'day' | 'matrix') => () => { startBench(mode); onStart(); };
+  const go = (mode: 'full' | 'day' | 'matrix' | 'observe') => () => { startBench(mode); onStart(); };
   return (
     <>
       <section style={{ gridColumn: '1 / -1', backgroundColor: C.card, border: `1px solid ${C.line}`, borderRadius: 8, padding: '10px 12px' }}>
         <div style={{ color: C.accent, fontWeight: 700, marginBottom: 8, fontSize: 12 }}>Benchmark: um dia completo do jogo</div>
         <div style={{ color: C.muted, marginBottom: 10 }}>
           Mede o FPS ao longo de um dia inteiro ({mmss(BENCH_PLAN.daySeconds)}) depois de {BENCH_PLAN.warmupS} s de aquecimento (~{mmss(dayTotal)} no total). O navio fica parado, a câmera dá uma volta
-          (o sol passa de frente) e o clima é fixo, igual em todos os aparelhos. O painel fecha durante a rodada e volta com o relatório. Só offline. A medida de custo por recurso (~{mmss(mx)}) liga cada recurso desligado sozinho, às 17:48, com a resolução dobrada (carga extra para sair do teto de 60 FPS), e mostra quanto ele pesa.
+          (o sol passa de frente) e o clima é fixo, igual em todos os aparelhos. O painel fecha durante a rodada e volta com o relatório. O modo "Observar" também roda online: não mexe em hora, clima nem câmera, só mede o jogo como está e desliga navios dos outros, partículas e sons um por vez. Os demais só offline. A medida de custo por recurso (~{mmss(mx)}) liga cada recurso desligado sozinho, às 17:48, com a resolução dobrada (carga extra para sair do teto de 60 FPS), e mostra quanto ele pesa.
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button id="bench-start" style={actionBtn('blue')} disabled={benchRunning()} onClick={go('full')}>
@@ -50,6 +50,9 @@ export const BenchTab: React.FC<{ onStart: () => void; copy: (text: string) => v
           </button>
           <button id="bench-start-matrix" style={actionBtn('blue')} disabled={benchRunning()} onClick={go('matrix')}>
             Só custo por recurso (~{mmss(mx)})
+          </button>
+          <button id="bench-start-observe" style={actionBtn('blue')} disabled={benchRunning()} onClick={go('observe')}>
+            Observar, online ou offline (~{mmss(OBSERVE_PLAN.warmupS + observeSeconds())})
           </button>
         </div>
         {benchState.phase === 'refused' && <div style={{ color: '#f87171', marginTop: 8 }}>{benchState.message}</div>}
