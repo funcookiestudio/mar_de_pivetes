@@ -113,7 +113,7 @@ describe('benchSystem: a rodada', () => {
     expect(benchState.phase).toBe('matrix');
     expect(dn.hour).toBeCloseTo(MATRIX_PLAN.hour, 3);
     const seen = new Set<string>();
-    for (let i = 0; i < 4000 && benchState.phase === 'matrix'; i++) {
+    for (let i = 0; i < 8000 && benchState.phase === 'matrix'; i++) {
       tick(rt, 100);
       if (benchState.step === 'Oceano') { seen.add('ocean'); expect(DEBUG_FLAGS.ocean).toBe(false); expect(DEBUG_FLAGS.sky).toBe(true); }
       if (benchState.step === 'Céu') { seen.add('sky'); expect(DEBUG_FLAGS.sky).toBe(false); expect(DEBUG_FLAGS.ocean).toBe(true); }
@@ -143,7 +143,7 @@ describe('benchSystem: a rodada', () => {
     expect(dn.isPlaying).toBe(true);
     expect(cc.azimuth).toBe(1.95);
     let sawOff = false;
-    for (let i = 0; i < 4000 && benchState.phase === 'matrix'; i++) {
+    for (let i = 0; i < 8000 && benchState.phase === 'matrix'; i++) {
       tick(rt, 100);
       if (benchState.step === 'Navios dos outros jogadores') { sawOff = true; expect(DEBUG_FLAGS.remoteShips).toBe(false); }
     }

@@ -4,6 +4,7 @@ import { baseAmp, baseChop } from '../../sea/seaControl';
 import { followWaveHeading } from '../../../world/ocean';
 import { stepSwellHeading, windSeaFactor } from '../../../world/wind';
 import { sharedSeaTime, waveTime } from '../../../net/seaClock';
+import { oceanOffMask } from '../../shaders/oceanFx';
 import { syncWaveUniforms } from '../../sea/OceanMesh';
 import type { SceneSystem } from '../types';
 
@@ -23,6 +24,7 @@ export const seaClockSystem: SceneSystem = {
     // FPS desligada: mar liso (a altura e a física seguem a mesma amplitude)
     rt.uniforms.uH.value = DEBUG_FLAGS.waves ? baseAmp() * windSeaFactor() : 0;
     rt.uniforms.uC.value = baseChop();
+    rt.uniforms.uOff.value = oceanOffMask(DEBUG_FLAGS);
     SEAS.amp = rt.uniforms.uH.value;
     SEAS.chop = rt.uniforms.uC.value;
 

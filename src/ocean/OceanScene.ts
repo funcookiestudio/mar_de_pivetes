@@ -252,6 +252,7 @@ export class OceanScene implements SceneRuntime {
       uPlayerYaw: { value: 0 },
       uPlayerInWater: { value: 0 },
       uCamDir: { value: new THREE.Vector3(0, 0, -1) },
+      uOff: { value: 0 },
       uClouds: { value: GRAPHICS.cloudsAndSky ? 1 : 0 },
       uCamPos: { value: new THREE.Vector3() },
       uMoonScale: { value: 1.0 },

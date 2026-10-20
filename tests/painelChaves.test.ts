@@ -52,7 +52,7 @@ describe('painel de FPS: ondas, vento e partículas', () => {
   });
 
   it('"Ondas" desligada: a altura do mar vai a zero na GPU e na física; religada, volta', () => {
-    const uniforms = { uT: { value: 0 }, uH: { value: 1 }, uC: { value: 0.5 } };
+    const uniforms = { uT: { value: 0 }, uH: { value: 1 }, uC: { value: 0.5 }, uOff: { value: 0 } };
     const rt = { uniforms } as unknown as SceneRuntime;
     setUserSea({ amp: 0.6, chop: 0.5 });
     DEBUG_FLAGS.waves = false;

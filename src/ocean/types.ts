@@ -45,6 +45,8 @@ export interface OceanUniforms {
   uPlayerYaw: { value: number };
   uPlayerInWater: { value: number };
   uCamDir: { value: THREE.Vector3 };
+  /** Partes do shader do mar desligadas (bits de `OCEAN_FX`, painel de FPS). */
+  uOff: { value: number };
   /** Nuvens volumétricas do céu: 1 = ligadas. */
   uClouds: { value: number };
   /** Posição mundial da câmera: ancora as nuvens no mundo. */
