@@ -81,6 +81,10 @@ export const DEBUG_FLAGS = {
   oceanTint: true,
   /** Luz do Sol na inclinação da onda (clareia a face voltada ao Sol e escurece a oposta: as faixas largas do mar). */
   oceanDiffuse: true,
+  /** Espalhamento da cor: a crista vira verde-azulada translúcida, mais forte olhando contra o Sol. */
+  oceanScatter: true,
+  /** Névoa do mar mais clara e quente na direção do Sol. */
+  oceanSunFog: true,
 };
 
 export type DebugToggle = keyof typeof DEBUG_FLAGS;

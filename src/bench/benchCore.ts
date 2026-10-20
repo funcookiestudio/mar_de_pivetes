@@ -245,6 +245,8 @@ export const MATRIX_STEPS: readonly MatrixStep[] = [
   { key: 'oceanSpec', label: 'Mar: brilho Sol/Lua' },
   { key: 'oceanTint', label: 'Mar: tom por altura' },
   { key: 'oceanDiffuse', label: 'Mar: luz na inclinação' },
+  { key: 'oceanScatter', label: 'Mar: cor por espalhamento' },
+  { key: 'oceanSunFog', label: 'Mar: névoa quente do Sol' },
   { key: 'all', label: 'Tudo desligado (o que sobra)' },
 ];
 

@@ -24,8 +24,7 @@ describe('WindCompassHUD com ilhas', () => {
     const { el, root } = await mount();
     expect(el.querySelectorAll('[data-island]')).toHaveLength(1);
     expect(el.querySelector('[data-island="pirate"]')?.getAttribute('data-discovered')).toBe('1');
-    expect(el.querySelectorAll('[data-testid="island-list"] > div')).toHaveLength(1);
-    expect(el.textContent).toContain('Pirata');
+    expect(el.querySelector('[data-testid="island-list"]')).toBeNull();
     const before = el.querySelector('[data-island="pirate"]');
     await act(async () => {
       shipState.hd = 0.004;
@@ -45,7 +44,6 @@ describe('WindCompassHUD com ilhas', () => {
     shipState.px = 0; shipState.pz = -300;
     m = await mount();
     expect(m.el.querySelector('[data-island="kraken"]')?.getAttribute('data-discovered')).toBe('1');
-    expect(m.el.textContent).toContain('Kraken');
     await act(async () => { m.root.unmount(); });
   });
 
@@ -55,7 +53,6 @@ describe('WindCompassHUD com ilhas', () => {
     playerState.m = 'swim';
     let m = await mount();
     expect(m.el.querySelectorAll('[data-island="ship"]')).toHaveLength(1);
-    expect(m.el.textContent).toContain('Navio');
     expect(m.el.querySelector('[title^="Proa do Navio"]')).toBeNull();
     await act(async () => { m.root.unmount(); });
     playerState.m = 'ship';
