@@ -175,7 +175,7 @@ void main() {
 
   float su = smoothstep(-0.03, 0.05, L.y);
   float mu = smoothstep(-0.03, 0.05, Lm.y);
-  float ndl = max(dot(N, L), 0.0) * su;
+  float ndl = (fxOn(FX_DIFFUSE) ? max(dot(N, L), 0.0) : 0.5) * su;
   float ndm = max(dot(N, Lm), 0.0) * mu;
 
   // Fresnel para reflexão do céu
@@ -184,7 +184,7 @@ void main() {
   R.y = abs(R.y);
 
   // Cor base da água (profunda vs crista de onda)
-  vec3 body = mix(uDeep, uShal, smoothstep(0.15, 0.95, vN));
+  vec3 body = mix(uDeep, uShal, smoothstep(0.15, 0.95, fxOn(FX_TINT) ? vN : 0.5));
 
   // Modulação de cor em águas rasas costeiras via heightmap (turquesa de recife e esmeralda)
   bool shallowOn = fxOn(FX_SHALLOW);
